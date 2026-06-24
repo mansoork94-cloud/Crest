@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -15,21 +14,29 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
-import { useFirestore, updateDocumentNonBlocking, useDoc, useMemoFirebase } from '@/firebase';
+import { useFirestore, updateDocumentNonBlocking, useDoc, useMemoFirebase, useCollection } from '@/firebase';
 import { doc, collection } from 'firebase/firestore';
 import { useRouter, useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { ArrowLeft, Check, ChevronsUpDown, Loader2, Building, UserCheck, Users } from 'lucide-react';
+import { ArrowLeft, Check, ChevronsUpDown, Loader2, Building, UserCheck, Users, PlusCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { SalesCompany } from '@/lib/types';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+  DialogClose,
+} from '@/components/ui/dialog';
 
 const salesCompanySchema = z.object({
   clientName: z.string().min(2, { message: 'Client name must be at least 2 characters.' }),
@@ -59,9 +66,20 @@ export default function EditSalesCompanyPage() {
   const { companyId } = params;
   const { toast } = useToast();
   const [openSectorPopover, setOpenSectorPopover] = useState(false);
+  const [openCompanyNamePopover, setOpenCompanyNamePopover] = useState(false);
+  const [showAddNameDialog, setShowAddNameDialog] = useState(false);
+  const [newName, setNewName] = useState('');
 
   const companyRef = useMemoFirebase(() => (firestore ? doc(firestore, 'salesCompanies', companyId) : null), [firestore, companyId]);
   const { data: company, isLoading } = useDoc<SalesCompany>(companyRef);
+
+  const companiesCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'salesCompanies') : null), [firestore]);
+  const { data: companies } = useCollection<SalesCompany>(companiesCollection);
+
+  const existingCompanyNames = useMemo(() => {
+    if (!companies) return [];
+    return [...new Set(companies.map(c => c.name).filter(Boolean))].sort();
+  }, [companies]);
 
   const form = useForm<z.infer<typeof salesCompanySchema>>({
     resolver: zodResolver(salesCompanySchema),
@@ -121,6 +139,14 @@ export default function EditSalesCompanyPage() {
     router.push('/sales-companies');
   }
 
+  const handleAddNewName = () => {
+    if (newName.trim()) {
+      form.setValue('name', newName.trim(), { shouldDirty: true });
+      setShowAddNameDialog(false);
+      setNewName('');
+    }
+  };
+
   if (isLoading) {
     return <div className="max-w-4xl mx-auto p-8"><Skeleton className="h-96 w-full" /></div>;
   }
@@ -156,8 +182,8 @@ export default function EditSalesCompanyPage() {
                                     name="clientName"
                                     render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel>Client Name</FormLabel>
-                                        <FormControl><Input placeholder="John Doe" {...field} /></FormControl>
+                                        <FormLabel>Lead Person</FormLabel>
+                                        <FormControl><Input placeholder="Full name" {...field} /></FormControl>
                                         <FormMessage />
                                     </FormItem>
                                     )}
@@ -168,7 +194,48 @@ export default function EditSalesCompanyPage() {
                                     render={({ field }) => (
                                     <FormItem>
                                         <FormLabel>Company Name</FormLabel>
-                                        <FormControl><Input placeholder="Acme Corp" {...field} /></FormControl>
+                                        <div className="flex items-center gap-2">
+                                            <Popover open={openCompanyNamePopover} onOpenChange={setOpenCompanyNamePopover}>
+                                                <PopoverTrigger asChild>
+                                                    <FormControl>
+                                                        <Button
+                                                            variant="outline"
+                                                            role="combobox"
+                                                            className={cn("w-full justify-between h-10 px-3 font-normal", !field.value && "text-muted-foreground")}
+                                                        >
+                                                            {field.value || "Select organization"}
+                                                            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                        </Button>
+                                                    </FormControl>
+                                                </PopoverTrigger>
+                                                <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                                    <Command>
+                                                        <CommandInput placeholder="Search company..." />
+                                                        <CommandList>
+                                                            <CommandEmpty>No records found.</CommandEmpty>
+                                                            <CommandGroup>
+                                                                    {existingCompanyNames.map(name => (
+                                                                        <CommandItem
+                                                                            key={name}
+                                                                            value={name}
+                                                                            onSelect={(val) => {
+                                                                                form.setValue("name", val, { shouldDirty: true });
+                                                                                setOpenCompanyNamePopover(false);
+                                                                            }}
+                                                                        >
+                                                                            <Check className={cn("mr-2 h-4 w-4", name === field.value ? "opacity-100" : "opacity-0")} />
+                                                                            {name}
+                                                                        </CommandItem>
+                                                                    ))}
+                                                            </CommandGroup>
+                                                        </CommandList>
+                                                    </Command>
+                                                </PopoverContent>
+                                            </Popover>
+                                            <Button variant="outline" size="icon" type="button" onClick={() => setShowAddNameDialog(true)}>
+                                                <PlusCircle className="h-4 w-4" />
+                                            </Button>
+                                        </div>
                                         <FormMessage />
                                     </FormItem>
                                     )}
@@ -422,6 +489,17 @@ export default function EditSalesCompanyPage() {
                 </Form>
             </CardContent>
         </Card>
+
+        <Dialog open={showAddNameDialog} onOpenChange={setShowAddNameDialog}>
+            <DialogContent>
+                <DialogHeader><DialogTitle>New Organization Name</DialogTitle></DialogHeader>
+                <Input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Company Name" />
+                <DialogFooter>
+                    <Button variant="outline" onClick={() => {setShowAddNameDialog(false); setNewName('');}}>Cancel</Button>
+                    <Button onClick={handleAddNewName}>Add</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     </div>
   );
 }

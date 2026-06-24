@@ -24,12 +24,13 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { Client, Appointment, AppointmentStatus } from '@/lib/types';
+import type { SalesCompany, Appointment, AppointmentStatus } from '@/lib/types';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
 import AppointmentMembers from '@/components/appointments/appointment-members';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
+import AddSalesCompanyDialog from '@/components/sales-companies/add-sales-company-dialog';
 
 const appointmentSchema = z.object({
   title: z.string().min(1, { message: 'Please enter a title.' }),
@@ -63,6 +64,7 @@ export default function EditAppointmentPage() {
   const [openClientPopover, setOpenClientPopover] = useState(false);
   const [openStatusPopover, setOpenStatusPopover] = useState(false);
   const [openProjectPopover, setOpenProjectPopover] = useState(false);
+  const [showAddCompanyDialog, setShowAddCompanyDialog] = useState(false);
 
   const appointmentRef = useMemoFirebase(() => {
     if (!firestore || !appointmentId) return null;
@@ -70,11 +72,11 @@ export default function EditAppointmentPage() {
   }, [firestore, appointmentId]);
   const { data: appointment, isLoading: isAppointmentLoading } = useDoc<Appointment>(appointmentRef);
 
-  const clientsCollection = useMemoFirebase(() => {
+  const companiesCollection = useMemoFirebase(() => {
     if (!firestore) return null;
-    return collection(firestore, 'clients');
+    return collection(firestore, 'salesCompanies');
   }, [firestore]);
-  const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
+  const { data: salesCompanies, isLoading: isCompaniesLoading } = useCollection<SalesCompany>(companiesCollection);
   const { projects, isLoading: isProjectsLoading } = useProjects();
 
   const currentUserApptRole = useMemo(() => {
@@ -173,7 +175,7 @@ export default function EditAppointmentPage() {
   async function onSubmit(values: z.infer<typeof appointmentSchema>) {
     if (!firestore || !appointment || !canEditDetails) return;
 
-    const selectedClient = values.clientId ? clients?.find(c => c.id === values.clientId) : null;
+    const selectedCompany = values.clientId ? salesCompanies?.find(c => c.id === values.clientId) : null;
     const selectedProject = values.projectId ? clientProjects.find(p => p.id === values.projectId) : null;
 
     const appointmentDocRef = doc(firestore, 'appointments', appointment.id);
@@ -181,7 +183,7 @@ export default function EditAppointmentPage() {
     const updatedAppointmentData = {
         title: values.title,
         clientId: values.clientId || '',
-        clientName: selectedClient?.name || '',
+        clientName: selectedCompany?.name || '',
         projectId: values.projectId || '',
         projectName: selectedProject?.name || '',
         date: values.date,
@@ -204,7 +206,7 @@ export default function EditAppointmentPage() {
     router.push('/appointment');
   }
 
-  const isLoading = isClientsLoading || isAppointmentLoading || isAuthLoading || isProjectsLoading;
+  const isLoading = isCompaniesLoading || isAppointmentLoading || isAuthLoading || isProjectsLoading;
 
   if (isLoading || !canEditDetails) {
     return (
@@ -272,7 +274,7 @@ export default function EditAppointmentPage() {
                                     name="clientId"
                                     render={({ field }) => (
                                     <FormItem className="flex flex-col">
-                                        <FormLabel>Client (Optional)</FormLabel>
+                                        <FormLabel>Sales Company (Optional)</FormLabel>
                                         <div className="flex items-center gap-2">
                                             <Popover open={openClientPopover} onOpenChange={setOpenClientPopover}>
                                                 <PopoverTrigger asChild>
@@ -280,39 +282,39 @@ export default function EditAppointmentPage() {
                                                         <Button
                                                             variant="outline"
                                                             role="combobox"
-                                                            className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                            className={cn("w-full justify-between h-10 px-3 font-normal", !field.value && "text-muted-foreground")}
                                                         >
                                                             {field.value
-                                                                ? clients?.find(client => client.id === field.value)?.name
-                                                                : "Select a client"}
+                                                                ? salesCompanies?.find(c => c.id === field.value)?.name
+                                                                : "Select a company"}
                                                             <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                                         </Button>
                                                     </FormControl>
                                                 </PopoverTrigger>
                                                 <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
                                                     <Command>
-                                                        <CommandInput placeholder="Search clients..." />
+                                                        <CommandInput placeholder="Search companies..." />
                                                         <CommandList>
-                                                            <CommandEmpty>No client found.</CommandEmpty>
+                                                            <CommandEmpty>No company found.</CommandEmpty>
                                                             <CommandGroup>
-                                                                {clients?.map(client => (
+                                                                {salesCompanies?.map(company => (
                                                                     <CommandItem
-                                                                        value={client.name}
-                                                                        key={client.id}
+                                                                        value={company.name}
+                                                                        key={company.id}
                                                                         onSelect={() => {
-                                                                            form.setValue("clientId", client.id === field.value ? "" : client.id)
+                                                                            form.setValue("clientId", company.id === field.value ? "" : company.id)
                                                                             setOpenClientPopover(false)
                                                                         }}
                                                                     >
                                                                         <Check
                                                                             className={cn(
                                                                                 "mr-2 h-4 w-4",
-                                                                                client.id === field.value
+                                                                                company.id === field.value
                                                                                     ? "opacity-100"
                                                                                     : "opacity-0"
                                                                             )}
                                                                         />
-                                                                        {client.name}
+                                                                        {company.name}
                                                                     </CommandItem>
                                                                 ))}
                                                             </CommandGroup>
@@ -321,10 +323,8 @@ export default function EditAppointmentPage() {
                                                 </PopoverContent>
                                             </Popover>
                                             {isManagerOrAdmin && (
-                                                <Button variant="outline" size="icon" asChild type="button" className="h-10 w-10 flex-shrink-0">
-                                                    <Link href="/clients/new">
-                                                        <PlusCircle className="h-4 w-4" />
-                                                    </Link>
+                                                <Button variant="outline" size="icon" onClick={() => setShowAddCompanyDialog(true)} type="button" className="h-10 w-10 flex-shrink-0">
+                                                    <PlusCircle className="h-4 w-4" />
                                                 </Button>
                                             )}
                                         </div>
@@ -345,7 +345,7 @@ export default function EditAppointmentPage() {
                                                         <Button
                                                             variant="outline"
                                                             role="combobox"
-                                                            className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                            className={cn("w-full justify-between h-10 px-3 font-normal", !field.value && "text-muted-foreground")}
                                                         >
                                                             {field.value
                                                                 ? clientProjects.find(project => project.id === field.value)?.name
@@ -365,7 +365,7 @@ export default function EditAppointmentPage() {
                                                                         value={project.name}
                                                                         key={project.id}
                                                                         onSelect={() => {
-                                                                            form.setValue("projectId", project.id === field.value ? "" : client.id)
+                                                                            form.setValue("projectId", project.id === field.value ? "" : project.id)
                                                                             setOpenProjectPopover(false)
                                                                         }}
                                                                     >
@@ -428,7 +428,7 @@ export default function EditAppointmentPage() {
                                                     <Button
                                                         variant="outline"
                                                         role="combobox"
-                                                        className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                        className={cn("w-full justify-between h-10 px-3 font-normal", !field.value && "text-muted-foreground")}
                                                     >
                                                         {field.value
                                                             ? appointmentStatusOptions.find(option => option.value === field.value)?.label
@@ -447,7 +447,7 @@ export default function EditAppointmentPage() {
                                                                     value={option.label}
                                                                     key={option.value}
                                                                     onSelect={() => {
-                                                                        form.setValue("status", option.value)
+                                                                        form.setValue("status", option.value as any)
                                                                         setOpenStatusPopover(false)
                                                                     }}
                                                                 >
@@ -509,7 +509,7 @@ export default function EditAppointmentPage() {
                                 <FormItem>
                                     <FormLabel>Notes (Optional)</FormLabel>
                                     <FormControl>
-                                        <Textarea placeholder="Enter any notes for the appointment..." {...field} value={field.value ?? ''} />
+                                        <Textarea placeholder="Enter any notes for the appointment..." {...field} value={field.value ?? ''} rows={6} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
@@ -528,6 +528,10 @@ export default function EditAppointmentPage() {
 
             {isManagerOrAdmin && <AppointmentMembers appointment={appointment} />}
         </div>
+        <AddSalesCompanyDialog 
+            open={showAddCompanyDialog} 
+            onOpenChange={setShowAddCompanyDialog} 
+        />
     </>
   );
 }

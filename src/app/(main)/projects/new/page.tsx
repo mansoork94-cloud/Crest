@@ -29,6 +29,7 @@ import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import type { Client, Project } from '@/lib/types';
+import AddClientDialog from '@/components/clients/add-client-dialog';
 
 const projectSchema = z.object({
   name: z.string().min(2, { message: 'Project name must be at least 2 characters.' }),
@@ -45,6 +46,7 @@ export default function NewProjectPage() {
   const { toast } = useToast();
   const { profile, isLoading: isAuthLoading } = useAuth();
   const [openClientPopover, setOpenClientPopover] = useState(false);
+  const [showAddClientDialog, setShowAddClientDialog] = useState(false);
 
   const projectsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'projects') : null), [firestore]);
   const { data: existingProjects } = useCollection<Project>(projectsCollection);
@@ -201,7 +203,7 @@ export default function NewProjectPage() {
                                 variant="outline"
                                 role="combobox"
                                 aria-expanded={openClientPopover}
-                                className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
+                                className={cn("w-full justify-between h-10 px-3 font-normal", !field.value && "text-muted-foreground")}
                               >
                                 {field.value
                                   ? clients?.find((client) => client.id === field.value)?.name
@@ -239,10 +241,9 @@ export default function NewProjectPage() {
                             </Command>
                           </PopoverContent>
                         </Popover>
-                        <Button variant="outline" size="icon" asChild type="button" className="h-10 w-10 shrink-0">
-                          <Link href="/clients/new">
-                            <PlusCircle className="h-4 w-4" />
-                          </Link>
+                        <Button variant="outline" size="icon" onClick={() => setShowAddClientDialog(true)} type="button" className="h-10 w-10 shrink-0">
+                          <PlusCircle className="h-4 w-4" />
+                          <span className="sr-only">Add new client</span>
                         </Button>
                       </div>
                       <FormMessage />
@@ -292,6 +293,10 @@ export default function NewProjectPage() {
           </Form>
         </CardContent>
       </Card>
+        <AddClientDialog 
+          open={showAddClientDialog} 
+          onOpenChange={setShowAddClientDialog}
+        />
     </div>
   );
 }

@@ -33,6 +33,7 @@ import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import { format } from 'date-fns';
 import { MultiSelect, OptionType } from '@/components/ui/multi-select';
 import MeetingMembers from '@/components/meetings/meeting-members';
+import AddSalesCompanyDialog from '@/components/sales-companies/add-sales-company-dialog';
 
 const meetingSchema = z.object({
   title: z.string().min(1, { message: 'Please enter a title.' }),
@@ -78,7 +79,7 @@ export default function EditMeetingPage() {
   const [openClientPopover, setOpenClientPopover] = useState(false);
   const [openStatusPopover, setOpenStatusPopover] = useState(false);
   const [openProjectPopover, setOpenProjectPopover] = useState(false);
-  const [openSupportTypePopover, setOpenSupportTypePopover] = useState(false);
+  const [showAddCompanyDialog, setShowAddCompanyDialog] = useState(false);
 
   const meetingRef = useMemoFirebase(() => {
     if (!firestore || !meetingId) return null;
@@ -86,11 +87,11 @@ export default function EditMeetingPage() {
   }, [firestore, meetingId]);
   const { data: meeting, isLoading: isMeetingLoading } = useDoc<Meeting>(meetingRef);
 
-  const clientsCollection = useMemoFirebase(() => {
+  const companiesCollection = useMemoFirebase(() => {
     if (!firestore) return null;
-    return collection(firestore, 'clients');
+    return collection(firestore, 'salesCompanies');
   }, [firestore]);
-  const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
+  const { data: salesCompanies, isLoading: isCompaniesLoading } = useCollection<SalesCompany>(companiesCollection);
   const { projects, isLoading: isProjectsLoading } = useProjects();
 
   const usersCollection = useMemoFirebase(() => {
@@ -223,7 +224,7 @@ export default function EditMeetingPage() {
   async function onSubmit(values: z.infer<typeof meetingSchema>) {
     if (!firestore || !meeting || !canEditDetails) return;
 
-    const selectedClient = values.clientId ? clients?.find(c => c.id === values.clientId) : null;
+    const selectedCompany = values.clientId ? salesCompanies?.find(c => c.id === values.clientId) : null;
     const selectedProject = values.projectId ? clientProjects.find(p => p.id === values.projectId) : null;
 
     const meetingDocRef = doc(firestore, 'meetings', meeting.id);
@@ -234,7 +235,7 @@ export default function EditMeetingPage() {
     const updatedMeetingData = {
         title: values.title,
         clientId: values.clientId || '',
-        clientName: selectedClient?.name || '',
+        clientName: selectedCompany?.name || '',
         projectId: values.projectId || '',
         projectName: selectedProject?.name || '',
         concernPerson: values.concernPerson || '',
@@ -265,7 +266,7 @@ export default function EditMeetingPage() {
     router.push('/meeting');
   }
 
-  const isLoading = isClientsLoading || isMeetingLoading || isAuthLoading || isProjectsLoading || isUsersLoading;
+  const isLoading = isCompaniesLoading || isMeetingLoading || isAuthLoading || isProjectsLoading || isUsersLoading;
 
   if (isLoading || !canEditDetails) {
     return (
@@ -369,10 +370,10 @@ export default function EditMeetingPage() {
                                                     <Button
                                                         variant="outline"
                                                         role="combobox"
-                                                        className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
+                                                        className={cn("w-full justify-between h-10 px-3 font-normal", !field.value && "text-muted-foreground")}
                                                     >
                                                         {field.value
-                                                            ? clients?.find(client => client.id === field.value)?.name
+                                                            ? salesCompanies?.find(client => client.id === field.value)?.name
                                                             : "Select a client"}
                                                         <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                                     </Button>
@@ -384,7 +385,7 @@ export default function EditMeetingPage() {
                                                     <CommandList>
                                                         <CommandEmpty>No client found.</CommandEmpty>
                                                         <CommandGroup>
-                                                                {clients?.map(client => (
+                                                                {salesCompanies?.map(client => (
                                                                     <CommandItem
                                                                         value={client.name}
                                                                         key={client.id}
@@ -410,10 +411,8 @@ export default function EditMeetingPage() {
                                             </PopoverContent>
                                         </Popover>
                                         {isManagerOrAdmin && (
-                                            <Button variant="outline" size="icon" asChild type="button" className="h-10 w-10 flex-shrink-0">
-                                                <Link href="/clients/new">
-                                                    <PlusCircle className="h-4 w-4" />
-                                                </Link>
+                                            <Button variant="outline" size="icon" onClick={() => setShowAddCompanyDialog(true)} type="button" className="h-10 w-10 flex-shrink-0">
+                                                <PlusCircle className="h-4 w-4" />
                                             </Button>
                                         )}
                                     </div>
@@ -437,7 +436,7 @@ export default function EditMeetingPage() {
                                                 <Button
                                                     variant="outline"
                                                     role="combobox"
-                                                    className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
+                                                    className={cn("w-full justify-between h-10 px-3 font-normal", !field.value && "text-muted-foreground")}
                                                     disabled={!selectedClientId}
                                                 >
                                                     {field.value
@@ -562,7 +561,7 @@ export default function EditMeetingPage() {
                                                 <Button
                                                     variant="outline"
                                                     role="combobox"
-                                                    className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
+                                                    className={cn("w-full justify-between h-10 px-3 font-normal", !field.value && "text-muted-foreground")}
                                                 >
                                                     {field.value
                                                         ? meetingStatusOptions.find(option => option.value === field.value)?.label
@@ -661,6 +660,10 @@ export default function EditMeetingPage() {
                 </div>
             </form>
         </Form>
+        <AddSalesCompanyDialog 
+            open={showAddCompanyDialog} 
+            onOpenChange={setShowAddCompanyDialog} 
+        />
     </div>
   );
 }

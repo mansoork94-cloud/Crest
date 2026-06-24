@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -20,7 +19,7 @@ import { useFirestore, useCollection, useMemoFirebase, addDocumentNonBlocking, u
 import { useProjects } from '@/context/projects-context';
 import { collection } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, Loader2 } from 'lucide-react';
 import Link from 'next/link';
@@ -31,6 +30,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { cn } from '@/lib/utils';
 import { MultiSelect, OptionType } from '@/components/ui/multi-select';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
+import AddSalesCompanyDialog from '@/components/sales-companies/add-sales-company-dialog';
 
 const appointmentSchema = z.object({
   title: z.string().min(1, { message: 'Please enter a title.' }),
@@ -65,6 +65,7 @@ export default function NewAppointmentPage() {
   const [openClientPopover, setOpenClientPopover] = useState(false);
   const [openStatusPopover, setOpenStatusPopover] = useState(false);
   const [openProjectPopover, setOpenProjectPopover] = useState(false);
+  const [showAddCompanyDialog, setShowAddCompanyDialog] = useState(false);
   
   const isManagerOrAdmin = useMemo(() => {
     if (!profile) return false;
@@ -315,10 +316,8 @@ export default function NewAppointmentPage() {
                                                 </Command>
                                             </PopoverContent>
                                         </Popover>
-                                        <Button variant="outline" size="icon" asChild type="button" className="h-10 w-10 flex-shrink-0">
-                                            <Link href="/sales-companies/new">
-                                                <PlusCircle className="h-4 w-4" />
-                                            </Link>
+                                        <Button variant="outline" size="icon" onClick={() => setShowAddCompanyDialog(true)} type="button" className="h-10 w-10 flex-shrink-0">
+                                            <PlusCircle className="h-4 w-4" />
                                         </Button>
                                     </div>
                                     <FormMessage />
@@ -486,6 +485,10 @@ export default function NewAppointmentPage() {
                 </Form>
             </CardContent>
         </Card>
+        <AddSalesCompanyDialog 
+            open={showAddCompanyDialog} 
+            onOpenChange={setShowAddCompanyDialog} 
+        />
     </>
   );
 }

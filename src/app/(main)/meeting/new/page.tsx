@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -35,6 +34,7 @@ import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import AddSalesCompanyDialog from '@/components/sales-companies/add-sales-company-dialog';
 
 const meetingSchema = z.object({
   title: z.string().min(1, { message: 'Please enter a title.' }),
@@ -85,6 +85,7 @@ export default function NewMeetingPage() {
   const [openStatusPopover, setOpenStatusPopover] = useState(false);
   const [openProjectPopover, setOpenProjectPopover] = useState(false);
   const [openUserPopover, setOpenUserPopover] = useState(false);
+  const [showAddCompanyDialog, setShowAddCompanyDialog] = useState(false);
   
   const [newMemberId, setNewMemberId] = useState('');
   const [newMemberRole, setNewMemberRole] = useState<MeetingRole>('viewer');
@@ -367,7 +368,7 @@ export default function NewMeetingPage() {
                                                     <Button
                                                         variant="outline"
                                                         role="combobox"
-                                                        className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
+                                                        className={cn("w-full justify-between h-10 px-3 font-normal", !field.value && "text-muted-foreground")}
                                                     >
                                                         {field.value
                                                             ? salesCompanies?.find(c => c.id === field.value)?.name
@@ -407,10 +408,8 @@ export default function NewMeetingPage() {
                                                 </Command>
                                             </PopoverContent>
                                         </Popover>
-                                        <Button variant="outline" size="icon" asChild type="button" className="h-10 w-10 flex-shrink-0">
-                                            <Link href="/sales-companies/new">
-                                                <PlusCircle className="h-4 w-4" />
-                                            </Link>
+                                        <Button variant="outline" size="icon" onClick={() => setShowAddCompanyDialog(true)} type="button" className="h-10 w-10 flex-shrink-0">
+                                            <PlusCircle className="h-4 w-4" />
                                         </Button>
                                     </div>
                                     <FormMessage />
@@ -501,7 +500,7 @@ export default function NewMeetingPage() {
                                                 <Button
                                                     variant="outline"
                                                     role="combobox"
-                                                    className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
+                                                    className={cn("w-full justify-between h-10 px-3 font-normal", !field.value && "text-muted-foreground")}
                                                 >
                                                     {field.value
                                                         ? meetingStatusOptions.find(option => option.value === field.value)?.label
@@ -602,7 +601,7 @@ export default function NewMeetingPage() {
                                     <Button
                                         variant="outline"
                                         role="combobox"
-                                        className={cn("flex-1 justify-between h-9", !newMemberId && "text-muted-foreground")}
+                                        className={cn("flex-1 justify-between h-9 px-3 font-normal", !newMemberId && "text-muted-foreground")}
                                         disabled={isUsersLoading}
                                     >
                                         {newMemberId
@@ -636,10 +635,9 @@ export default function NewMeetingPage() {
                                                     </CommandItem>
                                                 ))}
                                             </CommandGroup>
-                                        </CommandList>
-                                    </Command>
-                                </PopoverContent>
-                            </Popover>
+                                        </Command>
+                                    </PopoverContent>
+                                </Popover>
                             <Select value={newMemberRole} onValueChange={(value: MeetingRole) => setNewMemberRole(value)}>
                                 <SelectTrigger className="w-[120px] h-9">
                                     <SelectValue />
@@ -721,6 +719,10 @@ export default function NewMeetingPage() {
                 </div>
             </form>
         </Form>
+        <AddSalesCompanyDialog 
+            open={showAddCompanyDialog} 
+            onOpenChange={setShowAddCompanyDialog} 
+        />
     </div>
   );
 }
