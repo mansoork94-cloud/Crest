@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -136,7 +135,7 @@ export default function FollowUpPage() {
                             <TableHead className="font-bold">Type</TableHead>
                             <TableHead className="font-bold">Lead / Client</TableHead>
                             <TableHead className="font-bold">Enquiry</TableHead>
-                            <TableHead className="font-bold">Assigned To</TableHead>
+                            <TableHead className="font-bold">Follow up by</TableHead>
                             <TableHead className="font-bold">Status</TableHead>
                         </TableRow>
                     </TableHeader>

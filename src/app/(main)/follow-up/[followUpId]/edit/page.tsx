@@ -34,7 +34,7 @@ const followUpSchema = z.object({
   type: z.enum(['Call', 'Email', 'WhatsApp', 'Meeting', 'Visit', 'Other']),
   leadId: z.string().optional(),
   enquiryId: z.string().min(1, { message: 'Enquiry selection is required.' }),
-  assignedToUid: z.string().min(1, { message: 'Assignee is required.' }),
+  assignedToUid: z.string().min(1, { message: 'Follow up assignee is required.' }),
   status: z.enum(['In Progress', 'Awarded', 'Cancelled']),
   notes: z.string().optional(),
 });
@@ -231,7 +231,6 @@ export default function EditFollowUpPage() {
                                         </PopoverTrigger>
                                         <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
                                             <Command>
-                                                <CommandInput placeholder="Search type..." />
                                                 <CommandList>
                                                     <CommandGroup>
                                                         {types.map((type) => (
@@ -264,7 +263,7 @@ export default function EditFollowUpPage() {
                                 name="assignedToUid"
                                 render={({ field }) => (
                                 <FormItem className="flex flex-col">
-                                    <FormLabel>Assign To (Sales Team Only)</FormLabel>
+                                    <FormLabel>Follow up by</FormLabel>
                                     <Popover open={openAssigneePopover} onOpenChange={setOpenAssigneePopover}>
                                         <PopoverTrigger asChild>
                                             <FormControl>
@@ -327,7 +326,6 @@ export default function EditFollowUpPage() {
                                         </PopoverTrigger>
                                         <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
                                             <Command>
-                                                <CommandInput placeholder="Search status..." />
                                                 <CommandList>
                                                     <CommandGroup>
                                                         {statuses.map((status) => (
