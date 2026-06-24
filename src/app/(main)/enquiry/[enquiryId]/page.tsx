@@ -18,6 +18,7 @@ import { useFirestore, updateDocumentNonBlocking, useAuth, useCollection, useMem
 import { collection, doc } from 'firebase/firestore';
 import { useRouter, useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, Loader2, Search, UserCheck, Shield, LifeBuoy, PlusCircle, Check, ChevronsUpDown, Calendar } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
@@ -30,7 +31,6 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
 import AddSalesCompanyDialog from '@/components/sales-companies/add-sales-company-dialog';
-import { Skeleton } from '@/components/ui/skeleton';
 import { format } from 'date-fns';
 
 const enquirySchema = z.object({
