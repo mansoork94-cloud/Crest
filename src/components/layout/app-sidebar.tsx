@@ -35,6 +35,7 @@ import {
   Calculator,
   ChevronRight,
   UserCheck,
+  Search,
 } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/firebase/auth/auth-provider';
@@ -249,6 +250,15 @@ export default function AppSidebar() {
                             </SidebarMenuItem>
 
                             <SidebarMenuItem>
+                                <SidebarMenuButton asChild isActive={pathname.startsWith('/enquiry')} tooltip="Enquiry">
+                                    <SafeLink href="/enquiry">
+                                        <Search className="h-4 w-4" />
+                                        <span>Enquiry</span>
+                                    </SafeLink>
+                                </SidebarMenuButton>
+                            </SidebarMenuItem>
+
+                            <SidebarMenuItem>
                                 <SidebarMenuButton
                                     asChild
                                     isActive={pathname.startsWith('/appointment')}
@@ -318,10 +328,10 @@ export default function AppSidebar() {
                                             <Users className="h-4 w-4" />
                                             <span>Users</span>
                                         </SafeLink>
-                                    </SidebarMenuButton>
-                                </SidebarMenuItem>
-                            )}
-                        </SidebarMenu>
+                                    </SidebarMenuItem>
+                                )}
+                            </SidebarMenu>
+                        </SidebarGroup>
                     </CollapsibleContent>
                 </SidebarGroup>
             </Collapsible>
