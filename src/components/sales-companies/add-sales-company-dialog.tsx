@@ -148,7 +148,7 @@ export default function AddSalesCompanyDialog({ open, onOpenChange }: AddSalesCo
                             name="clientName"
                             render={({ field }) => (
                             <FormItem>
-                                <FormLabel>Contact Person</FormLabel>
+                                <FormLabel>Lead Client Name</FormLabel>
                                 <FormControl><Input placeholder="Full name" {...field} /></FormControl>
                                 <FormMessage />
                             </FormItem>
@@ -271,7 +271,7 @@ export default function AddSalesCompanyDialog({ open, onOpenChange }: AddSalesCo
                             render={({ field }) => (
                             <FormItem>
                                 <FormLabel>Name</FormLabel>
-                                <FormControl><Input {...field} /></FormControl>
+                                <FormControl><Input placeholder="Enter full name" {...field} /></FormControl>
                                 <FormMessage />
                             </FormItem>
                             )}
@@ -282,7 +282,7 @@ export default function AddSalesCompanyDialog({ open, onOpenChange }: AddSalesCo
                             render={({ field }) => (
                             <FormItem>
                                 <FormLabel>Designation</FormLabel>
-                                <FormControl><Input {...field} /></FormControl>
+                                <FormControl><Input placeholder="e.g. IT Director" {...field} /></FormControl>
                                 <FormMessage />
                             </FormItem>
                             )}

@@ -182,7 +182,7 @@ export default function EditSalesCompanyPage() {
                                     name="clientName"
                                     render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel>Lead Person</FormLabel>
+                                        <FormLabel>Lead Client Name</FormLabel>
                                         <FormControl><Input placeholder="Full name" {...field} /></FormControl>
                                         <FormMessage />
                                     </FormItem>
