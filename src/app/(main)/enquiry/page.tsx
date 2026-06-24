@@ -14,6 +14,7 @@ import type { Enquiry } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { format } from 'date-fns';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
 
 /**
@@ -22,6 +23,7 @@ import { cn } from '@/lib/utils';
  */
 export default function EnquiryPage() {
     const firestore = useFirestore();
+    const router = useRouter();
     const [searchTerm, setSearchTerm] = useState('');
 
     const enquiriesCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'enquiries') : null), [firestore]);
@@ -102,7 +104,11 @@ export default function EnquiryPage() {
                             <TableBody>
                                 {filteredEnquiries.length > 0 ? (
                                     filteredEnquiries.map(enquiry => (
-                                        <TableRow key={enquiry.id}>
+                                        <TableRow 
+                                            key={enquiry.id} 
+                                            onClick={() => router.push(`/enquiry/${enquiry.id}`)}
+                                            className="cursor-pointer"
+                                        >
                                             <TableCell className="text-xs">
                                                 {format(new Date(enquiry.createdAt), 'MMM dd, yyyy')}
                                             </TableCell>
@@ -132,7 +138,7 @@ export default function EnquiryPage() {
                                                 </Badge>
                                             </TableCell>
                                             <TableCell className="text-right">
-                                                <Button variant="ghost" size="sm" asChild>
+                                                <Button variant="ghost" size="sm" asChild onClick={(e) => e.stopPropagation()}>
                                                     <Link href={`/enquiry/${enquiry.id}`}>
                                                         <Eye className="h-4 w-4 mr-2" />
                                                         Details
