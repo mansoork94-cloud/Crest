@@ -62,9 +62,9 @@ export default function NewEnquiryPage() {
   const salesCompaniesCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'salesCompanies') : null), [firestore]);
   const { data: leads, isLoading: isLeadsLoading } = useCollection<SalesCompany>(salesCompaniesCollection);
 
-  const staffUsers = useMemo(() => {
+  const salesUsers = useMemo(() => {
     if (!allUsers) return [];
-    return allUsers.filter(u => ['admin', 'manager', 'staff', 'sales'].includes(u.role));
+    return allUsers.filter(u => u.role === 'sales' && u.status === 'active');
   }, [allUsers]);
 
   const form = useForm<z.infer<typeof enquirySchema>>({
@@ -87,7 +87,7 @@ export default function NewEnquiryPage() {
   async function onSubmit(values: z.infer<typeof enquirySchema>) {
     if (!firestore || !profile) return;
 
-    const assignedUser = staffUsers.find(u => u.uid === values.assignedToUid);
+    const assignedUser = salesUsers.find(u => u.uid === values.assignedToUid);
     
     const newEnquiry = {
       ...values,
@@ -318,15 +318,15 @@ export default function NewEnquiryPage() {
                                     name="assignedToUid"
                                     render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel>Assign To</FormLabel>
+                                        <FormLabel>Assign To (Sales Team Only)</FormLabel>
                                         <Select onValueChange={field.onChange} defaultValue={field.value}>
                                             <FormControl>
                                                 <SelectTrigger className="h-10">
-                                                    <SelectValue placeholder="Select staff..." />
+                                                    <SelectValue placeholder="Select sales staff..." />
                                                 </SelectTrigger>
                                             </FormControl>
                                             <SelectContent>
-                                                {staffUsers.map(u => (
+                                                {salesUsers.map(u => (
                                                     <SelectItem key={u.uid} value={u.uid}>{u.displayName || u.email}</SelectItem>
                                                 ))}
                                             </SelectContent>

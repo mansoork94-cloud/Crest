@@ -65,9 +65,9 @@ export default function NewFollowUpPage() {
   const enquiriesCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'enquiries') : null), [firestore]);
   const { data: enquiries, isLoading: isEnquiriesLoading } = useCollection<Enquiry>(enquiriesCollection);
 
-  const staffUsers = useMemo(() => {
+  const salesUsers = useMemo(() => {
     if (!allUsers) return [];
-    return allUsers.filter(u => ['admin', 'manager', 'staff', 'sales'].includes(u.role));
+    return allUsers.filter(u => u.role === 'sales' && u.status === 'active');
   }, [allUsers]);
 
   const form = useForm<z.infer<typeof followUpSchema>>({
@@ -78,7 +78,7 @@ export default function NewFollowUpPage() {
       date: new Date().toISOString().slice(0, 16),
       leadId: initialLeadId || '',
       enquiryId: initialEnquiryId || '',
-      assignedToUid: profile?.uid || '',
+      assignedToUid: profile?.role === 'sales' ? profile.uid : '',
       notes: '',
     },
   });
@@ -88,7 +88,7 @@ export default function NewFollowUpPage() {
   async function onSubmit(values: z.infer<typeof followUpSchema>) {
     if (!firestore || !profile) return;
 
-    const assignedUser = staffUsers.find(u => u.uid === values.assignedToUid);
+    const assignedUser = salesUsers.find(u => u.uid === values.assignedToUid);
     const selectedLead = leads?.find(l => l.id === values.leadId);
     const selectedEnquiry = enquiries?.find(e => e.id === values.enquiryId);
     
@@ -197,15 +197,15 @@ export default function NewFollowUpPage() {
                                 name="assignedToUid"
                                 render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Assign To</FormLabel>
+                                    <FormLabel>Assign To (Sales Team Only)</FormLabel>
                                     <Select onValueChange={field.onChange} defaultValue={field.value}>
                                         <FormControl>
                                             <SelectTrigger className="h-10">
-                                                <SelectValue placeholder="Select staff..." />
+                                                <SelectValue placeholder="Select sales staff..." />
                                             </SelectTrigger>
                                         </FormControl>
                                         <SelectContent>
-                                            {staffUsers.map(u => (
+                                            {salesUsers.map(u => (
                                                 <SelectItem key={u.uid} value={u.uid}>{u.displayName || u.email}</SelectItem>
                                             ))}
                                         </SelectContent>

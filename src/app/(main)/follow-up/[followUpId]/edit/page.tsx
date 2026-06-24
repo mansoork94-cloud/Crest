@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -29,6 +28,7 @@ import { useMemo, useState, useEffect } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
+import { Skeleton } from '@/components/ui/skeleton';
 
 const followUpSchema = z.object({
   title: z.string().min(3, { message: 'Title must be at least 3 characters.' }),
@@ -67,9 +67,9 @@ export default function EditFollowUpPage() {
   const enquiriesCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'enquiries') : null), [firestore]);
   const { data: enquiries, isLoading: isEnquiriesLoading } = useCollection<Enquiry>(enquiriesCollection);
 
-  const staffUsers = useMemo(() => {
+  const salesUsers = useMemo(() => {
     if (!allUsers) return [];
-    return allUsers.filter(u => ['admin', 'manager', 'staff', 'sales'].includes(u.role));
+    return allUsers.filter(u => u.role === 'sales' && u.status === 'active');
   }, [allUsers]);
 
   const form = useForm<z.infer<typeof followUpSchema>>({
@@ -106,7 +106,7 @@ export default function EditFollowUpPage() {
   async function onSubmit(values: z.infer<typeof followUpSchema>) {
     if (!firestore || !followUpRef || !profile) return;
 
-    const assignedUser = staffUsers.find(u => u.uid === values.assignedToUid);
+    const assignedUser = salesUsers.find(u => u.uid === values.assignedToUid);
     const selectedLead = leads?.find(l => l.id === values.leadId);
     const selectedEnquiry = enquiries?.find(e => e.id === values.enquiryId);
     
@@ -217,7 +217,7 @@ export default function EditFollowUpPage() {
                                 name="assignedToUid"
                                 render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Assign To</FormLabel>
+                                    <FormLabel>Assign To (Sales Team Only)</FormLabel>
                                     <Select onValueChange={field.onChange} value={field.value}>
                                         <FormControl>
                                             <SelectTrigger className="h-10">
@@ -225,7 +225,7 @@ export default function EditFollowUpPage() {
                                             </SelectTrigger>
                                         </FormControl>
                                         <SelectContent>
-                                            {staffUsers.map(u => (
+                                            {salesUsers.map(u => (
                                                 <SelectItem key={u.uid} value={u.uid}>{u.displayName || u.email}</SelectItem>
                                             ))}
                                         </SelectContent>
