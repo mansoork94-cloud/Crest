@@ -272,6 +272,14 @@ export type SalesCompany = {
   address?: string;
   website?: string;
   sector?: SalesCompanySector;
+  primaryContactName?: string;
+  primaryContactDesignation?: string;
+  primaryContactPhone?: string;
+  primaryContactEmail?: string;
+  secondaryContactName?: string;
+  secondaryContactDesignation?: string;
+  secondaryContactPhone?: string;
+  secondaryContactEmail?: string;
   notes?: string;
   createdAt: string;
 };

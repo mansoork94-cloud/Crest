@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -18,7 +19,7 @@ import { useFirestore, addDocumentNonBlocking } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { ArrowLeft, Check, ChevronsUpDown, Loader2 } from 'lucide-react';
+import { ArrowLeft, Check, ChevronsUpDown, Loader2, Building, UserCheck, Users } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
@@ -26,6 +27,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
 import { useState } from 'react';
+import { Separator } from '@/components/ui/separator';
 
 const salesCompanySchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
@@ -34,6 +36,14 @@ const salesCompanySchema = z.object({
   address: z.string().optional(),
   website: z.string().url().optional().or(z.literal('')),
   sector: z.enum(['Education', 'Hospitality', 'Government', 'Residential'], { required_error: 'Please select a sector.' }),
+  primaryContactName: z.string().optional(),
+  primaryContactDesignation: z.string().optional(),
+  primaryContactPhone: z.string().optional(),
+  primaryContactEmail: z.string().email().optional().or(z.literal('')),
+  secondaryContactName: z.string().optional(),
+  secondaryContactDesignation: z.string().optional(),
+  secondaryContactPhone: z.string().optional(),
+  secondaryContactEmail: z.string().email().optional().or(z.literal('')),
   notes: z.string().optional(),
 });
 
@@ -54,6 +64,14 @@ export default function NewSalesCompanyPage() {
       address: '',
       website: '',
       notes: '',
+      primaryContactName: '',
+      primaryContactDesignation: '',
+      primaryContactPhone: '',
+      primaryContactEmail: '',
+      secondaryContactName: '',
+      secondaryContactDesignation: '',
+      secondaryContactPhone: '',
+      secondaryContactEmail: '',
     },
   });
 
@@ -78,7 +96,7 @@ export default function NewSalesCompanyPage() {
   }
 
   return (
-    <div className="max-w-2xl mx-auto">
+    <div className="max-w-4xl mx-auto">
         <Button variant="ghost" asChild className="mb-6">
             <Link href="/sales-companies">
                 <ArrowLeft className="mr-2 h-4 w-4" /> Back to Companies
@@ -91,140 +109,266 @@ export default function NewSalesCompanyPage() {
             </CardHeader>
             <CardContent>
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
-                        <FormField
-                            control={form.control}
-                            name="name"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Company Name</FormLabel>
-                                <FormControl><Input placeholder="Acme Corp" {...field} /></FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-10 pt-4">
+                        {/* SECTION 1: ORGANIZATION DETAILS */}
+                        <div className="space-y-6">
+                            <div className="flex items-center gap-2 text-primary">
+                                <Building className="h-5 w-5" />
+                                <h3 className="font-bold uppercase tracking-widest text-sm">Organization Details</h3>
+                            </div>
                             <FormField
                                 control={form.control}
-                                name="sector"
+                                name="name"
                                 render={({ field }) => (
-                                <FormItem className="flex flex-col">
-                                    <FormLabel className="mb-1">Sector</FormLabel>
-                                    <Popover open={openSectorPopover} onOpenChange={setOpenSectorPopover}>
-                                        <PopoverTrigger asChild>
-                                            <FormControl>
-                                                <Button
-                                                    variant="outline"
-                                                    role="combobox"
-                                                    className={cn(
-                                                        "w-full justify-between h-10 px-3 font-normal",
-                                                        !field.value && "text-muted-foreground"
-                                                    )}
-                                                >
-                                                    {field.value
-                                                        ? sectors.find((s) => s === field.value)
-                                                        : "Select sector"}
-                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                                </Button>
-                                            </FormControl>
-                                        </PopoverTrigger>
-                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
-                                            <Command>
-                                                <CommandInput placeholder="Search sector..." />
-                                                <CommandList>
-                                                    <CommandEmpty>No sector found.</CommandEmpty>
-                                                    <CommandGroup>
-                                                        {sectors.map((s) => (
-                                                            <CommandItem
-                                                                value={s}
-                                                                key={s}
-                                                                onSelect={() => {
-                                                                    form.setValue("sector", s as any, { shouldDirty: true })
-                                                                    setOpenSectorPopover(false)
-                                                                }}
-                                                            >
-                                                                <Check
-                                                                    className={cn(
-                                                                        "mr-2 h-4 w-4",
-                                                                        s === field.value
-                                                                            ? "opacity-100"
-                                                                            : "opacity-0"
-                                                                    )}
-                                                                />
-                                                                {s}
-                                                            </CommandItem>
-                                                        ))}
-                                                    </CommandGroup>
-                                                </CommandList>
-                                            </Command>
-                                        </PopoverContent>
-                                    </Popover>
+                                <FormItem>
+                                    <FormLabel>Company Name</FormLabel>
+                                    <FormControl><Input placeholder="Acme Corp" {...field} /></FormControl>
                                     <FormMessage />
                                 </FormItem>
                                 )}
                             />
-                             <FormField
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <FormField
+                                    control={form.control}
+                                    name="sector"
+                                    render={({ field }) => (
+                                    <FormItem className="flex flex-col">
+                                        <FormLabel className="mb-1">Sector</FormLabel>
+                                        <Popover open={openSectorPopover} onOpenChange={setOpenSectorPopover}>
+                                            <PopoverTrigger asChild>
+                                                <FormControl>
+                                                    <Button
+                                                        variant="outline"
+                                                        role="combobox"
+                                                        className={cn(
+                                                            "w-full justify-between h-10 px-3 font-normal",
+                                                            !field.value && "text-muted-foreground"
+                                                        )}
+                                                    >
+                                                        {field.value
+                                                            ? sectors.find((s) => s === field.value)
+                                                            : "Select sector"}
+                                                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                    </Button>
+                                                </FormControl>
+                                            </PopoverTrigger>
+                                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
+                                                <Command>
+                                                    <CommandInput placeholder="Search sector..." />
+                                                    <CommandList>
+                                                        <CommandEmpty>No sector found.</CommandEmpty>
+                                                        <CommandGroup>
+                                                            {sectors.map((s) => (
+                                                                <CommandItem
+                                                                    value={s}
+                                                                    key={s}
+                                                                    onSelect={() => {
+                                                                        form.setValue("sector", s as any, { shouldDirty: true })
+                                                                        setOpenSectorPopover(false)
+                                                                    }}
+                                                                >
+                                                                    <Check
+                                                                        className={cn(
+                                                                            "mr-2 h-4 w-4",
+                                                                            s === field.value
+                                                                                ? "opacity-100"
+                                                                                : "opacity-0"
+                                                                        )}
+                                                                    />
+                                                                    {s}
+                                                                </CommandItem>
+                                                            ))}
+                                                        </CommandGroup>
+                                                    </CommandList>
+                                                </Command>
+                                            </PopoverContent>
+                                        </Popover>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                                <FormField
+                                    control={form.control}
+                                    name="website"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Website</FormLabel>
+                                        <FormControl><Input placeholder="https://..." {...field} /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                            </div>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <FormField
+                                    control={form.control}
+                                    name="email"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>General Email (Optional)</FormLabel>
+                                        <FormControl><Input placeholder="contact@company.com" {...field} /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                                <FormField
+                                    control={form.control}
+                                    name="phone"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>General Phone (Optional)</FormLabel>
+                                        <FormControl><Input placeholder="Office main line" {...field} /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                            </div>
+                            <FormField
                                 control={form.control}
-                                name="email"
+                                name="address"
                                 render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Email</FormLabel>
-                                    <FormControl><Input placeholder="contact@company.com" {...field} /></FormControl>
+                                    <FormLabel>Address</FormLabel>
+                                    <FormControl><Input placeholder="Headquarters location" {...field} /></FormControl>
                                     <FormMessage />
                                 </FormItem>
                                 )}
                             />
                         </div>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                             <FormField
-                                control={form.control}
-                                name="phone"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Phone</FormLabel>
-                                    <FormControl><Input placeholder="+971..." {...field} /></FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
-                            <FormField
-                                control={form.control}
-                                name="website"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Website</FormLabel>
-                                    <FormControl><Input placeholder="https://..." {...field} /></FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
+
+                        <Separator />
+
+                        {/* SECTION 2: PRIMARY CONTACT */}
+                        <div className="space-y-6">
+                            <div className="flex items-center gap-2 text-primary">
+                                <UserCheck className="h-5 w-5" />
+                                <h3 className="font-bold uppercase tracking-widest text-sm">Primary Stakeholder</h3>
+                            </div>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <FormField
+                                    control={form.control}
+                                    name="primaryContactName"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Name</FormLabel>
+                                        <FormControl><Input placeholder="Enter full name" {...field} /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                                <FormField
+                                    control={form.control}
+                                    name="primaryContactDesignation"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Designation</FormLabel>
+                                        <FormControl><Input placeholder="e.g. IT Director" {...field} /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                            </div>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <FormField
+                                    control={form.control}
+                                    name="primaryContactEmail"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Direct Email</FormLabel>
+                                        <FormControl><Input placeholder="name@company.com" {...field} /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                                <FormField
+                                    control={form.control}
+                                    name="primaryContactPhone"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Direct Phone</FormLabel>
+                                        <FormControl><Input placeholder="+971..." {...field} /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                            </div>
                         </div>
-                        <FormField
-                            control={form.control}
-                            name="address"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Address</FormLabel>
-                                <FormControl><Input placeholder="Office Location..." {...field} /></FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
+
+                        <Separator />
+
+                        {/* SECTION 3: SECONDARY CONTACT */}
+                        <div className="space-y-6">
+                            <div className="flex items-center gap-2 text-muted-foreground">
+                                <Users className="h-5 w-5" />
+                                <h3 className="font-bold uppercase tracking-widest text-sm">Secondary Contact</h3>
+                            </div>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <FormField
+                                    control={form.control}
+                                    name="secondaryContactName"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Name</FormLabel>
+                                        <FormControl><Input placeholder="Enter full name" {...field} /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                                <FormField
+                                    control={form.control}
+                                    name="secondaryContactDesignation"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Designation</FormLabel>
+                                        <FormControl><Input placeholder="e.g. Project Coordinator" {...field} /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                            </div>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <FormField
+                                    control={form.control}
+                                    name="secondaryContactEmail"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Direct Email</FormLabel>
+                                        <FormControl><Input placeholder="name@company.com" {...field} /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                                <FormField
+                                    control={form.control}
+                                    name="secondaryContactPhone"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Direct Phone</FormLabel>
+                                        <FormControl><Input placeholder="+971..." {...field} /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                            </div>
+                        </div>
+
+                        <Separator />
+
                         <FormField
                             control={form.control}
                             name="notes"
                             render={({ field }) => (
                             <FormItem>
-                                <FormLabel>Discovery Notes</FormLabel>
-                                <FormControl><Textarea placeholder="Initial conversation details..." {...field} rows={4} /></FormControl>
+                                <FormLabel>Discovery & Intelligence Notes</FormLabel>
+                                <FormControl><Textarea placeholder="Key information gathered during initial outreach..." {...field} rows={6} /></FormControl>
                                 <FormMessage />
                             </FormItem>
                             )}
                         />
                         <div className="flex justify-end pt-4">
-                            <Button type="submit" disabled={form.formState.isSubmitting}>
+                            <Button type="submit" size="lg" className="w-full md:w-auto" disabled={form.formState.isSubmitting}>
                                 {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                                Create Record
+                                Register Record
                             </Button>
                         </div>
                     </form>

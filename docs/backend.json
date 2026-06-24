@@ -17,6 +17,14 @@
           "enum": ["Education", "Hospitality", "Government", "Residential"],
           "description": "The industry sector the company belongs to."
         },
+        "primaryContactName": { "type": "string" },
+        "primaryContactDesignation": { "type": "string" },
+        "primaryContactPhone": { "type": "string" },
+        "primaryContactEmail": { "type": "string", "format": "email" },
+        "secondaryContactName": { "type": "string" },
+        "secondaryContactDesignation": { "type": "string" },
+        "secondaryContactPhone": { "type": "string" },
+        "secondaryContactEmail": { "type": "string", "format": "email" },
         "notes": { "type": "string" },
         "createdAt": { "type": "string", "format": "date-time" }
       },
