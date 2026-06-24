@@ -4,7 +4,7 @@
 import { useState, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Search, PlusCircle, FilterX, PhoneForwarded, Calendar, CheckCircle2, Clock, X, Trash2 } from 'lucide-react';
+import { Search, PlusCircle, FilterX, PhoneForwarded, CheckCircle2, Clock, X, Trash2 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
@@ -65,7 +65,7 @@ export default function FollowUpPage() {
             );
         }
 
-        return filtered.sort((a, b) => a.date.localeCompare(b.date));
+        return filtered.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     }, [followUps, searchTerm]);
 
     const { pending, completed, cancelled } = useMemo(() => {
@@ -132,7 +132,7 @@ export default function FollowUpPage() {
                                     />
                                 </TableHead>
                             )}
-                            <TableHead className="font-bold">Scheduled Date</TableHead>
+                            <TableHead className="font-bold">Created At</TableHead>
                             <TableHead className="font-bold">Type</TableHead>
                             <TableHead className="font-bold">Lead / Enquiry</TableHead>
                             <TableHead className="font-bold">Task Title</TableHead>
@@ -157,8 +157,8 @@ export default function FollowUpPage() {
                                             />
                                         </TableCell>
                                     )}
-                                    <TableCell className="text-xs font-bold">
-                                        {format(new Date(f.date), 'MMM dd, yyyy p')}
+                                    <TableCell className="text-xs">
+                                        {format(new Date(f.createdAt), 'MMM dd, yyyy p')}
                                     </TableCell>
                                     <TableCell>
                                         <Badge variant="outline" className="h-5 text-[8px] font-black uppercase">
@@ -221,7 +221,7 @@ export default function FollowUpPage() {
                         Sales Activity Queue
                     </CardTitle>
                     <CardDescription>
-                        Track and schedule follow-up actions with your prospects and active enquiries.
+                        Track and manage follow-up actions with your prospects and active enquiries.
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -261,6 +261,10 @@ export default function FollowUpPage() {
                 </CardContent>
             </Card>
 
+            <footer className="text-center py-6 opacity-30">
+                <p className="text-[10px] uppercase font-black tracking-[0.3em] text-muted-foreground">Crest CRM Lifecycle | Activity Module V1.1</p>
+            </footer>
+
             <AlertDialog open={showBatchDeleteConfirm} onOpenChange={setShowBatchDeleteConfirm}>
                 <AlertDialogContent>
                     <AlertDialogHeader>
@@ -275,10 +279,6 @@ export default function FollowUpPage() {
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
-
-            <footer className="text-center py-6 opacity-30">
-                <p className="text-[10px] uppercase font-black tracking-[0.3em] text-muted-foreground">Crest CRM Lifecycle | Activity Module V1.0</p>
-            </footer>
         </div>
     );
 }

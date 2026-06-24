@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -18,7 +19,7 @@ import { useFirestore, updateDocumentNonBlocking, useAuth, useCollection, useMem
 import { collection, doc } from 'firebase/firestore';
 import { useRouter, useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { ArrowLeft, Loader2, PhoneForwarded, Calendar, UserCheck, Search, Check, ChevronsUpDown } from 'lucide-react';
+import { ArrowLeft, Loader2, PhoneForwarded, UserCheck, Search, Check, ChevronsUpDown } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
@@ -33,7 +34,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 const followUpSchema = z.object({
   title: z.string().min(3, { message: 'Title must be at least 3 characters.' }),
   type: z.enum(['Call', 'Email', 'WhatsApp', 'Meeting', 'Visit', 'Other']),
-  date: z.string().min(1, { message: 'Date and time are required.' }),
   leadId: z.string().optional(),
   enquiryId: z.string().optional(),
   assignedToUid: z.string().min(1, { message: 'Assignee is required.' }),
@@ -77,7 +77,6 @@ export default function EditFollowUpPage() {
     defaultValues: {
       title: '',
       type: 'Call',
-      date: '',
       leadId: '',
       enquiryId: '',
       assignedToUid: '',
@@ -91,7 +90,6 @@ export default function EditFollowUpPage() {
       form.reset({
         title: followUp.title,
         type: followUp.type,
-        date: followUp.date.slice(0, 16),
         leadId: followUp.leadId || '',
         enquiryId: followUp.enquiryId || '',
         assignedToUid: followUp.assignedToUid,
@@ -198,20 +196,7 @@ export default function EditFollowUpPage() {
                             />
                         </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                            <FormField
-                                control={form.control}
-                                name="date"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Scheduled Date</FormLabel>
-                                    <FormControl>
-                                        <Input type="datetime-local" {...field} className="h-10" />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <FormField
                                 control={form.control}
                                 name="assignedToUid"

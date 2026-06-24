@@ -30,7 +30,7 @@
     },
     "FollowUp": {
       "title": "Follow Up",
-      "description": "Represents a scheduled follow-up action with a lead or enquiry.",
+      "description": "Represents a follow-up action with a lead or enquiry.",
       "type": "object",
       "properties": {
         "id": { "type": "string" },
@@ -39,7 +39,6 @@
           "type": "string",
           "enum": ["Call", "Email", "WhatsApp", "Meeting", "Visit", "Other"]
         },
-        "date": { "type": "string", "format": "date-time" },
         "status": {
           "type": "string",
           "enum": ["Pending", "Completed", "Cancelled"]
@@ -54,7 +53,7 @@
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["title", "type", "date", "status", "assignedToUid"]
+      "required": ["title", "type", "status", "assignedToUid"]
     },
     "SalesCompany": {
       "title": "Sales Company",
@@ -170,10 +169,6 @@
         "resolution": {
           "type": "string",
           "description": "The camera's resolution, e.g., '1920x1080'."
-        },
-        "location": {
-          "type": "string",
-          "description": "Specific location description of the camera."
         },
         "username": {
           "type": "string",
@@ -1389,20 +1384,6 @@
         "clientSignature": { "type": "string", "description": "Data URI of the client's signature." }
       },
       "required": ["title", "date", "timeIn", "createdAt", "status", "members", "memberUids"]
-    },
-    "TroubleshootingMember": {
-      "title": "Troubleshooting Member",
-      "description": "Represents a user's membership in a troubleshooting session.",
-      "type": "object",
-      "properties": {
-        "uid": { "type": "string", "description": "The user's unique ID." },
-        "displayName": { "type": "string", "description": "The user's full name." },
-        "role": {
-          "type": "string",
-          "enum": ["owner", "editor", "viewer"]
-        }
-      },
-      "required": ["uid", "displayName", "role"]
     },
     "GeneralTask": {
       "title": "General Task",

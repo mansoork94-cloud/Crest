@@ -311,7 +311,6 @@ export type FollowUp = {
   id: string;
   title: string;
   type: FollowUpType;
-  date: string;
   status: FollowUpStatus;
   leadId?: string;
   leadName?: string;
@@ -948,4 +947,3 @@ export type NvrConfig = {
   calculatedDays: number;
   recordingHours: number | string;
 };
-

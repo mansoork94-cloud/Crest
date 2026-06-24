@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -19,13 +20,13 @@ import { collection } from 'firebase/firestore';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Loader2, PhoneForwarded, Calendar, UserCheck, Search, Check, ChevronsUpDown } from 'lucide-react';
+import { ArrowLeft, Loader2, PhoneForwarded, UserCheck, Search, Check, ChevronsUpDown } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import type { FollowUpType, UserProfile, SalesCompany, Enquiry } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { useMemo, useState, useEffect } from 'react';
+import { useMemo, useState } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
@@ -33,7 +34,6 @@ import { cn } from '@/lib/utils';
 const followUpSchema = z.object({
   title: z.string().min(3, { message: 'Title must be at least 3 characters.' }),
   type: z.enum(['Call', 'Email', 'WhatsApp', 'Meeting', 'Visit', 'Other']),
-  date: z.string().min(1, { message: 'Date and time are required.' }),
   leadId: z.string().optional(),
   enquiryId: z.string().optional(),
   assignedToUid: z.string().min(1, { message: 'Assignee is required.' }),
@@ -75,7 +75,6 @@ export default function NewFollowUpPage() {
     defaultValues: {
       title: '',
       type: 'Call',
-      date: new Date().toISOString().slice(0, 16),
       leadId: initialLeadId || '',
       enquiryId: initialEnquiryId || '',
       assignedToUid: profile?.role === 'sales' ? profile.uid : '',
@@ -179,19 +178,6 @@ export default function NewFollowUpPage() {
                         </div>
 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            <FormField
-                                control={form.control}
-                                name="date"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Scheduled Date & Time</FormLabel>
-                                    <FormControl>
-                                        <Input type="datetime-local" {...field} className="h-10" />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
                             <FormField
                                 control={form.control}
                                 name="assignedToUid"
