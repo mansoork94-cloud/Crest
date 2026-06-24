@@ -1,0 +1,303 @@
+
+'use client';
+
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
+import { useFirestore, addDocumentNonBlocking, useAuth, useCollection, useMemoFirebase } from '@/firebase';
+import { collection } from 'firebase/firestore';
+import { useRouter } from 'next/navigation';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
+import { ArrowLeft, Loader2, Search, UserCheck, Shield, LifeBuoy } from 'lucide-react';
+import Link from 'next/link';
+import { useToast } from '@/hooks/use-toast';
+import { useLeavePrompt } from '@/hooks/use-leave-prompt';
+import type { EnquiryStatus, EnquiryPriority, UserProfile } from '@/lib/types';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useMemo } from 'react';
+import { Separator } from '@/components/ui/separator';
+
+const enquirySchema = z.object({
+  title: z.string().min(5, { message: 'Title must be at least 5 characters.' }),
+  description: z.string().optional(),
+  prospectName: z.string().min(2, { message: 'Prospect name is required.' }),
+  companyName: z.string().optional(),
+  email: z.string().email().optional().or(z.literal('')),
+  phone: z.string().optional(),
+  assignedToUid: z.string().optional(),
+  status: z.enum(['New', 'In Progress', 'Qualified', 'Lost']),
+  priority: z.enum(['Low', 'Medium', 'High', 'Urgent']),
+  notes: z.string().optional(),
+});
+
+const statuses: EnquiryStatus[] = ['New', 'In Progress', 'Qualified', 'Lost'];
+const priorities: EnquiryPriority[] = ['Low', 'Medium', 'High', 'Urgent'];
+
+export default function NewEnquiryPage() {
+  const firestore = useFirestore();
+  const router = useRouter();
+  const { toast } = useToast();
+  const { profile } = useAuth();
+
+  const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
+  const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
+
+  const staffUsers = useMemo(() => {
+    if (!allUsers) return [];
+    return allUsers.filter(u => ['admin', 'manager', 'staff', 'sales'].includes(u.role));
+  }, [allUsers]);
+
+  const form = useForm<z.infer<typeof enquirySchema>>({
+    resolver: zodResolver(enquirySchema),
+    defaultValues: {
+      title: '',
+      description: '',
+      prospectName: '',
+      companyName: '',
+      email: '',
+      phone: '',
+      status: 'New',
+      priority: 'Medium',
+      notes: '',
+    },
+  });
+
+  useLeavePrompt(form.formState.isDirty);
+
+  async function onSubmit(values: z.infer<typeof enquirySchema>) {
+    if (!firestore || !profile) return;
+
+    const assignedUser = staffUsers.find(u => u.uid === values.assignedToUid);
+    
+    const newEnquiry = {
+      ...values,
+      assignedToName: assignedUser ? (assignedUser.displayName || assignedUser.email) : null,
+      createdAt: new Date().toISOString(),
+      createdByUid: profile.uid,
+      createdByName: profile.displayName || profile.email,
+    };
+
+    try {
+        await addDocumentNonBlocking(collection(firestore, 'enquiries'), newEnquiry);
+        toast({ title: 'Enquiry Recorded', description: 'The discovery intake has been successfully saved.' });
+        form.reset();
+        router.push('/enquiry');
+    } catch (e: any) {
+        toast({ variant: 'destructive', title: 'Error', description: e.message });
+    }
+  }
+
+  return (
+    <div className="max-w-4xl mx-auto space-y-6 pb-12">
+        <Button variant="ghost" asChild>
+            <Link href="/enquiry">
+                <ArrowLeft className="mr-2 h-4 w-4" /> Back to Enquiry Hub
+            </Link>
+        </Button>
+
+        <Card>
+            <CardHeader>
+                <div className="flex items-center gap-3">
+                    <div className="h-10 w-10 bg-primary/10 rounded flex items-center justify-center text-primary">
+                        <Search className="h-6 w-6" />
+                    </div>
+                    <div>
+                        <CardTitle className="font-headline text-2xl font-black uppercase tracking-tight">Discovery Intake</CardTitle>
+                        <CardDescription>Record new client interests and service enquiries.</CardDescription>
+                    </div>
+                </div>
+            </CardHeader>
+            <CardContent>
+                <Form {...form}>
+                    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8 pt-4">
+                        {/* Section 1: Core Topic */}
+                        <div className="space-y-6">
+                            <div className="flex items-center gap-2 text-primary border-b pb-1">
+                                <LifeBuoy className="h-4 w-4" />
+                                <h3 className="text-[10px] font-black uppercase tracking-widest">Enquiry Core</h3>
+                            </div>
+                            <FormField
+                                control={form.control}
+                                name="title"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Topic Summary</FormLabel>
+                                    <FormControl>
+                                        <Input placeholder="e.g. CCTV Upgrade for Warehouse" {...field} className="h-10" />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="description"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Intake Description (Optional)</FormLabel>
+                                    <FormControl>
+                                        <Textarea placeholder="Specific details or requirements shared by the prospect..." {...field} rows={4} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                        </div>
+
+                        {/* Section 2: Prospect Information */}
+                        <div className="space-y-6">
+                            <div className="flex items-center gap-2 text-primary border-b pb-1">
+                                <UserCheck className="h-4 w-4" />
+                                <h3 className="text-[10px] font-black uppercase tracking-widest">Prospect Context</h3>
+                            </div>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <FormField
+                                    control={form.control}
+                                    name="prospectName"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Prospect Name</FormLabel>
+                                        <FormControl><Input placeholder="Full name" {...field} /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                                <FormField
+                                    control={form.control}
+                                    name="companyName"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Company (Optional)</FormLabel>
+                                        <FormControl><Input placeholder="Organization name" {...field} /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                            </div>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <FormField
+                                    control={form.control}
+                                    name="email"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Contact Email</FormLabel>
+                                        <FormControl><Input type="email" placeholder="name@email.com" {...field} /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                                <FormField
+                                    control={form.control}
+                                    name="phone"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Contact Phone</FormLabel>
+                                        <FormControl><Input placeholder="+971..." {...field} /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                            </div>
+                        </div>
+
+                        {/* Section 3: Dispatch & Priority */}
+                        <div className="space-y-6">
+                            <div className="flex items-center gap-2 text-primary border-b pb-1">
+                                <Shield className="h-4 w-4" />
+                                <h3 className="text-[10px] font-black uppercase tracking-widest">Internal Routing</h3>
+                            </div>
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <FormField
+                                    control={form.control}
+                                    name="status"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Initial Status</FormLabel>
+                                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                            <FormControl>
+                                                <SelectTrigger className="h-10">
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                            </FormControl>
+                                            <SelectContent>
+                                                {statuses.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                                            </SelectContent>
+                                        </Select>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                                <FormField
+                                    control={form.control}
+                                    name="priority"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Discovery Priority</FormLabel>
+                                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                            <FormControl>
+                                                <SelectTrigger className="h-10">
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                            </FormControl>
+                                            <SelectContent>
+                                                {priorities.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}
+                                            </SelectContent>
+                                        </Select>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                                <FormField
+                                    control={form.control}
+                                    name="assignedToUid"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Assign To</FormLabel>
+                                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                            <FormControl>
+                                                <SelectTrigger className="h-10">
+                                                    <SelectValue placeholder="Select staff..." />
+                                                </SelectTrigger>
+                                            </FormControl>
+                                            <SelectContent>
+                                                {staffUsers.map(u => (
+                                                    <SelectItem key={u.uid} value={u.uid}>{u.displayName || u.email}</SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                            </div>
+                        </div>
+
+                        <Separator />
+
+                        <div className="flex justify-end gap-4 pt-4">
+                            <Button variant="outline" asChild disabled={form.formState.isSubmitting}>
+                                <Link href="/enquiry">Cancel</Link>
+                            </Button>
+                            <Button type="submit" size="lg" disabled={form.formState.isSubmitting}>
+                                {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                Record Enquiry
+                            </Button>
+                        </div>
+                    </form>
+                </Form>
+            </CardContent>
+        </Card>
+    </div>
+  );
+}

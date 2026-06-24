@@ -1,27 +1,61 @@
+
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
-import { Search, PlusCircle, FilterX, Clock } from 'lucide-react';
+import { Search, PlusCircle, FilterX, Eye, ArrowUp, ArrowDown } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
+import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { collection } from 'firebase/firestore';
+import type { Enquiry } from '@/lib/types';
+import { Skeleton } from '@/components/ui/skeleton';
+import { format } from 'date-fns';
+import Link from 'next/link';
+import { cn } from '@/lib/utils';
 
 /**
  * Enquiry Management Page
  * Serves as the initial entry point for sales interests before they qualify as leads.
  */
 export default function EnquiryPage() {
+    const firestore = useFirestore();
     const [searchTerm, setSearchTerm] = useState('');
+
+    const enquiriesCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'enquiries') : null), [firestore]);
+    const { data: enquiries, isLoading } = useCollection<Enquiry>(enquiriesCollection);
+
+    const filteredEnquiries = useMemo(() => {
+        if (!enquiries) return [];
+        let filtered = [...enquiries];
+
+        if (searchTerm) {
+            const lower = searchTerm.toLowerCase();
+            filtered = filtered.filter(e => 
+                e.title.toLowerCase().includes(lower) ||
+                e.prospectName.toLowerCase().includes(lower) ||
+                (e.companyName || '').toLowerCase().includes(lower)
+            );
+        }
+
+        return filtered.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    }, [enquiries, searchTerm]);
+
+    if (isLoading) {
+        return <div className="p-8"><Skeleton className="h-screen w-full" /></div>;
+    }
 
     return (
         <div className="space-y-6">
             <div className="flex justify-between items-center">
                 <h1 className="text-3xl font-headline font-bold">Enquiries</h1>
-                <Button className="gap-2">
-                    <PlusCircle className="h-4 w-4" />
-                    Create an Enquiry
+                <Button asChild className="gap-2">
+                    <Link href="/enquiry/new">
+                        <PlusCircle className="h-4 w-4" />
+                        Create an Enquiry
+                    </Link>
                 </Button>
             </div>
 
@@ -58,24 +92,68 @@ export default function EnquiryPage() {
                                 <TableRow>
                                     <TableHead className="font-bold">Date Received</TableHead>
                                     <TableHead className="font-bold">Prospect / Client</TableHead>
-                                    <TableHead className="font-bold">Inquiry Topic</TableHead>
+                                    <TableHead className="font-bold">Topic</TableHead>
+                                    <TableHead className="font-bold">Priority</TableHead>
                                     <TableHead className="font-bold">Assigned To</TableHead>
                                     <TableHead className="font-bold">Status</TableHead>
                                     <TableHead className="text-right font-bold">Actions</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                <TableRow>
-                                    <TableCell colSpan={6} className="text-center h-48 text-muted-foreground italic">
-                                        <div className="flex flex-col items-center gap-2">
-                                            <div className="bg-muted p-4 rounded-full">
-                                                <Search className="h-8 w-8 opacity-20" />
+                                {filteredEnquiries.length > 0 ? (
+                                    filteredEnquiries.map(enquiry => (
+                                        <TableRow key={enquiry.id}>
+                                            <TableCell className="text-xs">
+                                                {format(new Date(enquiry.createdAt), 'MMM dd, yyyy')}
+                                            </TableCell>
+                                            <TableCell>
+                                                <div className="flex flex-col">
+                                                    <span className="font-bold text-sm">{enquiry.prospectName}</span>
+                                                    <span className="text-[10px] text-muted-foreground uppercase">{enquiry.companyName || 'Individual'}</span>
+                                                </div>
+                                            </TableCell>
+                                            <TableCell className="text-sm font-medium">{enquiry.title}</TableCell>
+                                            <TableCell>
+                                                <Badge variant="outline" className={cn(
+                                                    "h-5 text-[8px] font-black uppercase",
+                                                    enquiry.priority === 'Urgent' ? "bg-red-50 text-red-700 border-red-200" :
+                                                    enquiry.priority === 'High' ? "bg-orange-50 text-orange-700 border-orange-200" :
+                                                    "bg-white"
+                                                )}>
+                                                    {enquiry.priority}
+                                                </Badge>
+                                            </TableCell>
+                                            <TableCell className="text-xs font-medium">
+                                                {enquiry.assignedToName || 'Unassigned'}
+                                            </TableCell>
+                                            <TableCell>
+                                                <Badge className="h-5 text-[8px] font-black uppercase">
+                                                    {enquiry.status}
+                                                </Badge>
+                                            </TableCell>
+                                            <TableCell className="text-right">
+                                                <Button variant="ghost" size="sm" asChild>
+                                                    <Link href={`/enquiry/${enquiry.id}`}>
+                                                        <Eye className="h-4 w-4 mr-2" />
+                                                        Details
+                                                    </Link>
+                                                </Button>
+                                            </TableCell>
+                                        </TableRow>
+                                    ))
+                                ) : (
+                                    <TableRow>
+                                        <TableCell colSpan={7} className="text-center h-48 text-muted-foreground italic">
+                                            <div className="flex flex-col items-center gap-2">
+                                                <div className="bg-muted p-4 rounded-full">
+                                                    <Search className="h-8 w-8 opacity-20" />
+                                                </div>
+                                                <p className="text-sm font-bold uppercase tracking-widest">Inflow Stream Clear</p>
+                                                <p className="text-xs">No active enquiries recorded in this period.</p>
                                             </div>
-                                            <p className="text-sm font-bold uppercase tracking-widest">Inflow Stream Clear</p>
-                                            <p className="text-xs">No active enquiries recorded in this period.</p>
-                                        </div>
-                                    </TableCell>
-                                </TableRow>
+                                        </TableCell>
+                                    </TableRow>
+                                )}
                             </TableBody>
                         </Table>
                     </div>

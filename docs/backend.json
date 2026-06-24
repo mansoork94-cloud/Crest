@@ -1,6 +1,33 @@
 
 {
   "entities": {
+    "Enquiry": {
+      "title": "Enquiry",
+      "description": "Represents an initial interest or service query from a prospect.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string", "description": "Short summary of the enquiry topic." },
+        "description": { "type": "string" },
+        "prospectName": { "type": "string" },
+        "companyName": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "phone": { "type": "string" },
+        "assignedToUid": { "type": "string" },
+        "assignedToName": { "type": "string" },
+        "status": {
+          "type": "string",
+          "enum": ["New", "In Progress", "Qualified", "Lost"]
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["Low", "Medium", "High", "Urgent"]
+        },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "prospectName", "status", "priority"]
+    },
     "SalesCompany": {
       "title": "Sales Company",
       "description": "Represents a lead or prospect organization in the sales funnel.",
@@ -1425,6 +1452,10 @@
     "providers": ["password", "google.com"]
   },
   "firestore": {
+    "/enquiries/{enquiryId}": {
+      "schema": { "$ref": "#/backend/entities/Enquiry" },
+      "description": "Collection of initial sales interests and service queries."
+    },
     "/salesCompanies/{companyId}": {
       "schema": { "$ref": "#/backend/entities/SalesCompany" },
       "description": "Collection of sales-stage companies (leads/prospects)."

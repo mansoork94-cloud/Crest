@@ -285,6 +285,25 @@ export type SalesCompany = {
   createdAt: string;
 };
 
+export type EnquiryStatus = 'New' | 'In Progress' | 'Qualified' | 'Lost';
+export type EnquiryPriority = 'Low' | 'Medium' | 'High' | 'Urgent';
+
+export type Enquiry = {
+  id: string;
+  title: string;
+  description?: string;
+  prospectName: string;
+  companyName?: string;
+  email?: string;
+  phone?: string;
+  assignedToUid?: string;
+  assignedToName?: string;
+  status: EnquiryStatus;
+  priority: EnquiryPriority;
+  notes?: string;
+  createdAt: string;
+};
+
 export type UserProfile = {
     uid: string;
     email: string;
@@ -909,3 +928,4 @@ export type NvrConfig = {
   calculatedDays: number;
   recordingHours: number | string;
 };
+
