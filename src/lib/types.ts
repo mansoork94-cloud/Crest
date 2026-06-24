@@ -263,6 +263,7 @@ export type Client = {
 };
 
 export type SalesCompanyStatus = 'Lead' | 'Prospect' | 'Qualified' | 'Lost';
+export type SalesCompanySector = 'Education' | 'Hospitality' | 'Government' | 'Residential';
 
 export type SalesCompany = {
   id: string;
@@ -272,6 +273,7 @@ export type SalesCompany = {
   address?: string;
   website?: string;
   status: SalesCompanyStatus;
+  sector?: SalesCompanySector;
   notes?: string;
   createdAt: string;
 };

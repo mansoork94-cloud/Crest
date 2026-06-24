@@ -27,6 +27,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
+import { cn } from '@/lib/utils';
 
 const statusStyles: Record<SalesCompanyStatus, string> = {
     Lead: 'bg-blue-100 text-blue-800 border-blue-200',
@@ -56,6 +57,7 @@ export default function SalesCompaniesPage() {
             filtered = filtered.filter(c => 
                 c.name.toLowerCase().includes(lower) ||
                 (c.email || '').toLowerCase().includes(lower) ||
+                (c.sector || '').toLowerCase().includes(lower) ||
                 (c.notes || '').toLowerCase().includes(lower)
             );
         }
@@ -118,7 +120,7 @@ export default function SalesCompaniesPage() {
                         <div className="relative w-full max-w-sm">
                             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                             <Input
-                                placeholder="Search companies, emails..."
+                                placeholder="Search companies, sectors, emails..."
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
                                 className="pl-8"
@@ -137,6 +139,7 @@ export default function SalesCompaniesPage() {
                                         />
                                     </TableHead>
                                     <TableHead>Company Name</TableHead>
+                                    <TableHead>Sector</TableHead>
                                     <TableHead>Status</TableHead>
                                     <TableHead className="hidden md:table-cell">Contact</TableHead>
                                     <TableHead className="hidden lg:table-cell">Registered</TableHead>
@@ -154,6 +157,13 @@ export default function SalesCompaniesPage() {
                                                 />
                                             </TableCell>
                                             <TableCell className="font-bold">{company.name}</TableCell>
+                                            <TableCell>
+                                                {company.sector ? (
+                                                    <Badge variant="secondary" className="h-5 text-[9px] font-black uppercase bg-muted/50">
+                                                        {company.sector}
+                                                    </Badge>
+                                                ) : '---'}
+                                            </TableCell>
                                             <TableCell>
                                                 <Badge variant="outline" className={cn("uppercase font-black text-[10px] tracking-widest", statusStyles[company.status])}>
                                                     {company.status}
@@ -176,7 +186,7 @@ export default function SalesCompaniesPage() {
                                     ))
                                 ) : (
                                     <TableRow>
-                                        <TableCell colSpan={6} className="text-center h-24 text-muted-foreground italic">
+                                        <TableCell colSpan={7} className="text-center h-24 text-muted-foreground italic">
                                             {searchTerm ? 'No search matches.' : 'No sales companies found.'}
                                         </TableCell>
                                     </TableRow>

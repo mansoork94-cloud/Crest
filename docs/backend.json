@@ -17,6 +17,11 @@
           "enum": ["Lead", "Prospect", "Qualified", "Lost"],
           "description": "The current stage in the sales pipeline."
         },
+        "sector": {
+          "type": "string",
+          "enum": ["Education", "Hospitality", "Government", "Residential"],
+          "description": "The industry sector the company belongs to."
+        },
         "notes": { "type": "string" },
         "createdAt": { "type": "string", "format": "date-time" }
       },

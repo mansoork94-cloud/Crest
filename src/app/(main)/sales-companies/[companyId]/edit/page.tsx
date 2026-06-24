@@ -35,8 +35,11 @@ const salesCompanySchema = z.object({
   address: z.string().optional(),
   website: z.string().url().optional().or(z.literal('')),
   status: z.enum(['Lead', 'Prospect', 'Qualified', 'Lost']),
+  sector: z.enum(['Education', 'Hospitality', 'Government', 'Residential'], { required_error: 'Please select a sector.' }),
   notes: z.string().optional(),
 });
+
+const sectors = ['Education', 'Hospitality', 'Government', 'Residential'];
 
 export default function EditSalesCompanyPage() {
   const firestore = useFirestore();
@@ -70,6 +73,7 @@ export default function EditSalesCompanyPage() {
         address: company.address || '',
         website: company.website || '',
         status: company.status || 'Lead',
+        sector: company.sector || undefined,
         notes: company.notes || '',
       });
     }
@@ -147,6 +151,28 @@ export default function EditSalesCompanyPage() {
                             />
                         </div>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <FormField
+                                control={form.control}
+                                name="sector"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Sector</FormLabel>
+                                    <Select onValueChange={field.onChange} value={field.value}>
+                                        <FormControl>
+                                            <SelectTrigger>
+                                                <SelectValue placeholder="Select sector" />
+                                            </SelectTrigger>
+                                        </FormControl>
+                                        <SelectContent>
+                                            {sectors.map(s => (
+                                                <SelectItem key={s} value={s}>{s}</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
                              <FormField
                                 control={form.control}
                                 name="email"
@@ -158,12 +184,25 @@ export default function EditSalesCompanyPage() {
                                 </FormItem>
                                 )}
                             />
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <FormField
                                 control={form.control}
                                 name="phone"
                                 render={({ field }) => (
                                 <FormItem>
                                     <FormLabel>Phone</FormLabel>
+                                    <FormControl><Input {...field} /></FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="website"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Website</FormLabel>
                                     <FormControl><Input {...field} /></FormControl>
                                     <FormMessage />
                                 </FormItem>
@@ -176,17 +215,6 @@ export default function EditSalesCompanyPage() {
                             render={({ field }) => (
                             <FormItem>
                                 <FormLabel>Address</FormLabel>
-                                <FormControl><Input {...field} /></FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                         <FormField
-                            control={form.control}
-                            name="website"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Website</FormLabel>
                                 <FormControl><Input {...field} /></FormControl>
                                 <FormMessage />
                             </FormItem>
