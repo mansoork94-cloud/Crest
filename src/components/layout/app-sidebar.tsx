@@ -35,6 +35,7 @@ import {
   ClipboardCheck, 
   Calculator,
   ChevronRight,
+  UserCheck,
 } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/firebase/auth/auth-provider';
@@ -239,6 +240,15 @@ export default function AppSidebar() {
                     </CollapsibleTrigger>
                     <CollapsibleContent className="data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down">
                         <SidebarMenu>
+                            <SidebarMenuItem>
+                                <SidebarMenuButton asChild isActive={pathname.startsWith('/leads')} tooltip="Leads">
+                                    <SafeLink href="/leads">
+                                        <UserCheck className="h-4 w-4" />
+                                        <span>Leads</span>
+                                    </SafeLink>
+                                </SidebarMenuButton>
+                            </SidebarMenuItem>
+
                             <SidebarMenuItem>
                                 <SidebarMenuButton asChild isActive={pathname.startsWith('/sales-companies')} tooltip="Companies">
                                     <SafeLink href="/sales-companies">
