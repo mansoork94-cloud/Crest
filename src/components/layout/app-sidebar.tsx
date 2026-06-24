@@ -67,7 +67,7 @@ export default function AppSidebar() {
       </SidebarHeader>
       
       <SidebarContent className="py-6 px-2">
-        {/* --- CORE SYSTEM --- */}
+        {/* --- DASHBOARD --- */}
         <SidebarGroup>
             <SidebarMenu>
                 <SidebarMenuItem>
@@ -86,63 +86,15 @@ export default function AppSidebar() {
             </SidebarMenu>
         </SidebarGroup>
 
-        {/* --- 1. HR CATEGORY --- */}
-        {!isClient && (
-            <Collapsible defaultOpen={true} className="group/hr">
-                <SidebarGroup>
-                    <CollapsibleTrigger asChild>
-                        <SidebarGroupLabel className="flex w-full items-center justify-between cursor-pointer hover:text-white transition-colors duration-200 py-2 rounded-md mb-2 px-3">
-                            <div className="flex items-center gap-3">
-                                <Users className="h-4 w-4 text-primary" />
-                                {!isCollapsed && <span className="font-headline text-[10px] font-black uppercase tracking-widest text-sidebar-foreground/60">HR</span>}
-                            </div>
-                            {!isCollapsed && <ChevronRight className="h-3 w-3 transition-transform duration-300 group-data-[state=open]/hr:rotate-90 opacity-40" />}
-                        </SidebarGroupLabel>
-                    </CollapsibleTrigger>
-                    <CollapsibleContent className="data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down">
-                        <SidebarMenu>
-                            <SidebarMenuItem>
-                                <SidebarMenuButton
-                                    asChild
-                                    isActive={pathname.startsWith('/attendance')}
-                                    tooltip={isAdmin ? "Attendance Management" : "Attendance"}
-                                >
-                                    <SafeLink href="/attendance">
-                                        <Clock className="h-4 w-4" />
-                                        <span>{isAdmin ? "Attendance Management" : "Attendance"}</span>
-                                    </SafeLink>
-                                </SidebarMenuButton>
-                            </SidebarMenuItem>
-
-                            {isAdmin && (
-                                <SidebarMenuItem>
-                                    <SidebarMenuButton
-                                        asChild
-                                        isActive={pathname.startsWith('/users')}
-                                        tooltip="Users"
-                                    >
-                                        <SafeLink href="/users">
-                                            <Users className="h-4 w-4" />
-                                            <span>Users</span>
-                                        </SafeLink>
-                                    </SidebarMenuButton>
-                                </SidebarMenuItem>
-                            )}
-                        </SidebarMenu>
-                    </CollapsibleContent>
-                </SidebarGroup>
-            </Collapsible>
-        )}
-
-        {/* --- 2. PROJECTS CATEGORY --- */}
+        {/* --- 1. PROJECTS CATEGORY --- */}
         {(isAdmin || isManager || isStaff) && (
             <Collapsible defaultOpen={true} className="group/project">
                 <SidebarGroup>
                     <CollapsibleTrigger asChild>
-                        <SidebarGroupLabel className="flex w-full items-center justify-between cursor-pointer hover:text-white transition-colors duration-200 py-2 rounded-md mb-2 px-3">
+                        <SidebarGroupLabel className="flex w-full items-center justify-between cursor-pointer hover:text-white transition-colors duration-200 py-2 rounded-md mb-2 px-3 text-sidebar-foreground">
                             <div className="flex items-center gap-3">
                                 <FolderKanban className="h-4 w-4 text-primary" />
-                                {!isCollapsed && <span className="font-headline text-[10px] font-black uppercase tracking-widest text-sidebar-foreground/60">PROJECT</span>}
+                                {!isCollapsed && <span className="font-headline text-[10px] font-black uppercase tracking-widest opacity-70">Project</span>}
                             </div>
                             {!isCollapsed && <ChevronRight className="h-3 w-3 transition-transform duration-300 group-data-[state=open]/project:rotate-90 opacity-40" />}
                         </SidebarGroupLabel>
@@ -195,7 +147,7 @@ export default function AppSidebar() {
                             </SidebarMenuItem>
 
                             <SidebarMenuItem>
-                                <SidebarMenuButton asChild isActive={pathname.startsWith('/general-tasks')} tooltip="General Tasks">
+                                <SidebarMenuButton asChild isActive={pathname.startsWith('/general-tasks')} tooltip="General Task">
                                     <SafeLink href="/general-tasks">
                                         <ClipboardList className="h-4 w-4" />
                                         <span>General Task</span>
@@ -271,15 +223,15 @@ export default function AppSidebar() {
             </Collapsible>
         )}
 
-        {/* --- 3. SALES CATEGORY --- */}
+        {/* --- 2. SALES CATEGORY --- */}
         {(isAdmin || isManager || isSales) && (
             <Collapsible defaultOpen={true} className="group/sales">
                 <SidebarGroup>
                     <CollapsibleTrigger asChild>
-                        <SidebarGroupLabel className="flex w-full items-center justify-between cursor-pointer hover:text-white transition-colors duration-200 py-2 rounded-md mb-2 px-3">
+                        <SidebarGroupLabel className="flex w-full items-center justify-between cursor-pointer hover:text-white transition-colors duration-200 py-2 rounded-md mb-2 px-3 text-sidebar-foreground">
                             <div className="flex items-center gap-3">
                                 <Video className="h-4 w-4 text-primary" />
-                                {!isCollapsed && <span className="font-headline text-[10px] font-black uppercase tracking-widest text-sidebar-foreground/60">SALES</span>}
+                                {!isCollapsed && <span className="font-headline text-[10px] font-black uppercase tracking-widest opacity-70">Sales</span>}
                             </div>
                             {!isCollapsed && <ChevronRight className="h-3 w-3 transition-transform duration-300 group-data-[state=open]/sales:rotate-90 opacity-40" />}
                         </SidebarGroupLabel>
@@ -311,6 +263,54 @@ export default function AppSidebar() {
                                     </SafeLink>
                                 </SidebarMenuButton>
                             </SidebarMenuItem>
+                        </SidebarMenu>
+                    </CollapsibleContent>
+                </SidebarGroup>
+            </Collapsible>
+        )}
+
+        {/* --- 3. HR CATEGORY --- */}
+        {!isClient && (
+            <Collapsible defaultOpen={true} className="group/hr">
+                <SidebarGroup>
+                    <CollapsibleTrigger asChild>
+                        <SidebarGroupLabel className="flex w-full items-center justify-between cursor-pointer hover:text-white transition-colors duration-200 py-2 rounded-md mb-2 px-3 text-sidebar-foreground">
+                            <div className="flex items-center gap-3">
+                                <Users className="h-4 w-4 text-primary" />
+                                {!isCollapsed && <span className="font-headline text-[10px] font-black uppercase tracking-widest opacity-70">HR</span>}
+                            </div>
+                            {!isCollapsed && <ChevronRight className="h-3 w-3 transition-transform duration-300 group-data-[state=open]/hr:rotate-90 opacity-40" />}
+                        </SidebarGroupLabel>
+                    </CollapsibleTrigger>
+                    <CollapsibleContent className="data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down">
+                        <SidebarMenu>
+                            <SidebarMenuItem>
+                                <SidebarMenuButton
+                                    asChild
+                                    isActive={pathname.startsWith('/attendance')}
+                                    tooltip={isAdmin ? "Attendance Management" : "Attendance"}
+                                >
+                                    <SafeLink href="/attendance">
+                                        <Clock className="h-4 w-4" />
+                                        <span>{isAdmin ? "Attendance Management" : "Attendance"}</span>
+                                    </SafeLink>
+                                </SidebarMenuButton>
+                            </SidebarMenuItem>
+
+                            {isAdmin && (
+                                <SidebarMenuItem>
+                                    <SidebarMenuButton
+                                        asChild
+                                        isActive={pathname.startsWith('/users')}
+                                        tooltip="Users"
+                                    >
+                                        <SafeLink href="/users">
+                                            <Users className="h-4 w-4" />
+                                            <span>Users</span>
+                                        </SafeLink>
+                                    </SidebarMenuButton>
+                                </SidebarMenuItem>
+                            )}
                         </SidebarMenu>
                     </CollapsibleContent>
                 </SidebarGroup>
