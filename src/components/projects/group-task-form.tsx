@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -32,11 +31,6 @@ interface GroupTaskFormProps {
 
 type LoggedTaskEntry = Partial<LoggedTask> & { localId: string };
 
-const logStatusOptions = [
-    { label: 'Complete', value: 'Complete' },
-    { label: 'Incomplete', value: 'Incomplete' }
-];
-
 export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEmbedded = false, initialUserIds }: GroupTaskFormProps) {
   const { updateProject } = useProjects();
   const firestore = useFirestore();
@@ -61,7 +55,6 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
   );
   
   const [userSearch, setUserSearch] = useState('');
-  const [openComboboxId, setOpenComboboxId] = useState<string | null>(null);
 
   const usersQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -184,17 +177,12 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
       return;
     }
 
-    // Duplicate Check: Same Project + Same Date + Same User Set
     const isDuplicate = (project.groupWorkLogs || []).some(log => {
-        // Skip current log if editing
         if (groupWorkLog && log.id === groupWorkLog.id) return false;
-        
         const isSameDate = log.date === date;
         const existingUids = log.users.map(u => u.uid).sort().join(',');
         const incomingUids = selectedUserIds.sort().join(',');
-        const isSameUserSet = existingUids === incomingUids;
-
-        return isSameDate && isSameUserSet;
+        return isSameDate && existingUids === incomingUids;
     });
 
     if (isDuplicate) {
@@ -207,7 +195,6 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
     }
 
     setIsSaving(true);
-    // Artificial delay for Saving Progress visibility
     await new Promise(resolve => setTimeout(resolve, 800));
 
     const finalLoggedTasks = loggedTasks.filter(lt => lt.taskId).map(lt => ({ 
@@ -372,7 +359,7 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
                 <div className="w-24 px-2 text-center">Total</div>
                 <div className="w-24 px-2 text-center">Remain</div>
                 <div className="w-24 px-2 text-center">Qty Done</div>
-                <div className="w-32 px-2">Log Status</div>
+                <div className="w-32 px-2 text-center">Show Again</div>
                 <div className="w-10"></div>
             </div>
 
@@ -462,40 +449,15 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
                             </div>
                         </div>
                         
-                        <div className="grid gap-1.5">
-                            <Label className="lg:hidden text-[10px] uppercase font-bold text-muted-foreground">Log Status</Label>
-                             <Popover open={openComboboxId === loggedTask.localId} onOpenChange={(open) => setOpenComboboxId(open ? loggedTask.localId : null)}>
-                                <PopoverTrigger asChild>
-                                    <Button
-                                        variant="outline"
-                                        role="combobox"
-                                        className="w-full lg:w-32 justify-between h-9 text-xs"
-                                        disabled={!loggedTask.taskId}
-                                    >
-                                        {loggedTask.logStatus || 'Select...'}
-                                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                    </Button>
-                                </PopoverTrigger>
-                                <PopoverContent className="w-32 p-0">
-                                    <Command>
-                                        <CommandList>
-                                            <CommandGroup>
-                                                {logStatusOptions.map((option) => (
-                                                    <CommandItem
-                                                        key={option.value}
-                                                        onSelect={() => {
-                                                            handleLoggedTaskChange(loggedTask.localId, 'logStatus', option.value as LoggedTaskStatus);
-                                                            setOpenComboboxId(null);
-                                                        }}
-                                                    >
-                                                        {option.label}
-                                                    </CommandItem>
-                                                ))}
-                                            </CommandGroup>
-                                        </CommandList>
-                                    </Command>
-                                </PopoverContent>
-                            </Popover>
+                        <div className="flex flex-row lg:flex-col items-center justify-center lg:w-32 gap-2 mt-2 lg:mt-0">
+                            <Label htmlFor={`carry-${loggedTask.localId}`} className="lg:hidden text-[10px] uppercase font-bold text-muted-foreground">Show Again</Label>
+                            <Checkbox 
+                                id={`carry-${loggedTask.localId}`}
+                                checked={loggedTask.logStatus === 'Incomplete'}
+                                onCheckedChange={(checked) => handleLoggedTaskChange(loggedTask.localId, 'logStatus', checked ? 'Incomplete' : 'Complete')}
+                                disabled={!loggedTask.taskId}
+                            />
+                            <Label htmlFor={`carry-${loggedTask.localId}`} className="hidden lg:block text-[8px] uppercase font-black tracking-tighter opacity-40">Next Entry</Label>
                         </div>
 
                         <div className="flex justify-end lg:w-10">
