@@ -305,12 +305,14 @@ export type Enquiry = {
 
 export type FollowUpType = 'Call' | 'Email' | 'WhatsApp' | 'Meeting' | 'Visit' | 'Other';
 export type FollowUpStatus = 'In Progress' | 'Awarded' | 'Cancelled';
+export type FollowUpResponse = 'Positive' | 'Negative' | 'Neither';
 
 export type FollowUp = {
   id: string;
   title: string;
   type: FollowUpType;
   status: FollowUpStatus;
+  clientResponse?: FollowUpResponse;
   leadId?: string;
   leadName?: string;
   enquiryId?: string;

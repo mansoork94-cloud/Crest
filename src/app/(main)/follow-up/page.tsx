@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -9,7 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Badge } from '@/components/ui/badge';
 import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
-import type { FollowUp, FollowUpStatus } from '@/lib/types';
+import type { FollowUp, FollowUpStatus, FollowUpResponse } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { format } from 'date-fns';
 import Link from 'next/link';
@@ -33,6 +34,12 @@ const statusStyles: Record<FollowUpStatus, string> = {
     'In Progress': 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300',
     Awarded: 'bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300',
     Cancelled: 'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300',
+};
+
+const responseStyles: Record<FollowUpResponse, string> = {
+    Positive: 'bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300 border-green-200',
+    Negative: 'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300 border-red-200',
+    Neither: 'bg-muted text-muted-foreground border-muted-foreground/10',
 };
 
 export default function FollowUpPage() {
@@ -60,7 +67,8 @@ export default function FollowUpPage() {
             filtered = filtered.filter(f => 
                 f.title.toLowerCase().includes(lower) ||
                 (f.leadName || '').toLowerCase().includes(lower) ||
-                (f.enquiryTitle || '').toLowerCase().includes(lower)
+                (f.enquiryTitle || '').toLowerCase().includes(lower) ||
+                (f.clientResponse || '').toLowerCase().includes(lower)
             );
         }
 
@@ -136,6 +144,7 @@ export default function FollowUpPage() {
                             <TableHead className="font-bold">Lead / Client</TableHead>
                             <TableHead className="font-bold">Enquiry</TableHead>
                             <TableHead className="font-bold">Follow up by</TableHead>
+                            <TableHead className="font-bold">Response</TableHead>
                             <TableHead className="font-bold">Status</TableHead>
                         </TableRow>
                     </TableHeader>
@@ -172,6 +181,13 @@ export default function FollowUpPage() {
                                     <TableCell className="text-sm font-medium">{f.title}</TableCell>
                                     <TableCell className="text-xs">{f.assignedToName}</TableCell>
                                     <TableCell>
+                                        {f.clientResponse && (
+                                            <Badge variant="outline" className={cn("h-5 text-[8px] font-black uppercase", responseStyles[f.clientResponse])}>
+                                                {f.clientResponse}
+                                            </Badge>
+                                        )}
+                                    </TableCell>
+                                    <TableCell>
                                         <Badge className={cn("h-5 text-[8px] font-black uppercase", statusStyles[f.status])}>
                                             {f.status}
                                         </Badge>
@@ -180,7 +196,7 @@ export default function FollowUpPage() {
                             ))
                         ) : (
                             <TableRow>
-                                <TableCell colSpan={canManage ? 7 : 6} className="text-center h-48 text-muted-foreground italic">
+                                <TableCell colSpan={canManage ? 8 : 7} className="text-center h-48 text-muted-foreground italic">
                                     No follow-ups found in this category.
                                 </TableCell>
                             </TableRow>
@@ -227,7 +243,7 @@ export default function FollowUpPage() {
                         <div className="relative w-full max-w-sm">
                             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                             <Input
-                                placeholder="Search by lead, title, or organization..."
+                                placeholder="Search by lead, title, organization, or response..."
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
                                 className="pl-8 h-9"

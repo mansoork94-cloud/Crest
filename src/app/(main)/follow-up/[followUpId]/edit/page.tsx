@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -22,7 +23,7 @@ import { ArrowLeft, Loader2, PhoneForwarded, Check, ChevronsUpDown } from 'lucid
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
-import type { FollowUpType, FollowUpStatus, UserProfile, SalesCompany, Enquiry, FollowUp } from '@/lib/types';
+import type { FollowUpType, FollowUpStatus, UserProfile, SalesCompany, Enquiry, FollowUp, FollowUpResponse } from '@/lib/types';
 import { useMemo, useState, useEffect } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
@@ -32,6 +33,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 const followUpSchema = z.object({
   title: z.string().min(3, { message: 'Enquiry must be selected.' }),
   type: z.enum(['Call', 'Email', 'WhatsApp', 'Meeting', 'Visit', 'Other']),
+  clientResponse: z.enum(['Positive', 'Negative', 'Neither']).optional(),
   leadId: z.string().optional(),
   enquiryId: z.string().min(1, { message: 'Enquiry selection is required.' }),
   assignedToUid: z.string().min(1, { message: 'Follow up assignee is required.' }),
@@ -41,6 +43,7 @@ const followUpSchema = z.object({
 
 const types: FollowUpType[] = ['Call', 'Email', 'WhatsApp', 'Meeting', 'Visit', 'Other'];
 const statuses: FollowUpStatus[] = ['In Progress', 'Awarded', 'Cancelled'];
+const responses: FollowUpResponse[] = ['Positive', 'Negative', 'Neither'];
 
 export default function EditFollowUpPage() {
   const params = useParams<{ followUpId: string }>();
@@ -52,6 +55,7 @@ export default function EditFollowUpPage() {
 
   const [openEnquiryPopover, setOpenEnquiryPopover] = useState(false);
   const [openTypePopover, setOpenTypePopover] = useState(false);
+  const [openResponsePopover, setOpenResponsePopover] = useState(false);
   const [openAssigneePopover, setOpenAssigneePopover] = useState(false);
   const [openStatusPopover, setOpenStatusPopover] = useState(false);
 
@@ -77,6 +81,7 @@ export default function EditFollowUpPage() {
     defaultValues: {
       title: '',
       type: 'Call',
+      clientResponse: 'Neither',
       leadId: '',
       enquiryId: '',
       assignedToUid: '',
@@ -90,6 +95,7 @@ export default function EditFollowUpPage() {
       form.reset({
         title: followUp.title,
         type: followUp.type,
+        clientResponse: followUp.clientResponse || 'Neither',
         leadId: followUp.leadId || '',
         enquiryId: followUp.enquiryId || '',
         assignedToUid: followUp.assignedToUid,
@@ -305,6 +311,54 @@ export default function EditFollowUpPage() {
                                 </FormItem>
                                 )}
                             />
+                             <FormField
+                                control={form.control}
+                                name="clientResponse"
+                                render={({ field }) => (
+                                <FormItem className="flex flex-col">
+                                    <FormLabel>Client Response</FormLabel>
+                                    <Popover open={openResponsePopover} onOpenChange={setOpenResponsePopover}>
+                                        <PopoverTrigger asChild>
+                                            <FormControl>
+                                                <Button
+                                                    variant="outline"
+                                                    role="combobox"
+                                                    className={cn("w-full justify-between h-10 px-3 font-normal", !field.value && "text-muted-foreground")}
+                                                >
+                                                    {field.value || "Select response..."}
+                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                </Button>
+                                            </FormControl>
+                                        </PopoverTrigger>
+                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                            <Command>
+                                                <CommandList>
+                                                    <CommandGroup>
+                                                        {responses.map((res) => (
+                                                            <CommandItem
+                                                                key={res}
+                                                                value={res}
+                                                                onSelect={(val) => {
+                                                                    form.setValue("clientResponse", val as FollowUpResponse, { shouldDirty: true });
+                                                                    setOpenResponsePopover(false);
+                                                                }}
+                                                            >
+                                                                <Check className={cn("mr-2 h-4 w-4", field.value === res ? "opacity-100" : "opacity-0")} />
+                                                                {res}
+                                                            </CommandItem>
+                                                        ))}
+                                                    </CommandGroup>
+                                                </CommandList>
+                                            </Command>
+                                        </PopoverContent>
+                                    </Popover>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                        </div>
+                        
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <FormField
                                 control={form.control}
                                 name="status"

@@ -43,6 +43,10 @@
           "type": "string",
           "enum": ["In Progress", "Awarded", "Cancelled"]
         },
+        "clientResponse": {
+          "type": "string",
+          "enum": ["Positive", "Negative", "Neither"]
+        },
         "leadId": { "type": "string" },
         "leadName": { "type": "string" },
         "enquiryId": { "type": "string" },
