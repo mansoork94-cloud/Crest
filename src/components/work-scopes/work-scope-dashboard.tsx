@@ -15,7 +15,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { ArrowLeft, PlusCircle, Trash2, Check, ChevronsUpDown, Loader2, GripVertical } from 'lucide-react';
+import { ArrowLeft, PlusCircle, Trash2, Check, ChevronsUpDown, Loader2, GripVertical, Lock } from 'lucide-react';
 import Link from 'next/link';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
@@ -78,13 +78,28 @@ interface SortableRowProps {
     remove: (index: number) => void;
     canRemove: boolean;
     canManage: boolean;
+    canEditStructure: boolean;
+    isExistingTask: boolean;
     taskTemplates: TaskTemplate[];
     openTaskPopovers: Record<number, boolean>;
     setOpenTaskPopovers: React.Dispatch<React.SetStateAction<Record<number, boolean>>>;
     handleTaskTemplateSelect: (index: number, template: TaskTemplate) => void;
 }
 
-function SortableTaskRow({ id, index, form, remove, canRemove, canManage, taskTemplates, openTaskPopovers, setOpenTaskPopovers, handleTaskTemplateSelect }: SortableRowProps) {
+function SortableTaskRow({ 
+    id, 
+    index, 
+    form, 
+    remove, 
+    canRemove, 
+    canManage, 
+    canEditStructure,
+    isExistingTask,
+    taskTemplates, 
+    openTaskPopovers, 
+    setOpenTaskPopovers, 
+    handleTaskTemplateSelect 
+}: SortableRowProps) {
     const {
         attributes,
         listeners,
@@ -92,7 +107,7 @@ function SortableTaskRow({ id, index, form, remove, canRemove, canManage, taskTe
         transform,
         transition,
         isDragging,
-    } = useSortable({ id, disabled: !canManage });
+    } = useSortable({ id, disabled: !canEditStructure });
 
     const style = {
         transform: CSS.Transform.toString(transform),
@@ -101,14 +116,19 @@ function SortableTaskRow({ id, index, form, remove, canRemove, canManage, taskTe
         position: 'relative' as const,
     };
 
+    // Staff can add new tasks, but cannot edit or delete existing ones (Amendments)
+    const isRowDisabled = !canEditStructure && isExistingTask;
+    const canDeleteThisRow = canEditStructure || (!isExistingTask && canManage);
+
     return (
-        <TableRow ref={setNodeRef} style={style} className={cn(isDragging && "bg-muted shadow-lg")}>
+        <TableRow ref={setNodeRef} style={style} className={cn(isDragging && "bg-muted shadow-lg", isRowDisabled && "bg-muted/30 opacity-80")}>
             <TableCell className="w-[40px] px-2">
-                {canManage && (
+                {canEditStructure && (
                     <Button variant="ghost" size="icon" className="h-8 w-8 cursor-grab active:cursor-grabbing" {...attributes} {...listeners}>
                         <GripVertical className="h-4 w-4 text-muted-foreground" />
                     </Button>
                 )}
+                {isRowDisabled && <Lock className="h-3 w-3 text-muted-foreground mx-auto" />}
             </TableCell>
             <TableCell>
                 <FormField
@@ -116,17 +136,17 @@ function SortableTaskRow({ id, index, form, remove, canRemove, canManage, taskTe
                     name={`tasks.${index}.name`}
                     render={({ field: taskField }) => (
                         <FormItem>
-                            <Popover open={openTaskPopovers[index]} onOpenChange={(open) => setOpenTaskPopovers(prev => ({...prev, [index]: open}))}>
+                            <Popover open={openTaskPopovers[index]} onOpenChange={(open) => !isRowDisabled && setOpenTaskPopovers(prev => ({...prev, [index]: open}))}>
                             <PopoverTrigger asChild>
                                 <FormControl>
                                 <Button
                                     variant="outline"
                                     role="combobox"
-                                    className={cn("w-full lg:w-[200px] justify-between", !taskField.value && "text-muted-foreground")}
-                                    disabled={!canManage}
+                                    className={cn("w-full lg:w-[200px] justify-between h-9", !taskField.value && "text-muted-foreground")}
+                                    disabled={isRowDisabled}
                                 >
                                     <span className="truncate">{taskField.value || "Select task"}</span>
-                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                    {!isRowDisabled && <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />}
                                 </Button>
                                 </FormControl>
                             </PopoverTrigger>
@@ -159,8 +179,8 @@ function SortableTaskRow({ id, index, form, remove, canRemove, canManage, taskTe
             <TableCell>
                  <FormField control={form.control} name={`tasks.${index}.priority`} render={({ field }) => (
                     <FormItem>
-                        <Select onValueChange={field.onChange} value={field.value} disabled={!canManage}>
-                            <FormControl><SelectTrigger className="w-full lg:w-28"><SelectValue /></SelectTrigger></FormControl>
+                        <Select onValueChange={field.onChange} value={field.value} disabled={isRowDisabled}>
+                            <FormControl><SelectTrigger className="w-full lg:w-28 h-9"><SelectValue /></SelectTrigger></FormControl>
                             <SelectContent>{priorities.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}</SelectContent>
                         </Select>
                         <FormMessage />
@@ -168,21 +188,21 @@ function SortableTaskRow({ id, index, form, remove, canRemove, canManage, taskTe
                 )} />
             </TableCell>
             <TableCell>
-                <FormField control={form.control} name={`tasks.${index}.dueDate`} render={({ field }) => (<FormItem><FormControl><Input type="date" {...field} className="w-full lg:w-36" disabled={!canManage} /></FormControl><FormMessage /></FormItem>)} />
+                <FormField control={form.control} name={`tasks.${index}.dueDate`} render={({ field }) => (<FormItem><FormControl><Input type="date" {...field} className="w-full lg:w-36 h-9" disabled={isRowDisabled} /></FormControl><FormMessage /></FormItem>)} />
             </TableCell>
             <TableCell>
-                <FormField control={form.control} name={`tasks.${index}.minutesPerQty`} render={({ field }) => (<FormItem><FormControl><Input type="number" {...field} className="w-full lg:w-24" disabled={!canManage} /></FormControl><FormMessage /></FormItem>)} />
+                <FormField control={form.control} name={`tasks.${index}.minutesPerQty`} render={({ field }) => (<FormItem><FormControl><Input type="number" {...field} className="w-full lg:w-24 h-9" disabled={isRowDisabled} /></FormControl><FormMessage /></FormItem>)} />
             </TableCell>
             <TableCell>
-                <FormField control={form.control} name={`tasks.${index}.quantity`} render={({ field }) => (<FormItem><FormControl><Input type="number" {...field} value={field.value ?? ''} className="w-full lg:w-24" disabled={!canManage} /></FormControl><FormMessage /></FormItem>)} />
+                <FormField control={form.control} name={`tasks.${index}.quantity`} render={({ field }) => (<FormItem><FormControl><Input type="number" {...field} value={field.value ?? ''} className="w-full lg:w-24 h-9" disabled={isRowDisabled} /></FormControl><FormMessage /></FormItem>)} />
             </TableCell>
-            {canManage && (
-                <TableCell className="w-[50px] text-right">
-                    <Button variant="ghost" size="icon" type="button" onClick={() => remove(index)} disabled={!canRemove}>
+            <TableCell className="w-[50px] text-right">
+                {canDeleteThisRow && (
+                    <Button variant="ghost" size="icon" type="button" onClick={() => remove(index)} disabled={!canRemove} className="h-8 w-8">
                         <Trash2 className="h-4 w-4 text-destructive" />
                     </Button>
-                </TableCell>
-            )}
+                )}
+            </TableCell>
         </TableRow>
     );
 }
@@ -237,8 +257,13 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
 
   useLeavePrompt(form.formState.isDirty);
   
-  // Amendment restriction: task list/definition editing only for Admin/Manager
-  const canManage = profile?.role === 'admin' || profile?.role === 'manager';
+  // Amendment restriction Logic
+  const isSystemManager = profile?.role === 'admin' || profile?.role === 'manager';
+  const currentUserProjectRole = project.members?.find(m => m.uid === profile?.uid)?.role;
+  const isProjectStaff = currentUserProjectRole === 'owner' || currentUserProjectRole === 'editor';
+
+  const canEditStructure = isSystemManager; // Only Admin/Manager can reorder, delete existing, or edit existing
+  const canAddTask = isSystemManager || isProjectStaff; // Both Managers and Staff can add new tasks
 
   // Drag sensors
   const sensors = useSensors(
@@ -391,7 +416,7 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
                     <div className="flex justify-between items-center mb-4">
                         <h2 className="text-2xl font-headline font-bold">Tasks</h2>
                         <CardDescription>
-                            {canManage ? "Drag and drop tasks to reorder them." : "View the current project task list."}
+                            {canEditStructure ? "Drag and drop tasks to reorder them." : "Staff members can only add new tasks."}
                         </CardDescription>
                     </div>
                     <Card>
@@ -411,7 +436,7 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
                                             <TableHead>Due Date</TableHead>
                                             <TableHead>Minutes/Qty</TableHead>
                                             <TableHead>Quantity</TableHead>
-                                            {canManage && <TableHead className="w-[50px]"></TableHead>}
+                                            <TableHead className="w-[50px]"></TableHead>
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
@@ -419,27 +444,32 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
                                             items={fields.map(f => f.id)}
                                             strategy={verticalListSortingStrategy}
                                         >
-                                            {fields.map((field, index) => (
-                                                <SortableTaskRow 
-                                                    key={field.id}
-                                                    id={field.id}
-                                                    index={index}
-                                                    form={form}
-                                                    remove={remove}
-                                                    canRemove={fields.length > 1}
-                                                    canManage={canManage}
-                                                    taskTemplates={filteredTaskTemplates}
-                                                    openTaskPopovers={openTaskPopovers}
-                                                    setOpenTaskPopovers={setOpenTaskPopovers}
-                                                    handleTaskTemplateSelect={handleTaskTemplateSelect}
-                                                />
-                                            ))}
+                                            {fields.map((field, index) => {
+                                                const isExisting = workScope.tasks.some(t => t.id === field.id);
+                                                return (
+                                                    <SortableTaskRow 
+                                                        key={field.id}
+                                                        id={field.id}
+                                                        index={index}
+                                                        form={form}
+                                                        remove={remove}
+                                                        canRemove={fields.length > 1}
+                                                        canManage={canAddTask}
+                                                        canEditStructure={canEditStructure}
+                                                        isExistingTask={isExisting}
+                                                        taskTemplates={filteredTaskTemplates}
+                                                        openTaskPopovers={openTaskPopovers}
+                                                        setOpenTaskPopovers={setOpenTaskPopovers}
+                                                        handleTaskTemplateSelect={handleTaskTemplateSelect}
+                                                    />
+                                                )
+                                            })}
                                         </SortableContext>
                                     </TableBody>
                                 </Table>
                             </DndContext>
                         </div>
-                         {canManage && (
+                         {canAddTask && (
                             <div className="flex items-center gap-2 mt-4 ml-4 pb-4">
                                 <Button
                                     type="button"
@@ -451,7 +481,7 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
                                 </Button>
                                 <Dialog open={showAddTaskTemplateDialog} onOpenChange={setShowAddTaskTemplateDialog}>
                                     <DialogTrigger asChild>
-                                        <Button variant="outline" size="sm" type="button"><PlusCircle className="mr-2 h-4 w-4"/> New Template</Button>
+                                        <Button variant="outline" size="sm" type="button" disabled={!workScope.name}><PlusCircle className="mr-2 h-4 w-4"/> New Template</Button>
                                     </DialogTrigger>
                                     <DialogContent>
                                         <DialogHeader>
@@ -491,7 +521,7 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
                         )}
                       </CardContent>
                     </Card>
-                     {canManage && (
+                     {canAddTask && (
                       <div className="flex justify-end mt-6">
                         <Button type="submit" disabled={!form.formState.isDirty || form.formState.isSubmitting}>
                             {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
