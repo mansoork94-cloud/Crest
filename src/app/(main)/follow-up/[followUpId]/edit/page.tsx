@@ -45,6 +45,8 @@ const types: FollowUpType[] = ['Call', 'Email', 'WhatsApp', 'Meeting', 'Visit', 
 const statuses: FollowUpStatus[] = ['In Progress', 'Awarded', 'Cancelled'];
 const responses: FollowUpResponse[] = ['Positive', 'Negative', 'Neither'];
 
+const statusOptions = statuses.map(s => ({ value: s, label: s }));
+
 export default function EditFollowUpPage() {
   const params = useParams<{ followUpId: string }>();
   const { followUpId } = params;
@@ -263,7 +265,7 @@ export default function EditFollowUpPage() {
                             />
                         </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                             <FormField
                                 control={form.control}
                                 name="assignedToUid"
@@ -356,9 +358,6 @@ export default function EditFollowUpPage() {
                                 </FormItem>
                                 )}
                             />
-                        </div>
-                        
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <FormField
                                 control={form.control}
                                 name="status"
@@ -382,17 +381,17 @@ export default function EditFollowUpPage() {
                                             <Command>
                                                 <CommandList>
                                                     <CommandGroup>
-                                                        {statuses.map((status) => (
+                                                        {statusOptions.map((opt) => (
                                                             <CommandItem
-                                                                key={status}
-                                                                value={status}
+                                                                key={opt.value}
+                                                                value={opt.value}
                                                                 onSelect={(val) => {
                                                                     form.setValue("status", val as FollowUpStatus, { shouldDirty: true });
                                                                     setOpenStatusPopover(false);
                                                                 }}
                                                             >
-                                                                <Check className={cn("mr-2 h-4 w-4", field.value === status ? "opacity-100" : "opacity-0")} />
-                                                                {status}
+                                                                <Check className={cn("mr-2 h-4 w-4", field.value === opt.value ? "opacity-100" : "opacity-0")} />
+                                                                {opt.label}
                                                             </CommandItem>
                                                         ))}
                                                     </CommandGroup>

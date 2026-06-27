@@ -24,7 +24,7 @@ import { ArrowLeft, Loader2, PhoneForwarded, Check, ChevronsUpDown } from 'lucid
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
-import type { FollowUpType, UserProfile, SalesCompany, Enquiry, FollowUpResponse } from '@/lib/types';
+import type { FollowUpType, UserProfile, SalesCompany, Enquiry, FollowUpResponse, FollowUpStatus } from '@/lib/types';
 import { useMemo, useState } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
@@ -37,11 +37,15 @@ const followUpSchema = z.object({
   leadId: z.string().optional(),
   enquiryId: z.string().min(1, { message: 'Enquiry selection is required.' }),
   assignedToUid: z.string().min(1, { message: 'Follow up assignee is required.' }),
+  status: z.enum(['In Progress', 'Awarded', 'Cancelled']),
   notes: z.string().optional(),
 });
 
 const types: FollowUpType[] = ['Call', 'Email', 'WhatsApp', 'Meeting', 'Visit', 'Other'];
 const responses: FollowUpResponse[] = ['Positive', 'Negative', 'Neither'];
+const statuses: FollowUpStatus[] = ['In Progress', 'Awarded', 'Cancelled'];
+
+const statusOptions = statuses.map(s => ({ value: s, label: s }));
 
 export default function NewFollowUpPage() {
   const firestore = useFirestore();
@@ -54,6 +58,7 @@ export default function NewFollowUpPage() {
   const [openTypePopover, setOpenTypePopover] = useState(false);
   const [openResponsePopover, setOpenResponsePopover] = useState(false);
   const [openAssigneePopover, setOpenAssigneePopover] = useState(false);
+  const [openStatusPopover, setOpenStatusPopover] = useState(false);
 
   const initialEnquiryId = searchParams.get('enquiryId');
 
@@ -80,6 +85,7 @@ export default function NewFollowUpPage() {
       leadId: '',
       enquiryId: initialEnquiryId || '',
       assignedToUid: profile?.role === 'sales' ? profile.uid : '',
+      status: 'In Progress',
       notes: '',
     },
   });
@@ -100,7 +106,6 @@ export default function NewFollowUpPage() {
       leadName: selectedEnquiry?.prospectName || null,
       enquiryTitle: selectedEnquiry?.title || null,
       assignedToName: assignedUser ? (assignedUser.displayName || assignedUser.email) : 'Unassigned',
-      status: 'In Progress',
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       createdByUid: profile.uid,
@@ -241,7 +246,7 @@ export default function NewFollowUpPage() {
                             />
                         </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                             <FormField
                                 control={form.control}
                                 name="assignedToUid"
@@ -324,6 +329,51 @@ export default function NewFollowUpPage() {
                                                             >
                                                                 <Check className={cn("mr-2 h-4 w-4", field.value === res ? "opacity-100" : "opacity-0")} />
                                                                 {res}
+                                                            </CommandItem>
+                                                        ))}
+                                                    </CommandGroup>
+                                                </CommandList>
+                                            </Command>
+                                        </PopoverContent>
+                                    </Popover>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="status"
+                                render={({ field }) => (
+                                <FormItem className="flex flex-col">
+                                    <FormLabel>Task Status</FormLabel>
+                                    <Popover open={openStatusPopover} onOpenChange={setOpenStatusPopover}>
+                                        <PopoverTrigger asChild>
+                                            <FormControl>
+                                                <Button
+                                                    variant="outline"
+                                                    role="combobox"
+                                                    className={cn("w-full justify-between h-10 px-3 font-normal", !field.value && "text-muted-foreground")}
+                                                >
+                                                    {field.value || "Select status..."}
+                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                </Button>
+                                            </FormControl>
+                                        </PopoverTrigger>
+                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                            <Command>
+                                                <CommandList>
+                                                    <CommandGroup>
+                                                        {statusOptions.map((opt) => (
+                                                            <CommandItem
+                                                                key={opt.value}
+                                                                value={opt.value}
+                                                                onSelect={(val) => {
+                                                                    form.setValue("status", val as FollowUpStatus, { shouldDirty: true });
+                                                                    setOpenStatusPopover(false);
+                                                                }}
+                                                            >
+                                                                <Check className={cn("mr-2 h-4 w-4", field.value === opt.value ? "opacity-100" : "opacity-0")} />
+                                                                {opt.label}
                                                             </CommandItem>
                                                         ))}
                                                     </CommandGroup>
