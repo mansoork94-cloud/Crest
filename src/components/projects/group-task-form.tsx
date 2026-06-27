@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -14,13 +13,14 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
-import { ArrowLeft, PlusCircle, Trash2, ChevronDown, ChevronsUpDown, Loader2, StickyNote } from 'lucide-react';
+import { ArrowLeft, PlusCircle, Trash2, ChevronDown, ChevronsUpDown, Loader2, StickyNote, Lock } from 'lucide-react';
 import Link from 'next/link';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Command, CommandGroup, CommandItem, CommandList } from '@/components/ui/command';
 import { formatDurationHHMM, cn } from '@/lib/utils';
+import { Badge } from '@/components/ui/badge';
 
 interface GroupTaskFormProps {
   project: Project;
@@ -73,6 +73,10 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
   
   const allProjectTasks = useMemo(() => project.workScopes.flatMap(ws => ws.tasks.map(t => ({...t, workScopeId: ws.id}))), [project.workScopes]);
 
+  const isSystemManager = useMemo(() => profile?.role === 'admin' || profile?.role === 'manager', [profile]);
+  // Amendment restriction: Existing logs are read-only for staff
+  const isReadOnly = useMemo(() => !!groupWorkLog && !isSystemManager, [groupWorkLog, isSystemManager]);
+
   const hours = useMemo(() => {
     if (!timeIn || !timeOut) return 0;
     const [startH, startM] = timeIn.split(':').map(Number);
@@ -84,6 +88,7 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
   }, [timeIn, timeOut]);
 
   const handleLoggedTaskChange = (localId: string, field: keyof LoggedTaskEntry, value: any) => {
+    if (isReadOnly) return;
     const taskIndex = loggedTasks.findIndex(t => t.localId === localId);
     if (taskIndex === -1) return;
 
@@ -159,6 +164,7 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
   };
 
   const handleAddLoggedTask = () => {
+    if (isReadOnly) return;
     setLoggedTasks(currentTasks => [
       ...currentTasks, 
       { taskId: '', workScopeId: '', quantityDone: 0, localId: `lt-${Date.now()}-${Math.random()}`, logStatus: 'Complete', showAgainInList: false, hasNote: false, note: '' }
@@ -166,12 +172,14 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
   };
   
   const handleRemoveLoggedTask = (localId: string) => {
+    if (isReadOnly) return;
     if (loggedTasks.length > 1) {
       setLoggedTasks(currentTasks => currentTasks.filter(t => t.localId !== localId));
     }
   };
 
   const handleSubmit = async () => {
+    if (isReadOnly) return;
     if (loggedTasks.some(lt => !lt.taskId || !lt.workScopeId || lt.quantityDone == null)) {
       toast({ variant: 'destructive', title: 'Error', description: 'Please fill all fields for each task.' });
       return;
@@ -294,15 +302,15 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="grid gap-2">
             <Label htmlFor="date">Date</Label>
-            <Input id="date" type="date" value={date} onChange={e => setDate(e.target.value)} />
+            <Input id="date" type="date" value={date} onChange={e => setDate(e.target.value)} disabled={isReadOnly} />
           </div>
           <div className="grid gap-2">
             <Label htmlFor="timeIn">Time In</Label>
-            <Input id="timeIn" type="time" value={timeIn} onChange={e => setTimeIn(e.target.value)} />
+            <Input id="timeIn" type="time" value={timeIn} onChange={e => setTimeIn(e.target.value)} disabled={isReadOnly} />
           </div>
           <div className="grid gap-2">
             <Label htmlFor="timeOut">Time Out</Label>
-            <Input id="timeOut" type="time" value={timeOut} onChange={e => setTimeOut(e.target.value)} />
+            <Input id="timeOut" type="time" value={timeOut} onChange={e => setTimeOut(e.target.value)} disabled={isReadOnly} />
           </div>
           <div className="grid gap-2">
             <Label>Total Hours</Label>
@@ -314,7 +322,7 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
             <Label>Users</Label>
             <Popover>
                 <PopoverTrigger asChild>
-                    <Button variant="outline" className="w-full justify-between">
+                    <Button variant="outline" className="w-full justify-between" disabled={isReadOnly}>
                         <span>
                             {selectedUserIds.length > 0
                                 ? `${selectedUserIds.length} user(s) selected`
@@ -339,10 +347,12 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
                                         id={`user-${user.uid}-${project.id}`}
                                         checked={selectedUserIds.includes(user.uid)}
                                         onCheckedChange={(checked) => {
+                                            if (isReadOnly) return;
                                             return checked
                                                 ? setSelectedUserIds([...selectedUserIds, user.uid])
                                                 : setSelectedUserIds(selectedUserIds.filter(id => id !== user.uid));
                                         }}
+                                        disabled={isReadOnly}
                                     />
                                     <Label
                                         htmlFor={`user-${user.uid}-${project.id}`}
@@ -402,6 +412,7 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
                                 <Select
                                     value={loggedTask.workScopeId}
                                     onValueChange={value => handleLoggedTaskChange(loggedTask.localId, 'workScopeId', value)}
+                                    disabled={isReadOnly}
                                 >
                                     <SelectTrigger className="h-9">
                                         <SelectValue placeholder="Scope" />
@@ -418,7 +429,7 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
                                 <Select
                                     value={loggedTask.taskId}
                                     onValueChange={value => handleLoggedTaskChange(loggedTask.localId, 'taskId', value)}
-                                    disabled={!loggedTask.workScopeId}
+                                    disabled={!loggedTask.workScopeId || isReadOnly}
                                 >
                                     <SelectTrigger className="h-9">
                                         <SelectValue placeholder="Task" />
@@ -456,7 +467,7 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
                                         value={loggedTask.quantityDone ?? ''}
                                         onChange={e => handleLoggedTaskChange(loggedTask.localId, 'quantityDone', e.target.value)}
                                         className="w-full lg:w-20 text-center h-9"
-                                        disabled={!loggedTask.taskId}
+                                        disabled={!loggedTask.taskId || isReadOnly}
                                     />
                                 </div>
                             </div>
@@ -466,7 +477,7 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
                                 <Select
                                     value={loggedTask.logStatus || 'Complete'}
                                     onValueChange={value => handleLoggedTaskChange(loggedTask.localId, 'logStatus', value)}
-                                    disabled={!loggedTask.taskId}
+                                    disabled={!loggedTask.taskId || isReadOnly}
                                 >
                                     <SelectTrigger className="h-9">
                                         <SelectValue />
@@ -484,7 +495,7 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
                                     id={`repeat-${loggedTask.localId}`}
                                     checked={!!loggedTask.showAgainInList}
                                     onCheckedChange={(checked) => handleLoggedTaskChange(loggedTask.localId, 'showAgainInList', !!checked)}
-                                    disabled={!loggedTask.taskId}
+                                    disabled={!loggedTask.taskId || isReadOnly}
                                 />
                                 <Label htmlFor={`repeat-${loggedTask.localId}`} className="hidden lg:block text-[8px] font-black uppercase opacity-40">Repeat</Label>
                             </div>
@@ -495,13 +506,13 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
                                     id={`note-toggle-${loggedTask.localId}`}
                                     checked={!!loggedTask.hasNote}
                                     onCheckedChange={(checked) => handleLoggedTaskChange(loggedTask.localId, 'hasNote', !!checked)}
-                                    disabled={!loggedTask.taskId}
+                                    disabled={!loggedTask.taskId || isReadOnly}
                                 />
                                 <Label htmlFor={`note-toggle-${loggedTask.localId}`} className="hidden lg:block text-[8px] font-black uppercase opacity-40">Add Note</Label>
                             </div>
 
                             <div className="flex justify-end lg:w-10">
-                                <Button variant="ghost" size="icon" onClick={() => handleRemoveLoggedTask(loggedTask.localId)} disabled={loggedTasks.length <= 1} className="h-9 w-9 text-destructive hover:bg-destructive/10">
+                                <Button variant="ghost" size="icon" onClick={() => handleRemoveLoggedTask(loggedTask.localId)} disabled={loggedTasks.length <= 1 || isReadOnly} className="h-9 w-9 text-destructive hover:bg-destructive/10">
                                     <Trash2 className="h-4 w-4" />
                                 </Button>
                             </div>
@@ -516,6 +527,7 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
                                         value={loggedTask.note || ''}
                                         onChange={(e) => handleLoggedTaskChange(loggedTask.localId, 'note', e.target.value)}
                                         className="h-8 text-xs bg-transparent border-none focus-visible:ring-0 px-0"
+                                        disabled={isReadOnly}
                                     />
                                 </div>
                             </div>
@@ -523,10 +535,12 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
                     </div>
                 );
             })}
-             <Button variant="outline" onClick={handleAddLoggedTask} className="w-full h-10 border-dashed hover:border-primary hover:text-primary">
-                <PlusCircle className="mr-2 h-4 w-4" />
-                Add Another Task Row
-            </Button>
+             {!isReadOnly && (
+                <Button variant="outline" onClick={handleAddLoggedTask} className="w-full h-10 border-dashed hover:border-primary hover:text-primary">
+                    <PlusCircle className="mr-2 h-4 w-4" />
+                    Add Another Task Row
+                </Button>
+             )}
         </div>
       </div>
   );
@@ -535,12 +549,14 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
         return (
             <div className="space-y-6">
                 {formFields}
-                <div className="flex justify-end">
-                    <Button onClick={handleSubmit} disabled={isSaving}>
-                        {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                        {isSaving ? 'Saving Progress...' : (groupWorkLog ? 'Save Changes' : 'Save Daily Log')}
-                    </Button>
-                </div>
+                {!isReadOnly && (
+                    <div className="flex justify-end">
+                        <Button onClick={handleSubmit} disabled={isSaving}>
+                            {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            {isSaving ? 'Saving Progress...' : (groupWorkLog ? 'Save Changes' : 'Save Daily Log')}
+                        </Button>
+                    </div>
+                )}
             </div>
         );
     }
@@ -557,18 +573,29 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
             )}
             <Card className="shadow-md">
                 <CardHeader>
-                <CardTitle className="font-headline text-2xl">{groupWorkLog ? 'Edit Daily Task Log' : 'Daily Task Logging'}</CardTitle>
-                <CardDescription>Consolidated work log for project members and task progress.</CardDescription>
+                    <div className="flex justify-between items-start">
+                        <div>
+                            <CardTitle className="font-headline text-2xl">{groupWorkLog ? 'Daily Task Log Audit' : 'Daily Task Logging'}</CardTitle>
+                            <CardDescription>Consolidated work log for project members and task progress.</CardDescription>
+                        </div>
+                        {isReadOnly && (
+                            <Badge variant="secondary" className="gap-1.5 h-6 uppercase font-black text-[10px] tracking-widest bg-muted border-none">
+                                <Lock className="h-3 w-3" /> Audit Mode
+                            </Badge>
+                        )}
+                    </div>
                 </CardHeader>
                 <CardContent>
                 {formFields}
                 </CardContent>
-                <CardFooter className="justify-end border-t pt-6 bg-muted/10">
-                    <Button onClick={handleSubmit} size="lg" className="min-w-[120px]" disabled={isSaving}>
-                        {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                        {isSaving ? 'Saving Progress...' : (groupWorkLog ? 'Update Log' : 'Create Log')}
-                    </Button>
-                </CardFooter>
+                {!isReadOnly && (
+                    <CardFooter className="justify-end border-t pt-6 bg-muted/10">
+                        <Button onClick={handleSubmit} size="lg" className="min-w-[120px]" disabled={isSaving}>
+                            {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            {isSaving ? 'Saving Progress...' : (groupWorkLog ? 'Update Log' : 'Create Log')}
+                        </Button>
+                    </CardFooter>
+                )}
             </Card>
         </div>
     );

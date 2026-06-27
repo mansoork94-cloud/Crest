@@ -4,7 +4,7 @@ import type { Project, GroupWorkLog } from '@/lib/types';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Edit, Trash2, Columns } from 'lucide-react';
+import { Edit, Trash2, Columns, Eye } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -167,7 +167,11 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
   };
 
   const groupWorkLogs = project.groupWorkLogs || [];
-  const canManage = useMemo(() => profile?.role === 'admin' || profile?.role === 'manager', [profile]);
+  const isAdminOrManager = useMemo(() => profile?.role === 'admin' || profile?.role === 'manager', [profile]);
+  const currentUserProjectRole = (Array.isArray(project.members) ? project.members : []).find(m => m.uid === profile?.uid)?.role;
+  
+  // Logic: Staff can click to view (read-only handled in the form), but can't batch delete or see checkboxes
+  const canClickLog = isAdminOrManager || currentUserProjectRole === 'owner' || currentUserProjectRole === 'editor';
   
   const handleSelectAll = (checked: boolean | 'indeterminate') => {
     if (checked === true) {
@@ -225,7 +229,7 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
           </div>
         </CardHeader>
         <CardContent>
-          {canManage && numSelected > 0 && (
+          {isAdminOrManager && numSelected > 0 && (
             <div className="flex items-center justify-between mb-4 bg-muted p-2 rounded-md border">
               <span className="text-sm font-medium pl-2">{numSelected} log{numSelected > 1 ? 's' : ''} selected</span>
               <Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)}>
@@ -237,7 +241,7 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
           <Table>
             <TableHeader>
               <TableRow>
-                 {canManage && (
+                 {isAdminOrManager && (
                   <TableHead className="w-[50px] px-4">
                     <Checkbox
                       checked={allSelected}
@@ -273,10 +277,10 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
                     <TableRow 
                         key={log.id} 
                         data-state={selectedLogIds.includes(log.id) ? "selected" : ""}
-                        onClick={() => canManage && router.push(`/projects/${project.id}/group-tasks/${log.id}/edit`)}
-                        className={canManage ? "cursor-pointer" : ""}
+                        onClick={() => canClickLog && router.push(`/projects/${project.id}/group-tasks/${log.id}/edit`)}
+                        className={canClickLog ? "cursor-pointer" : ""}
                     >
-                        {canManage && (
+                        {isAdminOrManager && (
                           <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
                             <Checkbox
                               checked={selectedLogIds.includes(log.id)}
