@@ -26,7 +26,7 @@
         "notes": { "type": "string" },
         "createdAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["title", "prospectName", "status", "priority"]
+      "required": ["title", "prospectName", "status", "priority", "notes"]
     },
     "FollowUp": {
       "title": "Follow Up",
@@ -785,7 +785,9 @@
       "properties": {
         "taskId": { "type": "string" },
         "workScopeId": { "type": "string" },
-        "quantityDone": { "type": "number" }
+        "quantityDone": { "type": "number" },
+        "hasNote": { "type": "boolean" },
+        "note": { "type": "string" }
       },
       "required": ["taskId", "workScopeId"]
     },

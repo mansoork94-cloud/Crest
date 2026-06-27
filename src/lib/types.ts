@@ -167,6 +167,8 @@ export type LoggedTask = {
     quantityDone: number;
     logStatus?: LoggedTaskStatus;
     showAgainInList?: boolean;
+    hasNote?: boolean;
+    note?: string;
 };
 
 export type GroupWorkLog = {
