@@ -66,7 +66,7 @@ export default function AppSidebar() {
             </div>
             <span className={cn(
               "font-headline text-2xl font-black tracking-tighter text-white transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap",
-              isCollapsed ? "w-0 opacity-0 ml-0" : "w-auto opacity-100 ml-0"
+              isCollapsed ? "max-w-0 opacity-0 ml-0" : "max-w-[200px] opacity-100 ml-0"
             )}>
               Crest
             </span>
@@ -103,8 +103,8 @@ export default function AppSidebar() {
                             <div className="flex items-center gap-3">
                                 <FolderKanban className="h-4 w-4 text-primary" />
                                 <span className={cn(
-                                  "font-headline text-[10px] font-black uppercase tracking-widest opacity-70 transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap",
-                                  isCollapsed ? "w-0 opacity-0" : "w-auto opacity-70"
+                                  "font-headline text-[10px] font-black uppercase tracking-widest transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap",
+                                  isCollapsed ? "max-w-0 opacity-0" : "max-w-[100px] opacity-70"
                                 )}>
                                   Project
                                 </span>
@@ -245,8 +245,8 @@ export default function AppSidebar() {
                             <div className="flex items-center gap-3">
                                 <Video className="h-4 w-4 text-primary" />
                                 <span className={cn(
-                                  "font-headline text-[10px] font-black uppercase tracking-widest opacity-70 transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap",
-                                  isCollapsed ? "w-0 opacity-0" : "w-auto opacity-70"
+                                  "font-headline text-[10px] font-black uppercase tracking-widest transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap",
+                                  isCollapsed ? "max-w-0 opacity-0" : "max-w-[100px] opacity-70"
                                 )}>
                                   Sales
                                 </span>
@@ -323,8 +323,8 @@ export default function AppSidebar() {
                             <div className="flex items-center gap-3">
                                 <Users className="h-4 w-4 text-primary" />
                                 <span className={cn(
-                                  "font-headline text-[10px] font-black uppercase tracking-widest opacity-70 transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap",
-                                  isCollapsed ? "w-0 opacity-0" : "w-auto opacity-70"
+                                  "font-headline text-[10px] font-black uppercase tracking-widest transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap",
+                                  isCollapsed ? "max-w-0 opacity-0" : "max-w-[100px] opacity-70"
                                 )}>
                                   HR
                                 </span>
