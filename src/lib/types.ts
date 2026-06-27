@@ -166,6 +166,7 @@ export type LoggedTask = {
     workScopeId: string;
     quantityDone: number;
     logStatus?: LoggedTaskStatus;
+    showAgainInList?: boolean;
 };
 
 export type GroupWorkLog = {

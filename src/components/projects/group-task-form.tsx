@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -50,8 +51,8 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
   });
   
   const [loggedTasks, setLoggedTasks] = useState<LoggedTaskEntry[]>(
-    groupWorkLog?.loggedTasks.map(t => ({ ...t, localId: `lt-${Math.random()}`, logStatus: t.logStatus || 'Complete' })) || 
-    [{ taskId: '', workScopeId: '', quantityDone: 0, localId: `lt-${Math.random()}`, logStatus: 'Complete' }]
+    groupWorkLog?.loggedTasks.map(t => ({ ...t, localId: `lt-${Math.random()}`, logStatus: t.logStatus || 'Complete', showAgainInList: !!t.showAgainInList })) || 
+    [{ taskId: '', workScopeId: '', quantityDone: 0, localId: `lt-${Math.random()}`, logStatus: 'Complete', showAgainInList: false }]
   );
   
   const [userSearch, setUserSearch] = useState('');
@@ -91,9 +92,9 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
       let updatedEntry = { ...newTasks[taskIndex] };
 
       if (field === 'taskId') {
-        updatedEntry = { ...updatedEntry, taskId: value, quantityDone: 0, logStatus: 'Complete' };
+        updatedEntry = { ...updatedEntry, taskId: value, quantityDone: 0, logStatus: 'Complete', showAgainInList: false };
       } else if (field === 'workScopeId') {
-        updatedEntry = { ...updatedEntry, workScopeId: value, taskId: '', quantityDone: 0, logStatus: 'Complete' };
+        updatedEntry = { ...updatedEntry, workScopeId: value, taskId: '', quantityDone: 0, logStatus: 'Complete', showAgainInList: false };
       } else {
         // Handle specific fields with validation
         let processedValue = value;
@@ -155,7 +156,7 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
   const handleAddLoggedTask = () => {
     setLoggedTasks(currentTasks => [
       ...currentTasks, 
-      { taskId: '', workScopeId: '', quantityDone: 0, localId: `lt-${Date.now()}-${Math.random()}`, logStatus: 'Complete' }
+      { taskId: '', workScopeId: '', quantityDone: 0, localId: `lt-${Date.now()}-${Math.random()}`, logStatus: 'Complete', showAgainInList: false }
     ]);
   };
   
@@ -201,7 +202,8 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
         taskId: lt.taskId!, 
         workScopeId: lt.workScopeId!, 
         quantityDone: Number(lt.quantityDone) || 0,
-        logStatus: lt.logStatus || 'Complete'
+        logStatus: lt.logStatus || 'Complete',
+        showAgainInList: !!lt.showAgainInList,
     }) as LoggedTask);
 
     const updatedProject = { ...project };
@@ -356,10 +358,11 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
             <div className="hidden lg:flex items-center gap-2 px-4 py-2 text-sm font-black uppercase tracking-widest text-primary border-b mb-[-8px]">
                 <div className="flex-1">Scope</div>
                 <div className="flex-1">Task</div>
-                <div className="w-24 px-2 text-center">Total</div>
-                <div className="w-24 px-2 text-center">Remain</div>
-                <div className="w-24 px-2 text-center">Qty Done</div>
-                <div className="w-32 px-2 text-center">Show Again</div>
+                <div className="w-20 px-2 text-center">Total</div>
+                <div className="w-20 px-2 text-center">Remain</div>
+                <div className="w-20 px-2 text-center">Qty Done</div>
+                <div className="w-32 px-2 text-center">Log Status</div>
+                <div className="w-24 px-2 text-center">Allow Repeat</div>
                 <div className="w-10"></div>
             </div>
 
@@ -376,6 +379,7 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
                 const otherSelectedTaskIds = new Set(
                     loggedTasks
                         .filter(lt => lt.localId !== loggedTask.localId)
+                        .filter(lt => !lt.showAgainInList) // Do not filter out if Repeat is allowed
                         .map(lt => lt.taskId)
                         .filter(Boolean)
                 );
@@ -427,12 +431,12 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
                         <div className="grid grid-cols-3 lg:contents gap-2">
                             <div className="grid gap-1.5">
                                 <Label className="lg:hidden text-[10px] uppercase font-bold text-muted-foreground text-center">Total</Label>
-                                <Input value={selectedTask?.quantity ?? ''} disabled className="w-full lg:w-24 text-center h-9 bg-muted/30" />
+                                <Input value={selectedTask?.quantity ?? ''} disabled className="w-full lg:w-20 text-center h-9 bg-muted/30" />
                             </div>
 
                             <div className="grid gap-1.5">
                                 <Label className="lg:hidden text-[10px] uppercase font-bold text-muted-foreground text-center">Remain</Label>
-                                <Input value={remainingQty < 0 ? 0 : remainingQty} disabled className="w-full lg:w-24 text-center h-9 font-bold text-primary bg-primary/5" />
+                                <Input value={remainingQty < 0 ? 0 : remainingQty} disabled className="w-full lg:w-20 text-center h-9 font-bold text-primary bg-primary/5" />
                             </div>
 
                             <div className="grid gap-1.5">
@@ -443,21 +447,38 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
                                     min="0"
                                     value={loggedTask.quantityDone ?? ''}
                                     onChange={e => handleLoggedTaskChange(loggedTask.localId, 'quantityDone', e.target.value)}
-                                    className="w-full lg:w-24 text-center h-9"
+                                    className="w-full lg:w-20 text-center h-9"
                                     disabled={!loggedTask.taskId}
                                 />
                             </div>
                         </div>
+
+                        <div className="grid gap-1.5 lg:w-32">
+                            <Label className="lg:hidden text-[10px] uppercase font-bold text-muted-foreground">Log Status</Label>
+                            <Select
+                                value={loggedTask.logStatus || 'Complete'}
+                                onValueChange={value => handleLoggedTaskChange(loggedTask.localId, 'logStatus', value)}
+                                disabled={!loggedTask.taskId}
+                            >
+                                <SelectTrigger className="h-9">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="Complete">Complete</SelectItem>
+                                    <SelectItem value="Incomplete">Incomplete</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
                         
-                        <div className="flex flex-row lg:flex-col items-center justify-center lg:w-32 gap-2 mt-2 lg:mt-0">
-                            <Label htmlFor={`carry-${loggedTask.localId}`} className="lg:hidden text-[10px] uppercase font-bold text-muted-foreground">Show Again</Label>
+                        <div className="flex flex-row lg:flex-col items-center justify-center lg:w-24 gap-2 mt-2 lg:mt-0">
+                            <Label htmlFor={`repeat-${loggedTask.localId}`} className="lg:hidden text-[10px] uppercase font-bold text-muted-foreground">Allow Repeat</Label>
                             <Checkbox 
-                                id={`carry-${loggedTask.localId}`}
-                                checked={loggedTask.logStatus === 'Incomplete'}
-                                onCheckedChange={(checked) => handleLoggedTaskChange(loggedTask.localId, 'logStatus', checked ? 'Incomplete' : 'Complete')}
+                                id={`repeat-${loggedTask.localId}`}
+                                checked={!!loggedTask.showAgainInList}
+                                onCheckedChange={(checked) => handleLoggedTaskChange(loggedTask.localId, 'showAgainInList', !!checked)}
                                 disabled={!loggedTask.taskId}
                             />
-                            <Label htmlFor={`carry-${loggedTask.localId}`} className="hidden lg:block text-[8px] uppercase font-black tracking-tighter opacity-40">Next Entry</Label>
+                            <Label htmlFor={`repeat-${loggedTask.localId}`} className="hidden lg:block text-[8px] font-black uppercase opacity-40">Allow Repeat</Label>
                         </div>
 
                         <div className="flex justify-end lg:w-10">
