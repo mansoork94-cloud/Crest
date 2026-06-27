@@ -1,5 +1,6 @@
 'use client';
 
+import * as React from 'react';
 import {
   Sidebar,
   SidebarHeader,
@@ -87,7 +88,12 @@ export default function AppSidebar() {
                     >
                         <SafeLink href="/dashboard">
                             <LayoutDashboard className="h-5 w-5" />
-                            <span className="font-semibold">Dashboard</span>
+                            <span className={cn(
+                              "font-semibold transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap",
+                              isCollapsed ? "max-w-0 opacity-0" : "max-w-[200px] opacity-100"
+                            )}>
+                              Dashboard
+                            </span>
                         </SafeLink>
                     </SidebarMenuButton>
                 </SidebarMenuItem>
@@ -112,13 +118,16 @@ export default function AppSidebar() {
                             {!isCollapsed && <ChevronRight className="h-3 w-3 transition-transform duration-300 group-data-[state=open]/project:rotate-90 opacity-40" />}
                         </SidebarGroupLabel>
                     </CollapsibleTrigger>
-                    <CollapsibleContent className="data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down">
+                    <CollapsibleContent>
                         <SidebarMenu>
                             <SidebarMenuItem>
                                 <SidebarMenuButton asChild isActive={pathname.startsWith('/clients')} tooltip="Clients">
                                     <SafeLink href="/clients">
                                         <Building className="h-4 w-4" />
-                                        <span>Clients</span>
+                                        <span className={cn(
+                                          "transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap",
+                                          isCollapsed ? "max-w-0 opacity-0" : "max-w-[200px] opacity-100"
+                                        )}>Clients</span>
                                     </SafeLink>
                                 </SidebarMenuButton>
                             </SidebarMenuItem>
@@ -127,7 +136,10 @@ export default function AppSidebar() {
                                 <SidebarMenuButton asChild isActive={pathname.startsWith('/schedule')} tooltip="Schedule">
                                     <SafeLink href="/schedule">
                                         <Calendar className="h-4 w-4" />
-                                        <span>Schedule</span>
+                                        <span className={cn(
+                                          "transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap",
+                                          isCollapsed ? "max-w-0 opacity-0" : "max-w-[200px] opacity-100"
+                                        )}>Schedule</span>
                                     </SafeLink>
                                 </SidebarMenuButton>
                             </SidebarMenuItem>
@@ -136,7 +148,10 @@ export default function AppSidebar() {
                                 <SidebarMenuButton asChild isActive={pathname.startsWith('/projects')} tooltip="Projects">
                                     <SafeLink href="/projects">
                                         <FolderKanban className="h-4 w-4" />
-                                        <span>Projects</span>
+                                        <span className={cn(
+                                          "transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap",
+                                          isCollapsed ? "max-w-0 opacity-0" : "max-w-[200px] opacity-100"
+                                        )}>Projects</span>
                                     </SafeLink>
                                 </SidebarMenuButton>
                             </SidebarMenuItem>
@@ -145,7 +160,10 @@ export default function AppSidebar() {
                                 <SidebarMenuButton asChild isActive={pathname.startsWith('/amc')} tooltip="AMC">
                                     <SafeLink href="/amc">
                                         <Wrench className="h-4 w-4" />
-                                        <span>AMC</span>
+                                        <span className={cn(
+                                          "transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap",
+                                          isCollapsed ? "max-w-0 opacity-0" : "max-w-[200px] opacity-100"
+                                        )}>AMC</span>
                                     </SafeLink>
                                 </SidebarMenuButton>
                             </SidebarMenuItem>
@@ -154,7 +172,10 @@ export default function AppSidebar() {
                                 <SidebarMenuButton asChild isActive={pathname.startsWith('/troubleshooting')} tooltip="Troubleshooting">
                                     <SafeLink href="/troubleshooting">
                                         <ShieldQuestion className="h-4 w-4" />
-                                        <span>Troubleshooting</span>
+                                        <span className={cn(
+                                          "transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap",
+                                          isCollapsed ? "max-w-0 opacity-0" : "max-w-[200px] opacity-100"
+                                        )}>Troubleshooting</span>
                                     </SafeLink>
                                 </SidebarMenuButton>
                             </SidebarMenuItem>
@@ -163,7 +184,10 @@ export default function AppSidebar() {
                                 <SidebarMenuButton asChild isActive={pathname.startsWith('/general-tasks')} tooltip="General Task">
                                     <SafeLink href="/general-tasks">
                                         <ClipboardList className="h-4 w-4" />
-                                        <span>General Task</span>
+                                        <span className={cn(
+                                          "transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap",
+                                          isCollapsed ? "max-w-0 opacity-0" : "max-w-[200px] opacity-100"
+                                        )}>General Task</span>
                                     </SafeLink>
                                 </SidebarMenuButton>
                             </SidebarMenuItem>
@@ -172,7 +196,10 @@ export default function AppSidebar() {
                                 <SidebarMenuButton asChild isActive={pathname.startsWith('/tickets')} tooltip="Tickets">
                                     <SafeLink href="/tickets">
                                         <LifeBuoy className="h-4 w-4" />
-                                        <span>Tickets</span>
+                                        <span className={cn(
+                                          "transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap",
+                                          isCollapsed ? "max-w-0 opacity-0" : "max-w-[200px] opacity-100"
+                                        )}>Tickets</span>
                                     </SafeLink>
                                 </SidebarMenuButton>
                             </SidebarMenuItem>
@@ -181,7 +208,10 @@ export default function AppSidebar() {
                                 <SidebarMenuButton asChild isActive={pathname.startsWith('/site-visit')} tooltip="Site Visit">
                                     <SafeLink href="/site-visit">
                                         <MapPin className="h-4 w-4" />
-                                        <span>Site Visit</span>
+                                        <span className={cn(
+                                          "transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap",
+                                          isCollapsed ? "max-w-0 opacity-0" : "max-w-[200px] opacity-100"
+                                        )}>Site Visit</span>
                                     </SafeLink>
                                 </SidebarMenuButton>
                             </SidebarMenuItem>
@@ -190,7 +220,10 @@ export default function AppSidebar() {
                                 <SidebarMenuButton asChild isActive={pathname.startsWith('/inspection')} tooltip="Inspection">
                                     <SafeLink href="/inspection">
                                         <ClipboardCheck className="h-4 w-4" />
-                                        <span>Inspection</span>
+                                        <span className={cn(
+                                          "transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap",
+                                          isCollapsed ? "max-w-0 opacity-0" : "max-w-[200px] opacity-100"
+                                        )}>Inspection</span>
                                     </SafeLink>
                                 </SidebarMenuButton>
                             </SidebarMenuItem>
@@ -199,7 +232,10 @@ export default function AppSidebar() {
                                 <SidebarMenuButton asChild isActive={pathname.startsWith('/tools-and-assets')} tooltip="Tools and Assets">
                                     <SafeLink href="/tools-and-assets">
                                         <Package className="h-4 w-4" />
-                                        <span>Tools and Assets</span>
+                                        <span className={cn(
+                                          "transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap",
+                                          isCollapsed ? "max-w-0 opacity-0" : "max-w-[200px] opacity-100"
+                                        )}>Tools and Assets</span>
                                     </SafeLink>
                                 </SidebarMenuButton>
                             </SidebarMenuItem>
@@ -208,7 +244,10 @@ export default function AppSidebar() {
                                 <SidebarMenuButton asChild isActive={pathname.startsWith("/site-details")} tooltip="Site Details">
                                     <SafeLink href="/site-details">
                                         <ClipboardList className="h-4 w-4" />
-                                        <span>Site Details</span>
+                                        <span className={cn(
+                                          "transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap",
+                                          isCollapsed ? "max-w-0 opacity-0" : "max-w-[200px] opacity-100"
+                                        )}>Site Details</span>
                                     </SafeLink>
                                 </SidebarMenuButton>
                             </SidebarMenuItem>
@@ -217,7 +256,10 @@ export default function AppSidebar() {
                                 <SidebarMenuButton asChild isActive={pathname.startsWith('/cctv-calculator')} tooltip="CCTV Calculator">
                                     <SafeLink href="/cctv-calculator">
                                         <Calculator className="h-4 w-4" />
-                                        <span>CCTV Calculator</span>
+                                        <span className={cn(
+                                          "transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap",
+                                          isCollapsed ? "max-w-0 opacity-0" : "max-w-[200px] opacity-100"
+                                        )}>CCTV Calculator</span>
                                     </SafeLink>
                                 </SidebarMenuButton>
                             </SidebarMenuItem>
@@ -226,7 +268,10 @@ export default function AppSidebar() {
                                 <SidebarMenuButton asChild isActive={pathname.startsWith('/purchase-request')} tooltip="Purchase Request">
                                     <SafeLink href="/purchase-request">
                                         <ShoppingBasket className="h-4 w-4" />
-                                        <span>Purchase Request</span>
+                                        <span className={cn(
+                                          "transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap",
+                                          isCollapsed ? "max-w-0 opacity-0" : "max-w-[200px] opacity-100"
+                                        )}>Purchase Request</span>
                                     </SafeLink>
                                 </SidebarMenuButton>
                             </SidebarMenuItem>
@@ -254,13 +299,16 @@ export default function AppSidebar() {
                             {!isCollapsed && <ChevronRight className="h-3 w-3 transition-transform duration-300 group-data-[state=open]/sales:rotate-90 opacity-40" />}
                         </SidebarGroupLabel>
                     </CollapsibleTrigger>
-                    <CollapsibleContent className="data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down">
+                    <CollapsibleContent>
                         <SidebarMenu>
                             <SidebarMenuItem>
                                 <SidebarMenuButton asChild isActive={pathname.startsWith('/leads')} tooltip="Leads">
                                     <SafeLink href="/leads">
                                         <UserCheck className="h-4 w-4" />
-                                        <span>Leads</span>
+                                        <span className={cn(
+                                          "transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap",
+                                          isCollapsed ? "max-w-0 opacity-0" : "max-w-[200px] opacity-100"
+                                        )}>Leads</span>
                                     </SafeLink>
                                 </SidebarMenuButton>
                             </SidebarMenuItem>
@@ -269,7 +317,10 @@ export default function AppSidebar() {
                                 <SidebarMenuButton asChild isActive={pathname.startsWith('/enquiry')} tooltip="Enquiry">
                                     <SafeLink href="/enquiry">
                                         <Search className="h-4 w-4" />
-                                        <span>Enquiry</span>
+                                        <span className={cn(
+                                          "transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap",
+                                          isCollapsed ? "max-w-0 opacity-0" : "max-w-[200px] opacity-100"
+                                        )}>Enquiry</span>
                                     </SafeLink>
                                 </SidebarMenuButton>
                             </SidebarMenuItem>
@@ -278,7 +329,10 @@ export default function AppSidebar() {
                                 <SidebarMenuButton asChild isActive={pathname.startsWith('/follow-up')} tooltip="Follow up">
                                     <SafeLink href="/follow-up">
                                         <PhoneForwarded className="h-4 w-4" />
-                                        <span>Follow up</span>
+                                        <span className={cn(
+                                          "transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap",
+                                          isCollapsed ? "max-w-0 opacity-0" : "max-w-[200px] opacity-100"
+                                        )}>Follow up</span>
                                     </SafeLink>
                                 </SidebarMenuButton>
                             </SidebarMenuItem>
@@ -291,7 +345,10 @@ export default function AppSidebar() {
                                 >
                                     <SafeLink href="/appointment">
                                         <CalendarPlus className="h-4 w-4" />
-                                        <span>Appointment</span>
+                                        <span className={cn(
+                                          "transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap",
+                                          isCollapsed ? "max-w-0 opacity-0" : "max-w-[200px] opacity-100"
+                                        )}>Appointment</span>
                                     </SafeLink>
                                 </SidebarMenuButton>
                             </SidebarMenuItem>
@@ -304,7 +361,10 @@ export default function AppSidebar() {
                                 >
                                     <SafeLink href="/meeting">
                                         <Video className="h-4 w-4" />
-                                        <span>Meeting</span>
+                                        <span className={cn(
+                                          "transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap",
+                                          isCollapsed ? "max-w-0 opacity-0" : "max-w-[200px] opacity-100"
+                                        )}>Meeting</span>
                                     </SafeLink>
                                 </SidebarMenuButton>
                             </SidebarMenuItem>
@@ -332,7 +392,7 @@ export default function AppSidebar() {
                             {!isCollapsed && <ChevronRight className="h-3 w-3 transition-transform duration-300 group-data-[state=open]/hr:rotate-90 opacity-40" />}
                         </SidebarGroupLabel>
                     </CollapsibleTrigger>
-                    <CollapsibleContent className="data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down">
+                    <CollapsibleContent>
                         <SidebarMenu>
                             <SidebarMenuItem>
                                 <SidebarMenuButton
@@ -342,7 +402,10 @@ export default function AppSidebar() {
                                 >
                                     <SafeLink href="/attendance">
                                         <Clock className="h-4 w-4" />
-                                        <span>{isAdmin ? "Attendance Management" : "Attendance"}</span>
+                                        <span className={cn(
+                                          "transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap",
+                                          isCollapsed ? "max-w-0 opacity-0" : "max-w-[200px] opacity-100"
+                                        )}>{isAdmin ? "Attendance Management" : "Attendance"}</span>
                                     </SafeLink>
                                 </SidebarMenuButton>
                             </SidebarMenuItem>
@@ -356,7 +419,10 @@ export default function AppSidebar() {
                                     >
                                         <SafeLink href="/users">
                                             <Users className="h-4 w-4" />
-                                            <span>Users</span>
+                                            <span className={cn(
+                                              "transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap",
+                                              isCollapsed ? "max-w-0 opacity-0" : "max-w-[200px] opacity-100"
+                                            )}>Users</span>
                                         </SafeLink>
                                     </SidebarMenuButton>
                                 </SidebarMenuItem>
@@ -379,7 +445,10 @@ export default function AppSidebar() {
                         >
                             <SafeLink href="/reports">
                                 <FileText className="h-4 w-4" />
-                                <span>Reports</span>
+                                <span className={cn(
+                                  "transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap",
+                                  isCollapsed ? "max-w-0 opacity-0" : "max-w-[200px] opacity-100"
+                                )}>Reports</span>
                             </SafeLink>
                         </SidebarMenuButton>
                     </SidebarMenuItem>
@@ -394,7 +463,10 @@ export default function AppSidebar() {
                         >
                             <SafeLink href="/settings">
                                 <Settings className="h-4 w-4" />
-                                <span>Settings</span>
+                                <span className={cn(
+                                  "transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap",
+                                  isCollapsed ? "max-w-0 opacity-0" : "max-w-[200px] opacity-100"
+                                )}>Settings</span>
                             </SafeLink>
                         </SidebarMenuButton>
                     </SidebarMenuItem>
