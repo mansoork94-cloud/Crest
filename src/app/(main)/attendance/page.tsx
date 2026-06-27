@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useMemo, useState, useEffect } from 'react';
@@ -310,8 +309,10 @@ export default function AttendancePage() {
         const staffRoles = ['staff', 'sales', 'manager'];
         const staff = users.filter(u => {
             const isStaffRole = staffRoles.includes(u.role);
+            // REQUIREMENT: Filter out Resigned and Terminated staff from report
+            const isActiveJob = u.jobType !== 'Terminated' && u.jobType !== 'Resigned';
             const matchesSelection = selectedReportUserId === 'all' || u.uid === selectedReportUserId;
-            return isStaffRole && matchesSelection;
+            return isStaffRole && isActiveJob && matchesSelection;
         });
 
         // Use string comparison for date parsing to avoid timezone shift errors
@@ -559,7 +560,7 @@ export default function AttendancePage() {
                                                 </SelectTrigger>
                                                 <SelectContent>
                                                     <SelectItem value="all">All Staff</SelectItem>
-                                                    {users?.filter(u => ['manager', 'staff', 'sales'].includes(u.role)).map(user => (
+                                                    {users?.filter(u => ['manager', 'staff', 'sales'].includes(u.role) && u.jobType !== 'Terminated' && u.jobType !== 'Resigned').map(user => (
                                                         <SelectItem key={user.uid} value={user.uid}>{user.displayName || user.email}</SelectItem>
                                                     ))}
                                                 </SelectContent>
