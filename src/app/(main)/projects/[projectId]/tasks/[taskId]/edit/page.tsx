@@ -66,12 +66,12 @@ export default function EditTaskPage() {
 
   useEffect(() => {
     if (project && profile) {
-        const currentUserProjectRole = project.members.find(m => m.uid === profile.uid)?.role;
-        if (currentUserProjectRole && currentUserProjectRole !== 'owner') {
+        const isManagerOrAdmin = profile.role === 'admin' || profile.role === 'manager';
+        if (!isManagerOrAdmin) {
             toast({
                 variant: 'destructive',
                 title: 'Permission Denied',
-                description: 'You do not have permission to edit this task.'
+                description: 'You do not have permission to edit task definitions. Please contact a manager.'
             });
             router.push(`/projects/${projectId}/tasks/${taskId}`);
         }
@@ -152,8 +152,10 @@ export default function EditTaskPage() {
     return <Skeleton className="h-full w-full" />
   }
 
-  if (!project || !workScope || !task) {
-      return <div>Task not found.</div>
+  const isManagerOrAdmin = profile?.role === 'admin' || profile?.role === 'manager';
+
+  if (!project || !workScope || !task || !isManagerOrAdmin) {
+      return <div>Access denied.</div>
   }
 
   return (
@@ -190,9 +192,9 @@ export default function EditTaskPage() {
       </div>
       <Card>
           <CardHeader>
-              <CardTitle className="font-headline text-2xl">Edit Task</CardTitle>
+              <CardTitle className="font-headline text-2xl">Edit Task Definition</CardTitle>
               <CardDescription>
-                  Update details for {task.name}.
+                  Update fundamental details for {task.name}.
               </CardDescription>
           </CardHeader>
           <CardContent>

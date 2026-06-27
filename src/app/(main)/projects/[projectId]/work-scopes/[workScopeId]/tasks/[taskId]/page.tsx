@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useParams } from 'next/navigation';
 import { useProjects } from '@/context/projects-context';
 import type { Task, Project, WorkScope, WorkLog } from '@/lib/types';
@@ -107,8 +107,8 @@ export default function TaskPage() {
     setTask(taskWithStatusCheck); // update local state
   };
 
-  const currentUserProjectRole = (Array.isArray(project?.members) ? project.members : []).find(m => m.uid === profile?.uid)?.role;
-  const canEdit = currentUserProjectRole === 'owner';
+  const isManagerOrAdmin = useMemo(() => profile?.role === 'admin' || profile?.role === 'manager', [profile]);
+  const canEdit = isManagerOrAdmin;
 
   if (isLoading) {
     return <Skeleton className="h-full w-full" />

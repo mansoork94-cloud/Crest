@@ -38,13 +38,17 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
 
   const currentUserProjectRole = (Array.isArray(project.members) ? project.members : []).find(m => m.uid === profile?.uid)?.role;
   
-  const canManageWorkScopes = currentUserProjectRole === 'owner' || currentUserProjectRole === 'editor' || profile?.role === 'admin';
-  const canManageProject = currentUserProjectRole === 'owner' || profile?.role === 'admin';
-  const canLogDailyTasks = currentUserProjectRole === 'owner' || currentUserProjectRole === 'editor';
-  const canSeeMembers = profile?.role === 'admin' || profile?.role === 'manager' || currentUserProjectRole === 'owner';
+  // Amendments (edit/delete of existing scopes/project info) restricted to Admin/Manager
+  const isSystemManager = profile?.role === 'admin' || profile?.role === 'manager';
+  const canManageWorkScopes = isSystemManager;
+  const canManageProject = isSystemManager;
   
-  // Issuance permission: Admin, Manager, or Project Editor/Owner
-  const canIssueHandover = profile?.role === 'admin' || profile?.role === 'manager' || currentUserProjectRole === 'owner' || currentUserProjectRole === 'editor';
+  // Progress logging (new entries) allowed for Project Owners/Editors (Staff)
+  const canLogDailyTasks = currentUserProjectRole === 'owner' || currentUserProjectRole === 'editor';
+  const canSeeMembers = isSystemManager || currentUserProjectRole === 'owner';
+  
+  // Issuance permission
+  const canIssueHandover = isSystemManager || currentUserProjectRole === 'owner' || currentUserProjectRole === 'editor';
   
   const completionPercentage = useMemo(() => {
     const allTasks = (project.workScopes || []).flatMap(ws => ws.tasks || []);

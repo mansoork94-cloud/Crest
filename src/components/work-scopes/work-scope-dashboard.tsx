@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -238,8 +237,8 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
 
   useLeavePrompt(form.formState.isDirty);
   
-  const currentUserProjectRole = (Array.isArray(project.members) ? project.members : []).find(m => m.uid === profile?.uid)?.role;
-  const canManage = currentUserProjectRole === 'owner' || currentUserProjectRole === 'editor' || profile?.role === 'admin';
+  // Amendment restriction: task list/definition editing only for Admin/Manager
+  const canManage = profile?.role === 'admin' || profile?.role === 'manager';
 
   // Drag sensors
   const sensors = useSensors(
@@ -391,7 +390,9 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
                 <div className="mb-6">
                     <div className="flex justify-between items-center mb-4">
                         <h2 className="text-2xl font-headline font-bold">Tasks</h2>
-                        <CardDescription>Drag and drop tasks to reorder them.</CardDescription>
+                        <CardDescription>
+                            {canManage ? "Drag and drop tasks to reorder them." : "View the current project task list."}
+                        </CardDescription>
                     </div>
                     <Card>
                       <CardContent className="p-0">
