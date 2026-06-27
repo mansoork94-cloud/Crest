@@ -6,7 +6,7 @@ import type { Project, LoggedTask, UserProfile, GroupWorkLog, WorkLog, LoggedTas
 import { useProjects } from '@/context/projects-context';
 import { useCollection, useValue, useFirestore, useMemoFirebase } from '@/firebase';
 import { useAuth } from '@/firebase/auth/auth-provider';
-import { collection } from 'firebase/firestore';
+import { collection, doc, writeBatch } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -83,6 +83,7 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
 
   const isSystemManager = useMemo(() => profile?.role === 'admin' || profile?.role === 'manager', [profile]);
   const isExistingLog = !!groupWorkLog;
+  const isAuditMode = isExistingLog;
   
   // Permission Logic:
   // - Global fields (Date, Time, Users) are read-only for staff on existing logs
