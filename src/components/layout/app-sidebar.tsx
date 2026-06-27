@@ -1,4 +1,3 @@
-
 'use client';
 
 import {
@@ -359,7 +358,8 @@ export default function AppSidebar() {
                                             <Users className="h-4 w-4" />
                                             <span>Users</span>
                                         </SafeLink>
-                                    </SidebarMenuItem>
+                                    </SidebarMenuButton>
+                                </SidebarMenuItem>
                             )}
                         </SidebarMenu>
                     </CollapsibleContent>
