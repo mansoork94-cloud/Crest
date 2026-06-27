@@ -76,7 +76,6 @@ export default function AppSidebar() {
       </SidebarHeader>
       
       <SidebarContent className="py-6 px-2">
-        {/* --- DASHBOARD --- */}
         <SidebarGroup>
             <SidebarMenu>
                 <SidebarMenuItem>
@@ -100,7 +99,6 @@ export default function AppSidebar() {
             </SidebarMenu>
         </SidebarGroup>
 
-        {/* --- 1. PROJECTS CATEGORY --- */}
         {(isAdmin || isManager || isStaff) && (
             <Collapsible defaultOpen={false} className="group/project">
                 <SidebarGroup>
@@ -118,7 +116,7 @@ export default function AppSidebar() {
                             {!isCollapsed && <ChevronRight className="h-3 w-3 transition-transform duration-300 group-data-[state=open]/project:rotate-90 opacity-40" />}
                         </SidebarGroupLabel>
                     </CollapsibleTrigger>
-                    <CollapsibleContent className="transition-all duration-300">
+                    <CollapsibleContent className="transition-all duration-300 ease-in-out animate-collapsible-down data-[state=closed]:animate-collapsible-up overflow-hidden">
                         <SidebarMenu>
                             <SidebarMenuItem>
                                 <SidebarMenuButton asChild isActive={pathname.startsWith('/clients')} tooltip="Clients">
@@ -281,7 +279,6 @@ export default function AppSidebar() {
             </Collapsible>
         )}
 
-        {/* --- 2. SALES CATEGORY --- */}
         {(isAdmin || isManager || isSales) && (
             <Collapsible defaultOpen={false} className="group/sales">
                 <SidebarGroup>
@@ -299,7 +296,7 @@ export default function AppSidebar() {
                             {!isCollapsed && <ChevronRight className="h-3 w-3 transition-transform duration-300 group-data-[state=open]/sales:rotate-90 opacity-40" />}
                         </SidebarGroupLabel>
                     </CollapsibleTrigger>
-                    <CollapsibleContent className="transition-all duration-300">
+                    <CollapsibleContent className="transition-all duration-300 ease-in-out animate-collapsible-down data-[state=closed]:animate-collapsible-up overflow-hidden">
                         <SidebarMenu>
                             <SidebarMenuItem>
                                 <SidebarMenuButton asChild isActive={pathname.startsWith('/leads')} tooltip="Leads">
@@ -374,7 +371,6 @@ export default function AppSidebar() {
             </Collapsible>
         )}
 
-        {/* --- 3. HR CATEGORY --- */}
         {!isClient && (
             <Collapsible defaultOpen={false} className="group/hr">
                 <SidebarGroup>
@@ -392,7 +388,7 @@ export default function AppSidebar() {
                             {!isCollapsed && <ChevronRight className="h-3 w-3 transition-transform duration-300 group-data-[state=open]/hr:rotate-90 opacity-40" />}
                         </SidebarGroupLabel>
                     </CollapsibleTrigger>
-                    <CollapsibleContent className="transition-all duration-300">
+                    <CollapsibleContent className="transition-all duration-300 ease-in-out animate-collapsible-down data-[state=closed]:animate-collapsible-up overflow-hidden">
                         <SidebarMenu>
                             <SidebarMenuItem>
                                 <SidebarMenuButton
