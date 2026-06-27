@@ -23,7 +23,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, Check, ChevronsUpDown, Trash2, UserPlus, Calendar } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { UserProfile, InspectionStatus, AMCType, AMC, InspectionRole, Client } from '@/lib/types';
+import type { UserProfile, InspectionStatus, AMCType, AMC, InspectionRole, Client, InspectionResult } from '@/lib/types';
 import { useMemo, useState, useEffect } from 'react';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
@@ -45,15 +45,25 @@ const inspectionSchema = z.object({
     role: z.enum(['owner', 'editor', 'viewer']),
   })).min(1, 'Please assign at least one member.'),
   status: z.enum(['Scheduled', 'In Progress', 'Completed', 'Cancelled']),
+  result: z.enum(['Complied', 'Failed']).optional(),
   inspectionType: z.enum(['ADMCC', 'non ADMCC']).optional(),
   admccInspectorName: z.string().optional(),
   admccInspectorMobile: z.string().optional(),
   siteId: z.string().optional(),
   mccId: z.string().optional(),
   summary: z.string().optional(),
+}).refine((data) => {
+  if (data.status === 'Completed' && !data.result) {
+    return false;
+  }
+  return true;
+}, {
+  message: "Result is required when status is Completed.",
+  path: ["result"],
 });
 
 const inspectionStatuses: InspectionStatus[] = ['Scheduled', 'In Progress', 'Completed', 'Cancelled'];
+const inspectionResults: InspectionResult[] = ['Complied', 'Failed'];
 const inspectionTypes: AMCType[] = ['ADMCC', 'non ADMCC'];
 const inspectionRoles: InspectionRole[] = ['owner', 'editor', 'viewer'];
 
@@ -226,6 +236,7 @@ export default function NewInspectionPage() {
       clientId: values.clientId,
       date: values.date,
       status: values.status,
+      result: values.status === 'Completed' ? values.result : null,
       inspectionType: values.inspectionType,
       admccInspectorName: values.admccInspectorName || '',
       admccInspectorMobile: values.admccInspectorMobile || '',
@@ -476,33 +487,7 @@ export default function NewInspectionPage() {
                             />
                         </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
-                            <FormField
-                                control={form.control}
-                                name="admccInspectorName"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Inspector Name (Optional)</FormLabel>
-                                    <FormControl>
-                                        <Input placeholder="Inspector's Name" {...field} className="h-10" />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
-                            <FormField
-                                control={form.control}
-                                name="admccInspectorMobile"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Mobile Number (Optional)</FormLabel>
-                                    <FormControl>
-                                        <Input placeholder="Inspector's Mobile" {...field} className="h-10" />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
                             <FormField
                                 control={form.control}
                                 name="status"
@@ -515,7 +500,7 @@ export default function NewInspectionPage() {
                                                 <Button
                                                     variant="outline"
                                                     role="combobox"
-                                                    className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
+                                                    className={cn("w-full justify-between h-10 px-3 font-normal", !field.value && "text-muted-foreground")}
                                                 >
                                                     {field.value
                                                         ? statusOptions.find((option) => option.value === field.value)?.label
@@ -552,6 +537,57 @@ export default function NewInspectionPage() {
                                             </Command>
                                         </PopoverContent>
                                     </Popover>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                            {status === 'Completed' && (
+                                <FormField
+                                    control={form.control}
+                                    name="result"
+                                    render={({ field }) => (
+                                    <FormItem className="flex flex-col">
+                                        <FormLabel>Inspection Result</FormLabel>
+                                        <Select onValueChange={field.onChange} value={field.value}>
+                                            <FormControl>
+                                                <SelectTrigger className="h-10">
+                                                    <SelectValue placeholder="Select outcome..." />
+                                                </SelectTrigger>
+                                            </FormControl>
+                                            <SelectContent>
+                                                {inspectionResults.map(r => <SelectItem key={r} value={r}>{r}</SelectItem>)}
+                                            </SelectContent>
+                                        </Select>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                            )}
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
+                            <FormField
+                                control={form.control}
+                                name="admccInspectorName"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Inspector Name (Optional)</FormLabel>
+                                    <FormControl>
+                                        <Input placeholder="Inspector's Name" {...field} className="h-10" />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="admccInspectorMobile"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Mobile Number (Optional)</FormLabel>
+                                    <FormControl>
+                                        <Input placeholder="Inspector's Mobile" {...field} className="h-10" />
+                                    </FormControl>
                                     <FormMessage />
                                 </FormItem>
                                 )}

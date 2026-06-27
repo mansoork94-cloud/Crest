@@ -8,7 +8,7 @@ import { PlusCircle, Trash2, ArrowUp, ArrowDown, Search, Columns } from "lucide-
 import Link from 'next/link';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc, writeBatch, query, where } from 'firebase/firestore';
-import type { Inspection, InspectionStatus } from '@/lib/types';
+import type { Inspection, InspectionStatus, InspectionResult } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format } from 'date-fns';
@@ -35,12 +35,18 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useToast } from '@/hooks/use-toast';
+import { cn } from '@/lib/utils';
 
 const statusColors: Record<InspectionStatus, string> = {
     Scheduled: 'bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300',
     'In Progress': 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300',
     Completed: 'bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300',
     Cancelled: 'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300',
+};
+
+const resultColors: Record<InspectionResult, string> = {
+    Complied: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+    Failed: 'bg-rose-100 text-rose-800 border-rose-200',
 };
 
 export default function InspectionsPage() {
@@ -296,7 +302,14 @@ export default function InspectionsPage() {
                                         {columnVisibility.inspectors && <TableCell className="hidden lg:table-cell">{req.inspectors?.map(i => i.displayName).join(', ') || 'N/A'}</TableCell>}
                                         {columnVisibility.status && (
                                             <TableCell>
-                                                <Badge className={statusColors[req.status]}>{req.status}</Badge>
+                                                <div className="flex items-center gap-2">
+                                                    <Badge className={statusColors[req.status]}>{req.status}</Badge>
+                                                    {req.status === 'Completed' && req.result && (
+                                                        <Badge variant="outline" className={cn("h-5 text-[8px] font-black uppercase border-dashed", resultColors[req.result])}>
+                                                            {req.result}
+                                                        </Badge>
+                                                    )}
+                                                </div>
                                             </TableCell>
                                         )}
                                         {columnVisibility.type && <TableCell className="hidden lg:table-cell">{req.inspectionType || 'N/A'}</TableCell>}

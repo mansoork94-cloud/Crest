@@ -421,6 +421,7 @@ export type InspectionItem = {
 };
 
 export type InspectionStatus = 'Scheduled' | 'In Progress' | 'Completed' | 'Cancelled';
+export type InspectionResult = 'Complied' | 'Failed';
 export type InspectionRole = 'owner' | 'editor' | 'viewer';
 
 export type InspectionMember = {
@@ -437,6 +438,7 @@ export type Inspection = {
   clientId?: string;
   date: string;
   status: InspectionStatus;
+  result?: InspectionResult;
   inspectionType?: AMCType;
   admccInspectorName?: string;
   admccInspectorMobile?: string;

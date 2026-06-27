@@ -901,6 +901,10 @@
           "type": "string",
           "enum": ["Scheduled", "In Progress", "Completed", "Cancelled"]
         },
+        "result": {
+          "type": "string",
+          "enum": ["Complied", "Failed"]
+        },
         "inspectionType": {
           "type": "string",
           "enum": ["ADMCC", "non ADMCC"],

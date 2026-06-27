@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -22,7 +23,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, Check, ChevronsUpDown, Calendar } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { Inspection, InspectionItemStatus, UserProfile, InspectionStatus, AMCType, AMC, Client } from '@/lib/types';
+import type { Inspection, InspectionItemStatus, UserProfile, InspectionStatus, AMCType, AMC, Client, InspectionResult } from '@/lib/types';
 import { Input } from '@/components/ui/input';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
@@ -31,6 +32,7 @@ import { cn } from '@/lib/utils';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import InspectionMembers from '@/components/inspections/inspection-members';
 import { Badge } from '@/components/ui/badge';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const inspectionItemSchema = z.object({
   id: z.string(),
@@ -45,6 +47,7 @@ const inspectionEditSchema = z.object({
   date: z.string().min(1, 'Date is required.'),
   clientId: z.string().min(1, 'Client is required.'),
   status: z.enum(['Scheduled', 'In Progress', 'Completed', 'Cancelled']),
+  result: z.enum(['Complied', 'Failed']).optional(),
   inspectionType: z.enum(['ADMCC', 'non ADMCC']).optional(),
   admccInspectorName: z.string().optional(),
   admccInspectorMobile: z.string().optional(),
@@ -52,9 +55,18 @@ const inspectionEditSchema = z.object({
   mccId: z.string().optional(),
   summary: z.string().optional(),
   items: z.array(inspectionItemSchema),
+}).refine((data) => {
+  if (data.status === 'Completed' && !data.result) {
+    return false;
+  }
+  return true;
+}, {
+  message: "Result is required when status is Completed.",
+  path: ["result"],
 });
 
 const inspectionStatuses: InspectionStatus[] = ['Scheduled', 'In Progress', 'Completed', 'Cancelled'];
+const inspectionResults: InspectionResult[] = ['Complied', 'Failed'];
 const inspectionTypes: AMCType[] = ['ADMCC', 'non ADMCC'];
 
 const statusOptions = inspectionStatuses.map(status => ({
@@ -197,6 +209,7 @@ export default function EditInspectionPage() {
         clientId: values.clientId,
         date: values.date,
         status: values.status,
+        result: values.status === 'Completed' ? values.result : null,
         inspectionType: values.inspectionType,
         admccInspectorName: values.admccInspectorName || '',
         admccInspectorMobile: values.admccInspectorMobile || '',
@@ -446,33 +459,7 @@ export default function EditInspectionPage() {
                     />
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
-                    <FormField
-                        control={form.control}
-                        name="admccInspectorName"
-                        render={({ field }) => (
-                        <FormItem>
-                            <FormLabel>Inspector Name (Optional)</FormLabel>
-                            <FormControl>
-                                <Input placeholder="Inspector's Name" {...field} className="h-10" disabled={!canEdit} />
-                            </FormControl>
-                            <FormMessage />
-                        </FormItem>
-                        )}
-                    />
-                    <FormField
-                        control={form.control}
-                        name="admccInspectorMobile"
-                        render={({ field }) => (
-                        <FormItem>
-                            <FormLabel>Mobile Number (Optional)</FormLabel>
-                            <FormControl>
-                                <Input placeholder="Inspector's Mobile" {...field} className="h-10" disabled={!canEdit} />
-                            </FormControl>
-                            <FormMessage />
-                        </FormItem>
-                        )}
-                    />
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
                     <FormField
                         control={form.control}
                         name="status"
@@ -485,7 +472,7 @@ export default function EditInspectionPage() {
                                         <Button
                                             variant="outline"
                                             role="combobox"
-                                            className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
+                                            className={cn("w-full justify-between h-10 px-3 font-normal", !field.value && "text-muted-foreground")}
                                             disabled={!canEdit}
                                         >
                                             {field.value
@@ -523,6 +510,57 @@ export default function EditInspectionPage() {
                                     </Command>
                                 </PopoverContent>
                             </Popover>
+                            <FormMessage />
+                        </FormItem>
+                        )}
+                    />
+                    {status === 'Completed' && (
+                        <FormField
+                            control={form.control}
+                            name="result"
+                            render={({ field }) => (
+                            <FormItem className="flex flex-col">
+                                <FormLabel>Inspection Result</FormLabel>
+                                <Select onValueChange={field.onChange} value={field.value} disabled={!canEdit}>
+                                    <FormControl>
+                                        <SelectTrigger className="h-10">
+                                            <SelectValue placeholder="Select outcome..." />
+                                        </SelectTrigger>
+                                    </FormControl>
+                                    <SelectContent>
+                                        {inspectionResults.map(r => <SelectItem key={r} value={r}>{r}</SelectItem>)}
+                                    </SelectContent>
+                                </Select>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                    )}
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
+                    <FormField
+                        control={form.control}
+                        name="admccInspectorName"
+                        render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Inspector Name (Optional)</FormLabel>
+                            <FormControl>
+                                <Input placeholder="Inspector's Name" {...field} className="h-10" disabled={!canEdit} />
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
+                        )}
+                    />
+                    <FormField
+                        control={form.control}
+                        name="admccInspectorMobile"
+                        render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Mobile Number (Optional)</FormLabel>
+                            <FormControl>
+                                <Input placeholder="Inspector's Mobile" {...field} className="h-10" disabled={!canEdit} />
+                            </FormControl>
                             <FormMessage />
                         </FormItem>
                         )}
