@@ -18,7 +18,7 @@ import {
 import { useFirestore, addDocumentNonBlocking, useAuth, useCollection, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, Loader2, PhoneForwarded, Check, ChevronsUpDown } from 'lucide-react';
 import Link from 'next/link';
@@ -38,7 +38,7 @@ const followUpSchema = z.object({
   enquiryId: z.string().min(1, { message: 'Enquiry selection is required.' }),
   assignedToUid: z.string().min(1, { message: 'Follow up assignee is required.' }),
   status: z.enum(['In Progress', 'Awarded', 'Cancelled']),
-  notes: z.string().optional(),
+  notes: z.string().min(5, { message: 'Activity notes are required (min 5 chars).' }),
 });
 
 const types: FollowUpType[] = ['Call', 'Email', 'WhatsApp', 'Meeting', 'Visit', 'Other'];

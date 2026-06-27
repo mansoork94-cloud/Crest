@@ -38,7 +38,7 @@ const followUpSchema = z.object({
   enquiryId: z.string().min(1, { message: 'Enquiry selection is required.' }),
   assignedToUid: z.string().min(1, { message: 'Follow up assignee is required.' }),
   status: z.enum(['In Progress', 'Awarded', 'Cancelled']),
-  notes: z.string().optional(),
+  notes: z.string().min(5, { message: 'Activity notes are required (min 5 chars).' }),
 });
 
 const types: FollowUpType[] = ['Call', 'Email', 'WhatsApp', 'Meeting', 'Visit', 'Other'];

@@ -57,7 +57,7 @@
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["title", "type", "status", "assignedToUid"]
+      "required": ["title", "type", "status", "assignedToUid", "notes"]
     },
     "SalesCompany": {
       "title": "Sales Company",
@@ -720,7 +720,7 @@
           "items": { "$ref": "#/backend/entities/WorkLog" }
         }
       },
-      "required": ["id", "name", status, "priority", "dueDate", "loggedHours", "minutesPerQty"]
+      "required": ["id", "name", "status", "priority", "dueDate", "loggedHours", "minutesPerQty"]
     },
     "WorkLog": {
       "title": "WorkLog",
@@ -1025,7 +1025,7 @@
           "description": "The status of the meeting."
         },
         "rescheduledDate": { "type": "string", "format": "date", "description": "The rescheduled date of the meeting if it has been postponed." },
-        "rescheduledTime": { "type": "string", "format": "time", "description": "The rescheduled time of the meeting if it has been postponed." },
+        "rescheduledTime": { "type": "string", "format": "time", "description": "The rescheduled time of the appointment if it has been postponed." },
         "members": {
           "type": "array",
           "description": "Users who are members of this meeting.",
