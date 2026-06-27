@@ -84,7 +84,7 @@ export default function AppSidebar() {
                         asChild
                         isActive={pathname.includes('/dashboard')}
                         tooltip="Dashboard"
-                        className="h-10 hover:bg-sidebar-accent transition-all duration-200"
+                        className="h-10 hover:bg-sidebar-accent transition-all duration-300"
                     >
                         <SafeLink href="/dashboard">
                             <LayoutDashboard className="h-5 w-5" />
@@ -118,7 +118,7 @@ export default function AppSidebar() {
                             {!isCollapsed && <ChevronRight className="h-3 w-3 transition-transform duration-300 group-data-[state=open]/project:rotate-90 opacity-40" />}
                         </SidebarGroupLabel>
                     </CollapsibleTrigger>
-                    <CollapsibleContent>
+                    <CollapsibleContent className="transition-all duration-300">
                         <SidebarMenu>
                             <SidebarMenuItem>
                                 <SidebarMenuButton asChild isActive={pathname.startsWith('/clients')} tooltip="Clients">
@@ -299,7 +299,7 @@ export default function AppSidebar() {
                             {!isCollapsed && <ChevronRight className="h-3 w-3 transition-transform duration-300 group-data-[state=open]/sales:rotate-90 opacity-40" />}
                         </SidebarGroupLabel>
                     </CollapsibleTrigger>
-                    <CollapsibleContent>
+                    <CollapsibleContent className="transition-all duration-300">
                         <SidebarMenu>
                             <SidebarMenuItem>
                                 <SidebarMenuButton asChild isActive={pathname.startsWith('/leads')} tooltip="Leads">
@@ -392,7 +392,7 @@ export default function AppSidebar() {
                             {!isCollapsed && <ChevronRight className="h-3 w-3 transition-transform duration-300 group-data-[state=open]/hr:rotate-90 opacity-40" />}
                         </SidebarGroupLabel>
                     </CollapsibleTrigger>
-                    <CollapsibleContent>
+                    <CollapsibleContent className="transition-all duration-300">
                         <SidebarMenu>
                             <SidebarMenuItem>
                                 <SidebarMenuButton

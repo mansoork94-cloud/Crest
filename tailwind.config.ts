@@ -88,6 +88,14 @@ export default {
             height: '0',
           },
         },
+        'collapsible-down': {
+          from: { height: '0' },
+          to: { height: 'var(--radix-collapsible-content-height)' },
+        },
+        'collapsible-up': {
+          from: { height: 'var(--radix-collapsible-content-height)' },
+          to: { height: '0' },
+        },
         marquee: {
           from: { transform: 'translateX(0)' },
           to: { transform: 'translateX(-100%)' },
@@ -115,6 +123,8 @@ export default {
       animation: {
         'accordion-down': 'accordion-down 0.3s ease-in-out',
         'accordion-up': 'accordion-up 0.3s ease-in-out',
+        'collapsible-down': 'collapsible-down 0.3s ease-in-out',
+        'collapsible-up': 'collapsible-up 0.3s ease-in-out',
         marquee: 'marquee 60s linear infinite',
         marquee2: 'marquee2 60s linear infinite',
         'marquee-up': 'marquee-up 40s linear infinite',
