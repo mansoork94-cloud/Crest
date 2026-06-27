@@ -58,14 +58,19 @@ export default function AppSidebar() {
   const isCollapsed = state === "collapsed";
 
   return (
-    <Sidebar collapsible="icon" className="print:hidden border-r border-sidebar-border shadow-2xl transition-all duration-300">
+    <Sidebar collapsible="icon" className="print:hidden border-r border-sidebar-border shadow-2xl transition-all duration-300 ease-in-out">
       <SidebarHeader className="border-b border-sidebar-border py-6 bg-sidebar-background/50">
         <div className="flex items-center justify-center">
           <SafeLink href="/" className="flex items-center gap-3">
              <div className="bg-primary p-2 rounded-xl flex items-center justify-center shadow-lg shadow-primary/40 transition-transform hover:rotate-6 active:scale-90">
                 <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-primary-foreground"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"></path></svg>
             </div>
-            {!isCollapsed && <span className="font-headline text-2xl font-black tracking-tighter text-white">Crest</span>}
+            <span className={cn(
+              "font-headline text-2xl font-black tracking-tighter text-white transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap",
+              isCollapsed ? "w-0 opacity-0 ml-0" : "w-auto opacity-100 ml-0"
+            )}>
+              Crest
+            </span>
           </SafeLink>
         </div>
       </SidebarHeader>
@@ -98,7 +103,12 @@ export default function AppSidebar() {
                         <SidebarGroupLabel className="flex w-full items-center justify-between cursor-pointer hover:text-white transition-colors duration-200 py-2 rounded-md mb-2 px-3 text-sidebar-foreground">
                             <div className="flex items-center gap-3">
                                 <FolderKanban className="h-4 w-4 text-primary" />
-                                {!isCollapsed && <span className="font-headline text-[10px] font-black uppercase tracking-widest opacity-70">Project</span>}
+                                <span className={cn(
+                                  "font-headline text-[10px] font-black uppercase tracking-widest opacity-70 transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap",
+                                  isCollapsed ? "w-0 opacity-0" : "w-auto opacity-70"
+                                )}>
+                                  Project
+                                </span>
                             </div>
                             {!isCollapsed && <ChevronRight className="h-3 w-3 transition-transform duration-300 group-data-[state=open]/project:rotate-90 opacity-40" />}
                         </SidebarGroupLabel>
@@ -235,7 +245,12 @@ export default function AppSidebar() {
                         <SidebarGroupLabel className="flex w-full items-center justify-between cursor-pointer hover:text-white transition-colors duration-200 py-2 rounded-md mb-2 px-3 text-sidebar-foreground">
                             <div className="flex items-center gap-3">
                                 <Video className="h-4 w-4 text-primary" />
-                                {!isCollapsed && <span className="font-headline text-[10px] font-black uppercase tracking-widest opacity-70">Sales</span>}
+                                <span className={cn(
+                                  "font-headline text-[10px] font-black uppercase tracking-widest opacity-70 transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap",
+                                  isCollapsed ? "w-0 opacity-0" : "w-auto opacity-70"
+                                )}>
+                                  Sales
+                                </span>
                             </div>
                             {!isCollapsed && <ChevronRight className="h-3 w-3 transition-transform duration-300 group-data-[state=open]/sales:rotate-90 opacity-40" />}
                         </SidebarGroupLabel>
@@ -308,7 +323,12 @@ export default function AppSidebar() {
                         <SidebarGroupLabel className="flex w-full items-center justify-between cursor-pointer hover:text-white transition-colors duration-200 py-2 rounded-md mb-2 px-3 text-sidebar-foreground">
                             <div className="flex items-center gap-3">
                                 <Users className="h-4 w-4 text-primary" />
-                                {!isCollapsed && <span className="font-headline text-[10px] font-black uppercase tracking-widest opacity-70">HR</span>}
+                                <span className={cn(
+                                  "font-headline text-[10px] font-black uppercase tracking-widest opacity-70 transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap",
+                                  isCollapsed ? "w-0 opacity-0" : "w-auto opacity-70"
+                                )}>
+                                  HR
+                                </span>
                             </div>
                             {!isCollapsed && <ChevronRight className="h-3 w-3 transition-transform duration-300 group-data-[state=open]/hr:rotate-90 opacity-40" />}
                         </SidebarGroupLabel>
@@ -339,8 +359,7 @@ export default function AppSidebar() {
                                             <Users className="h-4 w-4" />
                                             <span>Users</span>
                                         </SafeLink>
-                                    </SidebarMenuButton>
-                                </SidebarMenuItem>
+                                    </SidebarMenuItem>
                             )}
                         </SidebarMenu>
                     </CollapsibleContent>
