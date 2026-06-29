@@ -199,6 +199,8 @@ export default function ReportByClientPage() {
                                                     onSelect={() => {
                                                         setSelectedClientId('');
                                                         setOpenClientPopover(false);
+                                                        // Reset start date to default
+                                                        setStartDate(format(subDays(new Date(), 30), 'yyyy-MM-dd'));
                                                     }}
                                                 >
                                                     <Check className={cn("mr-2 h-4 w-4", !selectedClientId ? "opacity-100" : "opacity-0")} />
@@ -211,6 +213,15 @@ export default function ReportByClientPage() {
                                                         onSelect={() => {
                                                             setSelectedClientId(client.id);
                                                             setOpenClientPopover(false);
+                                                            
+                                                            // AUTO-FILL START DATE BASED ON CONTRACT
+                                                            const clientAmcs = amcs?.filter(a => a.clientId === client.id);
+                                                            if (clientAmcs && clientAmcs.length > 0) {
+                                                                const earliest = [...clientAmcs].sort((a, b) => a.startDate.localeCompare(b.startDate))[0];
+                                                                setStartDate(earliest.startDate);
+                                                            } else if (client.createdAt) {
+                                                                setStartDate(client.createdAt.split('T')[0]);
+                                                            }
                                                         }}
                                                     >
                                                         <Check className={cn("mr-2 h-4 w-4", selectedClientId === client.id ? "opacity-100" : "opacity-0")} />
