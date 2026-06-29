@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -19,7 +18,7 @@ import { useFirestore, updateDocumentNonBlocking, useAuth, useCollection, useMem
 import { collection, doc } from 'firebase/firestore';
 import { useRouter, useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { ArrowLeft, Loader2, PhoneForwarded, Check, ChevronsUpDown } from 'lucide-react';
+import { ArrowLeft, Loader2, PhoneForwarded, Check, ChevronsUpDown, Building, User } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
@@ -29,6 +28,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Separator } from '@/components/ui/separator';
 
 const followUpSchema = z.object({
   title: z.string().min(3, { message: 'Enquiry must be selected.' }),
@@ -106,6 +106,13 @@ export default function EditFollowUpPage() {
       });
     }
   }, [followUp, form]);
+
+  const watchedEnquiryId = form.watch('enquiryId');
+  
+  const currentEnquiryInfo = useMemo(() => {
+    if (!watchedEnquiryId || !enquiries) return null;
+    return enquiries.find(e => e.id === watchedEnquiryId);
+  }, [watchedEnquiryId, enquiries]);
 
   useLeavePrompt(form.formState.isDirty);
 
@@ -264,6 +271,30 @@ export default function EditFollowUpPage() {
                                 </FormItem>
                                 )}
                             />
+                        </div>
+
+                        {/* Read-Only Context Fields */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-muted/20 p-4 rounded-lg border border-dashed">
+                             <div className="space-y-2">
+                                <Label className="text-xs font-black uppercase text-muted-foreground flex items-center gap-2">
+                                    <User className="h-3 w-3" /> Prospect / Client Name
+                                </Label>
+                                <Input 
+                                    value={currentEnquiryInfo?.prospectName || followUp.leadName || '---'} 
+                                    readOnly 
+                                    className="bg-muted h-9 text-sm font-bold border-none shadow-none"
+                                />
+                             </div>
+                             <div className="space-y-2">
+                                <Label className="text-xs font-black uppercase text-muted-foreground flex items-center gap-2">
+                                    <Building className="h-3 w-3" /> Company
+                                </Label>
+                                <Input 
+                                    value={currentEnquiryInfo?.companyName || followUp.companyName || '---'} 
+                                    readOnly 
+                                    className="bg-muted h-9 text-sm font-bold border-none shadow-none"
+                                />
+                             </div>
                         </div>
 
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
