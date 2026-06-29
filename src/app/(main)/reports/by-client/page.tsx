@@ -5,7 +5,7 @@ import { useState, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { ArrowLeft, Eye, Printer, FileText, Search } from 'lucide-react';
+import { ArrowLeft, Eye, FileText, Search, ChevronsUpDown, Check } from 'lucide-react';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import type { Client, Project, AMC, Appointment, Ticket, ProjectHandover, Inspection, SiteDetail, GeneralTask } from '@/lib/types';
@@ -14,7 +14,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { format, subDays, isWithinInterval } from 'date-fns';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import { cn } from '@/lib/utils';
 
 export default function ReportByClientPage() {
     const firestore = useFirestore();
@@ -22,6 +24,7 @@ export default function ReportByClientPage() {
     const [endDate, setEndDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'));
     const [selectedClientId, setSelectedClientId] = useState<string>('');
     const [searchTerm, setSearchTerm] = useState('');
+    const [openClientPopover, setOpenClientPopover] = useState(false);
 
     const clientsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'clients') : null), [firestore]);
     const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
@@ -171,23 +174,59 @@ export default function ReportByClientPage() {
                             <Input id="end-date" type="date" value={endDate} onChange={e => setEndDate(e.target.value)} />
                         </div>
                         <div className="grid gap-2">
-                            <Label htmlFor="client-select">Specific Client</Label>
-                            <Select value={selectedClientId} onValueChange={(value) => setSelectedClientId(value === 'all' ? '' : value)}>
-                                <SelectTrigger id="client-select">
-                                    <SelectValue placeholder="All Clients" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="all">All Clients</SelectItem>
-                                    {clients?.map(client => (
-                                        <SelectItem key={client.id} value={client.id}>{client.name}</SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
+                            <Label>Specific Client</Label>
+                            <Popover open={openClientPopover} onOpenChange={setOpenClientPopover}>
+                                <PopoverTrigger asChild>
+                                    <Button
+                                        variant="outline"
+                                        role="combobox"
+                                        className={cn("w-full justify-between h-10 px-3 font-normal", !selectedClientId && "text-muted-foreground")}
+                                    >
+                                        {selectedClientId
+                                            ? clients?.find((c) => c.id === selectedClientId)?.name
+                                            : "All Clients"}
+                                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                    </Button>
+                                </PopoverTrigger>
+                                <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
+                                    <Command>
+                                        <CommandInput placeholder="Search client name..." />
+                                        <CommandList>
+                                            <CommandEmpty>No client found.</CommandEmpty>
+                                            <CommandGroup>
+                                                <CommandItem
+                                                    value="all"
+                                                    onSelect={() => {
+                                                        setSelectedClientId('');
+                                                        setOpenClientPopover(false);
+                                                    }}
+                                                >
+                                                    <Check className={cn("mr-2 h-4 w-4", !selectedClientId ? "opacity-100" : "opacity-0")} />
+                                                    All Clients
+                                                </CommandItem>
+                                                {clients?.map((client) => (
+                                                    <CommandItem
+                                                        key={client.id}
+                                                        value={client.name}
+                                                        onSelect={() => {
+                                                            setSelectedClientId(client.id);
+                                                            setOpenClientPopover(false);
+                                                        }}
+                                                    >
+                                                        <Check className={cn("mr-2 h-4 w-4", selectedClientId === client.id ? "opacity-100" : "opacity-0")} />
+                                                        {client.name}
+                                                    </CommandItem>
+                                                ))}
+                                            </CommandGroup>
+                                        </CommandList>
+                                    </Command>
+                                </PopoverContent>
+                            </Popover>
                         </div>
                         <div className="relative w-full">
                             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                             <Input
-                                placeholder="Search by client name..."
+                                placeholder="Filter table by keyword..."
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
                                 className="pl-8"
@@ -255,4 +294,3 @@ export default function ReportByClientPage() {
         </div>
     );
 }
-
