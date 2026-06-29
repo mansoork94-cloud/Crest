@@ -49,6 +49,7 @@
         },
         "leadId": { "type": "string" },
         "leadName": { "type": "string" },
+        "companyName": { "type": "string" },
         "enquiryId": { "type": "string" },
         "enquiryTitle": { "type": "string" },
         "assignedToUid": { "type": "string" },

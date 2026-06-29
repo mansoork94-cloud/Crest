@@ -318,6 +318,7 @@ export type FollowUp = {
   clientResponse?: FollowUpResponse;
   leadId?: string;
   leadName?: string;
+  companyName?: string;
   enquiryId?: string;
   enquiryTitle?: string;
   assignedToUid: string;

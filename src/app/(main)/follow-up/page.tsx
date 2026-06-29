@@ -67,6 +67,7 @@ export default function FollowUpPage() {
             filtered = filtered.filter(f => 
                 f.title.toLowerCase().includes(lower) ||
                 (f.leadName || '').toLowerCase().includes(lower) ||
+                (f.companyName || '').toLowerCase().includes(lower) ||
                 (f.enquiryTitle || '').toLowerCase().includes(lower) ||
                 (f.clientResponse || '').toLowerCase().includes(lower)
             );
@@ -141,7 +142,7 @@ export default function FollowUpPage() {
                             )}
                             <TableHead className="font-bold">Created At</TableHead>
                             <TableHead className="font-bold">Type</TableHead>
-                            <TableHead className="font-bold">Lead / Client</TableHead>
+                            <TableHead className="font-bold">Client / Company</TableHead>
                             <TableHead className="font-bold">Enquiry</TableHead>
                             <TableHead className="font-bold">Follow up by</TableHead>
                             <TableHead className="font-bold">Response</TableHead>
@@ -175,7 +176,8 @@ export default function FollowUpPage() {
                                     </TableCell>
                                     <TableCell>
                                         <div className="flex flex-col">
-                                            <span className="font-bold text-sm">{f.leadName || 'No Lead'}</span>
+                                            <span className="font-bold text-sm">{f.leadName || 'No Client'}</span>
+                                            <span className="text-[10px] text-muted-foreground uppercase">{f.companyName || 'Individual'}</span>
                                         </div>
                                     </TableCell>
                                     <TableCell className="text-sm font-medium">{f.title}</TableCell>
@@ -243,7 +245,7 @@ export default function FollowUpPage() {
                         <div className="relative w-full max-w-sm">
                             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                             <Input
-                                placeholder="Search by lead, title, organization, or response..."
+                                placeholder="Search by lead, company, title, organization, or response..."
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
                                 className="pl-8 h-9"

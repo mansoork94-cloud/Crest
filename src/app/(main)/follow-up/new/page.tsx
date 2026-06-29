@@ -104,6 +104,7 @@ export default function NewFollowUpPage() {
       ...values,
       leadId: lead?.id || values.leadId || null,
       leadName: selectedEnquiry?.prospectName || null,
+      companyName: selectedEnquiry?.companyName || lead?.name || null,
       enquiryTitle: selectedEnquiry?.title || null,
       assignedToName: assignedUser ? (assignedUser.displayName || assignedUser.email) : 'Unassigned',
       createdAt: new Date().toISOString(),
