@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -7,6 +6,7 @@ import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { Label } from '@/components/ui/label';
 import {
   Form,
   FormControl,
@@ -20,7 +20,7 @@ import { collection } from 'firebase/firestore';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Loader2, PhoneForwarded, Check, ChevronsUpDown } from 'lucide-react';
+import { ArrowLeft, Loader2, PhoneForwarded, Check, ChevronsUpDown, User, Building } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
@@ -89,6 +89,13 @@ export default function NewFollowUpPage() {
       notes: '',
     },
   });
+
+  const watchedEnquiryId = form.watch('enquiryId');
+  
+  const currentEnquiryInfo = useMemo(() => {
+    if (!watchedEnquiryId || !enquiries) return null;
+    return enquiries.find(e => e.id === watchedEnquiryId);
+  }, [watchedEnquiryId, enquiries]);
 
   useLeavePrompt(form.formState.isDirty);
 
@@ -245,6 +252,30 @@ export default function NewFollowUpPage() {
                                 </FormItem>
                                 )}
                             />
+                        </div>
+
+                        {/* Read-Only Context Fields */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-muted/20 p-4 rounded-lg border border-dashed">
+                             <div className="space-y-2">
+                                <Label className="text-xs font-black uppercase text-muted-foreground flex items-center gap-2">
+                                    <User className="h-3 w-3" /> Prospect / Client Name
+                                </Label>
+                                <Input 
+                                    value={currentEnquiryInfo?.prospectName || '---'} 
+                                    readOnly 
+                                    className="bg-muted h-9 text-sm font-bold border-none shadow-none"
+                                />
+                             </div>
+                             <div className="space-y-2">
+                                <Label className="text-xs font-black uppercase text-muted-foreground flex items-center gap-2">
+                                    <Building className="h-3 w-3" /> Company
+                                </Label>
+                                <Input 
+                                    value={currentEnquiryInfo?.companyName || '---'} 
+                                    readOnly 
+                                    className="bg-muted h-9 text-sm font-bold border-none shadow-none"
+                                />
+                             </div>
                         </div>
 
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
