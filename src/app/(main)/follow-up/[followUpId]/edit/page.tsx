@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -19,7 +18,7 @@ import {
 import { useFirestore, updateDocumentNonBlocking, useAuth, useCollection, useMemoFirebase, useDoc } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
 import { useRouter, useParams } from 'next/navigation';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ArrowLeft, Loader2, PhoneForwarded, Check, ChevronsUpDown, Building, User } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
@@ -82,7 +81,6 @@ export default function EditFollowUpPage() {
 
   const canEdit = useMemo(() => {
     if (!profile) return false;
-    // Sales users can ONLY view existing entries, not edit or delete
     return profile.role === 'admin' || profile.role === 'manager';
   }, [profile]);
 
@@ -141,26 +139,18 @@ export default function EditFollowUpPage() {
       updatedAt: new Date().toISOString(),
     };
 
-    try {
-        await new Promise(resolve => setTimeout(resolve, 800));
-        updateDocumentNonBlocking(followUpRef, updatedFollowUp);
-        toast({ title: 'Record Updated', description: 'Changes saved successfully.' });
-        form.reset(values);
-        router.push('/follow-up');
-    } catch (e: any) {
-        toast({ variant: 'destructive', title: 'Error', description: e.message });
-    }
+    updateDocumentNonBlocking(followUpRef, updatedFollowUp);
+    toast({ title: 'Record Updated' });
+    router.push('/follow-up');
   }
 
   const isLoading = isFollowUpLoading || isUsersLoading || isLeadsLoading || isEnquiriesLoading;
 
   if (isLoading) {
-    return <div className="max-w-4xl mx-auto p-12"><Skeleton className="h-96 w-full" /></div>;
+    return <div className="p-8"><Skeleton className="h-96 w-full" /></div>;
   }
 
-  if (!followUp) {
-    return <div className="p-12 text-center">Follow up record not found.</div>;
-  }
+  if (!followUp) return <div className="p-12 text-center">Record not found.</div>;
 
   return (
     <div className="max-w-4xl mx-auto space-y-6 pb-12">
@@ -179,7 +169,7 @@ export default function EditFollowUpPage() {
                             {canEdit ? 'Edit Follow up' : 'View Follow up'}
                         </CardTitle>
                         <CardDescription>
-                            {canEdit ? 'Update task details or status.' : 'Viewing details for this completed or existing sales activity.'}
+                            {canEdit ? 'Update task details or status.' : 'Viewing details for this existing sales activity.'}
                         </CardDescription>
                     </div>
                 </div>
@@ -225,7 +215,7 @@ export default function EditFollowUpPage() {
                                                                 }}
                                                             >
                                                                 <Check className={cn("mr-2 h-4 w-4", field.value === enquiry.id ? "opacity-100" : "opacity-0")} />
-                                                                {enquiry.title} ({enquiry.prospectName})
+                                                                {enquiry.title}
                                                             </CommandItem>
                                                         ))}
                                                     </CommandGroup>
@@ -252,12 +242,12 @@ export default function EditFollowUpPage() {
                                                     className={cn("w-full justify-between h-10 px-3 font-normal", !field.value && "text-muted-foreground")}
                                                     disabled={!canEdit}
                                                 >
-                                                    {field.value || "Select activity type..."}
+                                                    {field.value || "Select type..."}
                                                     {canEdit && <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />}
                                                 </Button>
                                             </FormControl>
                                         </PopoverTrigger>
-                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                        <PopoverContent className="w-full p-0">
                                             <Command>
                                                 <CommandList>
                                                     <CommandGroup>
@@ -266,7 +256,7 @@ export default function EditFollowUpPage() {
                                                                 key={type}
                                                                 value={type}
                                                                 onSelect={(val) => {
-                                                                    form.setValue("type", val as FollowUpType, { shouldDirty: true });
+                                                                    form.setValue("type", val as any, { shouldDirty: true });
                                                                     setOpenTypePopover(false);
                                                                 }}
                                                             >
@@ -285,7 +275,6 @@ export default function EditFollowUpPage() {
                             />
                         </div>
 
-                        {/* Read-Only Context Fields */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-muted/20 p-4 rounded-lg border border-dashed">
                              <div className="space-y-2">
                                 <Label className="text-xs font-black uppercase text-muted-foreground flex items-center gap-2">
@@ -332,9 +321,9 @@ export default function EditFollowUpPage() {
                                         </PopoverTrigger>
                                         <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
                                             <Command>
-                                                <CommandInput placeholder="Search sales staff..." />
+                                                <CommandInput placeholder="Search..." />
                                                 <CommandList>
-                                                    <CommandEmpty>No sales staff found.</CommandEmpty>
+                                                    <CommandEmpty>No staff found.</CommandEmpty>
                                                     <CommandGroup>
                                                         {salesUsers.map((user) => (
                                                             <CommandItem
@@ -367,12 +356,7 @@ export default function EditFollowUpPage() {
                                     <Popover open={openResponsePopover} onOpenChange={setOpenResponsePopover}>
                                         <PopoverTrigger asChild>
                                             <FormControl>
-                                                <Button
-                                                    variant="outline"
-                                                    role="combobox"
-                                                    className={cn("w-full justify-between h-10 px-3 font-normal", !field.value && "text-muted-foreground")}
-                                                    disabled={!canEdit}
-                                                >
+                                                <Button variant="outline" className={cn("w-full justify-between h-10 px-3 font-normal", !field.value && "text-muted-foreground")} disabled={!canEdit}>
                                                     {field.value || "Select response..."}
                                                     {canEdit && <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />}
                                                 </Button>
@@ -383,14 +367,7 @@ export default function EditFollowUpPage() {
                                                 <CommandList>
                                                     <CommandGroup>
                                                         {responses.map((res) => (
-                                                            <CommandItem
-                                                                key={res}
-                                                                value={res}
-                                                                onSelect={(val) => {
-                                                                    form.setValue("clientResponse", val as FollowUpResponse, { shouldDirty: true });
-                                                                    setOpenResponsePopover(false);
-                                                                }}
-                                                            >
+                                                            <CommandItem key={res} value={res} onSelect={(val) => { form.setValue("clientResponse", val as any, { shouldDirty: true }); setOpenResponsePopover(false); }}>
                                                                 <Check className={cn("mr-2 h-4 w-4", field.value === res ? "opacity-100" : "opacity-0")} />
                                                                 {res}
                                                             </CommandItem>
@@ -413,12 +390,7 @@ export default function EditFollowUpPage() {
                                     <Popover open={openStatusPopover} onOpenChange={setOpenStatusPopover}>
                                         <PopoverTrigger asChild>
                                             <FormControl>
-                                                <Button
-                                                    variant="outline"
-                                                    role="combobox"
-                                                    className={cn("w-full justify-between h-10 px-3 font-normal", !field.value && "text-muted-foreground")}
-                                                    disabled={!canEdit}
-                                                >
+                                                <Button variant="outline" className={cn("w-full justify-between h-10 px-3 font-normal", !field.value && "text-muted-foreground")} disabled={!canEdit}>
                                                     {field.value || "Select status..."}
                                                     {canEdit && <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />}
                                                 </Button>
@@ -429,14 +401,7 @@ export default function EditFollowUpPage() {
                                                 <CommandList>
                                                     <CommandGroup>
                                                         {statusOptions.map((opt) => (
-                                                            <CommandItem
-                                                                key={opt.value}
-                                                                value={opt.value}
-                                                                onSelect={(val) => {
-                                                                    form.setValue("status", val as FollowUpStatus, { shouldDirty: true });
-                                                                    setOpenStatusPopover(false);
-                                                                }}
-                                                            >
+                                                            <CommandItem key={opt.value} value={opt.value} onSelect={(val) => { form.setValue("status", val as any, { shouldDirty: true }); setOpenStatusPopover(false); }}>
                                                                 <Check className={cn("mr-2 h-4 w-4", field.value === opt.value ? "opacity-100" : "opacity-0")} />
                                                                 {opt.label}
                                                             </CommandItem>
@@ -459,7 +424,7 @@ export default function EditFollowUpPage() {
                             <FormItem>
                                 <FormLabel>Activity Notes</FormLabel>
                                 <FormControl>
-                                    <Textarea placeholder="Details of the interaction..." {...field} rows={6} disabled={!canEdit} />
+                                    <Textarea placeholder="Interaction details..." {...field} rows={6} disabled={!canEdit} />
                                 </FormControl>
                                 <FormMessage />
                             </FormItem>
@@ -471,7 +436,7 @@ export default function EditFollowUpPage() {
                                 {canEdit ? 'Cancel' : 'Back'}
                             </Button>
                             {canEdit && (
-                                <Button type="submit" size="lg" disabled={form.formState.isSubmitting || !form.formState.isDirty}>
+                                <Button type="submit" disabled={form.formState.isSubmitting || !form.formState.isDirty}>
                                     {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                                     Save Changes
                                 </Button>

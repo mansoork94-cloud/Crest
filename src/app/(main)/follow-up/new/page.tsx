@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -19,7 +18,7 @@ import {
 import { useFirestore, addDocumentNonBlocking, useAuth, useCollection, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, Loader2, PhoneForwarded, Check, ChevronsUpDown, User, Building } from 'lucide-react';
 import Link from 'next/link';
@@ -120,20 +119,15 @@ export default function NewFollowUpPage() {
       createdByUid: profile.uid,
     };
 
-    try {
-        await addDocumentNonBlocking(collection(firestore, 'follow-ups'), newFollowUp);
-        toast({ title: 'Follow up Scheduled', description: 'The task has been added to your queue.' });
-        form.reset();
-        router.push('/follow-up');
-    } catch (e: any) {
-        toast({ variant: 'destructive', title: 'Error', description: e.message });
-    }
+    addDocumentNonBlocking(collection(firestore, 'follow-ups'), newFollowUp);
+    toast({ title: 'Activity Scheduled' });
+    router.push('/follow-up');
   }
 
   const isLoading = isUsersLoading || isLeadsLoading || isEnquiriesLoading;
 
   if (isLoading) {
-    return <div className="max-w-4xl mx-auto p-12"><Skeleton className="h-96 w-full" /></div>;
+    return <div className="p-8"><Skeleton className="h-96 w-full" /></div>;
   }
 
   return (
@@ -150,7 +144,7 @@ export default function NewFollowUpPage() {
                     </div>
                     <div>
                         <CardTitle className="font-headline text-2xl font-black uppercase tracking-tight">Schedule Follow up</CardTitle>
-                        <CardDescription>Plan a recurring or one-time action for an active enquiry.</CardDescription>
+                        <CardDescription>Plan a new action for an active enquiry.</CardDescription>
                     </div>
                 </div>
             </CardHeader>
@@ -179,14 +173,13 @@ export default function NewFollowUpPage() {
                                         </PopoverTrigger>
                                         <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
                                             <Command>
-                                                <CommandInput placeholder="Search enquiries..." />
+                                                <CommandInput placeholder="Search..." />
                                                 <CommandList>
-                                                    <CommandEmpty>No enquiry found.</CommandEmpty>
+                                                    <CommandEmpty>No records.</CommandEmpty>
                                                     <CommandGroup>
                                                         {enquiries?.map((enquiry) => (
                                                             <CommandItem
                                                                 key={enquiry.id}
-                                                                value={enquiry.title}
                                                                 onSelect={() => {
                                                                     form.setValue("enquiryId", enquiry.id, { shouldDirty: true });
                                                                     form.setValue("title", enquiry.title, { shouldDirty: true });
@@ -194,7 +187,7 @@ export default function NewFollowUpPage() {
                                                                 }}
                                                             >
                                                                 <Check className={cn("mr-2 h-4 w-4", field.value === enquiry.id ? "opacity-100" : "opacity-0")} />
-                                                                {enquiry.title} ({enquiry.prospectName})
+                                                                {enquiry.title}
                                                             </CommandItem>
                                                         ))}
                                                     </CommandGroup>
@@ -211,33 +204,22 @@ export default function NewFollowUpPage() {
                                 name="type"
                                 render={({ field }) => (
                                 <FormItem className="flex flex-col">
-                                    <FormLabel>Activity Type</FormLabel>
+                                    <FormLabel>Type</FormLabel>
                                     <Popover open={openTypePopover} onOpenChange={setOpenTypePopover}>
                                         <PopoverTrigger asChild>
                                             <FormControl>
-                                                <Button
-                                                    variant="outline"
-                                                    role="combobox"
-                                                    className={cn("w-full justify-between h-10 px-3 font-normal", !field.value && "text-muted-foreground")}
-                                                >
-                                                    {field.value || "Select activity type..."}
+                                                <Button variant="outline" className={cn("w-full justify-between h-10 px-3 font-normal", !field.value && "text-muted-foreground")}>
+                                                    {field.value || "Select type..."}
                                                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                                 </Button>
                                             </FormControl>
                                         </PopoverTrigger>
-                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                        <PopoverContent className="w-full p-0">
                                             <Command>
                                                 <CommandList>
                                                     <CommandGroup>
                                                         {types.map((type) => (
-                                                            <CommandItem
-                                                                key={type}
-                                                                value={type}
-                                                                onSelect={(val) => {
-                                                                    form.setValue("type", val as FollowUpType, { shouldDirty: true });
-                                                                    setOpenTypePopover(false);
-                                                                }}
-                                                            >
+                                                            <CommandItem key={type} onSelect={(val) => { form.setValue("type", val as any, { shouldDirty: true }); setOpenTypePopover(false); }}>
                                                                 <Check className={cn("mr-2 h-4 w-4", field.value === type ? "opacity-100" : "opacity-0")} />
                                                                 {type}
                                                             </CommandItem>
@@ -253,27 +235,18 @@ export default function NewFollowUpPage() {
                             />
                         </div>
 
-                        {/* Read-Only Context Fields */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-muted/20 p-4 rounded-lg border border-dashed">
                              <div className="space-y-2">
                                 <Label className="text-xs font-black uppercase text-muted-foreground flex items-center gap-2">
                                     <User className="h-3 w-3" /> Prospect / Client Name
                                 </Label>
-                                <Input 
-                                    value={currentEnquiryInfo?.prospectName || '---'} 
-                                    readOnly 
-                                    className="bg-muted h-9 text-sm font-bold border-none shadow-none"
-                                />
+                                <Input value={currentEnquiryInfo?.prospectName || '---'} readOnly className="bg-muted h-9 text-sm font-bold border-none" />
                              </div>
                              <div className="space-y-2">
                                 <Label className="text-xs font-black uppercase text-muted-foreground flex items-center gap-2">
                                     <Building className="h-3 w-3" /> Company
                                 </Label>
-                                <Input 
-                                    value={currentEnquiryInfo?.companyName || '---'} 
-                                    readOnly 
-                                    className="bg-muted h-9 text-sm font-bold border-none shadow-none"
-                                />
+                                <Input value={currentEnquiryInfo?.companyName || '---'} readOnly className="bg-muted h-9 text-sm font-bold border-none" />
                              </div>
                         </div>
 
@@ -283,16 +256,11 @@ export default function NewFollowUpPage() {
                                 name="assignedToUid"
                                 render={({ field }) => (
                                 <FormItem className="flex flex-col">
-                                    <FormLabel>Follow up by</FormLabel>
+                                    <FormLabel>Assigned To</FormLabel>
                                     <Popover open={openAssigneePopover} onOpenChange={setOpenAssigneePopover}>
                                         <PopoverTrigger asChild>
                                             <FormControl>
-                                                <Button
-                                                    variant="outline"
-                                                    role="combobox"
-                                                    className={cn("w-full justify-between h-10 px-3 font-normal", !field.value && "text-muted-foreground")}
-                                                    disabled={isUsersLoading}
-                                                >
+                                                <Button variant="outline" className={cn("w-full justify-between h-10 px-3 font-normal", !field.value && "text-muted-foreground")}>
                                                     {field.value ? salesUsers.find(u => u.uid === field.value)?.displayName || salesUsers.find(u => u.uid === field.value)?.email : "Select staff..."}
                                                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                                 </Button>
@@ -300,19 +268,12 @@ export default function NewFollowUpPage() {
                                         </PopoverTrigger>
                                         <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
                                             <Command>
-                                                <CommandInput placeholder="Search sales staff..." />
+                                                <CommandInput placeholder="Search..." />
                                                 <CommandList>
-                                                    <CommandEmpty>No sales staff found.</CommandEmpty>
+                                                    <CommandEmpty>No results.</CommandEmpty>
                                                     <CommandGroup>
                                                         {salesUsers.map((user) => (
-                                                            <CommandItem
-                                                                key={user.uid}
-                                                                value={user.displayName || user.email || ''}
-                                                                onSelect={() => {
-                                                                    form.setValue("assignedToUid", user.uid, { shouldDirty: true });
-                                                                    setOpenAssigneePopover(false);
-                                                                }}
-                                                            >
+                                                            <CommandItem key={user.uid} onSelect={() => { form.setValue("assignedToUid", user.uid, { shouldDirty: true }); setOpenAssigneePopover(false); }}>
                                                                 <Check className={cn("mr-2 h-4 w-4", field.value === user.uid ? "opacity-100" : "opacity-0")} />
                                                                 {user.displayName || user.email}
                                                             </CommandItem>
@@ -326,7 +287,7 @@ export default function NewFollowUpPage() {
                                 </FormItem>
                                 )}
                             />
-                            <FormField
+                             <FormField
                                 control={form.control}
                                 name="clientResponse"
                                 render={({ field }) => (
@@ -335,29 +296,18 @@ export default function NewFollowUpPage() {
                                     <Popover open={openResponsePopover} onOpenChange={setOpenResponsePopover}>
                                         <PopoverTrigger asChild>
                                             <FormControl>
-                                                <Button
-                                                    variant="outline"
-                                                    role="combobox"
-                                                    className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
-                                                >
+                                                <Button variant="outline" className={cn("w-full justify-between h-10 px-3 font-normal", !field.value && "text-muted-foreground")}>
                                                     {field.value || "Select response..."}
                                                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                                 </Button>
                                             </FormControl>
                                         </PopoverTrigger>
-                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                        <PopoverContent className="w-full p-0">
                                             <Command>
                                                 <CommandList>
                                                     <CommandGroup>
                                                         {responses.map((res) => (
-                                                            <CommandItem
-                                                                key={res}
-                                                                value={res}
-                                                                onSelect={(val) => {
-                                                                    form.setValue("clientResponse", val as FollowUpResponse, { shouldDirty: true });
-                                                                    setOpenResponsePopover(false);
-                                                                }}
-                                                            >
+                                                            <CommandItem key={res} onSelect={(val) => { form.setValue("clientResponse", val as any); setOpenResponsePopover(false); }}>
                                                                 <Check className={cn("mr-2 h-4 w-4", field.value === res ? "opacity-100" : "opacity-0")} />
                                                                 {res}
                                                             </CommandItem>
@@ -376,33 +326,22 @@ export default function NewFollowUpPage() {
                                 name="status"
                                 render={({ field }) => (
                                 <FormItem className="flex flex-col">
-                                    <FormLabel>Task Status</FormLabel>
+                                    <FormLabel>Status</FormLabel>
                                     <Popover open={openStatusPopover} onOpenChange={setOpenStatusPopover}>
                                         <PopoverTrigger asChild>
                                             <FormControl>
-                                                <Button
-                                                    variant="outline"
-                                                    role="combobox"
-                                                    className={cn("w-full justify-between h-10 px-3 font-normal", !field.value && "text-muted-foreground")}
-                                                >
+                                                <Button variant="outline" className={cn("w-full justify-between h-10 px-3 font-normal", !field.value && "text-muted-foreground")}>
                                                     {field.value || "Select status..."}
                                                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                                 </Button>
                                             </FormControl>
                                         </PopoverTrigger>
-                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                        <PopoverContent className="w-full p-0">
                                             <Command>
                                                 <CommandList>
                                                     <CommandGroup>
                                                         {statusOptions.map((opt) => (
-                                                            <CommandItem
-                                                                key={opt.value}
-                                                                value={opt.value}
-                                                                onSelect={(val) => {
-                                                                    form.setValue("status", val as FollowUpStatus, { shouldDirty: true });
-                                                                    setOpenStatusPopover(false);
-                                                                }}
-                                                            >
+                                                            <CommandItem key={opt.value} onSelect={(val) => { form.setValue("status", val as any); setOpenStatusPopover(false); }}>
                                                                 <Check className={cn("mr-2 h-4 w-4", field.value === opt.value ? "opacity-100" : "opacity-0")} />
                                                                 {opt.label}
                                                             </CommandItem>
@@ -423,10 +362,8 @@ export default function NewFollowUpPage() {
                             name="notes"
                             render={({ field }) => (
                             <FormItem>
-                                <FormLabel>Activity Notes</FormLabel>
-                                <FormControl>
-                                    <Textarea placeholder="Context, goals, or preparation notes..." {...field} rows={6} />
-                                </FormControl>
+                                <FormLabel>Notes</FormLabel>
+                                <FormControl><Textarea placeholder="Interaction summary..." {...field} rows={6} /></FormControl>
                                 <FormMessage />
                             </FormItem>
                             )}
