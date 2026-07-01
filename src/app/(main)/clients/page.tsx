@@ -5,11 +5,11 @@ import { useState, useEffect, useMemo } from 'react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
-import type { Client, ClientStatus } from '@/lib/types';
+import type { Client, ClientStatus, AMC, Ticket, Troubleshooting, GeneralTask, SiteDetail, SiteVisit, Meeting, Appointment } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
-import { PlusCircle, Trash2, Search, ArrowUp, ArrowDown, Columns } from 'lucide-react';
+import { PlusCircle, Trash2, Search, ArrowUp, ArrowDown, Columns, ShieldAlert } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -74,6 +74,31 @@ export default function ClientsPage() {
     return collection(firestore, 'clients');
   }, [firestore]);
   const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
+
+  // Fetch all potential dependencies for safety check
+  const amcsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'amcs') : null), [firestore]);
+  const { data: amcs } = useCollection<AMC>(amcsCollection);
+
+  const siteDetailsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'siteDetails') : null), [firestore]);
+  const { data: siteDetails } = useCollection<SiteDetail>(siteDetailsCollection);
+
+  const ticketsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'tickets') : null), [firestore]);
+  const { data: tickets } = useCollection<Ticket>(ticketsCollection);
+
+  const troubleshootingsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'troubleshooting') : null), [firestore]);
+  const { data: troubleshootings } = useCollection<Troubleshooting>(troubleshootingsCollection);
+
+  const generalTasksCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'generalTasks') : null), [firestore]);
+  const { data: generalTasks } = useCollection<GeneralTask>(generalTasksCollection);
+
+  const siteVisitsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'site-visits') : null), [firestore]);
+  const { data: siteVisits } = useCollection<SiteVisit>(siteVisitsCollection);
+
+  const meetingsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'meetings') : null), [firestore]);
+  const { data: meetings } = useCollection<Meeting>(meetingsCollection);
+
+  const appointmentsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'appointments') : null), [firestore]);
+  const { data: appointments } = useCollection<Appointment>(appointmentsCollection);
 
   const sortedClients = useMemo(() => {
     if (!clients) return [];
@@ -146,8 +171,53 @@ export default function ClientsPage() {
   const handleBatchDelete = async () => {
     if (!firestore || selectedClientIds.length === 0) return;
 
-    const batch = writeBatch(firestore);
+    // Verify dependencies for each selected client
+    const clientsWithDependencies: string[] = [];
+    const idsToDelete: string[] = [];
+
     selectedClientIds.forEach(clientId => {
+        const clientObj = clients?.find(c => c.id === clientId);
+        const name = clientObj?.name || clientId;
+
+        const hasProject = projects.some(p => p.clientId === clientId);
+        const hasAmc = amcs?.some(a => a.clientId === clientId);
+        const hasSite = siteDetails?.some(s => s.clientId === clientId);
+        const hasTicket = tickets?.some(t => t.clientId === clientId);
+        const hasTs = troubleshootings?.some(t => t.clientId === clientId);
+        const hasGt = generalTasks?.some(t => t.clientId === clientId);
+        const hasSv = siteVisits?.some(s => s.clientId === clientId);
+        const hasM = meetings?.some(m => m.clientId === clientId);
+        const hasA = appointments?.some(a => a.clientId === clientId);
+
+        if (hasProject || hasAmc || hasSite || hasTicket || hasTs || hasGt || hasSv || hasM || hasA) {
+            clientsWithDependencies.push(name);
+        } else {
+            idsToDelete.push(clientId);
+        }
+    });
+
+    if (clientsWithDependencies.length > 0) {
+        toast({
+            variant: 'destructive',
+            title: 'Deletion Restricted',
+            description: `Cannot delete: ${clientsWithDependencies.join(', ')}. These clients have associated projects, AMCs, or operational records. Please remove dependencies first.`,
+            duration: 8000,
+        });
+        
+        // Only proceed if there are also clients with NO dependencies
+        if (idsToDelete.length === 0) {
+            setShowBatchDeleteConfirm(false);
+            return;
+        }
+        
+        // If we reach here, we have some clients with dependencies and some without.
+        // For safety, we block the whole batch if the user selected a mix, to avoid accidental partial deletion.
+        setShowBatchDeleteConfirm(false);
+        return;
+    }
+
+    const batch = writeBatch(firestore);
+    idsToDelete.forEach(clientId => {
         const clientDocRef = doc(firestore, 'clients', clientId);
         batch.delete(clientDocRef);
     });
@@ -156,7 +226,7 @@ export default function ClientsPage() {
         await batch.commit();
         toast({
             title: 'Batch Delete Successful',
-            description: `${selectedClientIds.length} client(s) have been deleted.`
+            description: `${idsToDelete.length} client(s) have been deleted.`
         });
         setSelectedClientIds([]);
     } catch (error: any) {
@@ -227,7 +297,10 @@ export default function ClientsPage() {
 
       {canManage && numSelected > 0 && (
         <div className="flex items-center justify-between mb-4 bg-muted p-2 rounded-md border">
-            <span className="text-sm font-medium pl-2">{numSelected} client{numSelected > 1 ? 's' : ''} selected</span>
+            <div className="flex items-center gap-2 pl-2">
+                <ShieldAlert className="h-4 w-4 text-primary" />
+                <span className="text-sm font-medium">{numSelected} client{numSelected > 1 ? 's' : ''} selected</span>
+            </div>
             <Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)}>
                 <Trash2 className="mr-2 h-4 w-4" />
                 Delete Selected
@@ -254,7 +327,7 @@ export default function ClientsPage() {
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" className="ml-auto">
-                  Columns <Columns className="mr-2 h-4 w-4" />
+                  <Columns className="mr-2 h-4 w-4" /> Columns
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
@@ -398,15 +471,16 @@ export default function ClientsPage() {
       <AlertDialog open={showBatchDeleteConfirm} onOpenChange={setShowBatchDeleteConfirm}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogTitle>Verify Client Records</AlertDialogTitle>
             <AlertDialogDescription>
-              This will permanently delete the {numSelected} selected clients. This action cannot be undone.
+              The system will now verify if these {numSelected} clients have any associated projects, AMCs, or technical records.
+              Clients with active entries cannot be deleted and must be archived or cleaned up first.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction onClick={handleBatchDelete} className={buttonVariants({ variant: "destructive" })}>
-              Delete Clients
+              Verify & Delete
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
