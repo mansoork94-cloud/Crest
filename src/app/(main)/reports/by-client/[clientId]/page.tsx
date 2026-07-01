@@ -8,7 +8,7 @@ import Link from 'next/link';
 import { ArrowLeft, Printer, FolderKanban, Wrench, LifeBuoy, MapPin, ShieldQuestion, Calendar, CheckCircle2, Clock, Globe, ClipboardList, ClipboardCheck, FolderCheck, ShoppingCart, Info, Activity, Ban } from 'lucide-react';
 import { useFirestore, useDoc, useMemoFirebase, useAuth, useCollection } from '@/firebase';
 import { collection, doc, query, where } from 'firebase/firestore';
-import type { Client, Project, AMC, Appointment, Ticket, Troubleshooting, CompanyProfile, SiteDetail, SiteVisit, GeneralTask, Inspection, ProjectHandover, PurchaseRequest } from '@/lib/types';
+import type { Client, Project, AMC, Ticket, Troubleshooting, CompanyProfile, SiteDetail, SiteVisit, GeneralTask, Inspection, ProjectHandover, PurchaseRequest } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format, isWithinInterval, startOfDay, endOfDay } from 'date-fns';
@@ -73,9 +73,6 @@ export default function ClientTransactionAuditPage() {
     const amcsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'amcs') : null), [firestore]);
     const { data: amcs, isLoading: isAmcsLoading } = useCollection<AMC>(amcsCollection);
 
-    const appointmentsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'appointments') : null), [firestore]);
-    const { data: appointments, isLoading: isAppointmentsLoading } = useCollection<Appointment>(appointmentsCollection);
-
     const ticketsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'tickets') : null), [firestore]);
     const { data: tickets, isLoading: isTicketsLoading } = useCollection<Ticket>(ticketsCollection);
     
@@ -103,7 +100,7 @@ export default function ClientTransactionAuditPage() {
     const companyProfileRef = useMemoFirebase(() => (firestore ? doc(firestore, 'companyProfile', 'main') : null), [firestore]);
     const { data: companyProfile, isLoading: isCompanyLoading } = useDoc<CompanyProfile>(companyProfileRef);
 
-    const isLoading = isClientLoading || isProjectsLoading || isAmcsLoading || isAppointmentsLoading || isTicketsLoading || isTroubleshootingsLoading || isSitesLoading || isCompanyLoading || isSiteVisitsLoading || isGeneralTasksLoading || isInspectionsLoading || isHandoversLoading || isPurchaseRequestsLoading;
+    const isLoading = isClientLoading || isProjectsLoading || isAmcsLoading || isTicketsLoading || isTroubleshootingsLoading || isSitesLoading || isCompanyLoading || isSiteVisitsLoading || isGeneralTasksLoading || isInspectionsLoading || isHandoversLoading || isPurchaseRequestsLoading;
 
     const auditData = useMemo(() => {
         if (isLoading || !startDate || !endDate || !client) return null;
@@ -130,7 +127,6 @@ export default function ClientTransactionAuditPage() {
 
         const clientTickets = (tickets || []).filter(t => t.clientId === clientId && isDateInRange(t.createdAt, range));
         const clientTroubleshootings = (troubleshootings || []).filter(ts => ts.clientId === clientId && isDateInRange(ts.date, range));
-        const clientAppointments = (appointments || []).filter(appt => appt.clientId === clientId && isDateInRange(appt.date, range));
         const clientSiteVisits = (siteVisits || []).filter(sv => sv.clientId === clientId && isDateInRange(sv.date, range));
         
         // Ensure all general tasks are captured without filtering out completed ones
@@ -149,7 +145,6 @@ export default function ClientTransactionAuditPage() {
             amcs: clientAmcs,
             tickets: clientTickets,
             troubleshootings: clientTroubleshootings,
-            appointments: clientAppointments,
             siteVisits: clientSiteVisits,
             generalTasks: clientGeneralTasks,
             inspections: clientInspections,
@@ -158,7 +153,7 @@ export default function ClientTransactionAuditPage() {
             sites: clientSites,
         };
 
-    }, [isLoading, startDate, endDate, clientId, client, projects, amcs, tickets, troubleshootings, appointments, siteDetails, siteVisits, generalTasks, inspections, handovers, purchaseRequests]);
+    }, [isLoading, startDate, endDate, clientId, client, projects, amcs, tickets, troubleshootings, siteDetails, siteVisits, generalTasks, inspections, handovers, purchaseRequests]);
 
     if (isLoading) {
         return <Skeleton className="h-screen w-full" />;
@@ -449,7 +444,7 @@ export default function ClientTransactionAuditPage() {
                         <ClipboardCheck className="h-5 w-5 text-primary" />
                         <h3 className="text-sm font-black uppercase tracking-widest text-primary">On-Site Engagement & Inspections</h3>
                     </div>
-                    {auditData && (auditData.appointments.length > 0 || auditData.siteVisits.length > 0 || auditData.inspections.length > 0) ? (
+                    {auditData && (auditData.siteVisits.length > 0 || auditData.inspections.length > 0) ? (
                         <div className="rounded-md border overflow-hidden">
                             <Table>
                                 <TableHeader className="bg-muted/50">
@@ -462,15 +457,6 @@ export default function ClientTransactionAuditPage() {
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
-                                    {auditData.appointments.map(a => (
-                                        <TableRow key={a.id}>
-                                            <TableCell className="text-xs">{formatSafeDate(a.date, 'MMM dd, yyyy')}</TableCell>
-                                            <TableCell className="text-[9px] font-black uppercase text-purple-600">Appointment</TableCell>
-                                            <TableCell className="text-sm font-bold">{a.title}</TableCell>
-                                            <TableCell className="text-[10px] italic">{a.members.map(m => m.displayName).join(', ')}</TableCell>
-                                            <TableCell><Badge variant="outline" className="h-5 text-[8px] font-black uppercase">{a.status}</Badge></TableCell>
-                                        </TableRow>
-                                    ))}
                                     {auditData.siteVisits.map(sv => (
                                         <TableRow key={sv.id}>
                                             <TableCell className="text-xs">{formatSafeDate(sv.date, 'MMM dd, yyyy')}</TableCell>

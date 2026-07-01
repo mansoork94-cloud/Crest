@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -8,7 +7,7 @@ import Link from 'next/link';
 import { ArrowLeft, Eye, FileText, Search, ChevronsUpDown, Check } from 'lucide-react';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
-import type { Client, Project, AMC, Appointment, Ticket, ProjectHandover, Inspection, SiteDetail, GeneralTask, Troubleshooting } from '@/lib/types';
+import type { Client, Project, AMC, Ticket, ProjectHandover, Inspection, SiteDetail, GeneralTask, Troubleshooting } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format, subDays, isWithinInterval } from 'date-fns';
@@ -35,9 +34,6 @@ export default function ReportByClientPage() {
     const amcsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'amcs') : null), [firestore]);
     const { data: amcs, isLoading: isAmcsLoading } = useCollection<AMC>(amcsCollection);
 
-    const appointmentsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'appointments') : null), [firestore]);
-    const { data: appointments, isLoading: isAppointmentsLoading } = useCollection<Appointment>(appointmentsCollection);
-
     const ticketsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'tickets') : null), [firestore]);
     const { data: tickets, isLoading: isTicketsLoading } = useCollection<Ticket>(ticketsCollection);
 
@@ -56,10 +52,10 @@ export default function ReportByClientPage() {
     const generalTasksCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'generalTasks') : null), [firestore]);
     const { data: generalTasks, isLoading: isGeneralTasksLoading } = useCollection<GeneralTask>(generalTasksCollection);
 
-    const isLoading = isClientsLoading || isProjectsLoading || isAmcsLoading || isAppointmentsLoading || isTicketsLoading || isHandoversLoading || isInspectionsLoading || isSitesLoading || isGeneralTasksLoading || isTroubleshootingsLoading;
+    const isLoading = isClientsLoading || isProjectsLoading || isAmcsLoading || isTicketsLoading || isHandoversLoading || isInspectionsLoading || isSitesLoading || isGeneralTasksLoading || isTroubleshootingsLoading;
 
     const clientReportData = useMemo(() => {
-        if (isLoading || !startDate || !endDate || !clients || !projects || !amcs || !appointments || !tickets || !allHandovers || !inspections || !generalTasks || !troubleshootings) return [];
+        if (isLoading || !startDate || !endDate || !clients || !projects || !amcs || !tickets || !allHandovers || !inspections || !generalTasks || !troubleshootings) return [];
 
         let range: Interval;
         try {
@@ -110,7 +106,6 @@ export default function ReportByClientPage() {
             });
             
             const amcsCount = amcs.filter(amc => amc.clientId === client.id && amc.createdAt && isWithinInterval(new Date(amc.createdAt), range)).length;
-            const appointmentsCount = appointments.filter(appt => appt.clientId === client.id && appt.date && isWithinInterval(new Date(appt.date), range)).length;
             const ticketsCount = tickets.filter(ticket => ticket.clientId === client.id && ticket.createdAt && isWithinInterval(new Date(ticket.createdAt), range)).length;
             const troubleshootingCount = troubleshootings.filter(ts => ts.clientId === client.id && ts.date && isWithinInterval(new Date(ts.date), range)).length;
 
@@ -121,7 +116,7 @@ export default function ReportByClientPage() {
 
             const generalTasksCount = generalTasks.filter(gt => gt.clientId === client.id && gt.dueDate && isWithinInterval(new Date(gt.dueDate), range)).length;
 
-            if (!selectedClientId && clientProjects.length === 0 && amcsCount === 0 && appointmentsCount === 0 && ticketsCount === 0 && inspectionsCount === 0 && generalTasksCount === 0 && troubleshootingCount === 0) {
+            if (!selectedClientId && clientProjects.length === 0 && amcsCount === 0 && ticketsCount === 0 && inspectionsCount === 0 && generalTasksCount === 0 && troubleshootingCount === 0) {
                 return null;
             }
 
@@ -132,7 +127,6 @@ export default function ReportByClientPage() {
                 activeProjectsCount,
                 accomplishedProjectsCount,
                 amcsCount,
-                appointmentsCount,
                 ticketsCount,
                 inspectionsCount,
                 generalTasksCount,
@@ -147,7 +141,7 @@ export default function ReportByClientPage() {
 
         return report.sort((a, b) => a.clientName.localeCompare(b.clientName));
 
-    }, [clients, projects, amcs, appointments, tickets, troubleshootings, siteDetails, inspections, generalTasks, isLoading, startDate, endDate, selectedClientId, allHandovers, searchTerm]);
+    }, [clients, projects, amcs, tickets, troubleshootings, siteDetails, inspections, generalTasks, isLoading, startDate, endDate, selectedClientId, allHandovers, searchTerm]);
 
     return (
         <div className="space-y-6">
@@ -265,7 +259,6 @@ export default function ReportByClientPage() {
                                         <TableHead className="text-center font-bold">Projects</TableHead>
                                         <TableHead className="text-center font-bold">Active / Done</TableHead>
                                         <TableHead className="text-center font-bold">AMC</TableHead>
-                                        <TableHead className="text-center font-bold">Appt</TableHead>
                                         <TableHead className="text-center font-bold">Inspect</TableHead>
                                         <TableHead className="text-center font-bold">G. Tasks</TableHead>
                                         <TableHead className="text-center font-bold">Troubleshoot</TableHead>
@@ -284,7 +277,6 @@ export default function ReportByClientPage() {
                                                 <span className="text-green-600 font-bold">{data.accomplishedProjectsCount}</span>
                                             </TableCell>
                                             <TableCell className="text-center">{data.amcsCount}</TableCell>
-                                            <TableCell className="text-center">{data.appointmentsCount}</TableCell>
                                             <TableCell className="text-center font-bold">{data.inspectionsCount}</TableCell>
                                             <TableCell className="text-center">{data.generalTasksCount}</TableCell>
                                             <TableCell className="text-center">{data.troubleshootingCount}</TableCell>
@@ -300,7 +292,7 @@ export default function ReportByClientPage() {
                                         </TableRow>
                                     )) : (
                                         <TableRow>
-                                            <TableCell colSpan={10} className="text-center h-24 text-muted-foreground italic">No client transactions found for the selected criteria.</TableCell>
+                                            <TableCell colSpan={9} className="text-center h-24 text-muted-foreground italic">No client transactions found for the selected criteria.</TableCell>
                                         </TableRow>
                                     )}
                                 </TableBody>
