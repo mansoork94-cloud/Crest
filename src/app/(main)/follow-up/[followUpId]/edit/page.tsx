@@ -18,7 +18,7 @@ import {
 import { useFirestore, updateDocumentNonBlocking, useAuth, useCollection, useMemoFirebase, useDoc } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
 import { useRouter, useParams } from 'next/navigation';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { ArrowLeft, Loader2, PhoneForwarded, Check, ChevronsUpDown, Building, User } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
@@ -79,6 +79,12 @@ export default function EditFollowUpPage() {
     return allUsers.filter(u => u.role === 'sales' && u.status === 'active');
   }, [allUsers]);
 
+  const canEdit = useMemo(() => {
+    if (!profile) return false;
+    // Sales users can ONLY view existing entries, not edit or delete
+    return profile.role === 'admin' || profile.role === 'manager';
+  }, [profile]);
+
   const form = useForm<z.infer<typeof followUpSchema>>({
     resolver: zodResolver(followUpSchema),
     defaultValues: {
@@ -115,10 +121,10 @@ export default function EditFollowUpPage() {
     return enquiries.find(e => e.id === watchedEnquiryId);
   }, [watchedEnquiryId, enquiries]);
 
-  useLeavePrompt(form.formState.isDirty);
+  useLeavePrompt(form.formState.isDirty && canEdit);
 
   async function onSubmit(values: z.infer<typeof followUpSchema>) {
-    if (!firestore || !followUpRef || !profile) return;
+    if (!firestore || !followUpRef || !profile || !canEdit) return;
 
     const assignedUser = salesUsers.find(u => u.uid === values.assignedToUid);
     const selectedEnquiry = enquiries?.find(e => e.id === values.enquiryId);
@@ -170,8 +176,12 @@ export default function EditFollowUpPage() {
                         <PhoneForwarded className="h-6 w-6" />
                     </div>
                     <div>
-                        <CardTitle className="font-headline text-2xl font-black uppercase tracking-tight">Edit Follow up</CardTitle>
-                        <CardDescription>Update task details or status.</CardDescription>
+                        <CardTitle className="font-headline text-2xl font-black uppercase tracking-tight">
+                            {canEdit ? 'Edit Follow up' : 'View Follow up'}
+                        </CardTitle>
+                        <CardDescription>
+                            {canEdit ? 'Update task details or status.' : 'Viewing details for this completed or existing sales activity.'}
+                        </CardDescription>
                     </div>
                 </div>
             </CardHeader>
@@ -192,9 +202,10 @@ export default function EditFollowUpPage() {
                                                     variant="outline"
                                                     role="combobox"
                                                     className={cn("w-full justify-between h-10 px-3 font-normal", !field.value && "text-muted-foreground")}
+                                                    disabled={!canEdit}
                                                 >
                                                     {field.value ? enquiries?.find(e => e.id === field.value)?.title : "Select enquiry..."}
-                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                    {canEdit && <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />}
                                                 </Button>
                                             </FormControl>
                                         </PopoverTrigger>
@@ -240,9 +251,10 @@ export default function EditFollowUpPage() {
                                                     variant="outline"
                                                     role="combobox"
                                                     className={cn("w-full justify-between h-10 px-3 font-normal", !field.value && "text-muted-foreground")}
+                                                    disabled={!canEdit}
                                                 >
                                                     {field.value || "Select activity type..."}
-                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                    {canEdit && <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />}
                                                 </Button>
                                             </FormControl>
                                         </PopoverTrigger>
@@ -312,9 +324,10 @@ export default function EditFollowUpPage() {
                                                     variant="outline"
                                                     role="combobox"
                                                     className={cn("w-full justify-between h-10 px-3 font-normal", !field.value && "text-muted-foreground")}
+                                                    disabled={!canEdit}
                                                 >
                                                     {field.value ? salesUsers.find(u => u.uid === field.value)?.displayName || salesUsers.find(u => u.uid === field.value)?.email : "Select staff..."}
-                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                    {canEdit && <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />}
                                                 </Button>
                                             </FormControl>
                                         </PopoverTrigger>
@@ -359,13 +372,14 @@ export default function EditFollowUpPage() {
                                                     variant="outline"
                                                     role="combobox"
                                                     className={cn("w-full justify-between h-10 px-3 font-normal", !field.value && "text-muted-foreground")}
+                                                    disabled={!canEdit}
                                                 >
                                                     {field.value || "Select response..."}
-                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                    {canEdit && <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />}
                                                 </Button>
                                             </FormControl>
                                         </PopoverTrigger>
-                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                        <PopoverContent className="w-full p-0">
                                             <Command>
                                                 <CommandList>
                                                     <CommandGroup>
@@ -404,13 +418,14 @@ export default function EditFollowUpPage() {
                                                     variant="outline"
                                                     role="combobox"
                                                     className={cn("w-full justify-between h-10 px-3 font-normal", !field.value && "text-muted-foreground")}
+                                                    disabled={!canEdit}
                                                 >
                                                     {field.value || "Select status..."}
-                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                    {canEdit && <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />}
                                                 </Button>
                                             </FormControl>
                                         </PopoverTrigger>
-                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                        <PopoverContent className="w-full p-0">
                                             <Command>
                                                 <CommandList>
                                                     <CommandGroup>
@@ -445,7 +460,7 @@ export default function EditFollowUpPage() {
                             <FormItem>
                                 <FormLabel>Activity Notes</FormLabel>
                                 <FormControl>
-                                    <Textarea placeholder="Details of the interaction..." {...field} rows={6} />
+                                    <Textarea placeholder="Details of the interaction..." {...field} rows={6} disabled={!canEdit} />
                                 </FormControl>
                                 <FormMessage />
                             </FormItem>
@@ -454,12 +469,16 @@ export default function EditFollowUpPage() {
 
                         <div className="flex justify-end gap-4 pt-4">
                             <Button variant="outline" asChild disabled={form.formState.isSubmitting}>
-                                <Link href="/follow-up">Cancel</Link>
+                                <Link href="/follow-up">
+                                    {canEdit ? 'Cancel' : 'Back to Queue'}
+                                </Link>
                             </Button>
-                            <Button type="submit" size="lg" disabled={form.formState.isSubmitting || !form.formState.isDirty}>
-                                {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                                Save Changes
-                            </Button>
+                            {canEdit && (
+                                <Button type="submit" size="lg" disabled={form.formState.isSubmitting || !form.formState.isDirty}>
+                                    {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                    Save Changes
+                                </Button>
+                            )}
                         </div>
                     </form>
                 </Form>
