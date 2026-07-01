@@ -18,6 +18,7 @@ import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
+import { Separator } from '@/components/ui/separator';
 
 const statusColors: Record<TicketStatus, string> = {
     Open: 'bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300',
@@ -444,7 +445,7 @@ export default function ReportByStaffPage() {
         // Troubleshooting
         troubleshootings?.forEach(ts => {
             const tsDate = new Date(ts.date);
-            if (isWithinInterval(tsDate, dateRange)) {
+            if (isWithinInterval(tsDate, range)) {
                 ts.members?.forEach(m => {
                     if (staffIdsToConsider.has(m.uid)) {
                         addActivity(tsDate, 'Troubleshooting', ts.title, `Client: ${ts.clientName || 'Internal'}`, m.displayName, <ShieldQuestion className="h-4 w-4 text-orange-600" />);
@@ -874,7 +875,7 @@ export default function ReportByStaffPage() {
                 <style type="text/css" media="print">
                 {`
                     @page { size: landscape; margin: 10mm; }
-                    body { font-size: 9pt; background: white !important; color: black !important; }
+                    body { font-size: 9pt; background: white !important; color: black !important; -webkit-print-color-adjust: exact; }
                     .print-header { display: block !important; margin-bottom: 5mm; }
                     .no-print, .print-hide { display: none !important; }
                     main { padding: 0 !important; overflow: visible !important; }
