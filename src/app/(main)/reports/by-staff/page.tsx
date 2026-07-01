@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -7,7 +8,7 @@ import Link from 'next/link';
 import { ArrowLeft, ArrowUp, ArrowDown, Printer, FileText, ChevronLeft, Eye, FolderKanban, Wrench, ShieldQuestion, LifeBuoy, MapPin, Video, ClipboardList, ClipboardCheck, Moon, CalendarPlus, Search, FilterX } from 'lucide-react';
 import { useFirestore, useCollection, useDoc, useMemoFirebase, useAuth, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
-import type { UserProfile, Project, Appointment, Ticket, SiteVisit, TimeAttendance, Troubleshooting, TicketStatus, Meeting, GeneralTask, Inspection, CompanyProfile } from '@/lib/types';
+import type { UserProfile, Project, Appointment, Ticket, SiteVisit, TimeAttendance, Troubleshooting, TicketStatus, Meeting, GeneralTask, Inspection, CompanyProfile, AMC } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format, subDays, isWithinInterval } from 'date-fns';
@@ -445,7 +446,7 @@ export default function ReportByStaffPage() {
         // Troubleshooting
         troubleshootings?.forEach(ts => {
             const tsDate = new Date(ts.date);
-            if (isWithinInterval(tsDate, range)) {
+            if (isWithinInterval(tsDate, dateRange)) {
                 ts.members?.forEach(m => {
                     if (staffIdsToConsider.has(m.uid)) {
                         addActivity(tsDate, 'Troubleshooting', ts.title, `Client: ${ts.clientName || 'Internal'}`, m.displayName, <ShieldQuestion className="h-4 w-4 text-orange-600" />);
