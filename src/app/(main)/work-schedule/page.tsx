@@ -1,4 +1,1 @@
-// This file is no longer used and can be deleted.
-export default function WorkSchedulePage() {
-    return null;
-}
+export default function UnusedPage() { return null; }

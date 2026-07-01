@@ -1,4 +1,1 @@
-// This component is no longer used.
-export default function AddTaskDialog() {
-    return null;
-}
+export default function UnusedComponent() { return null; }
