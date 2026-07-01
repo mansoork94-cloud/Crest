@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { ArrowLeft, Printer, FolderKanban, Wrench, LifeBuoy, MapPin, ShieldQuestion, Calendar, CheckCircle2, Clock, Globe, ClipboardList, ClipboardCheck, FolderCheck, ShoppingCart, Info, Activity, Ban } from 'lucide-react';
-import { useFirestore, useCollection, useDoc, useMemoFirebase, useAuth } from '@/firebase';
+import { useFirestore, useDoc, useMemoFirebase, useAuth, useCollection } from '@/firebase';
 import { collection, doc, query, where } from 'firebase/firestore';
 import type { Client, Project, AMC, Appointment, Ticket, Troubleshooting, CompanyProfile, SiteDetail, SiteVisit, GeneralTask, Inspection, ProjectHandover, PurchaseRequest } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -42,6 +42,15 @@ const isDateInRange = (dateStr: string | undefined | null, range: { start: Date,
     } catch {
         return false;
     }
+};
+
+const statusStyles: Record<string, string> = {
+    'Done': 'bg-green-100 text-green-800 border-green-200',
+    'Resolved': 'bg-green-100 text-green-800 border-green-200',
+    'In Progress': 'bg-blue-100 text-blue-800 border-blue-200',
+    'To-do': 'bg-gray-100 text-gray-800 border-gray-200',
+    'Pending': 'bg-red-100 text-red-800 border-red-200',
+    'Cancelled': 'bg-muted text-muted-foreground border-muted',
 };
 
 export default function ClientTransactionAuditPage() {
@@ -123,6 +132,8 @@ export default function ClientTransactionAuditPage() {
         const clientTroubleshootings = (troubleshootings || []).filter(ts => ts.clientId === clientId && isDateInRange(ts.date, range));
         const clientAppointments = (appointments || []).filter(appt => appt.clientId === clientId && isDateInRange(appt.date, range));
         const clientSiteVisits = (siteVisits || []).filter(sv => sv.clientId === clientId && isDateInRange(sv.date, range));
+        
+        // Ensure all general tasks are captured without filtering out completed ones
         const clientGeneralTasks = (generalTasks || []).filter(gt => gt.clientId === clientId && isDateInRange(gt.dueDate, range));
         
         const clientInspections = (inspections || []).filter(i => 
@@ -412,7 +423,7 @@ export default function ClientTransactionAuditPage() {
                                             <TableCell className="text-[9px] font-black uppercase text-blue-600">Support Desk</TableCell>
                                             <TableCell className="font-bold text-sm">{t.title}</TableCell>
                                             <TableCell><Badge variant="outline" className="h-5 text-[8px] font-black uppercase">{t.priority}</Badge></TableCell>
-                                            <TableCell><Badge className="h-5 text-[8px] font-black uppercase">{t.status}</Badge></TableCell>
+                                            <TableCell><Badge className={cn("h-5 text-[8px] font-black uppercase", statusStyles[t.status])}>{t.status}</Badge></TableCell>
                                         </TableRow>
                                     ))}
                                     {auditData.troubleshootings.map(ts => (
@@ -421,7 +432,7 @@ export default function ClientTransactionAuditPage() {
                                             <TableCell className="text-[9px] font-black uppercase text-orange-600">Field Repair</TableCell>
                                             <TableCell className="font-bold text-sm">{ts.title}</TableCell>
                                             <TableCell><span className="text-[9px] font-bold text-muted-foreground uppercase">{ts.supportType} Support</span></TableCell>
-                                            <TableCell><Badge variant="outline" className="h-5 text-[8px] font-black uppercase">{ts.status}</Badge></TableCell>
+                                            <TableCell><Badge variant="outline" className={cn("h-5 text-[8px] font-black uppercase", statusStyles[ts.status])}>{ts.status}</Badge></TableCell>
                                         </TableRow>
                                     ))}
                                 </TableBody>
@@ -475,7 +486,7 @@ export default function ClientTransactionAuditPage() {
                                             <TableCell className="text-[9px] font-black uppercase text-green-600">Audit/Inspection</TableCell>
                                             <TableCell className="text-sm font-bold">{i.title}</TableCell>
                                             <TableCell className="text-[10px] italic">{i.inspectors.map(ins => ins.displayName).join(', ')}</TableCell>
-                                            <TableCell><Badge className="h-5 text-[8px] font-black uppercase">{i.status}</Badge></TableCell>
+                                            <TableCell><Badge className={cn("h-5 text-[8px] font-black uppercase", statusStyles[i.status])}>{i.status}</Badge></TableCell>
                                         </TableRow>
                                     ))}
                                 </TableBody>
@@ -511,7 +522,7 @@ export default function ClientTransactionAuditPage() {
                                             <TableCell className="font-bold text-sm">{gt.title}</TableCell>
                                             <TableCell><Badge variant="outline" className="h-5 text-[8px] font-black uppercase">{gt.priority}</Badge></TableCell>
                                             <TableCell className="text-[10px] italic">{gt.members?.map(m => m.displayName).join(', ') || 'N/A'}</TableCell>
-                                            <TableCell><Badge className="h-5 text-[8px] font-black uppercase">{gt.status}</Badge></TableCell>
+                                            <TableCell><Badge className={cn("h-5 text-[8px] font-black uppercase", statusStyles[gt.status])}>{gt.status}</Badge></TableCell>
                                         </TableRow>
                                     ))}
                                 </TableBody>
