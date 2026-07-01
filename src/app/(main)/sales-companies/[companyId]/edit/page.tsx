@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -17,7 +18,7 @@ import {
 import { useFirestore, updateDocumentNonBlocking, useDoc, useMemoFirebase, useCollection } from '@/firebase';
 import { doc, collection } from 'firebase/firestore';
 import { useRouter, useParams } from 'next/navigation';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { ArrowLeft, Check, ChevronsUpDown, Loader2, Building, UserCheck, Users, PlusCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
@@ -157,10 +158,8 @@ export default function EditSalesCompanyPage() {
 
   return (
     <div className="max-w-4xl mx-auto">
-        <Button variant="ghost" asChild className="mb-6">
-            <Link href="/sales-companies">
-                <ArrowLeft className="mr-2 h-4 w-4" /> Back to Companies
-            </Link>
+        <Button variant="ghost" onClick={() => router.back()} className="mb-6">
+            <ArrowLeft className="mr-2 h-4 w-4" /> Back
         </Button>
         <Card>
             <CardHeader>

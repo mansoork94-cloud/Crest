@@ -10,7 +10,7 @@ import Link from 'next/link';
 import type { Schedule } from '@/lib/types';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { PlusCircle, Trash2, Printer, Columns, ArrowUp, ArrowDown, Search } from 'lucide-react';
+import { PlusCircle, Trash2, Printer, Columns, ArrowUp, ArrowDown, Search, CalendarDays, Moon } from 'lucide-react';
 import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -222,16 +222,32 @@ export default function SchedulePage() {
 
     return (
         <div>
-            <div className="flex justify-between items-center mb-6">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
                 <h1 className="text-3xl font-headline font-bold">Schedule</h1>
-                {canEditSchedules && (
-                  <Button asChild>
-                    <Link href="/schedule/new">
-                      <PlusCircle />
-                      Add Schedule Entry
-                    </Link>
-                  </Button>
-                )}
+                <div className="flex items-center gap-2 w-full sm:w-auto">
+                    {canEditSchedules && (
+                        <>
+                            <Button asChild variant="outline" size="sm">
+                                <Link href="/attendance/manage-leaves">
+                                    <CalendarDays className="mr-2 h-4 w-4" />
+                                    Manage Leaves
+                                </Link>
+                            </Button>
+                            <Button asChild variant="outline" size="sm">
+                                <Link href="/attendance">
+                                    <Moon className="mr-2 h-4 w-4" />
+                                    Off-Day Cancellation
+                                </Link>
+                            </Button>
+                            <Button asChild size="sm">
+                                <Link href="/schedule/new">
+                                    <PlusCircle className="mr-2 h-4 w-4" />
+                                    Add Schedule Entry
+                                </Link>
+                            </Button>
+                        </>
+                    )}
+                </div>
             </div>
 
             {canEditSchedules && numSelected > 0 && (
@@ -266,7 +282,7 @@ export default function SchedulePage() {
                               className="capitalize"
                               checked={columnVisibility[key as keyof typeof columnVisibility]}
                               onCheckedChange={(value) =>
-                                setColumnVisibility((prev) => ({ ...prev, [key]: !!value }))
+                                handleColumnVisibilityChange(key as keyof typeof columnVisibility, !!value)
                               }
                             >
                               {key.replace(/([A-Z])/g, ' $1')}

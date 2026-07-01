@@ -218,7 +218,7 @@ export default function EditCameraPage() {
       toast({
         variant: 'destructive',
         title: 'Duplicate IP Address',
-        description: 'A camera with this IP address already exists for this site.',
+        description: ' A camera with this IP address already exists for this site.',
       });
       return;
     }
@@ -253,11 +253,9 @@ export default function EditCameraPage() {
   return (
     <>
     <Form {...form}>
-        <Button variant="ghost" asChild className="mb-6">
-            <Link href={`/site-details/${siteDetailId}`}>
-                <ArrowLeft />
-                Back to Site Detail
-            </Link>
+        <Button variant="ghost" onClick={() => router.back()} className="mb-6">
+            <ArrowLeft />
+            Back
         </Button>
         <Card>
             <CardHeader>

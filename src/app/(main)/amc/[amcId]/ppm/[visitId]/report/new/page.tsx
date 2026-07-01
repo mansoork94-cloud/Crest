@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -286,11 +287,9 @@ export default function NewPpmReportPage() {
 
   return (
     <>
-      <Button variant="ghost" asChild className="mb-6">
-        <Link href={`/amc/${amcId}`}>
+      <Button variant="ghost" onClick={() => router.back()} className="mb-6">
           <ArrowLeft />
-          Back to AMC
-        </Link>
+          Back
       </Button>
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">

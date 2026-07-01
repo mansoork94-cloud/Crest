@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -117,11 +118,9 @@ export default function EditPurchaseRequestPage() {
   if (isLoading || !canEditRequest) {
     return (
       <div>
-        <Button variant="ghost" asChild className="mb-6">
-          <Link href={`/purchase-request/${purchaseRequestId}`}>
-            <ArrowLeft />
-            Back to Request
-          </Link>
+        <Button variant="ghost" onClick={() => router.back()} className="mb-6">
+          <ArrowLeft />
+          Back
         </Button>
         <Card>
           <CardHeader>
@@ -144,11 +143,9 @@ export default function EditPurchaseRequestPage() {
 
   return (
     <>
-      <Button variant="ghost" asChild className="mb-6">
-        <Link href={`/purchase-request/${purchaseRequestId}`}>
-          <ArrowLeft />
-          Back to Request
-        </Link>
+      <Button variant="ghost" onClick={() => router.back()} className="mb-6">
+        <ArrowLeft />
+        Back
       </Button>
       <Card>
         <CardHeader>

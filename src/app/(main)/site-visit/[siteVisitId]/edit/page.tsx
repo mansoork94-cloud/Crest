@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -221,11 +222,9 @@ export default function EditSiteVisitPage() {
   if (isLoading || !canEditDetails) {
     return (
       <div className="space-y-6">
-        <Button variant="ghost" asChild className="mb-6">
-            <Link href="/site-visit">
-                <ArrowLeft />
-                Back to Site Visits
-            </Link>
+        <Button variant="ghost" onClick={() => router.back()} className="mb-6">
+            <ArrowLeft />
+            Back
         </Button>
         <Card>
           <CardHeader>
@@ -248,11 +247,9 @@ export default function EditSiteVisitPage() {
 
   return (
     <>
-      <Button variant="ghost" asChild className="mb-6">
-        <Link href="/site-visit">
-          <ArrowLeft />
-          Back to Site Visits
-        </Link>
+      <Button variant="ghost" onClick={() => router.back()} className="mb-6">
+        <ArrowLeft />
+        Back
       </Button>
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)}>
@@ -534,7 +531,7 @@ export default function EditSiteVisitPage() {
             </CardContent>
             <CardFooter className="justify-end border-t pt-6">
                 <div className="flex gap-4">
-                    <Button type="button" variant="outline" onClick={() => router.push('/site-visit')}>Cancel</Button>
+                    <Button type="button" variant="outline" onClick={() => router.back()}>Cancel</Button>
                     <Button type="submit" disabled={form.formState.isSubmitting}>
                         {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
                     </Button>

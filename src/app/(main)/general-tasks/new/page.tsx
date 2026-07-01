@@ -257,7 +257,10 @@ export default function NewGeneralTaskPage() {
   if (isLoading || (profile && profile.role !== 'admin' && profile.role !== 'manager' && profile.role !== 'staff')) {
     return (
       <div className="space-y-6">
-        <Skeleton className="h-10 w-48" />
+        <Button variant="ghost" onClick={() => router.back()} className="mb-6">
+            <ArrowLeft />
+            Back
+        </Button>
         <Card>
           <CardHeader>
             <Skeleton className="h-7 w-48" />
@@ -278,11 +281,9 @@ export default function NewGeneralTaskPage() {
 
   return (
     <div className="space-y-6">
-        <Button variant="ghost" asChild className="mb-6">
-            <Link href="/general-tasks">
-                <ArrowLeft className="mr-2 h-4 w-4" />
-                Back to General Tasks
-            </Link>
+        <Button variant="ghost" onClick={() => router.back()} className="mb-6">
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            Back
         </Button>
         
         <Form {...form}>

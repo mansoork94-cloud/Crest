@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -213,7 +214,7 @@ export default function NewSiteVisitPage() {
     if (!firestore || !allUsers || !profile) return;
 
     const selectedClient = values.clientId ? clients?.find(c => c.id === values.clientId) : null;
-    const selectedProject = values.projectId ? clientProjects.find(p => p.id === values.projectId) : null;
+    const selectedProject = projects.find(p => p.id === values.projectId);
     
     const siteVisitsCollectionRef = collection(firestore, 'site-visits');
     
@@ -255,11 +256,9 @@ export default function NewSiteVisitPage() {
   if (isLoading || (profile && profile.role !== 'admin' && profile.role !== 'manager' && profile.role !== 'staff')) {
     return (
       <div className="space-y-6">
-        <Button variant="ghost" asChild className="mb-6">
-            <Link href="/site-visit">
-                <ArrowLeft />
-                Back to Site Visits
-            </Link>
+        <Button variant="ghost" onClick={() => router.back()} className="mb-6">
+            <ArrowLeft />
+            Back
         </Button>
         <Card>
           <CardHeader>
@@ -278,11 +277,9 @@ export default function NewSiteVisitPage() {
 
   return (
     <>
-        <Button variant="ghost" asChild className="mb-6">
-            <Link href="/site-visit">
-                <ArrowLeft />
-                Back to Site Visits
-            </Link>
+        <Button variant="ghost" onClick={() => router.back()} className="mb-6">
+            <ArrowLeft />
+            Back
         </Button>
         <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)}>

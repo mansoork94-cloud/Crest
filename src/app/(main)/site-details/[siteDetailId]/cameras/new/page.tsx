@@ -250,11 +250,9 @@ export default function NewCameraPage() {
   return (
     <>
     <Form {...form}>
-        <Button variant="ghost" asChild className="mb-6">
-            <Link href={`/site-details/${siteDetailId}`}>
-                <ArrowLeft />
-                Back to Site Detail
-            </Link>
+        <Button variant="ghost" onClick={() => router.back()} className="mb-6">
+            <ArrowLeft />
+            Back
         </Button>
         <Card>
             <CardHeader>

@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -141,7 +142,9 @@ export default function EditEnquiryPage() {
   if (isLoading) {
     return (
         <div className="max-w-4xl mx-auto space-y-6 pb-12">
-            <Skeleton className="h-10 w-48" />
+            <Button variant="ghost" onClick={() => router.back()}>
+                <ArrowLeft className="mr-2 h-4 w-4" /> Back
+            </Button>
             <Card>
                 <CardHeader>
                     <Skeleton className="h-8 w-64" />
@@ -164,8 +167,8 @@ export default function EditEnquiryPage() {
       return (
           <div className="max-w-4xl mx-auto p-12 text-center">
               <p className="text-muted-foreground">Enquiry record not found.</p>
-              <Button asChild variant="link" className="mt-4">
-                  <Link href="/enquiry">Back to Enquiry Hub</Link>
+              <Button onClick={() => router.back()} variant="link" className="mt-4">
+                  Back
               </Button>
           </div>
       )
@@ -173,10 +176,8 @@ export default function EditEnquiryPage() {
 
   return (
     <div className="max-w-4xl mx-auto space-y-6 pb-12">
-        <Button variant="ghost" asChild>
-            <Link href="/enquiry">
-                <ArrowLeft className="mr-2 h-4 w-4" /> Back to Enquiry Hub
-            </Link>
+        <Button variant="ghost" onClick={() => router.back()}>
+            <ArrowLeft className="mr-2 h-4 w-4" /> Back
         </Button>
 
         <Card>
@@ -427,8 +428,8 @@ export default function EditEnquiryPage() {
                         </div>
 
                         <div className="flex justify-end gap-4 pt-4">
-                            <Button variant="outline" asChild disabled={isSaving}>
-                                <Link href="/enquiry">Cancel</Link>
+                            <Button variant="outline" type="button" onClick={() => router.back()} disabled={isSaving}>
+                                Cancel
                             </Button>
                             <Button type="submit" size="lg" disabled={isSaving || !form.formState.isDirty}>
                                 {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}

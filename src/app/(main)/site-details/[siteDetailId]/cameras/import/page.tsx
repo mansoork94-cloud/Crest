@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -203,11 +204,9 @@ export default function ImportCamerasPage() {
 
   return (
     <div className="max-w-5xl mx-auto">
-      <Button variant="ghost" asChild className="mb-6">
-        <Link href={`/site-details/${siteDetailId}?tab=cameras`}>
+      <Button variant="ghost" onClick={() => router.back()} className="mb-6">
           <ArrowLeft />
-          Back to Site
-        </Link>
+          Back
       </Button>
 
       <div className="grid gap-6">

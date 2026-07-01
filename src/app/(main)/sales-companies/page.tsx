@@ -8,7 +8,7 @@ import type { SalesCompany } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
-import { PlusCircle, Search, Trash2, Edit, Building, Eye, FilterX } from 'lucide-react';
+import { PlusCircle, Search, Trash2, Edit, Building, Eye, FilterX, ArrowLeft } from 'lucide-react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -86,7 +86,12 @@ export default function SalesCompaniesPage() {
     return (
         <div className="space-y-6">
             <div className="flex justify-between items-center">
-                <h1 className="text-3xl font-headline font-bold">Sales Companies</h1>
+                <div className="flex items-center gap-4">
+                  <Button variant="ghost" onClick={() => router.back()}>
+                    <ArrowLeft className="h-4 w-4" />
+                  </Button>
+                  <h1 className="text-3xl font-headline font-bold">Sales Companies</h1>
+                </div>
                 <Button asChild>
                     <Link href="/sales-companies/new">
                         <PlusCircle className="mr-2 h-4 w-4" /> Add Company

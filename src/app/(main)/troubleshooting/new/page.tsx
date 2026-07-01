@@ -221,6 +221,9 @@ export default function NewTroubleshootingPage() {
     setNewMemberRole('viewer');
   };
 
+  const latitude = form.watch('latitude');
+  const longitude = form.watch('longitude');
+
   async function onSubmit(values: z.infer<typeof troubleshootingSchema>) {
     if (!firestore || !allUsers || !profile) return;
 
@@ -266,16 +269,22 @@ export default function NewTroubleshootingPage() {
   const isLoading = isClientsLoading || isAuthLoading || isUsersLoading || isProjectsLoading;
 
   if (isLoading) {
-    return <div className="p-8 space-y-6"><Skeleton className="h-8 w-48"/><Skeleton className="h-96 w-full"/></div>;
+    return (
+      <div className="p-8 space-y-6">
+        <Button variant="ghost" onClick={() => router.back()} className="mb-6">
+            <ArrowLeft />
+            Back
+        </Button>
+        <Skeleton className="h-96 w-full"/>
+      </div>
+    );
   }
 
   return (
     <div className="max-w-7xl mx-auto space-y-6 pb-12">
-        <Button variant="ghost" asChild className="mb-6">
-          <Link href="/troubleshooting">
-            <ArrowLeft className="mr-2 h-4 w-4" /> 
-            Back
-          </Link>
+        <Button variant="ghost" onClick={() => router.back()} className="mb-6">
+          <ArrowLeft className="mr-2 h-4 w-4" /> 
+          Back
         </Button>
         
         <Form {...form}>
@@ -346,7 +355,7 @@ export default function NewTroubleshootingPage() {
                                             </Command>
                                           </PopoverContent>
                                         </Popover>
-                                        <Button variant="outline" size="icon" asChild type="button" className="h-10 w-10 shrink-0">
+                                        <Button variant="outline" size="icon" asChild type="button" className="h-10 w-10 flex-shrink-0">
                                           <Link href="/clients/new">
                                             <PlusCircle className="h-4 w-4" />
                                           </Link>

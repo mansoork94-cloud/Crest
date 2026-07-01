@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -211,11 +212,9 @@ export default function EditAppointmentPage() {
   if (isLoading || !canEditDetails) {
     return (
       <div>
-        <Button variant="ghost" asChild className="mb-6">
-            <Link href="/appointment">
-                <ArrowLeft />
-                Back to Appointments
-            </Link>
+        <Button variant="ghost" onClick={() => router.back()} className="mb-6">
+            <ArrowLeft />
+            Back
         </Button>
         <Card>
           <CardHeader>
@@ -238,11 +237,9 @@ export default function EditAppointmentPage() {
 
   return (
     <>
-        <Button variant="ghost" asChild className="mb-6">
-            <Link href="/appointment">
-                <ArrowLeft />
-                Back to Appointments
-            </Link>
+        <Button variant="ghost" onClick={() => router.back()} className="mb-6">
+            <ArrowLeft />
+            Back
         </Button>
         <div className="space-y-6">
             <Card>
@@ -478,7 +475,7 @@ export default function EditAppointmentPage() {
                                                 name="rescheduledDate"
                                                 render={({ field }) => (
                                                 <FormItem>
-                                                    <FormLabel>Rescheduled Date</FormLabel>
+                                                    <FormLabel>Rescheduled Date</Label>
                                                     <FormControl>
                                                         <Input type="date" {...field} value={field.value ?? ''} />
                                                     </FormControl>

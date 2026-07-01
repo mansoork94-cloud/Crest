@@ -20,6 +20,7 @@ import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Separator } from '@/components/ui/separator';
+import { useRouter } from 'next/navigation';
 
 const statusColors: Record<TicketStatus, string> = {
     Open: 'bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300',
@@ -42,6 +43,7 @@ const activityCategories = [
 
 export default function ReportByStaffPage() {
     const firestore = useFirestore();
+    const router = useRouter();
     const [startDate, setStartDate] = useState<string>(format(subDays(new Date(), 30), 'yyyy-MM-dd'));
     const [endDate, setEndDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'));
     const [selectedStaffId, setSelectedStaffId] = useState<string>('');
@@ -928,11 +930,9 @@ export default function ReportByStaffPage() {
     return (
         <div className="space-y-6">
             <div className="flex justify-between items-center mb-6">
-                <Button variant="ghost" asChild>
-                    <Link href="/reports">
-                        <ArrowLeft />
-                        Back to Reports
-                    </Link>
+                <Button variant="ghost" onClick={() => router.back()}>
+                    <ArrowLeft />
+                    Back
                 </Button>
                 <div className="flex items-center gap-2">
                     <Button variant="outline" onClick={handleClearFilters} size="sm">

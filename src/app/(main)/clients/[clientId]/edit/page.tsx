@@ -255,7 +255,10 @@ export default function EditClientPage() {
   if (isLoading || !canManage) {
     return (
       <div>
-        <Skeleton className="h-8 w-36 mb-6" />
+        <Button variant="ghost" onClick={() => router.back()} className="mb-6">
+            <ArrowLeft />
+            Back
+        </Button>
         <Card>
           <CardHeader>
             <Skeleton className="h-7 w-48" />
@@ -281,11 +284,9 @@ export default function EditClientPage() {
   return (
     <>
     <Form {...form}>
-        <Button variant="ghost" asChild className="mb-6">
-            <Link href="/clients">
-                <ArrowLeft />
-                Back to Clients
-            </Link>
+        <Button variant="ghost" onClick={() => router.back()} className="mb-6">
+            <ArrowLeft />
+            Back
         </Button>
         <Card>
             <form onSubmit={form.handleSubmit(onSubmit)}>

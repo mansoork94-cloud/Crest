@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useMemo, ChangeEvent } from 'react';
@@ -294,7 +295,10 @@ export default function EditTroubleshootingPage() {
   if (isLoading || !canAccessSession) {
     return (
       <div className="p-8 space-y-6">
-        <Skeleton className="h-8 w-48"/>
+        <Button variant="ghost" onClick={() => router.back()} className="mb-6">
+            <ArrowLeft />
+            Back
+        </Button>
         <Skeleton className="h-96 w-full"/>
       </div>
     );
@@ -306,11 +310,9 @@ export default function EditTroubleshootingPage() {
   return (
     <div className="max-w-7xl mx-auto space-y-6 pb-12">
         <div className="flex justify-between items-center mb-6">
-            <Button variant="ghost" asChild>
-              <Link href="/troubleshooting">
-                <ArrowLeft className="mr-2 h-4 w-4" /> 
-                Back
-              </Link>
+            <Button variant="ghost" onClick={() => router.back()}>
+              <ArrowLeft className="mr-2 h-4 w-4" /> 
+              Back
             </Button>
             {troubleshooting.status === 'Resolved' && (
                 <Button asChild variant="outline" className="gap-2">

@@ -243,11 +243,9 @@ export default function EditInspectionPage() {
 
   return (
     <>
-      <Button variant="ghost" asChild className="mb-6">
-        <Link href="/inspection">
+      <Button variant="ghost" onClick={() => router.back()} className="mb-6">
           <ArrowLeft />
-          Back to Inspections
-        </Link>
+          Back
       </Button>
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">

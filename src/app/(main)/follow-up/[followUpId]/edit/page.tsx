@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -163,10 +164,8 @@ export default function EditFollowUpPage() {
 
   return (
     <div className="max-w-4xl mx-auto space-y-6 pb-12">
-        <Button variant="ghost" asChild>
-            <Link href="/follow-up">
-                <ArrowLeft className="mr-2 h-4 w-4" /> Back to Queue
-            </Link>
+        <Button variant="ghost" onClick={() => router.back()}>
+            <ArrowLeft className="mr-2 h-4 w-4" /> Back
         </Button>
 
         <Card>
@@ -468,10 +467,8 @@ export default function EditFollowUpPage() {
                         />
 
                         <div className="flex justify-end gap-4 pt-4">
-                            <Button variant="outline" asChild disabled={form.formState.isSubmitting}>
-                                <Link href="/follow-up">
-                                    {canEdit ? 'Cancel' : 'Back to Queue'}
-                                </Link>
+                            <Button variant="outline" type="button" onClick={() => router.back()} disabled={form.formState.isSubmitting}>
+                                {canEdit ? 'Cancel' : 'Back'}
                             </Button>
                             {canEdit && (
                                 <Button type="submit" size="lg" disabled={form.formState.isSubmitting || !form.formState.isDirty}>

@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -16,9 +17,11 @@ import { Label } from '@/components/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
+import { useRouter } from 'next/navigation';
 
 export default function ReportByClientPage() {
     const firestore = useFirestore();
+    const router = useRouter();
     const [startDate, setStartDate] = useState<string>(format(subDays(new Date(), 30), 'yyyy-MM-dd'));
     const [endDate, setEndDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'));
     const [selectedClientId, setSelectedClientId] = useState<string>('');
@@ -146,11 +149,9 @@ export default function ReportByClientPage() {
     return (
         <div className="space-y-6">
             <div className="flex justify-between items-center">
-                <Button variant="ghost" asChild>
-                    <Link href="/reports">
-                        <ArrowLeft className="mr-2 h-4 w-4" />
-                        Back to Reports
-                    </Link>
+                <Button variant="ghost" onClick={() => router.back()}>
+                    <ArrowLeft className="mr-2 h-4 w-4" />
+                    Back
                 </Button>
             </div>
 

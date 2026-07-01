@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -109,10 +110,8 @@ export default function NewEnquiryPage() {
 
   return (
     <div className="max-w-4xl mx-auto space-y-6 pb-12">
-        <Button variant="ghost" asChild>
-            <Link href="/enquiry">
-                <ArrowLeft className="mr-2 h-4 w-4" /> Back to Enquiry Hub
-            </Link>
+        <Button variant="ghost" onClick={() => router.back()}>
+            <ArrowLeft className="mr-2 h-4 w-4" /> Back
         </Button>
 
         <Card>
@@ -341,8 +340,8 @@ export default function NewEnquiryPage() {
                         <Separator />
 
                         <div className="flex justify-end gap-4 pt-4">
-                            <Button variant="outline" asChild disabled={form.formState.isSubmitting}>
-                                <Link href="/enquiry">Cancel</Link>
+                            <Button variant="outline" type="button" onClick={() => router.back()} disabled={form.formState.isSubmitting}>
+                                Cancel
                             </Button>
                             <Button type="submit" size="lg" disabled={form.formState.isSubmitting}>
                                 {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}

@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -96,11 +97,9 @@ export default function RequestLeavePage() {
 
   return (
     <>
-      <Button variant="ghost" asChild className="mb-6">
-          <Link href="/attendance">
-              <ArrowLeft />
-              Back to Attendance
-          </Link>
+      <Button variant="ghost" onClick={() => router.back()} className="mb-6">
+          <ArrowLeft />
+          Back
       </Button>
       <Card>
           <CardHeader>

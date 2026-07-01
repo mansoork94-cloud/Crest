@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -137,10 +138,8 @@ export default function NewFollowUpPage() {
 
   return (
     <div className="max-w-4xl mx-auto space-y-6 pb-12">
-        <Button variant="ghost" asChild>
-            <Link href="/follow-up">
-                <ArrowLeft className="mr-2 h-4 w-4" /> Back to Queue
-            </Link>
+        <Button variant="ghost" onClick={() => router.back()}>
+            <ArrowLeft className="mr-2 h-4 w-4" /> Back
         </Button>
 
         <Card>
@@ -339,7 +338,7 @@ export default function NewFollowUpPage() {
                                                 <Button
                                                     variant="outline"
                                                     role="combobox"
-                                                    className={cn("w-full justify-between h-10 px-3 font-normal", !field.value && "text-muted-foreground")}
+                                                    className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
                                                 >
                                                     {field.value || "Select response..."}
                                                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
@@ -434,8 +433,8 @@ export default function NewFollowUpPage() {
                         />
 
                         <div className="flex justify-end gap-4 pt-4">
-                            <Button variant="outline" asChild disabled={form.formState.isSubmitting}>
-                                <Link href="/follow-up">Cancel</Link>
+                            <Button variant="outline" type="button" onClick={() => router.back()} disabled={form.formState.isSubmitting}>
+                                Cancel
                             </Button>
                             <Button type="submit" size="lg" disabled={form.formState.isSubmitting}>
                                 {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}

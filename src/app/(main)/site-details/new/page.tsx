@@ -276,11 +276,9 @@ export default function NewSiteDetailPage() {
   if (isLoading || !canManage) {
     return (
       <div className="space-y-6">
-        <Button variant="ghost" asChild className="mb-6">
-            <Link href="/site-details">
-                <ArrowLeft />
-                Back to Site Details
-            </Link>
+        <Button variant="ghost" onClick={() => router.back()} className="mb-6">
+            <ArrowLeft />
+            Back
         </Button>
         <Card>
           <CardHeader>
@@ -300,11 +298,9 @@ export default function NewSiteDetailPage() {
   return (
     <>
     <Form {...form}>
-        <Button variant="ghost" asChild className="mb-6">
-            <Link href="/site-details">
-                <ArrowLeft />
-                Back to Site Details
-            </Link>
+        <Button variant="ghost" onClick={() => router.back()} className="mb-6">
+            <ArrowLeft />
+            Back
         </Button>
         <Card>
             <CardHeader>

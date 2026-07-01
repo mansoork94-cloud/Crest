@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -195,7 +196,7 @@ export default function NewAmcPage() {
     
     // Artificial delay for Saving Progress visibility
     await new Promise(resolve => setTimeout(resolve, 800));
-    addDocumentNonBlocking(amcCollectionRef, newAmcData);
+    addDocumentNonBlocking(amcCollectionRef, newSiteDetailData);
     
     toast({
       title: 'AMC Created',
@@ -229,11 +230,9 @@ export default function NewAmcPage() {
   if (isLoading) {
     return (
       <div>
-        <Button variant="ghost" asChild className="mb-6">
-            <Link href="/amc">
-                <ArrowLeft />
-                Back to AMC
-            </Link>
+        <Button variant="ghost" onClick={() => router.back()} className="mb-6">
+            <ArrowLeft />
+            Back
         </Button>
         <Card>
           <CardHeader>
@@ -258,11 +257,9 @@ export default function NewAmcPage() {
   return (
     <>
     <Form {...form}>
-        <Button variant="ghost" asChild className="mb-6">
-            <Link href="/amc">
-                <ArrowLeft />
-                Back to AMC
-            </Link>
+        <Button variant="ghost" onClick={() => router.back()} className="mb-6">
+            <ArrowLeft />
+            Back
         </Button>
         <Card>
             <CardHeader>

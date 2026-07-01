@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useParams, useRouter } from 'next/navigation';
@@ -156,11 +157,9 @@ export default function LeaveRequestDetailsPage() {
     if (isLoading || profile?.role === 'client') {
         return (
              <div className="space-y-6">
-                <Button variant="ghost" asChild className="mb-6">
-                    <Link href="/attendance/manage-leaves">
-                        <ArrowLeft />
-                        Back to Leave Requests
-                    </Link>
+                <Button variant="ghost" onClick={() => router.back()} className="mb-6">
+                    <ArrowLeft />
+                    Back
                 </Button>
                 <div className="grid md:grid-cols-3 gap-8">
                     <div className="md:col-span-2 space-y-6">
@@ -178,11 +177,9 @@ export default function LeaveRequestDetailsPage() {
     if (!request) {
         return (
              <div>
-                <Button variant="ghost" asChild className="mb-6">
-                    <Link href="/attendance">
-                        <ArrowLeft />
-                        Back to Attendance
-                    </Link>
+                <Button variant="ghost" onClick={() => router.back()} className="mb-6">
+                    <ArrowLeft />
+                    Back
                 </Button>
                 <Card>
                     <CardHeader>
@@ -197,11 +194,9 @@ export default function LeaveRequestDetailsPage() {
     if (!canManageRequest && !isOwner) {
          return (
             <div>
-                <Button variant="ghost" asChild className="mb-6">
-                    <Link href="/attendance">
-                        <ArrowLeft />
-                        Back to Attendance
-                    </Link>
+                <Button variant="ghost" onClick={() => router.back()} className="mb-6">
+                    <ArrowLeft />
+                    Back
                 </Button>
                 <Card>
                     <CardHeader>
@@ -215,11 +210,9 @@ export default function LeaveRequestDetailsPage() {
 
     return (
         <div className="max-w-6xl mx-auto">
-            <Button variant="ghost" asChild className="mb-6">
-                <Link href={canManageRequest ? "/attendance/manage-leaves" : "/attendance"}>
-                    <ArrowLeft />
-                    Back to {canManageRequest ? "Leave Requests" : "Attendance"}
-                </Link>
+            <Button variant="ghost" onClick={() => router.back()} className="mb-6">
+                <ArrowLeft />
+                Back
             </Button>
             <Card>
                 <CardHeader>

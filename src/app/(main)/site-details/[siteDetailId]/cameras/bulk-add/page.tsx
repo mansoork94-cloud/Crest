@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm, useFieldArray } from 'react-hook-form';
@@ -114,8 +115,15 @@ export default function BulkAddCamerasPage() {
 
     try {
       await batch.commit();
+      
+      let description = `${values.cameras.length} camera(s) imported successfully.`;
+      if (duplicates.length > 0) {
+        description += ` ${duplicates.length} duplicate(s) were skipped.`;
+      }
+
       toast({
-        title: `${values.cameras.length} camera(s) added successfully.`,
+        title: 'Import Complete',
+        description: description,
       });
       router.push(`/site-details/${siteDetailId}`);
     } catch (error: any) {
@@ -135,11 +143,9 @@ export default function BulkAddCamerasPage() {
 
   return (
     <Form {...form}>
-        <Button variant="ghost" asChild className="mb-6">
-            <Link href={`/site-details/${siteDetailId}`}>
-                <ArrowLeft />
-                Back to Site Detail
-            </Link>
+        <Button variant="ghost" onClick={() => router.back()} className="mb-6">
+            <ArrowLeft />
+            Back
         </Button>
         <Card>
             <CardHeader>

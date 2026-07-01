@@ -213,11 +213,9 @@ export default function NewClientPage() {
   return (
     <>
     <Form {...form}>
-        <Button variant="ghost" asChild className="mb-6">
-            <Link href="/clients">
-                <ArrowLeft />
-                Back to Clients
-            </Link>
+        <Button variant="ghost" onClick={() => router.back()} className="mb-6">
+            <ArrowLeft />
+            Back
         </Button>
         <Card>
             <form onSubmit={form.handleSubmit(onSubmit)}>
@@ -444,7 +442,10 @@ export default function NewClientPage() {
     <AlertDialog open={showWarning} onOpenChange={setShowWarning}>
         <AlertDialogContent>
             <AlertDialogHeader><AlertDialogTitle>Incomplete Fields</AlertDialogTitle><AlertDialogDescription>Some optional fields are empty. Are you sure you want to continue?</AlertDialogDescription></AlertDialogHeader>
-            <AlertDialogFooter><AlertDialogCancel onClick={() => setPendingData(null)}>Cancel</AlertDialogCancel><AlertDialogAction onClick={async () => { if (pendingData) await proceedWithSubmit(pendingData); }}>Continue</AlertDialogAction></AlertDialogFooter>
+            <AlertDialogFooter>
+                <AlertDialogCancel onClick={() => setPendingData(null)}>Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={async () => { if (pendingData) await proceedWithSubmit(pendingData); }}>Continue</AlertDialogAction>
+            </AlertDialogFooter>
         </AlertDialogContent>
     </AlertDialog>
 
@@ -452,7 +453,10 @@ export default function NewClientPage() {
         <AlertDialogContent>
             <AlertDialogHeader><AlertDialogTitle>Rename Company</AlertDialogTitle><AlertDialogDescription>This will update the company name for ALL clients currently associated with "{companyToEdit?.oldName}".</AlertDialogDescription></AlertDialogHeader>
             <div className="py-4"><Label>New Company Name</Label><Input value={companyToEdit?.newName || ''} onChange={(e) => setCompanyToEdit(prev => prev ? ({ ...prev, newName: e.target.value }) : null)} className="mt-2" /></div>
-            <AlertDialogFooter><AlertDialogCancel onClick={() => setCompanyToEdit(null)}>Cancel</AlertDialogCancel><AlertDialogAction onClick={handleUpdateCompanyName}>Rename Globally</AlertDialogAction></AlertDialogFooter>
+            <AlertDialogFooter>
+                <AlertDialogCancel onClick={() => setCompanyToEdit(null)}>Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={handleUpdateCompanyName}>Rename Globally</AlertDialogAction>
+            </AlertDialogFooter>
         </AlertDialogContent>
     </AlertDialog>
     </>

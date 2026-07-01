@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -18,12 +19,13 @@ import { useFirestore, updateDocumentNonBlocking, useDoc, useMemoFirebase, useCo
 import { doc, collection } from 'firebase/firestore';
 import { useRouter, useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, Check, ChevronsUpDown, Calendar, Clock, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { GeneralTask, TaskPriority, TaskStatus, UserProfile, Client } from '@/lib/types';
 import { useEffect, useMemo, useState } from 'react';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Skeleton as SkeletonUI } from '@/components/ui/skeleton';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import { useProjects } from '@/context/projects-context';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -238,21 +240,19 @@ export default function EditGeneralTaskPage() {
   if (isLoading) {
       return (
         <div className="space-y-6">
-            <Button variant="ghost" asChild className="mb-6">
-                <Link href="/general-tasks">
-                    <ArrowLeft />
-                    Back to General Tasks
-                </Link>
+            <Button variant="ghost" onClick={() => router.back()} className="mb-6">
+                <ArrowLeft />
+                Back
             </Button>
             <Card>
             <CardHeader>
-                <Skeleton className="h-7 w-48" />
-                <Skeleton className="h-4 w-64 mt-2" />
+                <SkeletonUI className="h-7 w-48" />
+                <SkeletonUI className="h-4 w-64 mt-2" />
             </CardHeader>
             <CardContent className="space-y-6 pt-6">
-                <Skeleton className="h-10 w-full" />
-                <Skeleton className="h-24 w-full" />
-                <Skeleton className="h-10 w-full" />
+                <SkeletonUI className="h-10 w-full" />
+                <SkeletonUI className="h-24 w-full" />
+                <SkeletonUI className="h-10 w-full" />
             </CardContent>
             </Card>
         </div>
@@ -268,11 +268,9 @@ export default function EditGeneralTaskPage() {
 
   return (
     <div className="space-y-6">
-        <Button variant="ghost" asChild className="mb-6">
-            <Link href={`/general-tasks`}>
-                <ArrowLeft className="mr-2 h-4 w-4" />
-                Back to General Tasks
-            </Link>
+        <Button variant="ghost" onClick={() => router.back()} className="mb-6">
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            Back
         </Button>
         
         <Form {...form}>

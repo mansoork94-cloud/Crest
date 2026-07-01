@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -210,11 +211,9 @@ export default function NewAppointmentPage() {
   if (isLoading || !canCreate) {
     return (
       <div className="space-y-6">
-        <Button variant="ghost" asChild className="mb-6">
-            <Link href="/appointment">
-                <ArrowLeft />
-                Back to Appointments
-            </Link>
+        <Button variant="ghost" onClick={() => router.back()} className="mb-6">
+            <ArrowLeft />
+            Back
         </Button>
         <Card>
           <CardHeader>
@@ -233,11 +232,9 @@ export default function NewAppointmentPage() {
 
   return (
     <>
-        <Button variant="ghost" asChild className="mb-6">
-            <Link href="/appointment">
-                <ArrowLeft />
-                Back to Appointments
-            </Link>
+        <Button variant="ghost" onClick={() => router.back()} className="mb-6">
+            <ArrowLeft />
+            Back
         </Button>
         <Card>
             <CardHeader>
@@ -291,26 +288,26 @@ export default function NewAppointmentPage() {
                                                     <CommandList>
                                                         <CommandEmpty>No company found.</CommandEmpty>
                                                         <CommandGroup>
-                                                            {salesCompanies?.map(company => (
-                                                                <CommandItem
-                                                                    value={company.name}
-                                                                    key={company.id}
-                                                                    onSelect={() => {
-                                                                        form.setValue("clientId", company.id === field.value ? "" : company.id)
-                                                                        setOpenClientPopover(false)
-                                                                    }}
-                                                                >
-                                                                    <Check
-                                                                        className={cn(
-                                                                            "mr-2 h-4 w-4",
-                                                                            company.id === field.value
-                                                                                ? "opacity-100"
-                                                                                : "opacity-0"
-                                                                        )}
-                                                                    />
-                                                                    {company.name}
-                                                                </CommandItem>
-                                                            ))}
+                                                                {salesCompanies?.map(company => (
+                                                                    <CommandItem
+                                                                        value={company.name}
+                                                                        key={company.id}
+                                                                        onSelect={() => {
+                                                                            form.setValue("clientId", company.id === field.value ? "" : company.id)
+                                                                            setOpenClientPopover(false)
+                                                                        }}
+                                                                    >
+                                                                        <Check
+                                                                            className={cn(
+                                                                                "mr-2 h-4 w-4",
+                                                                                company.id === field.value
+                                                                                    ? "opacity-100"
+                                                                                    : "opacity-0"
+                                                                            )}
+                                                                        />
+                                                                        {company.name}
+                                                                    </CommandItem>
+                                                                ))}
                                                         </CommandGroup>
                                                     </CommandList>
                                                 </Command>

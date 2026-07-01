@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -237,11 +238,9 @@ export default function EditAmcPage() {
   if (isLoading) {
     return (
       <div>
-        <Button variant="ghost" asChild className="mb-6">
-            <Link href="/amc">
-                <ArrowLeft />
-                Back to AMC List
-            </Link>
+        <Button variant="ghost" onClick={() => router.back()} className="mb-6">
+            <ArrowLeft />
+            Back
         </Button>
         <Card>
           <CardHeader>
@@ -270,11 +269,9 @@ export default function EditAmcPage() {
   return (
     <>
     <Form {...form}>
-        <Button variant="ghost" asChild className="mb-6">
-            <Link href={`/amc/${amcId}`}>
-                <ArrowLeft />
-                Back to AMC Details
-            </Link>
+        <Button variant="ghost" onClick={() => router.back()} className="mb-6">
+            <ArrowLeft />
+            Back
         </Button>
         <Card>
             <CardHeader>

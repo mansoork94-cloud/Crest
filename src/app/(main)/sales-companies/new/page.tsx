@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -17,7 +18,7 @@ import {
 import { useFirestore, addDocumentNonBlocking, useCollection, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { ArrowLeft, Check, ChevronsUpDown, Loader2, Building, UserCheck, Users, PlusCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
@@ -126,10 +127,8 @@ export default function NewSalesCompanyPage() {
 
   return (
     <div className="max-w-4xl mx-auto">
-        <Button variant="ghost" asChild className="mb-6">
-            <Link href="/sales-companies">
-                <ArrowLeft className="mr-2 h-4 w-4" /> Back to Companies
-            </Link>
+        <Button variant="ghost" onClick={() => router.back()} className="mb-6">
+            <ArrowLeft className="mr-2 h-4 w-4" /> Back
         </Button>
         <Card>
             <CardHeader>
@@ -325,7 +324,7 @@ export default function NewSalesCompanyPage() {
                         <div className="space-y-6">
                             <div className="flex items-center gap-2 text-primary">
                                 <UserCheck className="h-5 w-5" />
-                                <h3 className="font-bold uppercase tracking-widest text-sm">Primary Stakeholder</h3>
+                                <h3 className="font-bold uppercase tracking-widest text-sm">Primary Contact</h3>
                             </div>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <FormField
