@@ -139,6 +139,7 @@ export default function SalesReportPage() {
             f.title.toLowerCase().includes(lower) ||
             (f.leadName || '').toLowerCase().includes(lower) ||
             (f.companyName || '').toLowerCase().includes(lower) ||
+            (f.enquiryTitle || '').toLowerCase().includes(lower) ||
             (f.assignedToName || '').toLowerCase().includes(lower)
         );
     }, [reportData, searchTerm]);
@@ -157,7 +158,7 @@ export default function SalesReportPage() {
 
     if (isPreviewMode && reportData) {
         return (
-            <div className="max-w-4xl mx-auto space-y-6">
+            <div className="max-w-6xl mx-auto space-y-6">
                 <div className="flex justify-between items-center mb-6 print:hidden">
                     <Button variant="ghost" onClick={() => setIsPreviewMode(false)}>
                         <ChevronLeft className="mr-2 h-4 w-4" />
@@ -237,14 +238,15 @@ export default function SalesReportPage() {
                 </div>
 
                 <div className="space-y-2">
-                    <h3 className="text-xs font-black uppercase tracking-widest mb-3 border-b pb-1">Detailed Audit Log</h3>
+                    <h3 className="text-xs font-black uppercase tracking-widest mb-3 border-b pb-1">Sales Transaction Audit</h3>
                     <table>
                         <thead>
                             <tr>
                                 <th>Date</th>
                                 <th>Type</th>
-                                <th>Client / Company</th>
-                                <th>Assigned To</th>
+                                <th>Client Name</th>
+                                <th>Enquiry Topic</th>
+                                <th>Assigned Staff</th>
                                 <th>Status</th>
                             </tr>
                         </thead>
@@ -252,13 +254,11 @@ export default function SalesReportPage() {
                             {filteredList.map(f => (
                                 <tr key={f.id}>
                                     <td className="text-[8pt]">{format(new Date(f.createdAt), 'MMM dd, yyyy')}</td>
-                                    <td className="text-[8pt] font-bold">{f.type}</td>
-                                    <td className="text-[8pt]">
-                                        <div className="font-bold">{f.leadName}</div>
-                                        <div className="text-muted-foreground">{f.companyName}</div>
-                                    </td>
+                                    <td className="text-[8pt] font-bold text-primary">{f.type}</td>
+                                    <td className="text-[8pt] font-bold">{f.leadName}</td>
+                                    <td className="text-[8pt] italic text-slate-600">{f.enquiryTitle || '---'}</td>
                                     <td className="text-[8pt]">{f.assignedToName}</td>
-                                    <td className="text-[8pt] font-bold">{f.status}</td>
+                                    <td className="text-[8pt] font-black">{f.status}</td>
                                 </tr>
                             ))}
                         </tbody>
@@ -337,8 +337,8 @@ export default function SalesReportPage() {
                         </div>
                         <div className="relative w-full">
                             <Label className="text-[10px] uppercase font-bold text-muted-foreground mb-2 block">Quick Search</Label>
-                            <Search className="absolute left-2.5 bottom-2.5 h-4 w-4 text-muted-foreground" />
-                            <Input placeholder="Client or staff..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} className="pl-8 h-9" />
+                            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                            <Input placeholder="Client, Staff, or Enquiry..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} className="pl-8 h-9" />
                         </div>
                     </div>
 
@@ -404,9 +404,9 @@ export default function SalesReportPage() {
                                             <TableRow>
                                                 <TableHead className="font-bold">Date</TableHead>
                                                 <TableHead className="font-bold">Type</TableHead>
-                                                <TableHead className="font-bold">Client / Company</TableHead>
-                                                <TableHead className="font-bold">Staff</TableHead>
-                                                <TableHead className="font-bold">Status</TableHead>
+                                                <TableHead className="font-bold">Client Name</TableHead>
+                                                <TableHead className="font-bold">Enquiry Topic</TableHead>
+                                                <TableHead className="font-bold text-right">Status</TableHead>
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
@@ -420,14 +420,9 @@ export default function SalesReportPage() {
                                                                 {f.type}
                                                             </div>
                                                         </TableCell>
-                                                        <TableCell>
-                                                            <div className="flex flex-col">
-                                                                <span className="font-bold text-xs">{f.leadName || '---'}</span>
-                                                                <span className="text-[10px] text-muted-foreground uppercase">{f.companyName}</span>
-                                                            </div>
-                                                        </TableCell>
-                                                        <TableCell className="text-xs font-medium">{f.assignedToName}</TableCell>
-                                                        <TableCell>
+                                                        <TableCell className="text-xs font-bold">{f.leadName || '---'}</TableCell>
+                                                        <TableCell className="text-xs italic text-muted-foreground max-w-[200px] truncate">{f.enquiryTitle || '---'}</TableCell>
+                                                        <TableCell className="text-right">
                                                             <Badge variant="outline" className={cn("h-5 text-[8px] font-black uppercase border-dashed", statusStyles[f.status])}>
                                                                 {f.status}
                                                             </Badge>
