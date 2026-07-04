@@ -143,6 +143,8 @@ export default function SalesReportPage() {
     if (isLoading) return <Skeleton className="h-screen w-full" />;
 
     if (isPreviewMode && reportData) {
+        const hasActiveFilters = companyFilter !== 'all' || clientFilter !== 'all' || statusFilter !== 'all';
+
         return (
             <div className="max-w-6xl mx-auto space-y-6">
                 <div className="flex justify-between items-center mb-6 print:hidden">
@@ -188,8 +190,18 @@ export default function SalesReportPage() {
                     <div className="text-right">
                         <h2 className="text-lg font-black uppercase tracking-tighter text-foreground/80">Sales Audit Protocol</h2>
                         <p className="text-[7pt] font-bold text-muted-foreground uppercase tracking-widest mt-1">
-                            {format(new Date(startDate), 'PPP')} – {format(new Date(endDate), 'PPP')}
+                            Period: {format(new Date(startDate), 'PPP')} – {format(new Date(endDate), 'PPP')}
                         </p>
+                        {hasActiveFilters && (
+                            <div className="mt-2 flex flex-col items-end gap-0.5">
+                                <p className="text-[6pt] font-black uppercase text-muted-foreground tracking-tighter">Audit Scope:</p>
+                                <div className="flex gap-2 text-[7pt] font-bold text-primary">
+                                    {companyFilter !== 'all' && <span>Org: {companyFilter}</span>}
+                                    {clientFilter !== 'all' && <span>Client: {clientFilter}</span>}
+                                    {statusFilter !== 'all' && <span>Status: {statusFilter}</span>}
+                                </div>
+                            </div>
+                        )}
                     </div>
                 </div>
 
