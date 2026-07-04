@@ -35,7 +35,7 @@ import { Separator } from '@/components/ui/separator';
 
 const chartConfig = {
   count: {
-    label: "Follow-ups",
+    label: "Activities",
     color: "hsl(var(--primary))",
   },
 } satisfies ChartConfig;
@@ -110,15 +110,17 @@ export default function SalesReportPage() {
             ? ((awarded / (awarded + cancelled)) * 100).toFixed(1) 
             : '0';
 
-        const typesMap: Record<string, number> = {};
+        // Group by Client Name instead of Type
+        const clientsMap: Record<string, number> = {};
         filtered.forEach(f => {
-            typesMap[f.type] = (typesMap[f.type] || 0) + 1;
+            const clientName = f.leadName || 'Unknown Client';
+            clientsMap[clientName] = (clientsMap[clientName] || 0) + 1;
         });
 
-        const chartData = Object.entries(typesMap).map(([name, count]) => ({
+        const chartData = Object.entries(clientsMap).map(([name, count]) => ({
             name,
             count
-        })).sort((a, b) => b.count - a.count);
+        })).sort((a, b) => b.count - a.count).slice(0, 10); // Show top 10 clients
 
         return {
             total,
@@ -225,12 +227,12 @@ export default function SalesReportPage() {
                 </div>
 
                 <div className="mb-8">
-                    <h3 className="text-xs font-black uppercase tracking-widest mb-3 border-b pb-1">Activity Distribution</h3>
-                    <div className="h-[200px]">
+                    <h3 className="text-xs font-black uppercase tracking-widest mb-3 border-b pb-1">Top Clients by Activity</h3>
+                    <div className="h-[250px]">
                         <ResponsiveContainer width="100%" height="100%">
                             <BarChart data={reportData.chartData} layout="vertical" margin={{ left: 10, right: 30 }}>
                                 <XAxis type="number" hide />
-                                <YAxis dataKey="name" type="category" axisLine={false} tickLine={false} tick={{ fontSize: 9, fontWeight: 700 }} width={70} />
+                                <YAxis dataKey="name" type="category" axisLine={false} tickLine={false} tick={{ fontSize: 8, fontWeight: 700 }} width={120} />
                                 <Bar dataKey="count" fill="hsl(var(--primary))" radius={[0, 2, 2, 0]} />
                             </BarChart>
                         </ResponsiveContainer>
@@ -238,14 +240,14 @@ export default function SalesReportPage() {
                 </div>
 
                 <div className="space-y-2">
-                    <h3 className="text-xs font-black uppercase tracking-widest mb-3 border-b pb-1">Sales Transaction Audit</h3>
+                    <h3 className="text-xs font-black uppercase tracking-widest mb-3 border-b pb-1">Client Transaction Audit</h3>
                     <table>
                         <thead>
                             <tr>
                                 <th>Date</th>
-                                <th>Type</th>
                                 <th>Client Name</th>
                                 <th>Enquiry Topic</th>
+                                <th>Type</th>
                                 <th>Assigned Staff</th>
                                 <th>Status</th>
                             </tr>
@@ -254,9 +256,9 @@ export default function SalesReportPage() {
                             {filteredList.map(f => (
                                 <tr key={f.id}>
                                     <td className="text-[8pt]">{format(new Date(f.createdAt), 'MMM dd, yyyy')}</td>
-                                    <td className="text-[8pt] font-bold text-primary">{f.type}</td>
                                     <td className="text-[8pt] font-bold">{f.leadName}</td>
                                     <td className="text-[8pt] italic text-slate-600">{f.enquiryTitle || '---'}</td>
+                                    <td className="text-[8pt] font-bold text-primary">{f.type}</td>
                                     <td className="text-[8pt]">{f.assignedToName}</td>
                                     <td className="text-[8pt] font-black">{f.status}</td>
                                 </tr>
@@ -297,9 +299,9 @@ export default function SalesReportPage() {
                 <CardHeader>
                     <CardTitle className="flex items-center gap-2">
                         <TrendingUp className="h-5 w-5 text-primary" />
-                        Sales Activity & Follow-up Analytics
+                        Sales Activity & Client Performance Analytics
                     </CardTitle>
-                    <CardDescription>Analyze sales efforts, interaction types, and conversion performance.</CardDescription>
+                    <CardDescription>Monitor interactions and conversion rates grouped by client engagement.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 items-end bg-muted/20 p-4 rounded-lg border border-dashed">
@@ -336,32 +338,32 @@ export default function SalesReportPage() {
                             </Select>
                         </div>
                         <div className="relative w-full">
-                            <Label className="text-[10px] uppercase font-bold text-muted-foreground mb-2 block">Quick Search</Label>
-                            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                            <Input placeholder="Client, Staff, or Enquiry..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} className="pl-8 h-9" />
+                            <Label className="text-[10px] uppercase font-bold text-muted-foreground mb-2 block">Search Clients/Topic</Label>
+                            <Search className="absolute left-2.5 top-8 h-4 w-4 text-muted-foreground" />
+                            <Input placeholder="Search..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} className="pl-8 h-9" />
                         </div>
                     </div>
 
                     <div className="grid gap-4 md:grid-cols-4">
-                        <Card className="bg-primary/5 border-primary/10">
+                        <Card className="bg-primary/5 border-primary/10 shadow-none">
                             <CardHeader className="p-4 pb-2">
                                 <CardDescription className="text-[10px] font-black uppercase tracking-widest text-primary">Total Activities</CardDescription>
                                 <CardTitle className="text-2xl font-black">{reportData?.total || 0}</CardTitle>
                             </CardHeader>
                         </Card>
-                        <Card className="bg-green-50/50 border-green-200">
+                        <Card className="bg-green-50/50 border-green-200 shadow-none">
                             <CardHeader className="p-4 pb-2">
                                 <CardDescription className="text-[10px] font-black uppercase tracking-widest text-green-600">Awarded Deals</CardDescription>
                                 <CardTitle className="text-2xl font-black text-green-700">{reportData?.awarded || 0}</CardTitle>
                             </CardHeader>
                         </Card>
-                        <Card className="bg-blue-50/50 border-blue-200">
+                        <Card className="bg-blue-50/50 border-blue-200 shadow-none">
                             <CardHeader className="p-4 pb-2">
                                 <CardDescription className="text-[10px] font-black uppercase tracking-widest text-blue-600">In Progress</CardDescription>
                                 <CardTitle className="text-2xl font-black text-blue-700">{reportData?.inProgress || 0}</CardTitle>
                             </CardHeader>
                         </Card>
-                        <Card className="bg-primary/10 border-primary/20">
+                        <Card className="bg-primary/10 border-primary/20 shadow-none">
                             <CardHeader className="p-4 pb-2">
                                 <CardDescription className="text-[10px] font-black uppercase tracking-widest text-primary">Conversion Rate</CardDescription>
                                 <CardTitle className="text-2xl font-black text-primary">{reportData?.conversionRate || 0}%</CardTitle>
@@ -370,21 +372,21 @@ export default function SalesReportPage() {
                     </div>
 
                     <div className="grid gap-6 md:grid-cols-3">
-                        <Card className="md:col-span-1">
+                        <Card className="md:col-span-1 shadow-none">
                             <CardHeader>
-                                <CardTitle className="text-sm font-black uppercase tracking-widest">Activity Mix</CardTitle>
+                                <CardTitle className="text-sm font-black uppercase tracking-widest">Client Engagement</CardTitle>
                             </CardHeader>
-                            <CardContent className="h-[250px]">
+                            <CardContent className="h-[300px]">
                                 <ChartContainer config={chartConfig} className="h-full w-full">
                                     <ResponsiveContainer width="100%" height="100%">
                                         <BarChart data={reportData?.chartData || []} layout="vertical" margin={{ left: 10, right: 30 }}>
                                             <CartesianGrid horizontal={false} strokeDasharray="3 3" opacity={0.2} />
                                             <XAxis type="number" hide />
-                                            <YAxis dataKey="name" type="category" axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 700 }} width={80} />
+                                            <YAxis dataKey="name" type="category" axisLine={false} tickLine={false} tick={{ fontSize: 9, fontWeight: 700 }} width={100} />
                                             <ChartTooltip content={<ChartTooltipContent />} />
                                             <Bar dataKey="count" fill="hsl(var(--primary))" radius={[0, 4, 4, 0]}>
                                                 {reportData?.chartData.map((entry, index) => (
-                                                    <Cell key={`cell-${index}`} fill={`hsl(var(--primary) / ${1 - (index * 0.15)})`} />
+                                                    <Cell key={`cell-${index}`} fill={`hsl(var(--primary) / ${1 - (index * 0.1)})`} />
                                                 ))}
                                             </Bar>
                                         </BarChart>
@@ -393,9 +395,9 @@ export default function SalesReportPage() {
                             </CardContent>
                         </Card>
 
-                        <Card className="md:col-span-2">
+                        <Card className="md:col-span-2 shadow-none">
                             <CardHeader>
-                                <CardTitle className="text-sm font-black uppercase tracking-widest">Recent Activity Details</CardTitle>
+                                <CardTitle className="text-sm font-black uppercase tracking-widest">Recent Activity Audit</CardTitle>
                             </CardHeader>
                             <CardContent className="p-0">
                                 <div className="rounded-md border overflow-hidden">
@@ -403,9 +405,9 @@ export default function SalesReportPage() {
                                         <TableHeader className="bg-muted/50">
                                             <TableRow>
                                                 <TableHead className="font-bold">Date</TableHead>
-                                                <TableHead className="font-bold">Type</TableHead>
                                                 <TableHead className="font-bold">Client Name</TableHead>
                                                 <TableHead className="font-bold">Enquiry Topic</TableHead>
+                                                <TableHead className="font-bold">Type</TableHead>
                                                 <TableHead className="font-bold text-right">Status</TableHead>
                                             </TableRow>
                                         </TableHeader>
@@ -413,15 +415,15 @@ export default function SalesReportPage() {
                                             {filteredList.length > 0 ? (
                                                 filteredList.map(f => (
                                                     <TableRow key={f.id} className="cursor-pointer hover:bg-muted/30" onClick={() => router.push(`/follow-up/${f.id}/edit`)}>
-                                                        <TableCell className="text-xs whitespace-nowrap">{format(new Date(f.createdAt), 'MMM dd, yyyy')}</TableCell>
+                                                        <TableCell className="text-xs whitespace-nowrap">{format(new Date(f.createdAt), 'MMM dd')}</TableCell>
+                                                        <TableCell className="text-xs font-bold">{f.leadName || '---'}</TableCell>
+                                                        <TableCell className="text-xs italic text-muted-foreground max-w-[150px] truncate">{f.enquiryTitle || '---'}</TableCell>
                                                         <TableCell>
-                                                            <div className="flex items-center gap-1.5 text-[10px] font-bold text-muted-foreground uppercase">
+                                                            <div className="flex items-center gap-1.5 text-[9px] font-bold text-muted-foreground uppercase">
                                                                 {typeIcons[f.type]}
                                                                 {f.type}
                                                             </div>
                                                         </TableCell>
-                                                        <TableCell className="text-xs font-bold">{f.leadName || '---'}</TableCell>
-                                                        <TableCell className="text-xs italic text-muted-foreground max-w-[200px] truncate">{f.enquiryTitle || '---'}</TableCell>
                                                         <TableCell className="text-right">
                                                             <Badge variant="outline" className={cn("h-5 text-[8px] font-black uppercase border-dashed", statusStyles[f.status])}>
                                                                 {f.status}
@@ -446,7 +448,7 @@ export default function SalesReportPage() {
             </Card>
 
             <footer className="text-center py-10 opacity-30">
-                <p className="text-[10px] uppercase font-black tracking-[0.4em] text-muted-foreground">Crest CRM Analytics | Conversion Audit V3.0</p>
+                <p className="text-[10px] uppercase font-black tracking-[0.4em] text-muted-foreground">Crest CRM Analytics | Client Focus Audit V4.0</p>
             </footer>
         </div>
     );
