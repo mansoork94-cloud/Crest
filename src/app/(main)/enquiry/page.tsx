@@ -4,7 +4,7 @@
 import { useState, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Search, PlusCircle, FilterX, Eye, Trash2 } from 'lucide-react';
+import { Search, PlusCircle, FilterX, Eye, Trash2, ArrowUp, ArrowDown } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
@@ -39,30 +39,59 @@ export default function EnquiryPage() {
     const [selectedIds, setSelectedIds] = useState<string[]>([]);
     const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
 
+    type SortableKey = keyof Enquiry;
+    const [sortConfig, setSortConfig] = useState<{ key: SortableKey; direction: 'ascending' | 'descending' } | null>({
+      key: 'createdAt',
+      direction: 'descending'
+    });
+
     const enquiriesCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'enquiries') : null), [firestore]);
     const { data: enquiries, isLoading } = useCollection<Enquiry>(enquiriesCollection);
 
     const canManage = useMemo(() => profile?.role === 'admin' || profile?.role === 'manager', [profile]);
 
-    const filteredEnquiries = useMemo(() => {
+    const requestSort = (key: SortableKey) => {
+      let direction: 'ascending' | 'descending' = 'ascending';
+      if (sortConfig && sortConfig.key === key && sortConfig.direction === 'ascending') {
+        direction = 'descending';
+      }
+      setSortConfig({ key, direction });
+    };
+
+    const getSortIndicator = (key: SortableKey) => {
+      if (!sortConfig || sortConfig.key !== key) return null;
+      return sortConfig.direction === 'ascending' ? <ArrowUp className="ml-2 h-4 w-4" /> : <ArrowDown className="ml-2 h-4 w-4" />;
+    }
+
+    const filteredAndSortedEnquiries = useMemo(() => {
         if (!enquiries) return [];
-        let filtered = [...enquiries];
+        let result = [...enquiries];
 
         if (searchTerm) {
             const lower = searchTerm.toLowerCase();
-            filtered = filtered.filter(e => 
+            result = result.filter(e => 
                 e.title.toLowerCase().includes(lower) ||
                 e.prospectName.toLowerCase().includes(lower) ||
                 (e.companyName || '').toLowerCase().includes(lower)
             );
         }
 
-        return filtered.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    }, [enquiries, searchTerm]);
+        if (sortConfig !== null) {
+          result.sort((a, b) => {
+            const aValue = (a[sortConfig.key] || '').toString().toLowerCase();
+            const bValue = (b[sortConfig.key] || '').toString().toLowerCase();
+            if (aValue < bValue) return sortConfig.direction === 'ascending' ? -1 : 1;
+            if (aValue > bValue) return sortConfig.direction === 'ascending' ? 1 : -1;
+            return 0;
+          });
+        }
+
+        return result;
+    }, [enquiries, searchTerm, sortConfig]);
 
     const handleSelectAll = (checked: boolean | 'indeterminate') => {
         if (checked === true) {
-            setSelectedIds(filteredEnquiries.map(e => e.id));
+            setSelectedIds(filteredAndSortedEnquiries.map(e => e.id));
         } else {
             setSelectedIds([]);
         }
@@ -148,14 +177,31 @@ export default function EnquiryPage() {
                                     {canManage && (
                                         <TableHead className="w-[50px] px-4">
                                             <Checkbox 
-                                                checked={filteredEnquiries.length > 0 && selectedIds.length === filteredEnquiries.length}
+                                                checked={filteredAndSortedEnquiries.length > 0 && selectedIds.length === filteredAndSortedEnquiries.length}
                                                 onCheckedChange={handleSelectAll}
                                             />
                                         </TableHead>
                                     )}
-                                    <TableHead className="font-bold">Date Received</TableHead>
-                                    <TableHead className="font-bold">Prospect / Client</TableHead>
-                                    <TableHead className="font-bold">Topic</TableHead>
+                                    <TableHead>
+                                        <Button variant="ghost" onClick={() => requestSort('createdAt')} className="-ml-4 hover:bg-transparent font-bold">
+                                            Date Received {getSortIndicator('createdAt')}
+                                        </Button>
+                                    </TableHead>
+                                    <TableHead>
+                                        <div className="flex flex-col">
+                                            <Button variant="ghost" onClick={() => requestSort('prospectName')} className="-ml-4 hover:bg-transparent font-bold h-7 justify-start">
+                                                Prospect {getSortIndicator('prospectName')}
+                                            </Button>
+                                            <Button variant="ghost" onClick={() => requestSort('companyName')} className="-ml-4 hover:bg-transparent font-bold h-7 justify-start">
+                                                Company {getSortIndicator('companyName')}
+                                            </Button>
+                                        </div>
+                                    </TableHead>
+                                    <TableHead>
+                                        <Button variant="ghost" onClick={() => requestSort('title')} className="-ml-4 hover:bg-transparent font-bold">
+                                            Topic {getSortIndicator('title')}
+                                        </Button>
+                                    </TableHead>
                                     <TableHead className="font-bold">Priority</TableHead>
                                     <TableHead className="font-bold">Assigned To</TableHead>
                                     <TableHead className="font-bold">Status</TableHead>
@@ -163,8 +209,8 @@ export default function EnquiryPage() {
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                {filteredEnquiries.length > 0 ? (
-                                    filteredEnquiries.map(enquiry => (
+                                {filteredAndSortedEnquiries.length > 0 ? (
+                                    filteredAndSortedEnquiries.map(enquiry => (
                                         <TableRow 
                                             key={enquiry.id} 
                                             data-state={selectedIds.includes(enquiry.id) ? "selected" : ""}

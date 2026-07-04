@@ -4,7 +4,7 @@
 import { useState, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Search, PlusCircle, FilterX, PhoneForwarded, CheckCircle2, Clock, X, Trash2 } from 'lucide-react';
+import { Search, PlusCircle, FilterX, PhoneForwarded, CheckCircle2, Clock, X, Trash2, ArrowUp, ArrowDown } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
@@ -53,18 +53,37 @@ export default function FollowUpPage() {
     const [selectedIds, setSelectedIds] = useState<string[]>([]);
     const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
 
+    type SortableKey = keyof FollowUp;
+    const [sortConfig, setSortConfig] = useState<{ key: SortableKey; direction: 'ascending' | 'descending' } | null>({
+      key: 'createdAt',
+      direction: 'descending'
+    });
+
     const followUpsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'follow-ups') : null), [firestore]);
     const { data: followUps, isLoading } = useCollection<FollowUp>(followUpsCollection);
 
     const canManage = useMemo(() => profile?.role === 'admin' || profile?.role === 'manager', [profile]);
 
-    const filteredFollowUps = useMemo(() => {
+    const requestSort = (key: SortableKey) => {
+      let direction: 'ascending' | 'descending' = 'ascending';
+      if (sortConfig && sortConfig.key === key && sortConfig.direction === 'ascending') {
+        direction = 'descending';
+      }
+      setSortConfig({ key, direction });
+    };
+
+    const getSortIndicator = (key: SortableKey) => {
+      if (!sortConfig || sortConfig.key !== key) return null;
+      return sortConfig.direction === 'ascending' ? <ArrowUp className="ml-2 h-4 w-4" /> : <ArrowDown className="ml-2 h-4 w-4" />;
+    };
+
+    const filteredAndSortedFollowUps = useMemo(() => {
         if (!followUps) return [];
-        let filtered = [...followUps];
+        let result = [...followUps];
 
         if (searchTerm) {
             const lower = searchTerm.toLowerCase();
-            filtered = filtered.filter(f => 
+            result = result.filter(f => 
                 f.title.toLowerCase().includes(lower) ||
                 (f.leadName || '').toLowerCase().includes(lower) ||
                 (f.companyName || '').toLowerCase().includes(lower) ||
@@ -73,16 +92,26 @@ export default function FollowUpPage() {
             );
         }
 
-        return filtered.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    }, [followUps, searchTerm]);
+        if (sortConfig !== null) {
+          result.sort((a, b) => {
+            const aValue = (a[sortConfig.key] || '').toString().toLowerCase();
+            const bValue = (b[sortConfig.key] || '').toString().toLowerCase();
+            if (aValue < bValue) return sortConfig.direction === 'ascending' ? -1 : 1;
+            if (aValue > bValue) return sortConfig.direction === 'ascending' ? 1 : -1;
+            return 0;
+          });
+        }
+
+        return result;
+    }, [followUps, searchTerm, sortConfig]);
 
     const { inProgress, awarded, cancelled } = useMemo(() => {
         return {
-            inProgress: filteredFollowUps.filter(f => f.status === 'In Progress'),
-            awarded: filteredFollowUps.filter(f => f.status === 'Awarded'),
-            cancelled: filteredFollowUps.filter(f => f.status === 'Cancelled'),
+            inProgress: filteredAndSortedFollowUps.filter(f => f.status === 'In Progress'),
+            awarded: filteredAndSortedFollowUps.filter(f => f.status === 'Awarded'),
+            cancelled: filteredAndSortedFollowUps.filter(f => f.status === 'Cancelled'),
         };
-    }, [filteredFollowUps]);
+    }, [filteredAndSortedFollowUps]);
 
     const activeList = useMemo(() => {
         if (activeTab === 'in-progress') return inProgress;
@@ -140,10 +169,27 @@ export default function FollowUpPage() {
                                     />
                                 </TableHead>
                             )}
-                            <TableHead className="font-bold">Created At</TableHead>
+                            <TableHead>
+                                <Button variant="ghost" onClick={() => requestSort('createdAt')} className="-ml-4 hover:bg-transparent font-bold">
+                                    Created At {getSortIndicator('createdAt')}
+                                </Button>
+                            </TableHead>
                             <TableHead className="font-bold">Type</TableHead>
-                            <TableHead className="font-bold">Client / Company</TableHead>
-                            <TableHead className="font-bold">Enquiry</TableHead>
+                            <TableHead>
+                                <div className="flex flex-col">
+                                    <Button variant="ghost" onClick={() => requestSort('leadName')} className="-ml-4 hover:bg-transparent font-bold h-7 justify-start">
+                                        Client {getSortIndicator('leadName')}
+                                    </Button>
+                                    <Button variant="ghost" onClick={() => requestSort('companyName')} className="-ml-4 hover:bg-transparent font-bold h-7 justify-start">
+                                        Company {getSortIndicator('companyName')}
+                                    </Button>
+                                </div>
+                            </TableHead>
+                            <TableHead>
+                                <Button variant="ghost" onClick={() => requestSort('title')} className="-ml-4 hover:bg-transparent font-bold">
+                                    Enquiry {getSortIndicator('title')}
+                                </Button>
+                            </TableHead>
                             <TableHead className="font-bold">Follow up by</TableHead>
                             <TableHead className="font-bold">Response</TableHead>
                             <TableHead className="font-bold">Status</TableHead>
