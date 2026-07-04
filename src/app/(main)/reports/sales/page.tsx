@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -63,6 +64,7 @@ export default function SalesReportPage() {
     const [startDate, setStartDate] = useState<string>(format(subDays(new Date(), 30), 'yyyy-MM-dd'));
     const [endDate, setEndDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'));
     const [searchTerm, setSearchTerm] = useState('');
+    const [companyFilter, setCompanyFilter] = useState<string>('all');
     const [clientFilter, setClientFilter] = useState<string>('all');
     const [statusFilter, setStatusFilter] = useState<string>('all');
     const [isPreviewMode, setIsPreviewMode] = useState(false);
@@ -73,11 +75,21 @@ export default function SalesReportPage() {
     const companyProfileRef = useMemoFirebase(() => (firestore ? doc(firestore, 'companyProfile', 'main') : null), [firestore]);
     const { data: companyProfile, isLoading: isCompanyLoading } = useDoc<CompanyProfile>(companyProfileRef);
 
-    const uniqueClientNames = useMemo(() => {
+    const uniqueCompanyNames = useMemo(() => {
         if (!followUps) return [];
-        const names = followUps.map(f => f.leadName).filter(Boolean) as string[];
+        const names = followUps.map(f => f.companyName).filter(Boolean) as string[];
         return [...new Set(names)].sort();
     }, [followUps]);
+
+    const uniqueClientNames = useMemo(() => {
+        if (!followUps) return [];
+        let filtered = followUps;
+        if (companyFilter !== 'all') {
+            filtered = filtered.filter(f => f.companyName === companyFilter);
+        }
+        const names = filtered.map(f => f.leadName).filter(Boolean) as string[];
+        return [...new Set(names)].sort();
+    }, [followUps, companyFilter]);
 
     const reportData = useMemo(() => {
         if (!followUps || !startDate || !endDate) return null;
@@ -97,6 +109,10 @@ export default function SalesReportPage() {
         let filtered = followUps.filter(f => 
             f.createdAt && isWithinInterval(new Date(f.createdAt), range)
         );
+
+        if (companyFilter !== 'all') {
+            filtered = filtered.filter(f => f.companyName === companyFilter);
+        }
 
         if (clientFilter !== 'all') {
             filtered = filtered.filter(f => f.leadName === clientFilter);
@@ -136,7 +152,7 @@ export default function SalesReportPage() {
             chartData,
             list: filtered.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
         };
-    }, [followUps, startDate, endDate, clientFilter, statusFilter]);
+    }, [followUps, startDate, endDate, companyFilter, clientFilter, statusFilter]);
 
     const filteredList = useMemo(() => {
         if (!reportData) return [];
@@ -155,6 +171,7 @@ export default function SalesReportPage() {
         setStartDate(format(subDays(new Date(), 30), 'yyyy-MM-dd'));
         setEndDate(format(new Date(), 'yyyy-MM-dd'));
         setSearchTerm('');
+        setCompanyFilter('all');
         setClientFilter('all');
         setStatusFilter('all');
     };
@@ -209,6 +226,9 @@ export default function SalesReportPage() {
                         <p className="text-[8pt] font-bold text-muted-foreground uppercase tracking-widest mt-1">
                             Range: {format(new Date(startDate), 'PPP')} to {format(new Date(endDate), 'PPP')}
                         </p>
+                        {companyFilter !== 'all' && (
+                            <p className="text-[8pt] font-black text-primary mt-1">Company: {companyFilter}</p>
+                        )}
                         {clientFilter !== 'all' && (
                             <p className="text-[8pt] font-black text-primary mt-1">Client: {clientFilter}</p>
                         )}
@@ -288,7 +308,7 @@ export default function SalesReportPage() {
         <div className="space-y-6">
             <div className="flex justify-between items-center mb-6">
                 <Button variant="ghost" onClick={() => router.back()}>
-                    <ArrowLeft className="mr-2 h-4 w-4" />
+                    <ArrowLeft />
                     Back
                 </Button>
                 <div className="flex items-center gap-2">
@@ -312,7 +332,7 @@ export default function SalesReportPage() {
                     <CardDescription>Monitor interactions and conversion rates grouped by lead engagement.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 items-end bg-muted/20 p-4 rounded-lg border border-dashed">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4 items-end bg-muted/20 p-4 rounded-lg border border-dashed">
                         <div className="grid gap-2">
                             <Label htmlFor="start" className="text-[10px] uppercase font-bold text-muted-foreground">From Date</Label>
                             <Input id="start" type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="h-9" />
@@ -320,6 +340,18 @@ export default function SalesReportPage() {
                         <div className="grid gap-2">
                             <Label htmlFor="end" className="text-[10px] uppercase font-bold text-muted-foreground">To Date</Label>
                             <Input id="end" type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="h-9" />
+                        </div>
+                        <div className="grid gap-2">
+                            <Label className="text-[10px] uppercase font-bold text-muted-foreground">Company Name</Label>
+                            <Select value={companyFilter} onValueChange={(val) => { setCompanyFilter(val); setClientFilter('all'); }}>
+                                <SelectTrigger className="h-9">
+                                    <SelectValue placeholder="All Companies" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">All Companies</SelectItem>
+                                    {uniqueCompanyNames.map(name => <SelectItem key={name} value={name}>{name}</SelectItem>)}
+                                </SelectContent>
+                            </Select>
                         </div>
                         <div className="grid gap-2">
                             <Label className="text-[10px] uppercase font-bold text-muted-foreground">Client Name</Label>
