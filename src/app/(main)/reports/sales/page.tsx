@@ -3,10 +3,10 @@
 import { useState, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Search, PhoneCall, Mail, MessageSquare, Video, MapPin, FileText, TrendingUp, Printer, FilterX, ChevronLeft, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, Search, PhoneCall, Mail, MessageSquare, Video, MapPin, FileText, TrendingUp, Printer, FilterX, ChevronLeft, CheckCircle2, Building } from 'lucide-react';
 import { useFirestore, useCollection, useMemoFirebase, useDoc } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
-import type { FollowUp, CompanyProfile, FollowUpType, FollowUpStatus } from '@/lib/types';
+import type { FollowUp, CompanyProfile, FollowUpStatus, Client } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format, subDays, isWithinInterval } from 'date-fns';
@@ -55,7 +55,6 @@ const typeIcons: Record<string, React.ReactNode> = {
     Other: <FileText className="h-3 w-3" />,
 };
 
-const followUpTypes: FollowUpType[] = ['Call', 'Email', 'WhatsApp', 'Meeting', 'Visit', 'Other'];
 const followUpStatuses: FollowUpStatus[] = ['In Progress', 'Awarded', 'Cancelled'];
 
 export default function SalesReportPage() {
@@ -64,7 +63,7 @@ export default function SalesReportPage() {
     const [startDate, setStartDate] = useState<string>(format(subDays(new Date(), 30), 'yyyy-MM-dd'));
     const [endDate, setEndDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'));
     const [searchTerm, setSearchTerm] = useState('');
-    const [typeFilter, setTypeFilter] = useState<string>('all');
+    const [clientFilter, setClientFilter] = useState<string>('all');
     const [statusFilter, setStatusFilter] = useState<string>('all');
     const [isPreviewMode, setIsPreviewMode] = useState(false);
 
@@ -73,6 +72,12 @@ export default function SalesReportPage() {
 
     const companyProfileRef = useMemoFirebase(() => (firestore ? doc(firestore, 'companyProfile', 'main') : null), [firestore]);
     const { data: companyProfile, isLoading: isCompanyLoading } = useDoc<CompanyProfile>(companyProfileRef);
+
+    const uniqueClientNames = useMemo(() => {
+        if (!followUps) return [];
+        const names = followUps.map(f => f.leadName).filter(Boolean) as string[];
+        return [...new Set(names)].sort();
+    }, [followUps]);
 
     const reportData = useMemo(() => {
         if (!followUps || !startDate || !endDate) return null;
@@ -93,8 +98,8 @@ export default function SalesReportPage() {
             f.createdAt && isWithinInterval(new Date(f.createdAt), range)
         );
 
-        if (typeFilter !== 'all') {
-            filtered = filtered.filter(f => f.type === typeFilter);
+        if (clientFilter !== 'all') {
+            filtered = filtered.filter(f => f.leadName === clientFilter);
         }
 
         if (statusFilter !== 'all') {
@@ -110,7 +115,7 @@ export default function SalesReportPage() {
             ? ((awarded / (awarded + cancelled)) * 100).toFixed(1) 
             : '0';
 
-        // Group by Client Name instead of Type
+        // Group by Client Name for Chart
         const clientsMap: Record<string, number> = {};
         filtered.forEach(f => {
             const clientName = f.leadName || 'Unknown Client';
@@ -120,7 +125,7 @@ export default function SalesReportPage() {
         const chartData = Object.entries(clientsMap).map(([name, count]) => ({
             name,
             count
-        })).sort((a, b) => b.count - a.count).slice(0, 10); // Show top 10 clients
+        })).sort((a, b) => b.count - a.count).slice(0, 10); 
 
         return {
             total,
@@ -131,7 +136,7 @@ export default function SalesReportPage() {
             chartData,
             list: filtered.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
         };
-    }, [followUps, startDate, endDate, typeFilter, statusFilter]);
+    }, [followUps, startDate, endDate, clientFilter, statusFilter]);
 
     const filteredList = useMemo(() => {
         if (!reportData) return [];
@@ -150,7 +155,7 @@ export default function SalesReportPage() {
         setStartDate(format(subDays(new Date(), 30), 'yyyy-MM-dd'));
         setEndDate(format(new Date(), 'yyyy-MM-dd'));
         setSearchTerm('');
-        setTypeFilter('all');
+        setClientFilter('all');
         setStatusFilter('all');
     };
 
@@ -204,6 +209,9 @@ export default function SalesReportPage() {
                         <p className="text-[8pt] font-bold text-muted-foreground uppercase tracking-widest mt-1">
                             Range: {format(new Date(startDate), 'PPP')} to {format(new Date(endDate), 'PPP')}
                         </p>
+                        {clientFilter !== 'all' && (
+                            <p className="text-[8pt] font-black text-primary mt-1">Client: {clientFilter}</p>
+                        )}
                     </div>
                 </div>
 
@@ -240,14 +248,14 @@ export default function SalesReportPage() {
                 </div>
 
                 <div className="space-y-2">
-                    <h3 className="text-xs font-black uppercase tracking-widest mb-3 border-b pb-1">Client Transaction Audit</h3>
+                    <h3 className="text-xs font-black uppercase tracking-widest mb-3 border-b pb-1">Detailed Audit Log</h3>
                     <table>
                         <thead>
                             <tr>
                                 <th>Date</th>
                                 <th>Client Name</th>
                                 <th>Enquiry Topic</th>
-                                <th>Type</th>
+                                <th>Interaction</th>
                                 <th>Assigned Staff</th>
                                 <th>Status</th>
                             </tr>
@@ -267,9 +275,9 @@ export default function SalesReportPage() {
                     </table>
                 </div>
 
-                <div className="hidden print:block mt-20 pt-10 border-t border-dashed">
-                    <p className="text-[7pt] text-slate-400 italic text-center uppercase tracking-widest">
-                        End of Sales Performance Document | {format(new Date(), 'PPP p')}
+                <div className="hidden print:block mt-20 pt-10 border-t border-dashed text-center">
+                    <p className="text-[7pt] text-slate-400 italic uppercase tracking-widest">
+                        End of Sales Performance Document | Crest Intelligence System
                     </p>
                 </div>
             </div>
@@ -301,7 +309,7 @@ export default function SalesReportPage() {
                         <TrendingUp className="h-5 w-5 text-primary" />
                         Sales Activity & Client Performance Analytics
                     </CardTitle>
-                    <CardDescription>Monitor interactions and conversion rates grouped by client engagement.</CardDescription>
+                    <CardDescription>Monitor interactions and conversion rates grouped by lead engagement.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 items-end bg-muted/20 p-4 rounded-lg border border-dashed">
@@ -314,14 +322,14 @@ export default function SalesReportPage() {
                             <Input id="end" type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="h-9" />
                         </div>
                         <div className="grid gap-2">
-                            <Label className="text-[10px] uppercase font-bold text-muted-foreground">Type</Label>
-                            <Select value={typeFilter} onValueChange={setTypeFilter}>
+                            <Label className="text-[10px] uppercase font-bold text-muted-foreground">Client Name</Label>
+                            <Select value={clientFilter} onValueChange={setClientFilter}>
                                 <SelectTrigger className="h-9">
-                                    <SelectValue placeholder="All Types" />
+                                    <SelectValue placeholder="All Clients" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="all">All Types</SelectItem>
-                                    {followUpTypes.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
+                                    <SelectItem value="all">All Clients</SelectItem>
+                                    {uniqueClientNames.map(name => <SelectItem key={name} value={name}>{name}</SelectItem>)}
                                 </SelectContent>
                             </Select>
                         </div>
@@ -338,9 +346,9 @@ export default function SalesReportPage() {
                             </Select>
                         </div>
                         <div className="relative w-full">
-                            <Label className="text-[10px] uppercase font-bold text-muted-foreground mb-2 block">Search Clients/Topic</Label>
+                            <Label className="text-[10px] uppercase font-bold text-muted-foreground mb-2 block">Search Intake/Topic</Label>
                             <Search className="absolute left-2.5 top-8 h-4 w-4 text-muted-foreground" />
-                            <Input placeholder="Search..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} className="pl-8 h-9" />
+                            <Input placeholder="Filter list..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} className="pl-8 h-9" />
                         </div>
                     </div>
 
@@ -373,8 +381,9 @@ export default function SalesReportPage() {
 
                     <div className="grid gap-6 md:grid-cols-3">
                         <Card className="md:col-span-1 shadow-none">
-                            <CardHeader>
-                                <CardTitle className="text-sm font-black uppercase tracking-widest">Client Engagement</CardTitle>
+                            <CardHeader className="flex flex-row items-center gap-2">
+                                <Building className="h-4 w-4 text-primary" />
+                                <CardTitle className="text-sm font-black uppercase tracking-widest">Lead Engagement</CardTitle>
                             </CardHeader>
                             <CardContent className="h-[300px]">
                                 <ChartContainer config={chartConfig} className="h-full w-full">
@@ -397,7 +406,7 @@ export default function SalesReportPage() {
 
                         <Card className="md:col-span-2 shadow-none">
                             <CardHeader>
-                                <CardTitle className="text-sm font-black uppercase tracking-widest">Recent Activity Audit</CardTitle>
+                                <CardTitle className="text-sm font-black uppercase tracking-widest">Audit Activity Feed</CardTitle>
                             </CardHeader>
                             <CardContent className="p-0">
                                 <div className="rounded-md border overflow-hidden">
@@ -406,8 +415,8 @@ export default function SalesReportPage() {
                                             <TableRow>
                                                 <TableHead className="font-bold">Date</TableHead>
                                                 <TableHead className="font-bold">Client Name</TableHead>
-                                                <TableHead className="font-bold">Enquiry Topic</TableHead>
-                                                <TableHead className="font-bold">Type</TableHead>
+                                                <TableHead className="font-bold">Topic</TableHead>
+                                                <TableHead className="font-bold">Interaction</TableHead>
                                                 <TableHead className="font-bold text-right">Status</TableHead>
                                             </TableRow>
                                         </TableHeader>
@@ -448,7 +457,7 @@ export default function SalesReportPage() {
             </Card>
 
             <footer className="text-center py-10 opacity-30">
-                <p className="text-[10px] uppercase font-black tracking-[0.4em] text-muted-foreground">Crest CRM Analytics | Client Focus Audit V4.0</p>
+                <p className="text-[10px] uppercase font-black tracking-[0.4em] text-muted-foreground">Crest CRM Analytics | Client Focus Audit V4.1</p>
             </footer>
         </div>
     );
