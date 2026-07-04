@@ -1,12 +1,11 @@
-
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { ArrowLeft, Eye, FileText, Search, ChevronsUpDown, Check } from 'lucide-react';
-import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import type { Client, Project, AMC, Ticket, ProjectHandover, Inspection, SiteDetail, GeneralTask, Troubleshooting } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -22,11 +21,19 @@ import { useRouter } from 'next/navigation';
 export default function ReportByClientPage() {
     const firestore = useFirestore();
     const router = useRouter();
+    const { profile, isLoading: isAuthLoading } = useAuth();
+    
     const [startDate, setStartDate] = useState<string>(format(subDays(new Date(), 30), 'yyyy-MM-dd'));
     const [endDate, setEndDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'));
     const [selectedClientId, setSelectedClientId] = useState<string>('');
     const [searchTerm, setSearchTerm] = useState('');
     const [openClientPopover, setOpenClientPopover] = useState(false);
+
+    useEffect(() => {
+        if (!isAuthLoading && profile && !['admin', 'manager'].includes(profile.role)) {
+            router.push('/reports');
+        }
+    }, [profile, isAuthLoading, router]);
 
     const clientsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'clients') : null), [firestore]);
     const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
@@ -55,7 +62,7 @@ export default function ReportByClientPage() {
     const generalTasksCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'generalTasks') : null), [firestore]);
     const { data: generalTasks, isLoading: isGeneralTasksLoading } = useCollection<GeneralTask>(generalTasksCollection);
 
-    const isLoading = isClientsLoading || isProjectsLoading || isAmcsLoading || isTicketsLoading || isHandoversLoading || isInspectionsLoading || isSitesLoading || isGeneralTasksLoading || isTroubleshootingsLoading;
+    const isLoading = isAuthLoading || isClientsLoading || isProjectsLoading || isAmcsLoading || isTicketsLoading || isHandoversLoading || isInspectionsLoading || isSitesLoading || isGeneralTasksLoading || isTroubleshootingsLoading;
 
     const clientReportData = useMemo(() => {
         if (isLoading || !startDate || !endDate || !clients || !projects || !amcs || !tickets || !allHandovers || !inspections || !generalTasks || !troubleshootings) return [];
@@ -145,6 +152,10 @@ export default function ReportByClientPage() {
         return report.sort((a, b) => a.clientName.localeCompare(b.clientName));
 
     }, [clients, projects, amcs, tickets, troubleshootings, siteDetails, inspections, generalTasks, isLoading, startDate, endDate, selectedClientId, allHandovers, searchTerm]);
+
+    if (isLoading || (profile && !['admin', 'manager'].includes(profile.role))) {
+        return <Skeleton className="h-screen w-full" />;
+    }
 
     return (
         <div className="space-y-6">
@@ -245,61 +256,53 @@ export default function ReportByClientPage() {
                         </div>
                     </div>
 
-                    {isLoading ? (
-                        <div className="space-y-2">
-                            <Skeleton className="h-10 w-full" />
-                            <Skeleton className="h-10 w-full" />
-                            <Skeleton className="h-10 w-full" />
-                        </div>
-                    ) : (
-                        <div className="rounded-md border overflow-hidden">
-                            <Table>
-                                <TableHeader className="bg-muted/50">
-                                    <TableRow>
-                                        <TableHead className="font-bold">Client Name</TableHead>
-                                        <TableHead className="text-center font-bold">Projects</TableHead>
-                                        <TableHead className="text-center font-bold">Active / Done</TableHead>
-                                        <TableHead className="text-center font-bold">AMC</TableHead>
-                                        <TableHead className="text-center font-bold">Inspect</TableHead>
-                                        <TableHead className="text-center font-bold">G. Tasks</TableHead>
-                                        <TableHead className="text-center font-bold">Troubleshoot</TableHead>
-                                        <TableHead className="text-center font-bold">Tickets</TableHead>
-                                        <TableHead className="text-right font-bold">Actions</TableHead>
+                    <div className="rounded-md border overflow-hidden">
+                        <Table>
+                            <TableHeader className="bg-muted/50">
+                                <TableRow>
+                                    <TableHead className="font-bold">Client Name</TableHead>
+                                    <TableHead className="text-center font-bold">Projects</TableHead>
+                                    <TableHead className="text-center font-bold">Active / Done</TableHead>
+                                    <TableHead className="text-center font-bold">AMC</TableHead>
+                                    <TableHead className="text-center font-bold">Inspect</TableHead>
+                                    <TableHead className="text-center font-bold">G. Tasks</TableHead>
+                                    <TableHead className="text-center font-bold">Troubleshoot</TableHead>
+                                    <TableHead className="text-center font-bold">Tickets</TableHead>
+                                    <TableHead className="text-right font-bold">Actions</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {clientReportData.length > 0 ? clientReportData.map(data => (
+                                    <TableRow key={data.clientId}>
+                                        <TableCell className="font-bold">{data.clientName}</TableCell>
+                                        <TableCell className="text-center">{data.totalProjects}</TableCell>
+                                        <TableCell className="text-center">
+                                            <span className="text-blue-600 font-bold">{data.activeProjectsCount}</span>
+                                            <span className="mx-1 text-muted-foreground">/</span>
+                                            <span className="text-green-600 font-bold">{data.accomplishedProjectsCount}</span>
+                                        </TableCell>
+                                        <TableCell className="text-center">{data.amcsCount}</TableCell>
+                                        <TableCell className="text-center font-bold">{data.inspectionsCount}</TableCell>
+                                        <TableCell className="text-center">{data.generalTasksCount}</TableCell>
+                                        <TableCell className="text-center">{data.troubleshootingCount}</TableCell>
+                                        <TableCell className="text-center">{data.ticketsCount}</TableCell>
+                                        <TableCell className="text-right">
+                                            <Button variant="ghost" size="sm" asChild>
+                                                <Link href={`/reports/by-client/${data.clientId}?startDate=${startDate}&endDate=${endDate}`}>
+                                                    <Eye className="h-4 w-4 mr-2" />
+                                                    View Full Audit
+                                                </Link>
+                                            </Button>
+                                        </TableCell>
                                     </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {clientReportData.length > 0 ? clientReportData.map(data => (
-                                        <TableRow key={data.clientId}>
-                                            <TableCell className="font-bold">{data.clientName}</TableCell>
-                                            <TableCell className="text-center">{data.totalProjects}</TableCell>
-                                            <TableCell className="text-center">
-                                                <span className="text-blue-600 font-bold">{data.activeProjectsCount}</span>
-                                                <span className="mx-1 text-muted-foreground">/</span>
-                                                <span className="text-green-600 font-bold">{data.accomplishedProjectsCount}</span>
-                                            </TableCell>
-                                            <TableCell className="text-center">{data.amcsCount}</TableCell>
-                                            <TableCell className="text-center font-bold">{data.inspectionsCount}</TableCell>
-                                            <TableCell className="text-center">{data.generalTasksCount}</TableCell>
-                                            <TableCell className="text-center">{data.troubleshootingCount}</TableCell>
-                                            <TableCell className="text-center">{data.ticketsCount}</TableCell>
-                                            <TableCell className="text-right">
-                                                <Button variant="ghost" size="sm" asChild>
-                                                    <Link href={`/reports/by-client/${data.clientId}?startDate=${startDate}&endDate=${endDate}`}>
-                                                        <Eye className="h-4 w-4 mr-2" />
-                                                        View Full Audit
-                                                    </Link>
-                                                </Button>
-                                            </TableCell>
-                                        </TableRow>
-                                    )) : (
-                                        <TableRow>
-                                            <TableCell colSpan={9} className="text-center h-24 text-muted-foreground italic">No client transactions found for the selected criteria.</TableCell>
-                                        </TableRow>
-                                    )}
-                                </TableBody>
-                            </Table>
-                        </div>
-                    )}
+                                )) : (
+                                    <TableRow>
+                                        <TableCell colSpan={9} className="text-center h-24 text-muted-foreground italic">No client transactions found for the selected criteria.</TableCell>
+                                    </TableRow>
+                                )}
+                            </TableBody>
+                        </Table>
+                    </div>
                 </CardContent>
             </Card>
         </div>

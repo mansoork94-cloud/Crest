@@ -11,12 +11,14 @@ export default function ReportsLayout({ children }: { children: React.ReactNode 
   const router = useRouter();
 
   useEffect(() => {
-    if (!isLoading && profile?.role !== 'admin') {
+    // Allow admin, manager, and sales roles to access the reports section
+    const allowedRoles = ['admin', 'manager', 'sales'];
+    if (!isLoading && profile && !allowedRoles.includes(profile.role)) {
       router.push('/dashboard');
     }
   }, [profile, isLoading, router]);
 
-  if (isLoading || !profile || profile.role !== 'admin') {
+  if (isLoading || !profile) {
     return (
         <div>
             <Skeleton className="h-8 w-36 mb-6" />

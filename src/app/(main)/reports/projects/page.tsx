@@ -1,7 +1,6 @@
-
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
@@ -12,6 +11,8 @@ import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format } from 'date-fns';
 import { Progress } from '@/components/ui/progress';
+import { useAuth } from '@/firebase';
+import { Skeleton } from '@/components/ui/skeleton';
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -23,9 +24,16 @@ import {
 import type { Project } from '@/lib/types';
 
 export default function ProjectReportsPage() {
-    const { projects, isLoading } = useProjects();
+    const { projects, isLoading: isProjectsLoading } = useProjects();
+    const { profile, isLoading: isAuthLoading } = useAuth();
     const router = useRouter();
     const [searchTerm, setSearchTerm] = useState('');
+
+    useEffect(() => {
+        if (!isAuthLoading && profile && !['admin', 'manager'].includes(profile.role)) {
+            router.push('/reports');
+        }
+    }, [profile, isAuthLoading, router]);
     
     type SortableKey = keyof Project;
     const [sortConfig, setSortConfig] = useState<{ key: SortableKey; direction: 'ascending' | 'descending' } | null>({
@@ -79,13 +87,15 @@ export default function ProjectReportsPage() {
     const visibleColumnsCount = Object.values(columnVisibility).filter(Boolean).length;
     const colSpan = 1 + visibleColumnsCount;
 
+    if (isAuthLoading || isProjectsLoading || (profile && !['admin', 'manager'].includes(profile.role))) {
+        return <Skeleton className="h-screen w-full" />;
+    }
+
     return (
         <div>
-            <Button variant="ghost" asChild className="mb-6">
-                <Link href="/reports">
-                    <ArrowLeft />
-                    Back to Reports
-                </Link>
+            <Button variant="ghost" onClick={() => router.back()} className="mb-6">
+                <ArrowLeft />
+                Back
             </Button>
             <Card>
                 <CardHeader>
@@ -135,28 +145,28 @@ export default function ProjectReportsPage() {
                         <TableHeader>
                             <TableRow>
                                 <TableHead>
-                                    <Button variant="ghost" onClick={() => requestSort('name')} className="-ml-4 hover:bg-transparent">
+                                    <Button variant="ghost" onClick={() => requestSort('name')} className="-ml-4 hover:bg-transparent font-bold">
                                         Project Name {getSortIndicator('name')}
                                     </Button>
                                 </TableHead>
                                 {columnVisibility.client && (
                                     <TableHead>
-                                        <Button variant="ghost" onClick={() => requestSort('clientName')} className="-ml-4 hover:bg-transparent">
+                                        <Button variant="ghost" onClick={() => requestSort('clientName')} className="-ml-4 hover:bg-transparent font-bold">
                                             Client {getSortIndicator('clientName')}
                                         </Button>
                                     </TableHead>
                                 )}
                                 {columnVisibility.category && (
                                     <TableHead>
-                                        <Button variant="ghost" onClick={() => requestSort('category')} className="-ml-4 hover:bg-transparent">
+                                        <Button variant="ghost" onClick={() => requestSort('category')} className="-ml-4 hover:bg-transparent font-bold">
                                             Category {getSortIndicator('category')}
                                         </Button>
                                     </TableHead>
                                 )}
-                                {columnVisibility.progress && <TableHead>Progress</TableHead>}
+                                {columnVisibility.progress && <TableHead className="font-bold">Progress</TableHead>}
                                 {columnVisibility.createdAt && (
                                     <TableHead>
-                                        <Button variant="ghost" onClick={() => requestSort('createdAt')} className="-ml-4 hover:bg-transparent">
+                                        <Button variant="ghost" onClick={() => requestSort('createdAt')} className="-ml-4 hover:bg-transparent font-bold">
                                             Created At {getSortIndicator('createdAt')}
                                         </Button>
                                     </TableHead>

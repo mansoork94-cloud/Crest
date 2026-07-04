@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button, buttonVariants } from '@/components/ui/button';
 import Link from 'next/link';
@@ -29,9 +29,15 @@ export default function AmcReportsPage() {
     const firestore = useFirestore();
     const router = useRouter();
     const { toast } = useToast();
-    const { profile } = useAuth();
+    const { profile, isLoading: isAuthLoading } = useAuth();
     const [selectedReportIds, setSelectedReportIds] = useState<string[]>([]);
     const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
+
+    useEffect(() => {
+        if (!isAuthLoading && profile && !['admin', 'manager'].includes(profile.role)) {
+            router.push('/reports');
+        }
+    }, [profile, isAuthLoading, router]);
 
     type SortableKey = keyof PPMReport | 'amcName' | 'clientName' | 'visitDate';
     const [sortConfig, setSortConfig] = useState<{ key: SortableKey; direction: 'ascending' | 'descending' } | null>({
@@ -46,7 +52,7 @@ export default function AmcReportsPage() {
     const { data: amcs, isLoading: isAmcsLoading } = useCollection<AMC>(amcsCollection);
 
     const canManage = useMemo(() => profile?.role === 'admin' || profile?.role === 'manager', [profile]);
-    const isLoading = isReportsLoading || isAmcsLoading;
+    const isLoading = isReportsLoading || isAmcsLoading || isAuthLoading;
 
     const enrichedReports = useMemo(() => {
         if (!reports || !amcs) return [];
@@ -140,7 +146,7 @@ export default function AmcReportsPage() {
     const allSelected = enrichedReports && enrichedReports.length > 0 && numSelected === enrichedReports.length;
     const isIndeterminate = numSelected > 0 && numSelected < (enrichedReports?.length || 0);
 
-    if (isLoading) {
+    if (isLoading || (profile && !['admin', 'manager'].includes(profile.role))) {
         return (
             <div>
                 <Skeleton className="h-8 w-36 mb-6" />

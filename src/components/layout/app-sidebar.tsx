@@ -57,6 +57,8 @@ export default function AppSidebar() {
 
   const isCollapsed = state === "collapsed";
 
+  const canSeeReports = isAdmin || isManager || isSales;
+
   return (
     <Sidebar collapsible="icon" className="print:hidden border-r border-sidebar-border shadow-2xl transition-all duration-300 ease-in-out">
       <SidebarHeader className="border-b border-sidebar-border py-6 bg-sidebar-background/50">
@@ -432,7 +434,7 @@ export default function AppSidebar() {
 
       <SidebarFooter className="border-t border-sidebar-border py-6 px-2">
           <SidebarMenu>
-                {isAdmin && (
+                {canSeeReports && (
                     <SidebarMenuItem>
                         <SidebarMenuButton
                             asChild

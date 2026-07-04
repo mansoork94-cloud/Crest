@@ -1,9 +1,10 @@
-
 'use client';
 
 import { Card, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { User, Building, FileText, Wrench, TrendingUp } from 'lucide-react';
 import Link from 'next/link';
+import { useAuth } from '@/firebase';
+import { useMemo } from 'react';
 
 const reportTypes = [
   {
@@ -11,39 +12,51 @@ const reportTypes = [
     description: 'View project and AMC summaries for each client.',
     icon: Building,
     href: '/reports/by-client',
+    roles: ['admin', 'manager'],
   },
   {
     title: 'Report by Staff User',
     description: 'Analyze workload and task completion for each staff member.',
     icon: User,
     href: '/reports/by-staff',
+    roles: ['admin', 'manager'],
   },
   {
     title: 'Sales Activity',
     description: 'Monitor follow-ups, conversion rates, and sales interactions.',
     icon: TrendingUp,
     href: '/reports/sales',
+    roles: ['admin', 'manager', 'sales'],
   },
   {
     title: 'Project Reports',
     description: 'General reports on project status, progress, and overdue tasks.',
     icon: FileText,
     href: '/reports/projects',
+    roles: ['admin', 'manager'],
   },
   {
     title: 'AMC Reports',
     description: 'View reports related to Annual Maintenance Contracts.',
     icon: Wrench,
     href: '/reports/amc',
+    roles: ['admin', 'manager'],
   },
 ];
 
 export default function ReportsPage() {
+    const { profile } = useAuth();
+
+    const visibleReports = useMemo(() => {
+        if (!profile) return [];
+        return reportTypes.filter(report => report.roles.includes(profile.role));
+    }, [profile]);
+
     return (
         <div>
             <h1 className="text-3xl font-headline font-bold mb-6">Reports</h1>
             <div className="grid gap-6 md:grid-cols-2">
-                {reportTypes.map((report) => (
+                {visibleReports.map((report) => (
                     <Link href={report.href} key={report.title} className="block">
                         <Card className="hover:bg-muted/50 transition-colors h-full">
                             <CardHeader className="flex flex-row items-center gap-4">
@@ -56,6 +69,11 @@ export default function ReportsPage() {
                         </Card>
                     </Link>
                 ))}
+                {visibleReports.length === 0 && (
+                    <p className="text-muted-foreground italic col-span-2 py-12 text-center">
+                        No reports are currently available for your account level.
+                    </p>
+                )}
             </div>
         </div>
     );
