@@ -12,7 +12,7 @@ import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebas
 import { collection, doc, writeBatch } from 'firebase/firestore';
 import type { FollowUp, FollowUpStatus, FollowUpResponse } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
-import { format } from 'date-fns';
+import { format, isWithinInterval, startOfDay, endOfDay } from 'date-fns';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
@@ -29,6 +29,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const statusStyles: Record<FollowUpStatus, string> = {
     'In Progress': 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300',
@@ -52,6 +54,9 @@ export default function FollowUpPage() {
     const [activeTab, setActiveTab] = useState('in-progress');
     const [selectedIds, setSelectedIds] = useState<string[]>([]);
     const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
+    
+    const [startDate, setStartDate] = useState<string>('');
+    const [endDate, setEndDate] = useState<string>('');
 
     type SortableKey = keyof FollowUp;
     const [sortConfig, setSortConfig] = useState<{ key: SortableKey; direction: 'ascending' | 'descending' } | null>({
@@ -81,6 +86,23 @@ export default function FollowUpPage() {
         if (!followUps) return [];
         let result = [...followUps];
 
+        // 1. Date Range Filter
+        if (startDate && endDate) {
+            try {
+                const range = {
+                    start: startOfDay(new Date(startDate)),
+                    end: endOfDay(new Date(endDate))
+                };
+                result = result.filter(f => {
+                    const d = new Date(f.createdAt);
+                    return !isNaN(d.getTime()) && isWithinInterval(d, range);
+                });
+            } catch (e) {
+                console.error("Invalid date range", e);
+            }
+        }
+
+        // 2. Keyword Search
         if (searchTerm) {
             const lower = searchTerm.toLowerCase();
             result = result.filter(f => 
@@ -92,6 +114,7 @@ export default function FollowUpPage() {
             );
         }
 
+        // 3. Sorting
         if (sortConfig !== null) {
           result.sort((a, b) => {
             const aValue = (a[sortConfig.key] || '').toString().toLowerCase();
@@ -103,7 +126,7 @@ export default function FollowUpPage() {
         }
 
         return result;
-    }, [followUps, searchTerm, sortConfig]);
+    }, [followUps, searchTerm, sortConfig, startDate, endDate]);
 
     const { inProgress, awarded, cancelled } = useMemo(() => {
         return {
@@ -146,6 +169,13 @@ export default function FollowUpPage() {
             toast({ variant: 'destructive', title: 'Error', description: error.message });
         }
         setShowBatchDeleteConfirm(false);
+    };
+
+    const handleResetFilters = () => {
+        setSearchTerm('');
+        setStartDate('');
+        setEndDate('');
+        setSortConfig({ key: 'createdAt', direction: 'descending' });
     };
 
     if (isLoading) {
@@ -245,7 +275,7 @@ export default function FollowUpPage() {
                         ) : (
                             <TableRow>
                                 <TableCell colSpan={canManage ? 8 : 7} className="text-center h-48 text-muted-foreground italic">
-                                    No follow-ups found in this category.
+                                    No follow-ups match your criteria in this category.
                                 </TableCell>
                             </TableRow>
                         )}
@@ -286,21 +316,58 @@ export default function FollowUpPage() {
                         Track and manage follow-up actions with your prospects and active enquiries.
                     </CardDescription>
                 </CardHeader>
-                <CardContent>
-                    <div className="flex items-center gap-4 py-4">
-                        <div className="relative w-full max-w-sm">
-                            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                            <Input
-                                placeholder="Search by lead, company, title, organization, or response..."
-                                value={searchTerm}
-                                onChange={(e) => setSearchTerm(e.target.value)}
-                                className="pl-8 h-9"
-                            />
+                <CardContent className="space-y-6">
+                    {/* ENHANCED SORT & FILTER TOOLBAR */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 items-end bg-muted/20 p-4 rounded-lg border border-dashed">
+                        <div className="grid gap-2">
+                            <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5">
+                                <ArrowUp className="h-3 w-3" /> Sort Records By
+                            </Label>
+                            <Select 
+                                value={sortConfig?.key} 
+                                onValueChange={(val: any) => setSortConfig({ key: val, direction: 'descending' })}
+                            >
+                                <SelectTrigger className="h-9 bg-background">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="createdAt">Created At</SelectItem>
+                                    <SelectItem value="leadName">Client Name</SelectItem>
+                                    <SelectItem value="companyName">Company Name</SelectItem>
+                                    <SelectItem value="title">Enquiry</SelectItem>
+                                </SelectContent>
+                            </Select>
                         </div>
-                        <Button variant="ghost" size="sm" onClick={() => setSearchTerm('')} className="text-muted-foreground">
-                            <FilterX className="h-4 w-4 mr-2" />
-                            Clear
-                        </Button>
+
+                        <div className="grid gap-2">
+                            <Label className="text-[10px] uppercase font-black text-muted-foreground">From Date</Label>
+                            <Input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="h-9 bg-background" />
+                        </div>
+
+                        <div className="grid gap-2">
+                            <Label className="text-[10px] uppercase font-black text-muted-foreground">To Date</Label>
+                            <Input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="h-9 bg-background" />
+                        </div>
+
+                        <div className="grid gap-2">
+                            <Label className="text-[10px] uppercase font-black text-muted-foreground">Search keywords</Label>
+                            <div className="relative">
+                                <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+                                <Input
+                                    placeholder="Filter list..."
+                                    value={searchTerm}
+                                    onChange={(e) => setSearchTerm(e.target.value)}
+                                    className="pl-8 h-9 bg-background"
+                                />
+                            </div>
+                        </div>
+
+                        <div className="flex gap-2">
+                            <Button variant="ghost" size="sm" onClick={handleResetFilters} className="h-9 px-3 text-muted-foreground">
+                                <FilterX className="h-4 w-4 mr-2" />
+                                Clear
+                            </Button>
+                        </div>
                     </div>
 
                     <Tabs value={activeTab} onValueChange={(v) => { setActiveTab(v); setSelectedIds([]); }}>

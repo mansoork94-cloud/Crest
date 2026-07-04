@@ -4,7 +4,7 @@
 import { useState, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Search, PlusCircle, FilterX, Eye, Trash2, ArrowUp, ArrowDown } from 'lucide-react';
+import { Search, PlusCircle, FilterX, Eye, Trash2, ArrowUp, ArrowDown, Calendar } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
@@ -12,7 +12,7 @@ import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebas
 import { collection, doc, writeBatch } from 'firebase/firestore';
 import type { Enquiry } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
-import { format } from 'date-fns';
+import { format, isWithinInterval, startOfDay, endOfDay } from 'date-fns';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
@@ -28,6 +28,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 export default function EnquiryPage() {
     const firestore = useFirestore();
@@ -38,6 +40,9 @@ export default function EnquiryPage() {
     const [searchTerm, setSearchTerm] = useState('');
     const [selectedIds, setSelectedIds] = useState<string[]>([]);
     const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
+    
+    const [startDate, setStartDate] = useState<string>('');
+    const [endDate, setEndDate] = useState<string>('');
 
     type SortableKey = keyof Enquiry;
     const [sortConfig, setSortConfig] = useState<{ key: SortableKey; direction: 'ascending' | 'descending' } | null>({
@@ -67,6 +72,23 @@ export default function EnquiryPage() {
         if (!enquiries) return [];
         let result = [...enquiries];
 
+        // 1. Date Range Filter
+        if (startDate && endDate) {
+            try {
+                const range = {
+                    start: startOfDay(new Date(startDate)),
+                    end: endOfDay(new Date(endDate))
+                };
+                result = result.filter(e => {
+                    const d = new Date(e.createdAt);
+                    return !isNaN(d.getTime()) && isWithinInterval(d, range);
+                });
+            } catch (e) {
+                console.error("Invalid date range", e);
+            }
+        }
+
+        // 2. Keyword Search
         if (searchTerm) {
             const lower = searchTerm.toLowerCase();
             result = result.filter(e => 
@@ -76,6 +98,7 @@ export default function EnquiryPage() {
             );
         }
 
+        // 3. Sorting
         if (sortConfig !== null) {
           result.sort((a, b) => {
             const aValue = (a[sortConfig.key] || '').toString().toLowerCase();
@@ -87,7 +110,7 @@ export default function EnquiryPage() {
         }
 
         return result;
-    }, [enquiries, searchTerm, sortConfig]);
+    }, [enquiries, searchTerm, sortConfig, startDate, endDate]);
 
     const handleSelectAll = (checked: boolean | 'indeterminate') => {
         if (checked === true) {
@@ -116,6 +139,13 @@ export default function EnquiryPage() {
             toast({ variant: 'destructive', title: 'Error', description: error.message });
         }
         setShowBatchDeleteConfirm(false);
+    };
+
+    const handleResetFilters = () => {
+        setSearchTerm('');
+        setStartDate('');
+        setEndDate('');
+        setSortConfig({ key: 'createdAt', direction: 'descending' });
     };
 
     if (isLoading) {
@@ -153,21 +183,58 @@ export default function EnquiryPage() {
                         Track initial interests, service requests, and technical discovery queries.
                     </CardDescription>
                 </CardHeader>
-                <CardContent>
-                    <div className="flex items-center gap-4 py-4">
-                        <div className="relative w-full max-w-sm">
-                            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                            <Input
-                                placeholder="Search by prospect or company..."
-                                value={searchTerm}
-                                onChange={(e) => setSearchTerm(e.target.value)}
-                                className="pl-8 h-9"
-                            />
+                <CardContent className="space-y-6">
+                    {/* ENHANCED SORT & FILTER TOOLBAR */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 items-end bg-muted/20 p-4 rounded-lg border border-dashed">
+                        <div className="grid gap-2">
+                            <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-1.5">
+                                <ArrowUp className="h-3 w-3" /> Sort Records By
+                            </Label>
+                            <Select 
+                                value={sortConfig?.key} 
+                                onValueChange={(val: any) => setSortConfig({ key: val, direction: 'descending' })}
+                            >
+                                <SelectTrigger className="h-9 bg-background">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="createdAt">Date Received</SelectItem>
+                                    <SelectItem value="prospectName">Prospect Name</SelectItem>
+                                    <SelectItem value="companyName">Company Name</SelectItem>
+                                    <SelectItem value="title">Enquiry Topic</SelectItem>
+                                </SelectContent>
+                            </Select>
                         </div>
-                        <Button variant="ghost" size="sm" onClick={() => setSearchTerm('')} className="text-muted-foreground">
-                            <FilterX className="h-4 w-4 mr-2" />
-                            Clear
-                        </Button>
+
+                        <div className="grid gap-2">
+                            <Label className="text-[10px] uppercase font-black text-muted-foreground">From Date</Label>
+                            <Input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="h-9 bg-background" />
+                        </div>
+
+                        <div className="grid gap-2">
+                            <Label className="text-[10px] uppercase font-black text-muted-foreground">To Date</Label>
+                            <Input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="h-9 bg-background" />
+                        </div>
+
+                        <div className="grid gap-2">
+                            <Label className="text-[10px] uppercase font-black text-muted-foreground">Quick Search</Label>
+                            <div className="relative">
+                                <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+                                <Input
+                                    placeholder="Keywords..."
+                                    value={searchTerm}
+                                    onChange={(e) => setSearchTerm(e.target.value)}
+                                    className="pl-8 h-9 bg-background"
+                                />
+                            </div>
+                        </div>
+
+                        <div className="flex gap-2">
+                            <Button variant="ghost" size="sm" onClick={handleResetFilters} className="h-9 px-3 text-muted-foreground">
+                                <FilterX className="h-4 w-4 mr-2" />
+                                Clear
+                            </Button>
+                        </div>
                     </div>
 
                     <div className="rounded-md border overflow-hidden">
@@ -271,7 +338,7 @@ export default function EnquiryPage() {
                                                     <Search className="h-8 w-8 opacity-20" />
                                                 </div>
                                                 <p className="text-sm font-bold uppercase tracking-widest">Inflow Stream Clear</p>
-                                                <p className="text-xs">No active enquiries recorded in this period.</p>
+                                                <p className="text-xs">No active enquiries match your criteria.</p>
                                             </div>
                                         </TableCell>
                                     </TableRow>
