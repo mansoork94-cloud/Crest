@@ -3,13 +3,13 @@
 import { useState, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Search, PhoneCall, Mail, MessageSquare, Video, MapPin, FileText, TrendingUp, Printer, FilterX, ChevronLeft, CheckCircle2, Building, User, Info, Activity } from 'lucide-react';
+import { ArrowLeft, Search, PhoneCall, Mail, MessageSquare, Video, MapPin, FileText, TrendingUp, Printer, FilterX, ChevronLeft, CheckCircle2, Building, User, Info, Activity, Clock } from 'lucide-react';
 import { useFirestore, useCollection, useMemoFirebase, useDoc } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
 import type { FollowUp, CompanyProfile, FollowUpStatus } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { format, subDays, isWithinInterval } from 'date-fns';
+import { format, subDays, isWithinInterval, startOfDay, endOfDay } from 'date-fns';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
@@ -71,13 +71,11 @@ export default function SalesReportPage() {
     const reportData = useMemo(() => {
         if (!followUps || !startDate || !endDate) return null;
 
-        let range: Interval;
+        let range: { start: Date, end: Date };
         try {
-            const start = new Date(startDate);
-            const end = new Date(endDate);
+            const start = startOfDay(new Date(startDate));
+            const end = endOfDay(new Date(endDate));
             if (start > end) return null;
-            start.setHours(0, 0, 0, 0);
-            end.setHours(23, 59, 59, 999);
             range = { start, end };
         } catch (e) {
             return null;
@@ -180,7 +178,7 @@ export default function SalesReportPage() {
                 <div className="print-header border-b-2 pb-6 mb-8 flex justify-between items-start">
                     <div className="flex items-center gap-4">
                         {companyProfile?.logoUrl && (
-                            <img src={companyProfile.logoUrl} alt={companyProfile.name} className="h-14 w-auto object-contain" />
+                            <img src={companyProfile.logoUrl} alt="Logo" className="h-14 w-auto object-contain" />
                         )}
                         <div>
                             <h1 className="text-xl font-black font-headline uppercase text-primary leading-none">{companyProfile?.name}</h1>
@@ -373,7 +371,7 @@ export default function SalesReportPage() {
                 <CardContent className="p-0">
                     <div className="rounded-md overflow-hidden">
                         <Table>
-                            <TableHeader className="bg-muted/40">
+                            <TableHeader>
                                 <TableRow className="h-12">
                                     <TableHead className="font-black uppercase text-[10px] px-6">Interaction Date</TableHead>
                                     <TableHead className="font-black uppercase text-[10px]">Company Context</TableHead>
