@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { ArrowLeft, Search, PhoneCall, Mail, MessageSquare, Video, MapPin, FileText, TrendingUp, Printer, FilterX, ChevronLeft, CheckCircle2, Building, User, Info, Activity, Clock } from 'lucide-react';
 import { useFirestore, useCollection, useMemoFirebase, useDoc } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
-import type { FollowUp, CompanyProfile, FollowUpStatus } from '@/lib/types';
+import type { FollowUp, CompanyProfile, FollowUpStatus, TicketStatus } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format, subDays, isWithinInterval, startOfDay, endOfDay } from 'date-fns';
@@ -122,6 +122,7 @@ export default function SalesReportPage() {
         const lower = searchTerm.toLowerCase();
         return reportData.list.filter(f => 
             f.title.toLowerCase().includes(lower) ||
+            (f.notes || '').toLowerCase().includes(lower) ||
             (f.leadName || '').toLowerCase().includes(lower) ||
             (f.companyName || '').toLowerCase().includes(lower) ||
             (f.enquiryTitle || '').toLowerCase().includes(lower) ||
@@ -223,7 +224,7 @@ export default function SalesReportPage() {
                                 <th className="w-[80px]">Date</th>
                                 <th className="w-[150px]">Company Name</th>
                                 <th className="w-[120px]">Client Name</th>
-                                <th>Activity Topic</th>
+                                <th>Activity NOTE</th>
                                 <th className="w-[100px]">Method</th>
                                 <th className="w-[80px]">Status</th>
                             </tr>
@@ -234,7 +235,7 @@ export default function SalesReportPage() {
                                     <td className="text-[8pt] whitespace-nowrap">{format(new Date(f.createdAt), 'MMM dd, yyyy')}</td>
                                     <td className="text-[8pt] font-bold text-primary">{f.companyName || '---'}</td>
                                     <td className="text-[8pt] font-medium">{f.leadName}</td>
-                                    <td className="text-[8pt] italic text-slate-700 leading-tight">{f.title}</td>
+                                    <td className="text-[8pt] italic text-slate-700 leading-tight">{f.notes || '---'}</td>
                                     <td className="text-[7pt] font-black uppercase text-muted-foreground">{f.type}</td>
                                     <td className="text-[7pt] font-black uppercase text-right">{f.status}</td>
                                 </tr>
@@ -376,7 +377,7 @@ export default function SalesReportPage() {
                                     <TableHead className="font-black uppercase text-[10px] px-6">Interaction Date</TableHead>
                                     <TableHead className="font-black uppercase text-[10px]">Company Context</TableHead>
                                     <TableHead className="font-black uppercase text-[10px]">Client / Lead</TableHead>
-                                    <TableHead className="font-black uppercase text-[10px]">Enquiry Topic</TableHead>
+                                    <TableHead className="font-black uppercase text-[10px]">Activity Note</TableHead>
                                     <TableHead className="font-black uppercase text-[10px] text-center">Method</TableHead>
                                     <TableHead className="font-black uppercase text-[10px] text-right px-6">Resolution Status</TableHead>
                                 </TableRow>
@@ -398,7 +399,7 @@ export default function SalesReportPage() {
                                                     <span className="font-bold text-xs">{f.leadName}</span>
                                                 </div>
                                             </TableCell>
-                                            <TableCell className="text-xs italic text-muted-foreground max-w-[200px] truncate group-hover:text-primary transition-colors">{f.title}</TableCell>
+                                            <TableCell className="text-xs italic text-muted-foreground max-w-[200px] truncate group-hover:text-primary transition-colors">{f.notes || '---'}</TableCell>
                                             <TableCell className="text-center">
                                                 <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-muted/50 text-[10px] font-black uppercase text-muted-foreground border">
                                                     {typeIcons[f.type]}
