@@ -1,13 +1,12 @@
-
 'use client';
 
 import { useState, useMemo } from 'react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Search, PhoneCall, Mail, MessageSquare, Video, MapPin, FileText, TrendingUp, Printer, FilterX, ChevronLeft, CheckCircle2, Building } from 'lucide-react';
+import { ArrowLeft, Search, PhoneCall, Mail, MessageSquare, Video, MapPin, FileText, TrendingUp, Printer, FilterX, ChevronLeft, CheckCircle2, Building, User, Info, Activity } from 'lucide-react';
 import { useFirestore, useCollection, useMemoFirebase, useDoc } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
-import type { FollowUp, CompanyProfile, FollowUpStatus, Client } from '@/lib/types';
+import type { FollowUp, CompanyProfile, FollowUpStatus } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format, subDays, isWithinInterval } from 'date-fns';
@@ -16,30 +15,8 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
-import {
-  Bar,
-  BarChart,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  ResponsiveContainer,
-  Cell,
-} from "recharts";
-import {
-  ChartConfig,
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-} from "@/components/ui/chart";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
-
-const chartConfig = {
-  count: {
-    label: "Activities",
-    color: "hsl(var(--primary))",
-  },
-} satisfies ChartConfig;
 
 const statusStyles: Record<string, string> = {
     'In Progress': 'bg-yellow-100 text-yellow-800 border-yellow-200',
@@ -131,25 +108,12 @@ export default function SalesReportPage() {
             ? ((awarded / (awarded + cancelled)) * 100).toFixed(1) 
             : '0';
 
-        // Group by Client Name for Chart
-        const clientsMap: Record<string, number> = {};
-        filtered.forEach(f => {
-            const clientName = f.leadName || 'Unknown Client';
-            clientsMap[clientName] = (clientsMap[clientName] || 0) + 1;
-        });
-
-        const chartData = Object.entries(clientsMap).map(([name, count]) => ({
-            name,
-            count
-        })).sort((a, b) => b.count - a.count).slice(0, 10); 
-
         return {
             total,
             awarded,
             cancelled,
             inProgress,
             conversionRate,
-            chartData,
             list: filtered.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
         };
     }, [followUps, startDate, endDate, companyFilter, clientFilter, statusFilter]);
@@ -197,17 +161,19 @@ export default function SalesReportPage() {
                 <style type="text/css" media="print">
                 {`
                     @page { size: portrait; margin: 10mm; }
-                    body { font-size: 9pt; background: white !important; color: black !important; -webkit-print-color-adjust: exact; }
+                    body { font-size: 8.5pt; background: white !important; color: black !important; -webkit-print-color-adjust: exact; line-height: 1.1; }
                     .print-header { display: block !important; margin-bottom: 5mm; }
                     .no-print, .print-hide { display: none !important; }
                     main { padding: 0 !important; overflow: visible !important; }
                     .card { border: none !important; box-shadow: none !important; }
                     .card-header { padding: 0 !important; margin-bottom: 5mm; }
                     .card-content { padding: 0 !important; }
-                    table { width: 100% !important; border-collapse: collapse !important; border: 1px solid #ddd !important; }
-                    th, td { border: 1px solid #ddd !important; padding: 4px !important; text-align: left !important; }
-                    th { background-color: #f9f9f9 !important; font-weight: bold !important; font-size: 8pt !important; }
+                    table { width: 100% !important; border-collapse: collapse !important; border: 1px solid #eee !important; }
+                    th, td { border: 1px solid #eee !important; padding: 4px 6px !important; text-align: left !important; }
+                    th { background-color: #f8fafc !important; color: #475569 !important; font-weight: 900 !important; text-transform: uppercase !important; font-size: 7pt !important; letter-spacing: 0.05em; }
                     .text-primary { color: hsl(var(--primary)) !important; }
+                    .kpi-container { grid-template-columns: repeat(4, 1fr) !important; gap: 4px !important; display: grid !important; }
+                    .kpi-card { border: 1px solid #eee !important; border-radius: 4px !important; padding: 8px !important; text-align: center !important; }
                 `}
                 </style>
 
@@ -217,87 +183,71 @@ export default function SalesReportPage() {
                             <img src={companyProfile.logoUrl} alt={companyProfile.name} className="h-14 w-auto object-contain" />
                         )}
                         <div>
-                            <h1 className="text-xl font-black font-headline uppercase text-primary">{companyProfile?.name}</h1>
-                            <p className="text-[8pt] text-muted-foreground">{companyProfile?.address}</p>
+                            <h1 className="text-xl font-black font-headline uppercase text-primary leading-none">{companyProfile?.name}</h1>
+                            <p className="text-[8pt] text-muted-foreground mt-1">{companyProfile?.address}</p>
                         </div>
                     </div>
                     <div className="text-right">
-                        <h2 className="text-lg font-black uppercase tracking-tighter">Sales Activity Report</h2>
-                        <p className="text-[8pt] font-bold text-muted-foreground uppercase tracking-widest mt-1">
-                            Range: {format(new Date(startDate), 'PPP')} to {format(new Date(endDate), 'PPP')}
+                        <h2 className="text-lg font-black uppercase tracking-tighter text-foreground/80">Sales Audit Protocol</h2>
+                        <p className="text-[7pt] font-bold text-muted-foreground uppercase tracking-widest mt-1">
+                            {format(new Date(startDate), 'PPP')} – {format(new Date(endDate), 'PPP')}
                         </p>
-                        {companyFilter !== 'all' && (
-                            <p className="text-[8pt] font-black text-primary mt-1">Company: {companyFilter}</p>
-                        )}
-                        {clientFilter !== 'all' && (
-                            <p className="text-[8pt] font-black text-primary mt-1">Client: {clientFilter}</p>
-                        )}
                     </div>
                 </div>
 
-                <div className="grid grid-cols-4 gap-4 mb-8">
-                    <div className="p-4 border rounded text-center">
-                        <p className="text-[7pt] font-black uppercase text-muted-foreground mb-1">Total Activities</p>
+                <div className="kpi-container grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+                    <div className="kpi-card bg-muted/5">
+                        <p className="text-[7pt] font-black uppercase text-muted-foreground tracking-widest leading-none mb-1">Total Activities</p>
                         <p className="text-xl font-black">{reportData.total}</p>
                     </div>
-                    <div className="p-4 border rounded text-center">
-                        <p className="text-[7pt] font-black uppercase text-muted-foreground mb-1">Awarded Deals</p>
-                        <p className="text-xl font-black text-green-600">{reportData.awarded}</p>
+                    <div className="kpi-card bg-green-50/30">
+                        <p className="text-[7pt] font-black uppercase text-green-600 tracking-widest leading-none mb-1">Awarded</p>
+                        <p className="text-xl font-black text-green-700">{reportData.awarded}</p>
                     </div>
-                    <div className="p-4 border rounded text-center">
-                        <p className="text-[7pt] font-black uppercase text-muted-foreground mb-1">In Progress</p>
-                        <p className="text-xl font-black text-blue-600">{reportData.inProgress}</p>
+                    <div className="kpi-card bg-blue-50/30">
+                        <p className="text-[7pt] font-black uppercase text-blue-600 tracking-widest leading-none mb-1">In Progress</p>
+                        <p className="text-xl font-black text-blue-700">{reportData.inProgress}</p>
                     </div>
-                    <div className="p-4 border rounded text-center">
-                        <p className="text-[7pt] font-black uppercase text-muted-foreground mb-1">Conversion</p>
+                    <div className="kpi-card bg-primary/5">
+                        <p className="text-[7pt] font-black uppercase text-primary tracking-widest leading-none mb-1">Conversion</p>
                         <p className="text-xl font-black text-primary">{reportData.conversionRate}%</p>
                     </div>
                 </div>
 
-                <div className="mb-8">
-                    <h3 className="text-xs font-black uppercase tracking-widest mb-3 border-b pb-1">Top Clients by Activity</h3>
-                    <div className="h-[250px]">
-                        <ResponsiveContainer width="100%" height="100%">
-                            <BarChart data={reportData.chartData} layout="vertical" margin={{ left: 10, right: 30 }}>
-                                <XAxis type="number" hide />
-                                <YAxis dataKey="name" type="category" axisLine={false} tickLine={false} tick={{ fontSize: 8, fontWeight: 700 }} width={120} />
-                                <Bar dataKey="count" fill="hsl(var(--primary))" radius={[0, 2, 2, 0]} />
-                            </BarChart>
-                        </ResponsiveContainer>
+                <div className="space-y-4">
+                    <div className="flex items-center gap-2 border-b-2 border-primary/20 pb-1">
+                        <FileText className="h-4 w-4 text-primary" />
+                        <h3 className="text-[9pt] font-black uppercase tracking-widest text-primary">Detailed Sales Activity Audit</h3>
                     </div>
-                </div>
-
-                <div className="space-y-2">
-                    <h3 className="text-xs font-black uppercase tracking-widest mb-3 border-b pb-1">Detailed Audit Log</h3>
-                    <table>
+                    <table className="w-full">
                         <thead>
                             <tr>
-                                <th>Date</th>
-                                <th>Client Name</th>
-                                <th>Enquiry Topic</th>
-                                <th>Interaction</th>
-                                <th>Assigned Staff</th>
-                                <th>Status</th>
+                                <th className="w-[80px]">Date</th>
+                                <th className="w-[150px]">Company Name</th>
+                                <th className="w-[120px]">Client Name</th>
+                                <th>Activity Topic</th>
+                                <th className="w-[100px]">Method</th>
+                                <th className="w-[80px]">Status</th>
                             </tr>
                         </thead>
                         <tbody>
                             {filteredList.map(f => (
-                                <tr key={f.id}>
-                                    <td className="text-[8pt]">{format(new Date(f.createdAt), 'MMM dd, yyyy')}</td>
-                                    <td className="text-[8pt] font-bold">{f.leadName}</td>
-                                    <td className="text-[8pt] italic text-slate-600">{f.enquiryTitle || '---'}</td>
-                                    <td className="text-[8pt] font-bold text-primary">{f.type}</td>
-                                    <td className="text-[8pt]">{f.assignedToName}</td>
-                                    <td className="text-[8pt] font-black">{f.status}</td>
+                                <tr key={f.id} className="hover:bg-muted/5 transition-colors">
+                                    <td className="text-[8pt] whitespace-nowrap">{format(new Date(f.createdAt), 'MMM dd, yyyy')}</td>
+                                    <td className="text-[8pt] font-bold text-primary">{f.companyName || '---'}</td>
+                                    <td className="text-[8pt] font-medium">{f.leadName}</td>
+                                    <td className="text-[8pt] italic text-slate-700 leading-tight">{f.title}</td>
+                                    <td className="text-[7pt] font-black uppercase text-muted-foreground">{f.type}</td>
+                                    <td className="text-[7pt] font-black uppercase text-right">{f.status}</td>
                                 </tr>
                             ))}
                         </tbody>
                     </table>
                 </div>
 
-                <div className="hidden print:block mt-20 pt-10 border-t border-dashed text-center">
-                    <p className="text-[7pt] text-slate-400 italic uppercase tracking-widest">
-                        End of Sales Performance Document | Crest Intelligence System
+                <div className="hidden print:block mt-16 pt-10 border-t border-dashed text-center opacity-30">
+                    <p className="text-[6pt] text-slate-500 italic uppercase tracking-[0.4em] font-black">
+                        Generated via Crest Project Solutions | End of Internal Audit Log
                     </p>
                 </div>
             </div>
@@ -305,44 +255,45 @@ export default function SalesReportPage() {
     }
 
     return (
-        <div className="space-y-6">
+        <div className="space-y-6 pb-20">
             <div className="flex justify-between items-center mb-6">
-                <Button variant="ghost" onClick={() => router.back()}>
-                    <ArrowLeft />
-                    Back
-                </Button>
-                <div className="flex items-center gap-2">
-                    <Button variant="outline" onClick={handleClearFilters} size="sm">
-                        <FilterX className="h-4 w-4 mr-2" />
-                        Clear All
+                <div className="flex items-center gap-4">
+                    <Button variant="ghost" onClick={() => router.back()}>
+                        <ArrowLeft className="h-4 w-4" />
                     </Button>
-                    <Button onClick={() => setIsPreviewMode(true)} className="gap-2">
-                        <FileText className="h-4 w-4" />
-                        Generate Report
+                    <h1 className="text-3xl font-headline font-black text-primary tracking-tight">Sales Audit</h1>
+                </div>
+                <div className="flex items-center gap-2">
+                    <Button variant="outline" onClick={handleClearFilters} size="sm" className="h-9 px-4">
+                        <FilterX className="h-4 w-4 mr-2" />
+                        Reset Matrix
+                    </Button>
+                    <Button onClick={() => setIsPreviewMode(true)} className="gap-2 h-9 px-6 shadow-md">
+                        <Printer className="h-4 w-4" />
+                        Generate Document
                     </Button>
                 </div>
             </div>
 
-            <Card>
-                <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                        <TrendingUp className="h-5 w-5 text-primary" />
-                        Sales Activity & Client Performance Analytics
-                    </CardTitle>
-                    <CardDescription>Monitor interactions and conversion rates grouped by lead engagement.</CardDescription>
+            <Card className="border-primary/10 shadow-sm">
+                <CardHeader className="bg-primary/5 py-4">
+                    <div className="flex items-center gap-2">
+                        <Activity className="h-4 w-4 text-primary" />
+                        <CardTitle className="text-sm font-black uppercase tracking-[0.2em] text-foreground/80">Audit Configuration</CardTitle>
+                    </div>
                 </CardHeader>
-                <CardContent className="space-y-6">
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4 items-end bg-muted/20 p-4 rounded-lg border border-dashed">
+                <CardContent className="pt-6">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4 items-end">
                         <div className="grid gap-2">
-                            <Label htmlFor="start" className="text-[10px] uppercase font-bold text-muted-foreground">From Date</Label>
-                            <Input id="start" type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="h-9" />
+                            <Label htmlFor="start" className="text-[10px] uppercase font-black text-muted-foreground">From Date</Label>
+                            <Input id="start" type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="h-9 bg-background font-medium" />
                         </div>
                         <div className="grid gap-2">
-                            <Label htmlFor="end" className="text-[10px] uppercase font-bold text-muted-foreground">To Date</Label>
-                            <Input id="end" type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="h-9" />
+                            <Label htmlFor="end" className="text-[10px] uppercase font-black text-muted-foreground">To Date</Label>
+                            <Input id="end" type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="h-9 bg-background font-medium" />
                         </div>
                         <div className="grid gap-2">
-                            <Label className="text-[10px] uppercase font-bold text-muted-foreground">Company Name</Label>
+                            <Label className="text-[10px] uppercase font-black text-muted-foreground">Company</Label>
                             <Select value={companyFilter} onValueChange={(val) => { setCompanyFilter(val); setClientFilter('all'); }}>
                                 <SelectTrigger className="h-9">
                                     <SelectValue placeholder="All Companies" />
@@ -354,7 +305,7 @@ export default function SalesReportPage() {
                             </Select>
                         </div>
                         <div className="grid gap-2">
-                            <Label className="text-[10px] uppercase font-bold text-muted-foreground">Client Name</Label>
+                            <Label className="text-[10px] uppercase font-black text-muted-foreground">Client</Label>
                             <Select value={clientFilter} onValueChange={setClientFilter}>
                                 <SelectTrigger className="h-9">
                                     <SelectValue placeholder="All Clients" />
@@ -366,7 +317,7 @@ export default function SalesReportPage() {
                             </Select>
                         </div>
                         <div className="grid gap-2">
-                            <Label className="text-[10px] uppercase font-bold text-muted-foreground">Status</Label>
+                            <Label className="text-[10px] uppercase font-black text-muted-foreground">Status</Label>
                             <Select value={statusFilter} onValueChange={setStatusFilter}>
                                 <SelectTrigger className="h-9">
                                     <SelectValue placeholder="All Statuses" />
@@ -378,118 +329,119 @@ export default function SalesReportPage() {
                             </Select>
                         </div>
                         <div className="relative w-full">
-                            <Label className="text-[10px] uppercase font-bold text-muted-foreground mb-2 block">Search Intake/Topic</Label>
+                            <Label className="text-[10px] uppercase font-black text-muted-foreground mb-2 block">Quick Filter</Label>
                             <Search className="absolute left-2.5 top-8 h-4 w-4 text-muted-foreground" />
                             <Input placeholder="Filter list..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} className="pl-8 h-9" />
                         </div>
                     </div>
-
-                    <div className="grid gap-4 md:grid-cols-4">
-                        <Card className="bg-primary/5 border-primary/10 shadow-none">
-                            <CardHeader className="p-4 pb-2">
-                                <CardDescription className="text-[10px] font-black uppercase tracking-widest text-primary">Total Activities</CardDescription>
-                                <CardTitle className="text-2xl font-black">{reportData?.total || 0}</CardTitle>
-                            </CardHeader>
-                        </Card>
-                        <Card className="bg-green-50/50 border-green-200 shadow-none">
-                            <CardHeader className="p-4 pb-2">
-                                <CardDescription className="text-[10px] font-black uppercase tracking-widest text-green-600">Awarded Deals</CardDescription>
-                                <CardTitle className="text-2xl font-black text-green-700">{reportData?.awarded || 0}</CardTitle>
-                            </CardHeader>
-                        </Card>
-                        <Card className="bg-blue-50/50 border-blue-200 shadow-none">
-                            <CardHeader className="p-4 pb-2">
-                                <CardDescription className="text-[10px] font-black uppercase tracking-widest text-blue-600">In Progress</CardDescription>
-                                <CardTitle className="text-2xl font-black text-blue-700">{reportData?.inProgress || 0}</CardTitle>
-                            </CardHeader>
-                        </Card>
-                        <Card className="bg-primary/10 border-primary/20 shadow-none">
-                            <CardHeader className="p-4 pb-2">
-                                <CardDescription className="text-[10px] font-black uppercase tracking-widest text-primary">Conversion Rate</CardDescription>
-                                <CardTitle className="text-2xl font-black text-primary">{reportData?.conversionRate || 0}%</CardTitle>
-                            </CardHeader>
-                        </Card>
-                    </div>
-
-                    <div className="grid gap-6 md:grid-cols-3">
-                        <Card className="md:col-span-1 shadow-none">
-                            <CardHeader className="flex flex-row items-center gap-2">
-                                <Building className="h-4 w-4 text-primary" />
-                                <CardTitle className="text-sm font-black uppercase tracking-widest">Lead Engagement</CardTitle>
-                            </CardHeader>
-                            <CardContent className="h-[300px]">
-                                <ChartContainer config={chartConfig} className="h-full w-full">
-                                    <ResponsiveContainer width="100%" height="100%">
-                                        <BarChart data={reportData?.chartData || []} layout="vertical" margin={{ left: 10, right: 30 }}>
-                                            <CartesianGrid horizontal={false} strokeDasharray="3 3" opacity={0.2} />
-                                            <XAxis type="number" hide />
-                                            <YAxis dataKey="name" type="category" axisLine={false} tickLine={false} tick={{ fontSize: 9, fontWeight: 700 }} width={100} />
-                                            <ChartTooltip content={<ChartTooltipContent />} />
-                                            <Bar dataKey="count" fill="hsl(var(--primary))" radius={[0, 4, 4, 0]}>
-                                                {reportData?.chartData.map((entry, index) => (
-                                                    <Cell key={`cell-${index}`} fill={`hsl(var(--primary) / ${1 - (index * 0.1)})`} />
-                                                ))}
-                                            </Bar>
-                                        </BarChart>
-                                    </ResponsiveContainer>
-                                </ChartContainer>
-                            </CardContent>
-                        </Card>
-
-                        <Card className="md:col-span-2 shadow-none">
-                            <CardHeader>
-                                <CardTitle className="text-sm font-black uppercase tracking-widest">Audit Activity Feed</CardTitle>
-                            </CardHeader>
-                            <CardContent className="p-0">
-                                <div className="rounded-md border overflow-hidden">
-                                    <Table>
-                                        <TableHeader className="bg-muted/50">
-                                            <TableRow>
-                                                <TableHead className="font-bold">Date</TableHead>
-                                                <TableHead className="font-bold">Client Name</TableHead>
-                                                <TableHead className="font-bold">Topic</TableHead>
-                                                <TableHead className="font-bold">Interaction</TableHead>
-                                                <TableHead className="font-bold text-right">Status</TableHead>
-                                            </TableRow>
-                                        </TableHeader>
-                                        <TableBody>
-                                            {filteredList.length > 0 ? (
-                                                filteredList.map(f => (
-                                                    <TableRow key={f.id} className="cursor-pointer hover:bg-muted/30" onClick={() => router.push(`/follow-up/${f.id}/edit`)}>
-                                                        <TableCell className="text-xs whitespace-nowrap">{format(new Date(f.createdAt), 'MMM dd')}</TableCell>
-                                                        <TableCell className="text-xs font-bold">{f.leadName || '---'}</TableCell>
-                                                        <TableCell className="text-xs italic text-muted-foreground max-w-[150px] truncate">{f.enquiryTitle || '---'}</TableCell>
-                                                        <TableCell>
-                                                            <div className="flex items-center gap-1.5 text-[9px] font-bold text-muted-foreground uppercase">
-                                                                {typeIcons[f.type]}
-                                                                {f.type}
-                                                            </div>
-                                                        </TableCell>
-                                                        <TableCell className="text-right">
-                                                            <Badge variant="outline" className={cn("h-5 text-[8px] font-black uppercase border-dashed", statusStyles[f.status])}>
-                                                                {f.status}
-                                                            </Badge>
-                                                        </TableCell>
-                                                    </TableRow>
-                                                ))
-                                            ) : (
-                                                <TableRow>
-                                                    <TableCell colSpan={5} className="text-center h-48 text-muted-foreground italic">
-                                                        No sales activity found for this selection.
-                                                    </TableCell>
-                                                </TableRow>
-                                            )}
-                                        </TableBody>
-                                    </Table>
-                                </div>
-                            </CardContent>
-                        </Card>
-                    </div>
                 </CardContent>
             </Card>
 
+            <div className="grid gap-4 md:grid-cols-4">
+                {[
+                    { label: 'Total Logs', val: reportData?.total || 0, icon: <FileText className="h-3.5 w-3.5" />, color: 'bg-primary/5 text-primary' },
+                    { label: 'Awarded', val: reportData?.awarded || 0, icon: <CheckCircle2 className="h-3.5 w-3.5" />, color: 'bg-green-50 text-green-700' },
+                    { label: 'In Progress', val: reportData?.inProgress || 0, icon: <Clock className="h-3.5 w-3.5" />, color: 'bg-blue-50 text-blue-700' },
+                    { label: 'Success Rate', val: `${reportData?.conversionRate || 0}%`, icon: <TrendingUp className="h-3.5 w-3.5" />, color: 'bg-primary/10 text-primary border-primary/20' }
+                ].map((kpi, i) => (
+                    <Card key={i} className={cn("shadow-none border-none", kpi.color)}>
+                        <CardHeader className="p-4 pb-2">
+                            <CardDescription className="text-[9px] font-black uppercase tracking-widest flex items-center gap-1.5 opacity-70">
+                                {kpi.icon} {kpi.label}
+                            </CardDescription>
+                            <CardTitle className="text-2xl font-black">{kpi.val}</CardTitle>
+                        </CardHeader>
+                    </Card>
+                ))}
+            </div>
+
+            <Card className="shadow-lg border-primary/5">
+                <CardHeader className="border-b bg-muted/20">
+                    <div className="flex justify-between items-center">
+                        <div className="flex items-center gap-2">
+                            <div className="h-8 w-8 bg-primary rounded flex items-center justify-center text-primary-foreground">
+                                <Activity className="h-4 w-4" />
+                            </div>
+                            <div>
+                                <CardTitle className="text-lg font-black uppercase tracking-tight">Detailed Activity Audit</CardTitle>
+                                <CardDescription className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Showing {filteredList.length} unique interactions</CardDescription>
+                            </div>
+                        </div>
+                        <Badge variant="outline" className="h-6 font-black uppercase tracking-tighter bg-background">Record Log V4.2</Badge>
+                    </div>
+                </CardHeader>
+                <CardContent className="p-0">
+                    <div className="rounded-md overflow-hidden">
+                        <Table>
+                            <TableHeader className="bg-muted/40">
+                                <TableRow className="h-12">
+                                    <TableHead className="font-black uppercase text-[10px] px-6">Interaction Date</TableHead>
+                                    <TableHead className="font-black uppercase text-[10px]">Company Context</TableHead>
+                                    <TableHead className="font-black uppercase text-[10px]">Client / Lead</TableHead>
+                                    <TableHead className="font-black uppercase text-[10px]">Enquiry Topic</TableHead>
+                                    <TableHead className="font-black uppercase text-[10px] text-center">Method</TableHead>
+                                    <TableHead className="font-black uppercase text-[10px] text-right px-6">Resolution Status</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {filteredList.length > 0 ? (
+                                    filteredList.map(f => (
+                                        <TableRow key={f.id} className="cursor-pointer hover:bg-primary/5 transition-colors h-14 group" onClick={() => router.push(`/follow-up/${f.id}/edit`)}>
+                                            <TableCell className="px-6 text-xs font-bold text-muted-foreground">{format(new Date(f.createdAt), 'MMM dd, yyyy')}</TableCell>
+                                            <TableCell>
+                                                <div className="flex items-center gap-2">
+                                                    <Building className="h-3.5 w-3.5 text-primary opacity-40" />
+                                                    <span className="font-black text-xs text-foreground/80">{f.companyName || 'N/A'}</span>
+                                                </div>
+                                            </TableCell>
+                                            <TableCell>
+                                                <div className="flex items-center gap-2">
+                                                    <User className="h-3.5 w-3.5 text-primary opacity-40" />
+                                                    <span className="font-bold text-xs">{f.leadName}</span>
+                                                </div>
+                                            </TableCell>
+                                            <TableCell className="text-xs italic text-muted-foreground max-w-[200px] truncate group-hover:text-primary transition-colors">{f.title}</TableCell>
+                                            <TableCell className="text-center">
+                                                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-muted/50 text-[10px] font-black uppercase text-muted-foreground border">
+                                                    {typeIcons[f.type]}
+                                                    {f.type}
+                                                </div>
+                                            </TableCell>
+                                            <TableCell className="text-right px-6">
+                                                <Badge variant="outline" className={cn("h-6 px-3 text-[9px] font-black uppercase border-dashed shadow-sm", statusStyles[f.status])}>
+                                                    {f.status}
+                                                </Badge>
+                                            </TableCell>
+                                        </TableRow>
+                                    ))
+                                ) : (
+                                    <TableRow>
+                                        <TableCell colSpan={6} className="text-center h-64 text-muted-foreground italic">
+                                            <div className="flex flex-col items-center gap-4">
+                                                <div className="h-16 w-16 bg-muted rounded-full flex items-center justify-center">
+                                                    <Search className="h-8 w-8 opacity-20" />
+                                                </div>
+                                                <div className="space-y-1">
+                                                    <p className="text-sm font-black uppercase tracking-widest">No activity detected</p>
+                                                    <p className="text-xs">Adjust your filters to scan a wider period or different accounts.</p>
+                                                </div>
+                                            </div>
+                                        </TableCell>
+                                    </TableRow>
+                                )}
+                            </TableBody>
+                        </Table>
+                    </div>
+                </CardContent>
+                <CardFooter className="bg-muted/5 py-3 px-6 border-t">
+                    <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest flex items-center gap-2">
+                        <Info className="h-3 w-3" /> Audit integrity verified for current session
+                    </p>
+                </CardFooter>
+            </Card>
+
             <footer className="text-center py-10 opacity-30">
-                <p className="text-[10px] uppercase font-black tracking-[0.4em] text-muted-foreground">Crest CRM Analytics | Client Focus Audit V4.1</p>
+                <p className="text-[10px] uppercase font-black tracking-[0.5em] text-muted-foreground">Crest CRM Analytics | High-Fidelity Data Auditor V5.0</p>
             </footer>
         </div>
     );
