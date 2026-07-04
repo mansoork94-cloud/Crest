@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { ArrowLeft, Search, PhoneCall, Mail, MessageSquare, Video, MapPin, FileText, TrendingUp, Printer, FilterX, ChevronLeft, CheckCircle2, Building, User, Info, Activity, Clock } from 'lucide-react';
 import { useFirestore, useCollection, useMemoFirebase, useDoc } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
-import type { FollowUp, CompanyProfile, FollowUpStatus, TicketStatus } from '@/lib/types';
+import type { FollowUp, CompanyProfile, FollowUpStatus } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format, subDays, isWithinInterval, startOfDay, endOfDay } from 'date-fns';
@@ -16,7 +16,6 @@ import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Separator } from '@/components/ui/separator';
 
 const statusStyles: Record<string, string> = {
     'In Progress': 'bg-yellow-100 text-yellow-800 border-yellow-200',
@@ -224,7 +223,7 @@ export default function SalesReportPage() {
                                 <th className="w-[80px]">Date</th>
                                 <th className="w-[150px]">Company Name</th>
                                 <th className="w-[120px]">Client Name</th>
-                                <th>Activity NOTE</th>
+                                <th>Activity Note</th>
                                 <th className="w-[100px]">Method</th>
                                 <th className="w-[80px]">Status</th>
                             </tr>
