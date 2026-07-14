@@ -1,0 +1,71 @@
+
+'use client';
+
+import { useFirestore, useDoc, useMemoFirebase } from '@/firebase';
+import { doc, updateDoc } from 'firebase/firestore';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import type { SiteDetail, Project } from '@/lib/types';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Button } from '@/components/ui/button';
+import { ArrowLeft } from 'lucide-react';
+import GroupTaskForm from '@/components/projects/group-task-form';
+import { useToast } from '@/hooks/use-toast';
+
+export default function SiteDailyTasksPage() {
+  const params = useParams<{ siteDetailId: string }>();
+  const searchParams = useSearchParams();
+  const firestore = useFirestore();
+  const router = useRouter();
+  const { toast } = useToast();
+  
+  const siteDetailId = params.siteDetailId;
+  const initialDate = searchParams.get('date');
+
+  const siteDetailRef = useMemoFirebase(() => (firestore ? doc(firestore, 'siteDetails', siteDetailId) : null), [firestore, siteDetailId]);
+  const { data: siteDetail, isLoading } = useDoc<SiteDetail>(siteDetailRef);
+
+  if (isLoading) return <Skeleton className="h-screen w-full" />;
+  if (!siteDetail) return <div>Site not found.</div>;
+
+  // Adapt SiteDetail to look like a Project for the reusable GroupTaskForm
+  const adaptedSiteAsProject: Project = {
+    id: siteDetail.id,
+    name: siteDetail.name,
+    clientName: siteDetail.clientName,
+    clientId: siteDetail.clientId,
+    workScopes: siteDetail.workScopes || [],
+    groupWorkLogs: siteDetail.groupWorkLogs || [],
+    description: siteDetail.notes || '',
+    category: 'Site Work',
+    members: [], // Simplified for site logging
+    memberUids: [],
+    createdAt: siteDetail.createdAt,
+    updatedAt: siteDetail.createdAt,
+  };
+
+  const handleUpdateSite = async (updatedSiteAsProject: Project) => {
+    if (!siteDetailRef) return;
+    
+    // Reverse the adaptation to save back to SiteDetail
+    await updateDoc(siteDetailRef, {
+        workScopes: updatedSiteAsProject.workScopes,
+        groupWorkLogs: updatedSiteAsProject.groupWorkLogs,
+    });
+    
+    toast({ title: 'Daily Log Saved' });
+    router.push(`/site-details/${siteDetailId}?tab=work-scopes`);
+  };
+
+  return (
+    <div className="max-w-5xl mx-auto space-y-6">
+        <Button variant="ghost" onClick={() => router.back()} className="mb-2">
+            <ArrowLeft className="mr-2 h-4 w-4" /> Back to {siteDetail.name}
+        </Button>
+        <GroupTaskForm 
+            project={adaptedSiteAsProject} 
+            initialDate={initialDate || undefined}
+            isEmbedded={true}
+        />
+    </div>
+  );
+}

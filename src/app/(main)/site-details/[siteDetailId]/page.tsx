@@ -1,3 +1,4 @@
+
 'use client';
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
 import { useFirestore, useDoc, useMemoFirebase, useCollection, updateDocumentNonBlocking, useAuth } from '@/firebase';
@@ -7,7 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button, buttonVariants } from '@/components/ui/button';
 import Link from 'next/link';
-import { ArrowLeft, Edit, MapPin, PlusCircle, Search, Trash2, X, Columns, ArrowUp, ArrowDown, Upload, CheckCircle2, CircleAlert, HardDrive, Video, Package, Lock, Eye, Paperclip, Wifi, Ban } from 'lucide-react';
+import { ArrowLeft, Edit, MapPin, PlusCircle, Search, Trash2, X, Columns, ArrowUp, ArrowDown, Upload, CheckCircle2, CircleAlert, HardDrive, Video, Package, Lock, Eye, Paperclip, Wifi, Ban, FolderKanban } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import {
   AlertDialog,
@@ -22,7 +23,6 @@ import {
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -30,6 +30,7 @@ import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuIte
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import SiteAttachments from '@/components/site-details/site-attachments';
+import SiteWorkScopeList from '@/components/work-scopes/site-work-scope-list';
 
 const SITE_DETAILS_LAST_TAB_KEY = 'siteDetailsLastTab';
 
@@ -70,6 +71,10 @@ export default function SiteDetailPage() {
         if (isNetworking) {
             tabs.push({ id: 'network-devices', label: 'Network Devices', icon: <Wifi className="h-4 w-4" /> });
         }
+        
+        // Always allow work tracking and attachments
+        tabs.push({ id: 'work-scopes', label: 'Work Scopes', icon: <FolderKanban className="h-4 w-4" /> });
+        
         if (isCctv) {
             tabs.push({ id: 'other-devices', label: 'Other Devices', icon: <Package className="h-4 w-4" /> });
         }
@@ -406,6 +411,11 @@ export default function SiteDetailPage() {
         updateDocumentNonBlocking(userDocRef, { 'dashboardSettings.siteDetailsOtherDeviceColumns': newVisibility });
     };
 
+    const handleDeleteWorkScopes = (workScopeIds: string[]) => {
+        const newWorkScopes = (siteDetail.workScopes || []).filter(ws => !workScopeIds.includes(ws.id));
+        updateDocumentNonBlocking(siteDetailRef, { workScopes: newWorkScopes });
+    };
+
     // Selection handlers
     const handleCameraSelect = (id: string, checked: boolean) => setSelectedCameraIds((prev: string[]) => checked ? [...prev, id] : prev.filter((item: string) => item !== id));
     const handleNvrSelect = (id: string, checked: boolean) => setSelectedNvrIds((prev: string[]) => checked ? [...prev, id] : prev.filter((item: string) => item !== id));
@@ -460,12 +470,21 @@ export default function SiteDetailPage() {
                             </div>
                             <CardDescription className="mt-1">Details for the site with {siteDetail.clientName}.</CardDescription>
                         </div>
-                        <Button asChild variant={isVerified ? "outline" : "default"}>
-                            <Link href={`/site-details/${siteDetail.id}/edit`}>
-                                {isVerified ? <Lock className="mr-2 h-4 w-4" /> : <Edit className="mr-2 h-4 w-4" />}
-                                {isVerified ? "View Locked Site" : "Edit"}
-                            </Link>
-                        </Button>
+                        <div className="flex items-center gap-3">
+                            {canManage && (
+                                <Button asChild variant="outline">
+                                    <Link href={`/site-details/${siteDetail.id}/group-tasks`}>
+                                        <PlusCircle className="mr-2 h-4 w-4" /> Log Daily Work
+                                    </Link>
+                                </Button>
+                            )}
+                            <Button asChild variant={isVerified ? "outline" : "default"}>
+                                <Link href={`/site-details/${siteDetail.id}/edit`}>
+                                    {isVerified ? <Lock className="mr-2 h-4 w-4" /> : <Edit className="mr-2 h-4 w-4" />}
+                                    {isVerified ? "View Locked Site" : "Edit Site Meta"}
+                                </Link>
+                            </Button>
+                        </div>
                     </div>
                 </CardHeader>
                 <CardContent>
@@ -521,6 +540,13 @@ export default function SiteDetailPage() {
                                                 </Link>
                                             </Button>
                                         </div>
+                                    )}
+                                    {activeTab === 'work-scopes' && (
+                                        <Button asChild>
+                                            <Link href={`/site-details/${siteDetailId}/work-scopes/new`}>
+                                                <PlusCircle className="mr-2 h-4 w-4" /> Add Work Scope
+                                            </Link>
+                                        </Button>
                                     )}
                                     {activeTab === 'network-devices' && (<Button asChild><Link href={`/site-details/${siteDetailId}/other-devices/new?type=network`}><PlusCircle className="mr-2 h-4 w-4" /> Add Network Device</Link></Button>)}
                                     {activeTab === 'other-devices' && (<Button asChild><Link href={`/site-details/${siteDetailId}/other-devices/new?type=other`}><PlusCircle className="mr-2 h-4 w-4" /> Add Other Device</Link></Button>)}
@@ -689,6 +715,13 @@ export default function SiteDetailPage() {
                                     </TableBody>
                                 </Table>
                             )}
+                        </TabsContent>
+                        <TabsContent value="work-scopes">
+                             <SiteWorkScopeList 
+                                siteDetail={siteDetail}
+                                onDeleteWorkScopes={handleDeleteWorkScopes}
+                                canManage={canManage}
+                             />
                         </TabsContent>
                         <TabsContent value="network-devices">
                             <div className="flex items-center justify-between mb-2">

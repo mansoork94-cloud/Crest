@@ -1,4 +1,5 @@
 
+
 export type Layout = {
   i: string;
   x: number;
@@ -792,6 +793,8 @@ export type SiteDetail = {
   operationalStatus?: SiteOperationalStatus;
   createdAt: string;
   attachments?: SiteAttachment[];
+  workScopes?: WorkScope[];
+  groupWorkLogs?: GroupWorkLog[];
 };
 
 export type Camera = {
@@ -956,3 +959,4 @@ export type NvrConfig = {
   calculatedDays: number;
   recordingHours: number | string;
 };
+

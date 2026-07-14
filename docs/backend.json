@@ -401,6 +401,14 @@
               "createdAt": { "type": "string", "format": "date-time" }
             }
           }
+        },
+        "workScopes": {
+            "type": "array",
+            "items": { "$ref": "#/backend/entities/WorkScope" }
+        },
+        "groupWorkLogs": {
+            "type": "array",
+            "items": { "$ref": "#/backend/entities/GroupWorkLog" }
         }
       },
       "required": ["name", "clientId", "clientName"]
