@@ -6,21 +6,11 @@ import { useAuth } from '@/firebase/auth/auth-provider';
 import { useProjects } from '@/context/projects-context';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
+import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Trash2, UserPlus, Check, ChevronsUpDown, Crown, Eye, Users, Building, ShieldCheck, MoreHorizontal } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -56,7 +46,6 @@ export default function ProjectMembers({ project }: ProjectMembersProps) {
   const [members, setMembers] = useState<ProjectMember[]>(Array.isArray(project.members) ? project.members : []);
   const [newMemberId, setNewMemberId] = useState('');
   const [newMemberRole, setNewMemberRole] = useState<ProjectRole>('viewer');
-  const [memberToRemove, setMemberToRemove] = useState<ProjectMember | null>(null);
   const [openUserPopover, setOpenUserPopover] = useState(false);
 
   useEffect(() => {
@@ -130,29 +119,25 @@ export default function ProjectMembers({ project }: ProjectMembersProps) {
     toast({ title: "Member Added" });
   };
 
-  const handleRemoveMember = () => {
-    if (!memberToRemove) return;
-    
-    if (memberToRemove.uid === currentUser?.uid) {
+  const handleRemoveMember = (member: ProjectMember) => {
+    if (member.uid === currentUser?.uid) {
         toast({ variant: 'destructive', title: "You can't remove yourself."});
-        setMemberToRemove(null);
         return;
     }
 
     const owners = members.filter(m => m.role === 'owner');
-    if (memberToRemove.role === 'owner' && owners.length <= 1) {
+    if (member.role === 'owner' && owners.length <= 1) {
       toast({
         variant: 'destructive',
         title: 'Action blocked',
         description: 'Every project must have at least one Manager.',
       });
-      setMemberToRemove(null);
       return;
     }
 
-    const updatedMembers = members.filter(m => m.uid !== memberToRemove.uid);
+    const updatedMembers = members.filter(m => m.uid !== member.uid);
     updateProjectMembers(updatedMembers);
-    setMemberToRemove(null);
+    toast({ title: "Member Removed" });
   };
   
   const handleRoleChange = (uid: string, role: ProjectRole) => {
@@ -176,7 +161,7 @@ export default function ProjectMembers({ project }: ProjectMembersProps) {
   const renderMemberRow = (member: ProjectMember & { photoURL?: string | null }) => {
     const role = roleMeta[member.role] || roleMeta.viewer;
     return (
-        <div key={member.uid} className="flex items-center gap-3 p-2 rounded-lg hover:bg-muted/50 group">
+        <div key={member.uid} className="flex items-center gap-3 p-2 rounded-lg hover:bg-muted/50 group transition-colors">
             <Avatar className="h-9 w-9">
                 <AvatarImage src={member.photoURL || undefined} className="object-cover" />
                 <AvatarFallback className="bg-primary/5 text-primary text-xs font-bold">
@@ -195,7 +180,7 @@ export default function ProjectMembers({ project }: ProjectMembersProps) {
                 {canManageMembers && member.uid !== currentUser?.uid && (
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" className="h-7 w-7"><MoreHorizontal className="h-3 w-3" /></Button>
+                            <Button variant="ghost" size="icon" className="h-7 w-7"><MoreHorizontal className="h-4 w-4" /></Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                             <DropdownMenuLabel className="text-[10px] uppercase font-black opacity-50">Change Project Role</DropdownMenuLabel>
@@ -207,7 +192,7 @@ export default function ProjectMembers({ project }: ProjectMembersProps) {
                             ))}
                             <DropdownMenuSeparator />
                             <DropdownMenuItem 
-                                onClick={() => setMemberToRemove(member)} 
+                                onClick={() => handleRemoveMember(member)} 
                                 className="text-destructive focus:text-destructive gap-2 text-xs"
                             >
                                 <Trash2 className="h-3 w-3" /> Remove Member
@@ -221,7 +206,6 @@ export default function ProjectMembers({ project }: ProjectMembersProps) {
   }
 
   return (
-    <>
       <Card className="shadow-sm">
         <CardHeader className="pb-3 border-b bg-muted/5">
           <div className="flex items-center justify-between">
@@ -315,23 +299,5 @@ export default function ProjectMembers({ project }: ProjectMembersProps) {
           </div>
         </CardContent>
       </Card>
-      
-      <AlertDialog open={!!memberToRemove} onOpenChange={(open) => { if (!open) setMemberToRemove(null); }}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Remove Team Member?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This will revoke <strong>{memberToRemove?.displayName}</strong>'s access to this project. Their past work logs will remain intact for audit purposes.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleRemoveMember} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
-              Confirm Removal
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </>
   );
 }
