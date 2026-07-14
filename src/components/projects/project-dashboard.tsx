@@ -1,4 +1,3 @@
-
 'use client';
 
 import type { Project, ProjectHandover, ProjectSite } from '@/lib/types';
@@ -17,6 +16,7 @@ import HandoverDialog from './handover-dialog';
 import { collection, query, where } from 'firebase/firestore';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
 
 interface ProjectDashboardProps {
