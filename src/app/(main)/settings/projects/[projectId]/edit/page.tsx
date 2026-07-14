@@ -13,7 +13,7 @@ import { collection, doc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { PlusCircle, ArrowLeft, Check, ChevronsUpDown, Loader2 } from 'lucide-react';
 import AddClientDialog from '@/components/clients/add-client-dialog';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { useParams, useRouter } from 'next/navigation';
 import { Skeleton } from '@/components/ui/skeleton';
 import Link from 'next/link';
@@ -21,6 +21,9 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
 import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
+import { Switch } from '@/components/ui/switch';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Badge } from '@/components/ui/badge';
 
 export default function EditProjectPage() {
   const { projects, updateProject } = useProjects();
@@ -36,6 +39,7 @@ export default function EditProjectPage() {
   const [startDate, setStartDate] = useState('');
   const [selectedClientId, setSelectedClientId] = useState('');
   const [selectedSiteIds, setSelectedSiteIds] = useState<string[]>([]);
+  const [allowMultipleSites, setAllowMultipleSites] = useState(false);
   const [showAddClientDialog, setShowAddClientDialog] = useState(false);
   const [openClientPopover, setOpenClientPopover] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -65,6 +69,7 @@ export default function EditProjectPage() {
       setStartDate(project.startDate || '');
       setSelectedClientId(project.clientId);
       setSelectedSiteIds(project.siteIds || []);
+      setAllowMultipleSites(!!project.allowMultipleSites);
     }
   }, [project]);
 
@@ -79,6 +84,13 @@ export default function EditProjectPage() {
           label: s.name,
       }));
   }, [availableSites]);
+
+  const handleToggleMultipleSites = (checked: boolean) => {
+      setAllowMultipleSites(checked);
+      if (!checked && selectedSiteIds.length > 1) {
+          setSelectedSiteIds([selectedSiteIds[0]]);
+      }
+  };
 
   const handleSaveChanges = async () => {
     if (name && selectedClientId && category && project) {
@@ -98,6 +110,7 @@ export default function EditProjectPage() {
         clientId: selectedClient.id,
         clientName: selectedClient.name,
         siteIds: selectedSiteIds,
+        allowMultipleSites,
       });
 
       toast({
@@ -205,17 +218,50 @@ export default function EditProjectPage() {
                 </div>
               </div>
 
-              <div className="grid gap-2">
-                <Label>Project Sites</Label>
-                <MultiSelect
-                    options={siteOptions}
-                    selected={selectedSiteIds}
-                    onChange={setSelectedSiteIds}
-                    placeholder={!selectedClientId ? "Select a client first" : "Link sites to this project"}
-                    disabled={!selectedClientId}
-                    className="w-full"
-                    badgeClassName="bg-primary/10 text-primary border-primary/20 font-bold"
-                />
+              <div className="p-4 border rounded-lg bg-muted/20 space-y-6">
+                <div className="flex flex-row items-center justify-between rounded-lg border p-4 bg-background shadow-sm">
+                    <div className="space-y-0.5">
+                        <Label className="text-base font-bold" htmlFor="multiple-sites-switch">Enable Multiple Sites</Label>
+                        <p className="text-sm text-muted-foreground">
+                            Allow this project to be linked to more than one physical location.
+                        </p>
+                    </div>
+                    <Switch
+                        id="multiple-sites-switch"
+                        checked={allowMultipleSites}
+                        onCheckedChange={handleToggleMultipleSites}
+                    />
+                </div>
+
+                <div className="grid gap-2">
+                    <Label>Project Sites {selectedSiteIds.length > 0 && <Badge variant="secondary" className="ml-2 h-5">{selectedSiteIds.length}</Badge>}</Label>
+                    {allowMultipleSites ? (
+                        <MultiSelect
+                            options={siteOptions}
+                            selected={selectedSiteIds}
+                            onChange={setSelectedSiteIds}
+                            placeholder={!selectedClientId ? "Select a client first" : "Link sites to this project"}
+                            disabled={!selectedClientId}
+                            className="w-full"
+                            badgeClassName="bg-primary/10 text-primary border-primary/20 font-bold"
+                        />
+                    ) : (
+                        <Select 
+                            onValueChange={(val) => setSelectedSiteIds([val])} 
+                            value={selectedSiteIds[0] || ''}
+                            disabled={!selectedClientId}
+                        >
+                            <SelectTrigger className="h-10">
+                                <SelectValue placeholder={!selectedClientId ? "Select a client first" : "Select the primary site"} />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {siteOptions.map(opt => (
+                                    <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    )}
+                </div>
               </div>
           </div>
           <div className="flex justify-end pt-4">

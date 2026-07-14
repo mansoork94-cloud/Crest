@@ -17,6 +17,7 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
+  FormDescription,
 } from '@/components/ui/form';
 import { useProjects } from '@/context/projects-context';
 import { useCollection, useFirestore, useMemoFirebase, useAuth } from '@/firebase';
@@ -32,6 +33,8 @@ import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import type { Client, Project, SiteDetail } from '@/lib/types';
 import AddClientDialog from '@/components/clients/add-client-dialog';
 import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
+import { Switch } from '@/components/ui/switch';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const projectSchema = z.object({
   name: z.string().min(2, { message: 'Project name must be at least 2 characters.' }),
@@ -39,6 +42,7 @@ const projectSchema = z.object({
   startDate: z.string().optional(),
   description: z.string().min(10, { message: 'Description must be at least 10 characters.' }),
   clientId: z.string().min(1, { message: 'Please select a client.' }),
+  allowMultipleSites: z.boolean().default(false),
   siteIds: z.array(z.string()).optional(),
 });
 
@@ -71,6 +75,7 @@ export default function NewProjectPage() {
       startDate: new Date().toISOString().split('T')[0],
       description: '',
       clientId: '',
+      allowMultipleSites: false,
       siteIds: [],
     },
   });
@@ -78,6 +83,7 @@ export default function NewProjectPage() {
   useLeavePrompt(form.formState.isDirty);
 
   const selectedClientId = form.watch('clientId');
+  const allowMultipleSites = form.watch('allowMultipleSites');
 
   const availableSites = useMemo(() => {
       if (!selectedClientId || !allSites) return [];
@@ -101,6 +107,14 @@ export default function NewProjectPage() {
       router.push('/projects');
     }
   }, [profile, isAuthLoading, router, toast]);
+
+  // Handle mode switch: ensure only one site if switched to single
+  useEffect(() => {
+      const currentIds = form.getValues('siteIds') || [];
+      if (!allowMultipleSites && currentIds.length > 1) {
+          form.setValue('siteIds', [currentIds[0]], { shouldDirty: true });
+      }
+  }, [allowMultipleSites, form]);
 
   async function onSubmit(values: z.infer<typeof projectSchema>) {
     // Duplication Check
@@ -289,28 +303,72 @@ export default function NewProjectPage() {
                 />
               </div>
 
-              <FormField
-                control={form.control}
-                name="siteIds"
-                render={({ field }) => (
-                  <FormItem className="flex flex-col">
-                    <FormLabel>Project Sites (Optional)</FormLabel>
-                    <FormControl>
-                      <MultiSelect
-                        options={siteOptions}
-                        selected={field.value || []}
-                        onChange={field.onChange}
-                        placeholder={!selectedClientId ? "Select a client first" : "Select one or more sites"}
-                        disabled={!selectedClientId}
-                        className="w-full"
-                        badgeClassName="bg-primary/10 text-primary border-primary/20 font-bold"
-                      />
-                    </FormControl>
-                    <FormDescription>Link multiple physical locations to this project.</FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              <div className="p-4 border rounded-lg bg-muted/20 space-y-6">
+                <FormField
+                    control={form.control}
+                    name="allowMultipleSites"
+                    render={({ field }) => (
+                    <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4 bg-background shadow-sm">
+                        <div className="space-y-0.5">
+                            <FormLabel className="text-base font-bold">Enable Multiple Sites</FormLabel>
+                            <FormDescription>
+                                Allow this project to be linked to more than one physical location.
+                            </FormDescription>
+                        </div>
+                        <FormControl>
+                            <Switch
+                                checked={field.value}
+                                onCheckedChange={field.onChange}
+                            />
+                        </FormControl>
+                    </FormItem>
+                    )}
+                />
+
+                <FormField
+                    control={form.control}
+                    name="siteIds"
+                    render={({ field }) => (
+                    <FormItem className="flex flex-col">
+                        <FormLabel>Project Sites {field.value && field.value.length > 0 && <Badge variant="secondary" className="ml-2 h-5">{field.value.length}</Badge>}</FormLabel>
+                        <FormControl>
+                            {allowMultipleSites ? (
+                                <MultiSelect
+                                    options={siteOptions}
+                                    selected={field.value || []}
+                                    onChange={field.onChange}
+                                    placeholder={!selectedClientId ? "Select a client first" : "Select one or more sites"}
+                                    disabled={!selectedClientId}
+                                    className="w-full"
+                                    badgeClassName="bg-primary/10 text-primary border-primary/20 font-bold"
+                                />
+                            ) : (
+                                <Select 
+                                    onValueChange={(val) => field.onChange([val])} 
+                                    value={field.value?.[0] || ''}
+                                    disabled={!selectedClientId}
+                                >
+                                    <SelectTrigger className="h-10">
+                                        <SelectValue placeholder={!selectedClientId ? "Select a client first" : "Select the primary site"} />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {siteOptions.map(opt => (
+                                            <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            )}
+                        </FormControl>
+                        <FormDescription>
+                            {allowMultipleSites 
+                                ? "Link multiple physical locations to this project." 
+                                : "Link this project to a single primary location."}
+                        </FormDescription>
+                        <FormMessage />
+                    </FormItem>
+                    )}
+                />
+              </div>
 
               <FormField
                 control={form.control}

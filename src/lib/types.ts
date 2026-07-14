@@ -236,6 +236,7 @@ export type Project = {
   clientId: string;
   clientName: string;
   siteIds?: string[];
+  allowMultipleSites?: boolean;
   members: ProjectMember[];
   memberUids: string[];
   createdAt: string;
