@@ -7,13 +7,13 @@ import {
   useState,
   useEffect,
 } from 'react';
-import type { Project, UserProfile } from '@/lib/types';
+import type { Project, UserProfile, SiteDetail } from '@/lib/types';
 import {
   useFirestore,
   useCollection,
   useMemoFirebase,
 } from '@/firebase';
-import { collection, doc, query, where } from 'firebase/firestore';
+import { collection, doc, query, where, writeBatch } from 'firebase/firestore';
 import { updateDocumentNonBlocking, addDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useAuth } from '@/firebase/auth/auth-provider';
 
@@ -21,7 +21,7 @@ import { useAuth } from '@/firebase/auth/auth-provider';
 interface ProjectsContextType {
   projects: Project[];
   isLoading: boolean;
-  addProject: (projectData: { name: string, description: string, category: string, startDate?: string, clientId: string, clientName: string }) => void;
+  addProject: (projectData: { name: string, description: string, category: string, startDate?: string, clientId: string, clientName: string, siteIds?: string[] }) => void;
   updateProject: (updatedProject: Project) => void;
   deleteProject: (projectId: string) => void;
 }
@@ -62,7 +62,7 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
       }
   }, [remoteProjects]);
 
-  const addProject = (projectData: { name: string, description: string, category: string, startDate?: string, clientId: string, clientName: string }) => {
+  const addProject = async (projectData: { name: string, description: string, category: string, startDate?: string, clientId: string, clientName: string, siteIds?: string[] }) => {
     if (!firestore || !user || !profile) return;
     
     const creatorAsOwner = {
@@ -84,7 +84,9 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
     const members = [creatorAsOwner, ...managers];
     const uniqueMembers = Array.from(new Map(members.map(m => [m.uid, m])).values());
 
-    const newProjectData: Omit<Project, 'id'> = {
+    const newProjectRef = doc(collection(firestore, 'projects'));
+    const newProjectData: Project = {
+      id: newProjectRef.id,
       name: projectData.name,
       description: projectData.description,
       category: projectData.category,
@@ -92,6 +94,7 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
       workScopes: [],
       clientId: projectData.clientId,
       clientName: projectData.clientName,
+      siteIds: projectData.siteIds || [],
       members: uniqueMembers,
       memberUids: uniqueMembers.map(m => m.uid),
       createdAt: new Date().toISOString(),
@@ -100,12 +103,25 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
       createdByName: profile.displayName || profile.email,
     };
     
-    addDocumentNonBlocking(collection(firestore, 'projects'), newProjectData);
+    const batch = writeBatch(firestore);
+    batch.set(newProjectRef, newProjectData);
+
+    // Update selected sites to point to this project
+    if (projectData.siteIds && projectData.siteIds.length > 0) {
+        projectData.siteIds.forEach(siteId => {
+            const siteRef = doc(firestore, 'siteDetails', siteId);
+            batch.update(siteRef, { projectId: newProjectRef.id, projectName: projectData.name });
+        });
+    }
+
+    await batch.commit();
   };
   
-  const updateProject = (updatedProject: Project) => {
+  const updateProject = async (updatedProject: Project) => {
     if (!firestore || !profile) return;
     
+    const oldProject = localProjects.find(p => p.id === updatedProject.id);
+
     // Optimistically update local state
     setLocalProjects(prevProjects => 
         prevProjects.map(p => p.id === updatedProject.id ? updatedProject : p)
@@ -117,7 +133,8 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
     const members = Array.isArray(dataToUpdate.members) ? dataToUpdate.members : [];
     const memberUids = members.map(m => m.uid);
 
-    updateDocumentNonBlocking(projectRef, {
+    const batch = writeBatch(firestore);
+    batch.update(projectRef, {
       ...dataToUpdate,
       members,
       memberUids,
@@ -125,16 +142,48 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
       updatedByUid: profile.uid,
       updatedByName: profile.displayName || profile.email,
     });
+
+    // Handle Site Associations
+    const oldSiteIds = new Set(oldProject?.siteIds || []);
+    const newSiteIds = new Set(updatedProject.siteIds || []);
+
+    const sitesToAdd = (updatedProject.siteIds || []).filter(id => !oldSiteIds.has(id));
+    const sitesToRemove = (oldProject?.siteIds || []).filter(id => !newSiteIds.has(id));
+
+    sitesToAdd.forEach(siteId => {
+        const siteRef = doc(firestore, 'siteDetails', siteId);
+        batch.update(siteRef, { projectId: updatedProject.id, projectName: updatedProject.name });
+    });
+
+    sitesToRemove.forEach(siteId => {
+        const siteRef = doc(firestore, 'siteDetails', siteId);
+        batch.update(siteRef, { projectId: '', projectName: '' });
+    });
+
+    await batch.commit();
   };
   
-  const deleteProject = (projectId: string) => {
+  const deleteProject = async (projectId: string) => {
     if (!firestore) return;
+
+    const oldProject = localProjects.find(p => p.id === projectId);
 
     // Optimistically update local state
     setLocalProjects(prevProjects => prevProjects.filter(p => p.id !== projectId));
 
+    const batch = writeBatch(firestore);
     const projectRef = doc(firestore, 'projects', projectId);
-    deleteDocumentNonBlocking(projectRef);
+    batch.delete(projectRef);
+
+    // Clear projectId from associated sites
+    if (oldProject?.siteIds) {
+        oldProject.siteIds.forEach(siteId => {
+            const siteRef = doc(firestore, 'siteDetails', siteId);
+            batch.update(siteRef, { projectId: '', projectName: '' });
+        });
+    }
+
+    await batch.commit();
   };
 
   const contextValue = {

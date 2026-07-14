@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -20,7 +21,7 @@ import {
 import { useProjects } from '@/context/projects-context';
 import { useCollection, useFirestore, useMemoFirebase, useAuth } from '@/firebase';
 import { collection } from 'firebase/firestore';
-import { PlusCircle, Check, ChevronsUpDown, ArrowLeft, Loader2 } from 'lucide-react';
+import { PlusCircle, Check, ChevronsUpDown, ArrowLeft, Loader2, MapPin } from 'lucide-react';
 import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -28,8 +29,9 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
-import type { Client, Project } from '@/lib/types';
+import type { Client, Project, SiteDetail } from '@/lib/types';
 import AddClientDialog from '@/components/clients/add-client-dialog';
+import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
 
 const projectSchema = z.object({
   name: z.string().min(2, { message: 'Project name must be at least 2 characters.' }),
@@ -37,6 +39,7 @@ const projectSchema = z.object({
   startDate: z.string().optional(),
   description: z.string().min(10, { message: 'Description must be at least 10 characters.' }),
   clientId: z.string().min(1, { message: 'Please select a client.' }),
+  siteIds: z.array(z.string()).optional(),
 });
 
 export default function NewProjectPage() {
@@ -57,6 +60,9 @@ export default function NewProjectPage() {
   }, [firestore]);
   const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
 
+  const siteDetailsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'siteDetails') : null), [firestore]);
+  const { data: allSites, isLoading: isSitesLoading } = useCollection<SiteDetail>(siteDetailsCollection);
+
   const form = useForm<z.infer<typeof projectSchema>>({
     resolver: zodResolver(projectSchema),
     defaultValues: {
@@ -65,10 +71,25 @@ export default function NewProjectPage() {
       startDate: new Date().toISOString().split('T')[0],
       description: '',
       clientId: '',
+      siteIds: [],
     },
   });
 
   useLeavePrompt(form.formState.isDirty);
+
+  const selectedClientId = form.watch('clientId');
+
+  const availableSites = useMemo(() => {
+      if (!selectedClientId || !allSites) return [];
+      return allSites.filter(s => s.clientId === selectedClientId);
+  }, [allSites, selectedClientId]);
+
+  const siteOptions: OptionType[] = useMemo(() => {
+      return availableSites.map(s => ({
+          value: s.id,
+          label: s.name,
+      }));
+  }, [availableSites]);
 
   useEffect(() => {
     if (!isAuthLoading && profile?.role !== 'admin') {
@@ -122,7 +143,9 @@ export default function NewProjectPage() {
     router.push('/projects');
   }
 
-  if (isAuthLoading || profile?.role !== 'admin') {
+  const isLoading = isAuthLoading || isClientsLoading || isSitesLoading;
+
+  if (isLoading || profile?.role !== 'admin') {
     return (
       <div className="space-y-6">
         <SkeletonLoader className="h-10 w-48" />
@@ -223,7 +246,8 @@ export default function NewProjectPage() {
                                       key={client.id}
                                       value={client.name}
                                       onSelect={() => {
-                                        form.setValue("clientId", client.id === field.value ? "" : client.id);
+                                        form.setValue("clientId", client.id === field.value ? "" : client.id, { shouldDirty: true });
+                                        form.setValue("siteIds", [], { shouldDirty: true });
                                         setOpenClientPopover(false);
                                       }}
                                     >
@@ -264,6 +288,29 @@ export default function NewProjectPage() {
                   )}
                 />
               </div>
+
+              <FormField
+                control={form.control}
+                name="siteIds"
+                render={({ field }) => (
+                  <FormItem className="flex flex-col">
+                    <FormLabel>Project Sites (Optional)</FormLabel>
+                    <FormControl>
+                      <MultiSelect
+                        options={siteOptions}
+                        selected={field.value || []}
+                        onChange={field.onChange}
+                        placeholder={!selectedClientId ? "Select a client first" : "Select one or more sites"}
+                        disabled={!selectedClientId}
+                        className="w-full"
+                        badgeClassName="bg-primary/10 text-primary border-primary/20 font-bold"
+                      />
+                    </FormControl>
+                    <FormDescription>Link multiple physical locations to this project.</FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
 
               <FormField
                 control={form.control}

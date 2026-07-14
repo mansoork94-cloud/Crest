@@ -1,11 +1,12 @@
+
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import type { Project, Client } from '@/lib/types';
+import type { Project, Client, SiteDetail } from '@/lib/types';
 import { useProjects } from '@/context/projects-context';
 import { useCollection, useFirestore, useMemoFirebase, useDoc } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
@@ -19,9 +20,10 @@ import Link from 'next/link';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
+import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
 
 export default function EditProjectPage() {
-  const { updateProject } = useProjects();
+  const { projects, updateProject } = useProjects();
   const firestore = useFirestore();
   const { toast } = useToast();
   const router = useRouter();
@@ -33,6 +35,7 @@ export default function EditProjectPage() {
   const [category, setCategory] = useState('');
   const [startDate, setStartDate] = useState('');
   const [selectedClientId, setSelectedClientId] = useState('');
+  const [selectedSiteIds, setSelectedSiteIds] = useState<string[]>([]);
   const [showAddClientDialog, setShowAddClientDialog] = useState(false);
   const [openClientPopover, setOpenClientPopover] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -49,7 +52,10 @@ export default function EditProjectPage() {
   }, [firestore]);
   const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
 
-  const isLoading = isProjectLoading || isClientsLoading;
+  const siteDetailsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'siteDetails') : null), [firestore]);
+  const { data: allSites, isLoading: isSitesLoading } = useCollection<SiteDetail>(siteDetailsCollection);
+
+  const isLoading = isProjectLoading || isClientsLoading || isSitesLoading;
 
   useEffect(() => {
     if (project) {
@@ -58,8 +64,21 @@ export default function EditProjectPage() {
       setCategory(project.category);
       setStartDate(project.startDate || '');
       setSelectedClientId(project.clientId);
+      setSelectedSiteIds(project.siteIds || []);
     }
   }, [project]);
+
+  const availableSites = useMemo(() => {
+      if (!selectedClientId || !allSites) return [];
+      return allSites.filter(s => s.clientId === selectedClientId);
+  }, [allSites, selectedClientId]);
+
+  const siteOptions: OptionType[] = useMemo(() => {
+      return availableSites.map(s => ({
+          value: s.id,
+          label: s.name,
+      }));
+  }, [availableSites]);
 
   const handleSaveChanges = async () => {
     if (name && selectedClientId && category && project) {
@@ -78,6 +97,7 @@ export default function EditProjectPage() {
         startDate,
         clientId: selectedClient.id,
         clientName: selectedClient.name,
+        siteIds: selectedSiteIds,
       });
 
       toast({
@@ -160,6 +180,7 @@ export default function EditProjectPage() {
                                 value={client.name}
                                 onSelect={() => {
                                   setSelectedClientId(client.id === selectedClientId ? "" : client.id);
+                                  setSelectedSiteIds([]);
                                   setOpenClientPopover(false);
                                 }}
                               >
@@ -182,6 +203,19 @@ export default function EditProjectPage() {
                     <span className="sr-only">Add new client</span>
                   </Button>
                 </div>
+              </div>
+
+              <div className="grid gap-2">
+                <Label>Project Sites</Label>
+                <MultiSelect
+                    options={siteOptions}
+                    selected={selectedSiteIds}
+                    onChange={setSelectedSiteIds}
+                    placeholder={!selectedClientId ? "Select a client first" : "Link sites to this project"}
+                    disabled={!selectedClientId}
+                    className="w-full"
+                    badgeClassName="bg-primary/10 text-primary border-primary/20 font-bold"
+                />
               </div>
           </div>
           <div className="flex justify-end pt-4">

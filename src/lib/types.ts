@@ -235,6 +235,7 @@ export type Project = {
   workScopes: WorkScope[];
   clientId: string;
   clientName: string;
+  siteIds?: string[];
   members: ProjectMember[];
   memberUids: string[];
   createdAt: string;
