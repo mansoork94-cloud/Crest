@@ -22,6 +22,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { cn } from '@/lib/utils';
 import { Switch } from '@/components/ui/switch';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
+import { Badge } from '@/components/ui/badge';
 
 export default function EditProjectPage() {
   const { projects, updateProject } = useProjects();
@@ -70,7 +71,6 @@ export default function EditProjectPage() {
 
   const isDirty = useMemo(() => {
     if (!project) return false;
-    const initialProjectIds = project.siteIds || [];
     
     return (
         name !== project.name ||
