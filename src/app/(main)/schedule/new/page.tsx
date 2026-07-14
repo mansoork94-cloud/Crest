@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -10,7 +11,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, setDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc, deleteDoc } from 'firebase/firestore';
 import type { Schedule, UserProfile, WorkLogUser, ProjectMember, PPMVisitMember, PPMVisitRole, MeetingRole, SiteVisitRole, TroubleshootingRole, InspectionRole } from '@/lib/types';
-import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList, ShieldQuestion, FolderKanban, Video, ClipboardCheck, Moon, RefreshCw, Replace, Info, Users, UserCheck, UserMinus, Search, Trash2, LayoutList, Clock } from 'lucide-react';
+import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList, ShieldQuestion, FolderKanban, Video, ClipboardCheck, Moon, RefreshCw, Replace, Info, Users, UserCheck, UserMinus, Search, Trash2, LayoutList, Clock, RotateCcw } from 'lucide-react';
 import Link from 'next/link';
 import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
 import { useProjects } from '@/context/projects-context';
@@ -380,6 +381,24 @@ export default function CreateSchedulePage() {
     toast({ title: "Inspection Reassigned" });
   };
 
+  const handleResetStaffToDefaults = () => {
+    if (!firestore || !date) return;
+    const scheduleId = date;
+    const scheduleRef = doc(firestore, 'schedules', scheduleId);
+    
+    // We want to clear the 'assignments' field
+    // This removes all manual overrides and lets the pre-assigned defaults take over in the view.
+    setDocumentNonBlocking(scheduleRef, { 
+        ...getBaseScheduleData(),
+        assignments: {} 
+    }, { merge: true });
+    
+    toast({ 
+        title: 'Staffing Reset', 
+        description: 'Manual overrides cleared. Reverting to pre-assigned defaults.' 
+    });
+  };
+
   const handleClearAllAssignments = async () => {
     if (!firestore || !date) return;
     const scheduleId = date;
@@ -450,10 +469,16 @@ export default function CreateSchedulePage() {
                         </TabsTrigger>
                     </TabsList>
                     {isEditing && (
-                        <Button variant="ghost" size="sm" onClick={handleClearAllAssignments} className="text-destructive hover:text-destructive hover:bg-destructive/10">
-                            <Trash2 className="h-4 w-4 mr-2" />
-                            Clear All
-                        </Button>
+                        <div className="flex items-center gap-2">
+                            <Button variant="outline" size="sm" onClick={handleResetStaffToDefaults} className="text-primary hover:bg-primary/5">
+                                <RotateCcw className="h-4 w-4 mr-2" />
+                                Reset Staffing
+                            </Button>
+                            <Button variant="ghost" size="sm" onClick={handleClearAllAssignments} className="text-destructive hover:text-destructive hover:bg-destructive/10">
+                                <Trash2 className="h-4 w-4 mr-2" />
+                                Clear All
+                            </Button>
+                        </div>
                     )}
                 </div>
 
