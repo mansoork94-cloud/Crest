@@ -11,7 +11,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, setDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc, deleteDoc } from 'firebase/firestore';
 import type { Schedule, UserProfile, WorkLogUser, ProjectMember, PPMVisitMember, PPMVisitRole, MeetingRole, SiteVisitRole, TroubleshootingRole, InspectionRole } from '@/lib/types';
-import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList, ShieldQuestion, FolderKanban, Video, ClipboardCheck, Moon, RefreshCw, Replace, Info, Users, UserCheck, UserMinus, Search, Trash2, LayoutList, Clock, RotateCcw } from 'lucide-react';
+import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList, ShieldQuestion, FolderKanban, Video, ClipboardCheck, Moon, RefreshCw, Replace, Info, Users, UserCheck, UserMinus, Search, Trash2, LayoutList, Clock, RotateCcw, ShieldAlert } from 'lucide-react';
 import Link from 'next/link';
 import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
 import { useProjects } from '@/context/projects-context';
@@ -26,6 +26,17 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
 
 export default function CreateSchedulePage() {
   const router = useRouter();
@@ -456,30 +467,80 @@ export default function CreateSchedulePage() {
           </div>
         </CardHeader>
         <CardContent className="space-y-6 pt-6">
+            
+            {/* MANAGEMENT TOOLBAR */}
+            <div className="flex flex-wrap items-center justify-between gap-4 p-4 border rounded-xl bg-muted/20 border-primary/10 shadow-inner mb-6">
+                <div className="flex items-center gap-2">
+                    <ShieldAlert className="h-4 w-4 text-primary opacity-50" />
+                    <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Operational Actions</span>
+                </div>
+                
+                <div className="flex items-center gap-2">
+                    {date && (
+                        <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                                <Button variant="outline" size="sm" className="h-9 px-4 border-primary/20 text-primary bg-background hover:bg-primary/5 font-bold shadow-sm">
+                                    <RotateCcw className="h-4 w-4 mr-2" />
+                                    Revert to Default Staffing
+                                </Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                                <AlertDialogHeader>
+                                    <AlertDialogTitle>Reset Staff Assignments?</AlertDialogTitle>
+                                    <AlertDialogDescription>
+                                        This will clear all manual personnel overrides for {date}. 
+                                        Every project, visit, and ticket will revert back to its pre-assigned technical team. 
+                                        Notes and scheduled times will be preserved.
+                                    </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                    <AlertDialogAction onClick={handleResetStaffToDefaults} className="font-bold">Reset Staffing</AlertDialogAction>
+                                </AlertDialogFooter>
+                            </AlertDialogContent>
+                        </AlertDialog>
+                    )}
+                    
+                    {isEditing && (
+                        <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                                <Button variant="ghost" size="sm" className="h-9 px-4 text-destructive hover:text-destructive hover:bg-destructive/10 font-bold">
+                                    <Trash2 className="h-4 w-4 mr-2" />
+                                    Clear Daily Plan
+                                </Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                                <AlertDialogHeader>
+                                    <AlertDialogTitle>Wipe Daily Plan?</AlertDialogTitle>
+                                    <AlertDialogDescription>
+                                        This will permanently delete all assignments, notes, times, and off-day data for {date}. 
+                                        This action cannot be undone.
+                                    </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                    <AlertDialogAction onClick={handleClearAllAssignments} className="bg-destructive text-destructive-foreground hover:bg-destructive/90 font-bold">
+                                        Clear Everything
+                                    </AlertDialogAction>
+                                </AlertDialogFooter>
+                            </AlertDialogContent>
+                        </AlertDialog>
+                    )}
+                </div>
+            </div>
+
             <Tabs value={activeView} onValueChange={(v: any) => setActiveView(v)}>
                 <div className="flex justify-between items-center mb-4">
                     <TabsList className="bg-muted p-1">
-                        <TabsTrigger value="sites" className="flex items-center gap-2">
+                        <TabsTrigger value="sites" className="flex items-center gap-2 data-[state=active]:bg-background">
                             <LayoutList className="h-4 w-4" />
                             Site Assignments
                         </TabsTrigger>
-                        <TabsTrigger value="timeline" className="flex items-center gap-2">
+                        <TabsTrigger value="timeline" className="flex items-center gap-2 data-[state=active]:bg-background">
                             <Clock className="h-4 w-4" />
                             Staff Timelines
                         </TabsTrigger>
                     </TabsList>
-                    {isEditing && (
-                        <div className="flex items-center gap-2">
-                            <Button variant="outline" size="sm" onClick={handleResetStaffToDefaults} className="text-primary hover:bg-primary/5">
-                                <RotateCcw className="h-4 w-4 mr-2" />
-                                Reset Staffing
-                            </Button>
-                            <Button variant="ghost" size="sm" onClick={handleClearAllAssignments} className="text-destructive hover:text-destructive hover:bg-destructive/10">
-                                <Trash2 className="h-4 w-4 mr-2" />
-                                Clear All
-                            </Button>
-                        </div>
-                    )}
                 </div>
 
                 <TabsContent value="sites">
