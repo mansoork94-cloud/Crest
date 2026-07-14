@@ -8,9 +8,8 @@ import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Trash2, UserPlus, Check, ChevronsUpDown, Crown, Shield, Eye, Users, Building, ShieldCheck } from 'lucide-react';
+import { Trash2, UserPlus, Check, ChevronsUpDown, Crown, Eye, Users, Building, ShieldCheck, MoreHorizontal } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import {
   AlertDialog,
@@ -22,6 +21,14 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
@@ -37,7 +44,7 @@ const projectRoles: ProjectRole[] = ['owner', 'editor', 'viewer'];
 const roleMeta: Record<ProjectRole, { label: string; icon: React.ReactNode; color: string }> = {
   owner: { label: 'Project Manager', icon: <Crown className="h-3 w-3" />, color: 'bg-primary/10 text-primary border-primary/20' },
   editor: { label: 'Field Lead', icon: <ShieldCheck className="h-3 w-3" />, color: 'bg-blue-50 text-blue-700 border-blue-200' },
-  viewer: { label: 'Field Staff', icon: <Eye className="h-3 w-3" />, color: 'bg-muted text-muted-foreground' },
+  viewer: { label: 'Field Staff', icon: <Eye className="h-3 w-3" />, color: 'bg-muted text-muted-foreground border-muted' },
 };
 
 export default function ProjectMembers({ project }: ProjectMembersProps) {
@@ -72,7 +79,6 @@ export default function ProjectMembers({ project }: ProjectMembersProps) {
     );
   }, [allUsers, members]);
 
-  // Split members for organized view
   const { technicalTeam, stakeholders } = useMemo(() => {
     const tech: (ProjectMember & { photoURL?: string | null; roleInApp?: string })[] = [];
     const clients: (ProjectMember & { photoURL?: string | null })[] = [];
@@ -106,10 +112,7 @@ export default function ProjectMembers({ project }: ProjectMembersProps) {
   }
 
   const handleAddMember = () => {
-    if (!newMemberId) {
-        toast({ variant: 'destructive', title: 'Please select a user to add.' });
-        return;
-    }
+    if (!newMemberId) return;
     const userToAdd = allUsers?.find(u => u.uid === newMemberId);
     if (!userToAdd) return;
 
@@ -124,7 +127,7 @@ export default function ProjectMembers({ project }: ProjectMembersProps) {
     updateProjectMembers(updatedMembers);
     setNewMemberId('');
     setNewMemberRole('viewer');
-    toast({ title: "Member Added", description: `${userToAdd.displayName || userToAdd.email} joined the project.` });
+    toast({ title: "Member Added" });
   };
 
   const handleRemoveMember = () => {
@@ -192,7 +195,7 @@ export default function ProjectMembers({ project }: ProjectMembersProps) {
                 {canManageMembers && member.uid !== currentUser?.uid && (
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" className="h-7 w-7"><ChevronsUpDown className="h-3 w-3" /></Button>
+                            <Button variant="ghost" size="icon" className="h-7 w-7"><MoreHorizontal className="h-3 w-3" /></Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                             <DropdownMenuLabel className="text-[10px] uppercase font-black opacity-50">Change Project Role</DropdownMenuLabel>
@@ -231,7 +234,6 @@ export default function ProjectMembers({ project }: ProjectMembersProps) {
           </div>
         </CardHeader>
         <CardContent className="pt-6 space-y-8">
-          {/* ADD MEMBER ACTIONS */}
           {canManageMembers && (
             <div className="flex gap-2">
               <Popover open={openUserPopover} onOpenChange={setOpenUserPopover}>
@@ -284,9 +286,7 @@ export default function ProjectMembers({ project }: ProjectMembersProps) {
             </div>
           )}
 
-          {/* TEAM LISTS */}
           <div className="space-y-6">
-            {/* Technical Team */}
             <div className="space-y-2">
                 <h4 className="text-[10px] font-black uppercase tracking-widest text-muted-foreground flex items-center gap-2 px-2">
                     <Users className="h-3 w-3" /> Technical Operations
@@ -301,7 +301,6 @@ export default function ProjectMembers({ project }: ProjectMembersProps) {
                 </div>
             </div>
 
-            {/* Stakeholders */}
             {stakeholders.length > 0 && (
                 <div className="space-y-2">
                     <Separator />
@@ -317,7 +316,7 @@ export default function ProjectMembers({ project }: ProjectMembersProps) {
         </CardContent>
       </Card>
       
-      <AlertDialog open={!!memberToRemove} onOpenChange={() => setMemberToRemove(null)}>
+      <AlertDialog open={!!memberToRemove} onOpenChange={(open) => { if (!open) setMemberToRemove(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Remove Team Member?</AlertDialogTitle>
@@ -336,12 +335,3 @@ export default function ProjectMembers({ project }: ProjectMembersProps) {
     </>
   );
 }
-
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
