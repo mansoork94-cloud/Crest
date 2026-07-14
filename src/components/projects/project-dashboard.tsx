@@ -1,10 +1,10 @@
 'use client';
 
-import type { Project, ProjectHandover, ProjectSite } from '@/lib/types';
+import type { Project, ProjectHandover } from '@/lib/types';
 import { useState, useMemo } from 'react';
 import ProjectStats from './project-stats';
 import { Button } from '@/components/ui/button';
-import { FolderKanban, ArrowLeft, PlusCircle, Edit, FileText, MapPin, ChevronRight, LayoutGrid } from 'lucide-react';
+import { FolderKanban, ArrowLeft, PlusCircle, Edit, FileText, ChevronRight, LayoutGrid } from 'lucide-react';
 import { useProjects } from '@/context/projects-context';
 import WorkScopeList from '../work-scopes/work-scope-list';
 import { formatDistanceToNow } from 'date-fns';
@@ -17,13 +17,14 @@ import { collection, query, where } from 'firebase/firestore';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
-import { cn } from '@/lib/utils';
+import { useRouter } from 'next/navigation';
 
 interface ProjectDashboardProps {
   project: Project;
 }
 
 export default function ProjectDashboard({ project }: ProjectDashboardProps) {
+  const router = useRouter();
   const { updateProject } = useProjects();
   const { profile } = useAuth();
   const [showHandoverDialog, setShowHandoverDialog] = useState(false);
@@ -46,7 +47,6 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
   const canLogDailyTasks = currentUserProjectRole === 'owner' || currentUserProjectRole === 'editor' || isSystemManager;
   
   const completionPercentage = useMemo(() => {
-    // Aggregate progress across all sites if allowed, otherwise global
     const scopes = project.allowMultipleSites 
         ? (project.projectSites || []).flatMap(s => s.workScopes)
         : project.workScopes;
@@ -71,11 +71,9 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
     <div className="flex flex-col h-full">
       <header className="bg-card border-b p-4 sm:p-6">
         <div className="max-w-7xl mx-auto">
-          <Button variant="ghost" asChild className="mb-4">
-              <Link href="/projects">
-                  <ArrowLeft />
-                  Back to Projects
-              </Link>
+          <Button variant="ghost" onClick={() => router.back()} className="mb-4">
+              <ArrowLeft className="mr-2 h-4 w-4" />
+              Back
           </Button>
           <div className="flex flex-col sm:flex-row gap-4 justify-between items-start">
             <div>
@@ -127,7 +125,6 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
       <div className="flex-1 overflow-auto p-4 sm:p-6 bg-muted/5">
         <div className="max-w-7xl mx-auto space-y-8">
           
-          {/* Conditional Sites Section (Internal Project Sites) */}
           {project.allowMultipleSites && (
             <div className="space-y-4">
                 <div className="flex justify-between items-center">
@@ -186,7 +183,6 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
             </div>
           )}
 
-          {/* Global Work Scopes (Visible only if Multiple Sites is disabled, or as shared deliverables) */}
           {!project.allowMultipleSites && (
               <div className="space-y-4">
                 <div className="flex justify-between items-center">

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { useProjects } from '@/context/projects-context';
 import type { Task, Project, WorkScope, WorkLog } from '@/lib/types';
 import { Button } from '@/components/ui/button';
@@ -59,8 +59,9 @@ function WorkHistory({ workLogs }: { workLogs?: WorkLog[] }) {
 
 
 export default function TaskPage() {
-  const params = useParams<{ projectId: string; taskId: string }>();
-  const { projectId, taskId } = params;
+  const params = useParams<{ projectId: string; workScopeId: string; taskId: string }>();
+  const { projectId, workScopeId, taskId } = params;
+  const router = useRouter();
   
   const { projects, isLoading, updateProject } = useProjects();
   const { profile } = useAuth();
@@ -76,8 +77,7 @@ export default function TaskPage() {
       const currentProject = projects.find(p => p.id === projectId);
       if (currentProject) {
         setProject(currentProject);
-        // This page has a simplified path, so we have to find the workscope containing the task
-        const currentWorkScope = currentProject.workScopes.find(ws => ws.tasks.some(t => t.id === taskId));
+        const currentWorkScope = currentProject.workScopes.find(ws => ws.id === workScopeId || ws.tasks.some(t => t.id === taskId));
         if (currentWorkScope) {
           setWorkScope(currentWorkScope);
           const currentTask = currentWorkScope.tasks.find(t => t.id === taskId);
@@ -87,13 +87,13 @@ export default function TaskPage() {
         }
       }
     }
-  }, [projects, projectId, taskId]);
+  }, [projects, projectId, workScopeId, taskId]);
   
   const handleTaskPropertyUpdate = (updatedTask: Task) => {
     if (!project || !workScope) return;
     
     const taskWithStatusCheck = { ...updatedTask };
-    
+
     if (taskWithStatusCheck.quantity != null && (taskWithStatusCheck.quantityDone ?? 0) >= taskWithStatusCheck.quantity) {
         taskWithStatusCheck.status = 'Done';
     } else if ((taskWithStatusCheck.quantityDone ?? 0) > 0 && taskWithStatusCheck.status === 'To-do') {
@@ -121,11 +121,9 @@ export default function TaskPage() {
 
   return (
     <>
-      <Button variant="ghost" asChild className="mb-6">
-          <Link href={`/projects/${projectId}/work-scopes/${workScope.id}`}>
-              <ArrowLeft />
-              Back to {workScope.name}
-          </Link>
+      <Button variant="ghost" onClick={() => router.back()} className="mb-6">
+          <ArrowLeft className="mr-2 h-4 w-4" />
+          Back
       </Button>
       <Card>
           <CardHeader>
@@ -169,13 +167,13 @@ export default function TaskPage() {
                     </div>
                     <div className="grid gap-2">
                         <Label htmlFor="due-date">Due Date</Label>
-                        <Input id="due-date" type="date" value={task.dueDate} disabled />
+                        <Input id="due-date" type="date" value={task.dueDate} disabled/>
                     </div>
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                     <div className="grid gap-2">
                         <Label htmlFor="minutes-per-qty">Minutes/Qty</Label>
-                        <Input id="minutes-per-qty" type="number" value={task.minutesPerQty ?? ''} disabled />
+                        <Input id="minutes-per-qty" type="number" value={task.minutesPerQty ?? ''} disabled/>
                     </div>
                     <div className="grid gap-2">
                         <Label htmlFor="quantity">Quantity</Label>
@@ -191,7 +189,7 @@ export default function TaskPage() {
 
                 <div className="grid gap-2">
                     <Label htmlFor="notes">Notes</Label>
-                    <Textarea id="notes" placeholder="Add any notes about this task..." value={task.notes || ''} disabled />
+                    <Textarea id="notes" placeholder="Add any notes about this task..." value={task.notes || ''} disabled/>
                 </div>
 
                 <Separator />

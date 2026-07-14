@@ -116,7 +116,6 @@ function SortableTaskRow({
         position: 'relative' as const,
     };
 
-    // Staff can add new tasks, but cannot edit or delete existing ones (Amendments)
     const isRowDisabled = !canEditStructure && isExistingTask;
     const canDeleteThisRow = canEditStructure || (!isExistingTask && canManage);
 
@@ -257,15 +256,13 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
 
   useLeavePrompt(form.formState.isDirty);
   
-  // Amendment restriction Logic
   const isSystemManager = profile?.role === 'admin' || profile?.role === 'manager';
   const currentUserProjectRole = project.members?.find(m => m.uid === profile?.uid)?.role;
   const isProjectStaff = currentUserProjectRole === 'owner' || currentUserProjectRole === 'editor';
 
-  const canEditStructure = isSystemManager; // Only Admin/Manager can reorder, delete existing, or edit existing
-  const canAddTask = isSystemManager || isProjectStaff; // Both Managers and Staff can add new tasks
+  const canEditStructure = isSystemManager;
+  const canAddTask = isSystemManager || isProjectStaff;
 
-  // Drag sensors
   const sensors = useSensors(
     useSensor(PointerSensor),
     useSensor(KeyboardSensor, {
@@ -325,7 +322,6 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
   };
   
   const onSubmit = async (values: z.infer<typeof workScopeSchema>) => {
-    // Artificial delay for Saving Progress visibility
     await new Promise(resolve => setTimeout(resolve, 800));
 
     const deletedTaskIds = workScope.tasks
@@ -357,7 +353,6 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
 
     const updatedWorkScopes = project.workScopes.map(ws => ws.id === workScope.id ? updatedWorkScope : ws);
     
-    // Cleanup Daily Logs if tasks were deleted
     let updatedGroupWorkLogs = project.groupWorkLogs || [];
     if (deletedTaskIds.length > 0) {
       updatedGroupWorkLogs = updatedGroupWorkLogs.map(log => ({
@@ -378,10 +373,7 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
       description: `Tasks for "${workScope.name}" have been updated.`,
     });
     
-    // Clear dirty state before navigating
     form.reset(values);
-    
-    // Navigate back to project page
     router.push(`/projects/${project.id}`);
   };
 
@@ -393,11 +385,9 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
     <div className="flex flex-col h-full">
       <header className="bg-card border-b p-4 sm:p-6">
         <div className="max-w-7xl mx-auto">
-            <Button variant="ghost" asChild className="mb-4">
-                <Link href={`/projects/${project.id}`}>
-                    <ArrowLeft />
-                    Back to {project.name}
-                </Link>
+            <Button variant="ghost" onClick={() => router.back()} className="mb-4">
+                <ArrowLeft className="mr-2 h-4 w-4" />
+                Back
             </Button>
             <div className="flex flex-col sm:flex-row gap-4 justify-between items-start">
                 <div>

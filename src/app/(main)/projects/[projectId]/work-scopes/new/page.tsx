@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -18,15 +17,16 @@ import {
 } from '@/components/ui/form';
 import { useProjects } from '@/context/projects-context';
 import { useRouter, useParams } from 'next/navigation';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { ArrowLeft, PlusCircle, Trash2, Check, ChevronsUpDown, GripVertical } from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
+import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, Loader2, Trash2, GripVertical } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { TaskPriority, TaskStatus, WorkScope, WorkScopeTemplate, TaskTemplate } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
-import { useFirestore, useCollection, useMemoFirebase, addDocumentNonBlocking } from '@/firebase';
+import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, addDoc } from 'firebase/firestore';
 import { Label } from '@/components/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -120,7 +120,7 @@ function SortableTaskRow({ id, index, form, remove, canRemove, taskTemplates, op
                                 <Button
                                     variant="outline"
                                     role="combobox"
-                                    className={cn("w-full lg:w-[200px] justify-between", !taskField.value && "text-muted-foreground")}
+                                    className={cn("w-full lg:w-[200px] justify-between h-10", !taskField.value && "text-muted-foreground")}
                                 >
                                     <span className="truncate">{taskField.value || "Select task"}</span>
                                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
@@ -157,7 +157,7 @@ function SortableTaskRow({ id, index, form, remove, canRemove, taskTemplates, op
                     <FormField control={form.control} name={`tasks.${index}.priority`} render={({ field }) => (
                     <FormItem>
                         <Select onValueChange={field.onChange} value={field.value} defaultValue={field.value}>
-                            <FormControl><SelectTrigger className="w-full lg:w-28"><SelectValue /></SelectTrigger></FormControl>
+                            <FormControl><SelectTrigger className="w-full lg:w-28 h-10"><SelectValue /></SelectTrigger></FormControl>
                             <SelectContent>{priorities.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}</SelectContent>
                         </Select>
                         <FormMessage />
@@ -165,13 +165,13 @@ function SortableTaskRow({ id, index, form, remove, canRemove, taskTemplates, op
                 )} />
             </TableCell>
             <TableCell>
-                <FormField control={form.control} name={`tasks.${index}.dueDate`} render={({ field }) => (<FormItem><FormControl><Input type="date" {...field} className="w-full lg:w-36" /></FormControl><FormMessage /></FormItem>)} />
+                <FormField control={form.control} name={`tasks.${index}.dueDate`} render={({ field }) => (<FormItem><FormControl><Input type="date" {...field} className="w-full lg:w-36 h-10" /></FormControl><FormMessage /></FormItem>)} />
             </TableCell>
             <TableCell>
-                <FormField control={form.control} name={`tasks.${index}.minutesPerQty`} render={({ field }) => (<FormItem><FormControl><Input type="number" min="0" {...field} className="w-full lg:w-24" /></FormControl><FormMessage /></FormItem>)} />
+                <FormField control={form.control} name={`tasks.${index}.minutesPerQty`} render={({ field }) => (<FormItem><FormControl><Input type="number" min="0" {...field} className="w-full lg:w-24 h-10" /></FormControl><FormMessage /></FormItem>)} />
             </TableCell>
             <TableCell>
-                <FormField control={form.control} name={`tasks.${index}.quantity`} render={({ field }) => (<FormItem><FormControl><Input type="number" min="0" {...field} value={field.value ?? ''} className="w-full lg:w-24" /></FormControl><FormMessage /></FormItem>)} />
+                <FormField control={form.control} name={`tasks.${index}.quantity`} render={({ field }) => (<FormItem><FormControl><Input type="number" min="0" {...field} value={field.value ?? ''} className="w-full lg:w-24 h-10" /></FormControl><FormMessage /></FormItem>)} />
             </TableCell>
             <TableCell className="w-[50px] text-right">
                 <Button variant="ghost" size="icon" type="button" onClick={() => remove(index)} disabled={!canRemove}>
@@ -238,7 +238,6 @@ export default function NewWorkScopePage() {
 
   useLeavePrompt(form.formState.isDirty);
 
-  // Drag sensors
   const sensors = useSensors(
     useSensor(PointerSensor),
     useSensor(KeyboardSensor, {
@@ -257,6 +256,8 @@ export default function NewWorkScopePage() {
 
   async function onSubmit(values: z.infer<typeof workScopeSchema>) {
     if (!project) return;
+
+    await new Promise(resolve => setTimeout(resolve, 800));
 
     const newWorkScope: WorkScope = {
       id: `ws-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
@@ -279,16 +280,17 @@ export default function NewWorkScopePage() {
       description: `The work scope "${values.name}" with ${values.tasks.length} task(s) has been added.`,
     });
     form.reset({}, { keepValues: true });
-    router.push(`/projects/${projectId}`);
+    router.back();
   }
 
   const handleAddNewScopeName = async () => {
     if (!firestore || !newScopeName.trim()) return;
 
     try {
-        await addDocumentNonBlocking(collection(firestore, 'workScopeTemplates'), {
+        await addDoc(collection(firestore, 'workScopeTemplates'), {
             name: newScopeName.trim(),
             description: '',
+            createdAt: new Date().toISOString(),
         });
         form.setValue('name', newScopeName.trim());
         toast({ title: 'Work scope name added' });
@@ -311,7 +313,7 @@ export default function NewWorkScopePage() {
 
   const handleAddNewTaskTemplate = async () => {
       if (!firestore || !newTaskTemplateName.trim()) return;
-      if (!newTemplateWorkScope) {
+       if (!newTemplateWorkScope) {
         toast({ variant: 'destructive', title: 'Error', description: 'Please select a work scope for the template.' });
         return;
       }
@@ -336,17 +338,15 @@ export default function NewWorkScopePage() {
   };
 
 
-  if (isLoading) return <div>Loading...</div>;
+  if (isLoading) return <div className="p-12 text-center"><Loader2 className="animate-spin h-8 w-8 mx-auto" /></div>;
   if (!project) return <div>Project not found.</div>;
 
   return (
     <>
     <Form {...form}>
-        <Button variant="ghost" asChild className="mb-6">
-            <Link href={`/projects/${projectId}`}>
-                <ArrowLeft />
-                Back to {project.name}
-            </Link>
+        <Button variant="ghost" onClick={() => router.back()} className="mb-6">
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            Back
         </Button>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
             <Card>
@@ -368,14 +368,14 @@ export default function NewWorkScopePage() {
                                                 <Button
                                                     variant="outline"
                                                     role="combobox"
-                                                    className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                    className={cn("w-full justify-between h-10 px-3 font-normal", !field.value && "text-muted-foreground")}
                                                 >
                                                     {field.value || "Select a scope name"}
                                                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                                 </Button>
                                             </FormControl>
                                         </PopoverTrigger>
-                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0" onCloseAutoFocus={(e) => e.preventDefault()}>
                                             <Command>
                                                 <CommandInput placeholder="Search scope name..." />
                                                 <CommandList>
@@ -416,7 +416,7 @@ export default function NewWorkScopePage() {
                                     </Popover>
                                     <Dialog open={showAddScopeNameDialog} onOpenChange={setShowAddScopeNameDialog}>
                                         <DialogTrigger asChild>
-                                            <Button variant="outline" size="icon" type="button"><PlusCircle className="h-4 w-4" /></Button>
+                                            <Button variant="outline" size="icon" type="button" className="h-10 w-10 shrink-0"><PlusCircle className="h-4 w-4" /></Button>
                                         </DialogTrigger>
                                         <DialogContent>
                                             <DialogHeader>
@@ -520,26 +520,26 @@ export default function NewWorkScopePage() {
                                     <DialogDescription>Create a new reusable task template.</DialogDescription>
                                 </DialogHeader>
                                 <div className="space-y-4 py-2">
-                                  <div className="grid gap-2">
-                                    <Label>Work Scope</Label>
-                                    <Select value={newTemplateWorkScope} onValueChange={setNewTemplateWorkScope}>
-                                        <SelectTrigger>
-                                            <SelectValue placeholder="Select a work scope" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            {workScopeTemplates?.map(template => (
-                                                <SelectItem key={template.id} value={template.name}>{template.name}</SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                  </div>
+                                    <div className="grid gap-2">
+                                        <Label>Work Scope</Label>
+                                        <Select value={newTemplateWorkScope} onValueChange={setNewTemplateWorkScope}>
+                                            <SelectTrigger>
+                                                <SelectValue placeholder="Select a work scope" />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                {workScopeTemplates?.map(template => (
+                                                    <SelectItem key={template.id} value={template.name}>{template.name}</SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
                                   <div className="grid gap-2">
                                     <Label>Task Name</Label>
                                     <Input value={newTaskTemplateName} onChange={(e) => setNewTaskTemplateName(e.target.value)} placeholder="e.g. Install Camera" />
                                   </div>
                                   <div className="grid gap-2">
                                     <Label>Default Minutes per Quantity</Label>
-                                    <Input type="number" min="0" value={newTaskTemplateMins} onChange={(e) => setNewTaskTemplateMins(Number(e.target.value))} placeholder="e.g. 30" />
+                                    <Input type="number" value={newTaskTemplateMins} onChange={(e) => setNewTaskTemplateMins(Number(e.target.value))} placeholder="e.g. 30" />
                                   </div>
                                 </div>
                                 <DialogFooter>
@@ -552,9 +552,10 @@ export default function NewWorkScopePage() {
                 </CardContent>
             </Card>
             
-            <div className="flex justify-end">
+            <div className="flex justify-end pt-4">
                 <Button type="submit" disabled={form.formState.isSubmitting}>
-                    {form.formState.isSubmitting ? 'Creating...' : 'Create Work Scope'}
+                    {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    Create Work Scope
                 </Button>
             </div>
         </form>

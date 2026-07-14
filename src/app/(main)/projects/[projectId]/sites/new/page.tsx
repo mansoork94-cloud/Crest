@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -56,25 +55,23 @@ export default function NewProjectSitePage() {
 
     const updatedSites = [...(project.projectSites || []), newSite];
     
-    // Artificial delay
+    // Artificial delay for Saving Progress visibility
     await new Promise(resolve => setTimeout(resolve, 800));
 
     updateProject({ ...project, projectSites: updatedSites, updatedAt: new Date().toISOString() });
     
     toast({ title: 'Project Site Created', description: `"${values.name}" has been added to ${project.name}.` });
     form.reset();
-    router.push(`/projects/${projectId}`);
+    router.back();
   }
 
-  if (isLoading) return <div className="p-12"><Loader2 className="animate-spin mx-auto h-8 w-8" /></div>;
+  if (isLoading) return <div className="p-12 text-center"><Loader2 className="animate-spin h-8 w-8 mx-auto" /></div>;
   if (!project) return <div>Project not found.</div>;
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
-        <Button variant="ghost" asChild className="mb-2">
-            <Link href={`/projects/${projectId}`}>
-                <ArrowLeft className="mr-2 h-4 w-4" /> Back to Project
-            </Link>
+        <Button variant="ghost" onClick={() => router.back()} className="mb-2">
+            <ArrowLeft className="mr-2 h-4 w-4" /> Back
         </Button>
 
         <Card>

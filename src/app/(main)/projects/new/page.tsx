@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -85,7 +84,7 @@ export default function NewProjectPage() {
         title: 'Permission Denied',
         description: 'Only administrators can create new projects.',
       });
-      router.push('/projects');
+      router.back();
     }
   }, [profile, isAuthLoading, router, toast]);
 
@@ -125,12 +124,12 @@ export default function NewProjectPage() {
       description: `"${values.name}" has been successfully initiated.`,
     });
     form.reset();
-    router.push('/projects');
+    router.back();
   }
 
   const isLoading = isAuthLoading || isClientsLoading;
 
-  if (isLoading || profile?.role !== 'admin') {
+  if (isLoading || (profile && profile.role !== 'admin')) {
     return (
       <div className="space-y-6">
         <Skeleton className="h-10 w-48" />
@@ -150,11 +149,9 @@ export default function NewProjectPage() {
 
   return (
     <div className="max-w-4xl mx-auto">
-      <Button variant="ghost" asChild className="mb-6">
-        <Link href="/projects">
-          <ArrowLeft />
-          Back to Projects
-        </Link>
+      <Button variant="ghost" onClick={() => router.back()} className="mb-6">
+        <ArrowLeft className="mr-2 h-4 w-4" />
+        Back
       </Button>
 
       <Card>
@@ -210,7 +207,6 @@ export default function NewProjectPage() {
                               <Button
                                 variant="outline"
                                 role="combobox"
-                                aria-expanded={openClientPopover}
                                 className={cn("w-full justify-between h-10 px-3 font-normal", !field.value && "text-muted-foreground")}
                               >
                                 {field.value

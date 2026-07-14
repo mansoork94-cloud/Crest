@@ -1,14 +1,11 @@
-
 'use client';
 
 import { useProjects } from '@/context/projects-context';
 import { useParams, useRouter } from 'next/navigation';
 import { useMemo } from 'react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { ArrowLeft, PlusCircle, Edit, FolderKanban, ChevronRight, LayoutGrid, Clock } from 'lucide-react';
+import { ArrowLeft, Edit, FolderKanban, ChevronRight, LayoutGrid, Clock } from 'lucide-react';
 import Link from 'next/link';
-import { formatDistanceToNow } from 'date-fns';
 import { useAuth } from '@/firebase';
 import WorkScopeList from '@/components/work-scopes/work-scope-list';
 import GroupTaskHistory from '@/components/projects/group-task-history';
@@ -47,10 +44,9 @@ export default function ProjectSiteDashboardPage() {
   if (isLoading) return <Skeleton className="h-screen w-full" />;
   if (!project || !site) return <div className="p-12 text-center">Site not found.</div>;
 
-  // Create an adapted "Project" object for reusable components that expect a project structure
   const siteAsProject = {
     ...project,
-    id: site.id, // Overriding ID for logging context
+    id: site.id,
     name: site.name,
     description: site.description,
     workScopes: site.workScopes || [],
@@ -62,10 +58,8 @@ export default function ProjectSiteDashboardPage() {
       <header className="bg-card border-b p-4 sm:p-6">
         <div className="max-w-7xl mx-auto">
           <div className="flex items-center gap-2 mb-4">
-              <Button variant="ghost" size="sm" asChild>
-                  <Link href={`/projects/${projectId}`}>
-                      <ArrowLeft className="mr-2 h-4 w-4" /> Project Overview
-                  </Link>
+              <Button variant="ghost" size="sm" onClick={() => router.back()}>
+                  <ArrowLeft className="mr-2 h-4 w-4" /> Back
               </Button>
               <ChevronRight className="h-3 w-3 opacity-30" />
               <Badge variant="outline" className="bg-primary/5 text-primary border-primary/20">{project.name}</Badge>

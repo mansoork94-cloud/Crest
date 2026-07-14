@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { ArrowLeft, Trash2 } from 'lucide-react';
+import { ArrowLeft, Trash2, Loader2 } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
@@ -42,6 +42,7 @@ export default function EditTaskPage() {
   const [project, setProject] = useState<Project | null>(null);
   const [workScope, setWorkScope] = useState<WorkScope | null>(null);
   const [task, setTask] = useState<Task | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
   
   const [formData, setFormData] = useState<Partial<Task>>({});
 
@@ -73,13 +74,16 @@ export default function EditTaskPage() {
                 title: 'Permission Denied',
                 description: 'You do not have permission to edit task definitions. Please contact a manager.'
             });
-            router.push(`/projects/${projectId}/tasks/${taskId}`);
+            router.back();
         }
     }
-  }, [project, profile, router, projectId, taskId, toast]);
+  }, [project, profile, router, toast]);
 
-  const handleTaskPropertyUpdate = () => {
+  const handleTaskPropertyUpdate = async () => {
     if (!project || !workScope || !task) return;
+
+    setIsSaving(true);
+    await new Promise(resolve => setTimeout(resolve, 800));
 
     const updatedTask = { ...task, ...formData, updatedAt: new Date().toISOString() };
     
@@ -100,7 +104,8 @@ export default function EditTaskPage() {
       title: 'Task Updated',
       description: 'The task has been saved.',
     });
-    router.push(`/projects/${projectId}/tasks/${taskId}`);
+    setIsSaving(false);
+    router.back();
   };
 
   const handleDeleteTask = () => {
@@ -134,7 +139,7 @@ export default function EditTaskPage() {
       title: 'Task Deleted',
       description: `Task "${task.name}" and associated entries in daily logs have been removed.`,
     });
-    router.push(`/projects/${projectId}`);
+    router.back();
   };
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -161,11 +166,9 @@ export default function EditTaskPage() {
   return (
     <>
       <div className="flex justify-between items-center mb-6">
-        <Button variant="ghost" asChild>
-            <Link href={`/projects/${projectId}/tasks/${taskId}`}>
-                <ArrowLeft />
-                Back to Task
-            </Link>
+        <Button variant="ghost" onClick={() => router.back()}>
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            Back
         </Button>
         <AlertDialog>
           <AlertDialogTrigger asChild>
@@ -252,7 +255,10 @@ export default function EditTaskPage() {
                 </div>
               </div>
               <div className="flex justify-end pt-4">
-                <Button onClick={handleTaskPropertyUpdate}>Save Changes</Button>
+                <Button onClick={handleTaskPropertyUpdate} disabled={isSaving}>
+                    {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    Save Changes
+                </Button>
               </div>
           </CardContent>
       </Card>

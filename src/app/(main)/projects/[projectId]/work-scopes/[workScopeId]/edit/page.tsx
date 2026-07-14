@@ -1,7 +1,6 @@
-
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -18,20 +17,30 @@ import {
 } from '@/components/ui/form';
 import { useProjects } from '@/context/projects-context';
 import { useRouter, useParams } from 'next/navigation';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { ArrowLeft, PlusCircle, Trash2, Check, ChevronsUpDown, GripVertical } from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
+import { ArrowLeft, PlusCircle, Trash2, Check, ChevronsUpDown, GripVertical, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { TaskPriority, TaskStatus, WorkScope, Task, WorkScopeTemplate } from '@/lib/types';
+import type { TaskPriority, TaskStatus, WorkScope, WorkScopeTemplate } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
-import { useFirestore, useCollection, useMemoFirebase, addDocumentNonBlocking } from '@/firebase';
-import { collection } from 'firebase/firestore';
+import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { collection, doc, addDoc } from 'firebase/firestore';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 
 // Drag and Drop Imports
 import {
@@ -68,7 +77,6 @@ const taskSchema = z.object({
   loggedHours: z.coerce.number().min(0).optional(),
   updatedAt: z.string().optional(),
 });
-
 
 const workScopeSchema = z.object({
   name: z.string().min(1, 'Work scope name is required.'),
@@ -140,7 +148,6 @@ function SortableTaskRow({ id, index, form, remove, canRemove }: SortableRowProp
     );
 }
 
-
 export default function EditWorkScopePage() {
   const router = useRouter();
   const params = useParams<{ projectId: string; workScopeId: string }>();
@@ -181,7 +188,7 @@ export default function EditWorkScopePage() {
         description: workScope.description,
         tasks: workScope.tasks.map(t => ({
           ...t,
-          minutesPerQty: t.minutesPerQty || 0, // ensure value is not null/undefined for form
+          minutesPerQty: t.minutesPerQty || 0,
         })),
       });
     }
@@ -189,7 +196,6 @@ export default function EditWorkScopePage() {
 
   useLeavePrompt(form.formState.isDirty);
 
-  // Drag sensors
   const sensors = useSensors(
     useSensor(PointerSensor),
     useSensor(KeyboardSensor, {
@@ -210,9 +216,10 @@ export default function EditWorkScopePage() {
     if (!firestore || !newScopeName.trim()) return;
 
     try {
-        await addDocumentNonBlocking(collection(firestore, 'workScopeTemplates'), {
+        await addDoc(collection(firestore, 'workScopeTemplates'), {
             name: newScopeName.trim(),
             description: '',
+            createdAt: new Date().toISOString(),
         });
         form.setValue('name', newScopeName.trim());
         toast({ title: 'Work scope name added' });
@@ -223,7 +230,6 @@ export default function EditWorkScopePage() {
     setShowAddScopeNameDialog(false);
     setNewScopeName('');
   };
-
 
   function onSubmit(values: z.infer<typeof workScopeSchema>) {
     if (!project || !workScope) return;
@@ -260,7 +266,6 @@ export default function EditWorkScopePage() {
 
     const updatedWorkScopes = project.workScopes.map(ws => ws.id === workScopeId ? updatedWorkScope : ws);
     
-    // Cleanup Daily Logs if tasks were deleted
     let updatedGroupWorkLogs = project.groupWorkLogs || [];
     if (deletedTaskIds.length > 0) {
       updatedGroupWorkLogs = updatedGroupWorkLogs.map(log => ({
@@ -283,17 +288,15 @@ export default function EditWorkScopePage() {
     router.push(`/projects/${projectId}`);
   }
   
-  if (isLoading) return <div>Loading...</div>;
+  if (isLoading) return <div className="p-8"><Loader2 className="animate-spin h-8 w-8 mx-auto" /></div>;
   if (!project) return <div>Project not found.</div>;
   if (!workScope) return <div>Work scope not found.</div>;
 
   return (
     <Form {...form}>
-        <Button variant="ghost" asChild className="mb-6">
-            <Link href={`/projects/${projectId}`}>
-                <ArrowLeft />
-                Back to {project.name}
-            </Link>
+        <Button variant="ghost" onClick={() => router.back()} className="mb-6">
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            Back
         </Button>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
             <Card>
@@ -315,14 +318,14 @@ export default function EditWorkScopePage() {
                                                 <Button
                                                     variant="outline"
                                                     role="combobox"
-                                                    className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                    className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
                                                 >
                                                     {field.value || "Select a scope name"}
                                                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                                 </Button>
                                             </FormControl>
                                         </PopoverTrigger>
-                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0" onCloseAutoFocus={(e) => e.preventDefault()}>
                                             <Command>
                                                 <CommandInput placeholder="Search scope name..." />
                                                 <CommandList>
@@ -439,15 +442,16 @@ export default function EditWorkScopePage() {
                             onClick={() => append({ name: '', priority: 'Medium', dueDate: '', minutesPerQty: 0 })}
                         >
                             <PlusCircle className="mr-2 h-4 w-4" />
-                            Add Task
+                            Add Task Row
                         </Button>
                     </div>
                 </CardContent>
             </Card>
             
-            <div className="flex justify-end">
+            <div className="flex justify-end pt-4">
                 <Button type="submit" disabled={form.formState.isSubmitting}>
-                    {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
+                    {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    Save Changes
                 </Button>
             </div>
         </form>
