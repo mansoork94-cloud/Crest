@@ -124,7 +124,7 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
     );
   }
   
-  const colSpan = canManage ? 6 : 5;
+  const colSpan = canManage ? 7 : 6;
 
   return (
     <>
@@ -177,6 +177,7 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
                 <TableHead className="w-[40px] px-2"></TableHead>
                 <TableHead>No.</TableHead>
                 <TableHead><Button variant="ghost" onClick={() => requestSort('name')} className="-ml-4 hover:bg-transparent font-bold">Name {getSortIndicator('name')}</Button></TableHead>
+                <TableHead className="font-bold">Description</TableHead>
                 <TableHead><Button variant="ghost" onClick={() => requestSort('tasks')} className="-ml-4 hover:bg-transparent font-bold">Tasks {getSortIndicator('tasks')}</Button></TableHead>
                 <TableHead className="w-[200px]"><Button variant="ghost" onClick={() => requestSort('progress')} className="-ml-4 hover:bg-transparent font-bold">Progress {getSortIndicator('progress')}</Button></TableHead>
               </TableRow>
@@ -186,7 +187,7 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
                 const totalTasks = ws.tasks.length;
                 const totalQuantity = ws.tasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
                 const totalQuantityDone = ws.tasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
-                const completionPercentage = totalQuantity > 0 ? (totalQuantityDone / totalQuantity) * 100 : 0;
+                const completionPercentage = totalQuantity > 0 ? (totalQuantityDone / totalQuantity) * 100 : (ws.tasks.length > 0 && ws.tasks.every(t => t.status === 'Done') ? 100 : 0);
                 const isExpanded = expandedScopeIds.includes(ws.id);
 
                 return (
@@ -213,33 +214,37 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
                            {ws.tasks.length > 0 ? (isExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />) : null}
                         </Button>
                       </TableCell>
-                      <TableCell className="font-medium">{index + 1}</TableCell>
-                      <TableCell className="font-medium">
+                      <TableCell className="font-medium text-muted-foreground">{index + 1}</TableCell>
+                      <TableCell className="font-bold">
                         {ws.name}
                       </TableCell>
-                      <TableCell>{totalTasks}</TableCell>
+                      <TableCell className="text-xs text-muted-foreground max-w-[300px] truncate">
+                        {ws.description || <span className="italic opacity-50">No description provided</span>}
+                      </TableCell>
+                      <TableCell className="font-medium">{totalTasks} items</TableCell>
                       <TableCell>
                         <div className="flex items-center gap-2">
                           <Progress value={completionPercentage} className="h-2 w-full" />
-                          <span className="text-xs font-semibold w-10 text-right">{completionPercentage.toFixed(0)}%</span>
+                          <span className="text-xs font-black w-10 text-right">{completionPercentage.toFixed(0)}%</span>
                         </div>
                       </TableCell>
                     </TableRow>
                     {isExpanded && ws.tasks.length > 0 && (
                        <TableRow>
                          <TableCell colSpan={colSpan} className="p-0">
-                           <div className="p-4 bg-muted/50">
-                             <h4 className="font-bold ml-2 mb-4">Tasks for {ws.name}</h4>
+                           <div className="p-4 bg-muted/30 border-y border-dashed">
+                             <h4 className="font-black text-[10px] uppercase tracking-widest text-primary mb-4 ml-2">Breakdown: {ws.name}</h4>
                               <Table>
-                                <TableHeader>
+                                <TableHeader className="bg-background">
                                   <TableRow>
-                                    <TableHead>Task</TableHead>
-                                    <TableHead>Quantity</TableHead>
+                                    <TableHead>Task Deliverable</TableHead>
+                                    <TableHead className="text-center">Target Qty</TableHead>
                                     <TableHead>Due Date</TableHead>
+                                    <TableHead>Status</TableHead>
                                     <TableHead>Progress</TableHead>
                                   </TableRow>
                                 </TableHeader>
-                                <TableBody>
+                                <TableBody className="bg-background">
                                   {ws.tasks.map(task => {
                                     const taskProgress = (task.quantity ?? 0) > 0 ? ((task.quantityDone ?? 0) / task.quantity!) * 100 : (task.status === 'Done' ? 100 : 0);
                                     return (
@@ -250,15 +255,20 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
                                             if (isClient) return;
                                             router.push(`/projects/${project.id}/work-scopes/${ws.id}/tasks/${task.id}`)
                                           }}
-                                          className={cn(!isClient && "cursor-pointer")}
+                                          className={cn(!isClient && "cursor-pointer hover:bg-primary/5 transition-colors")}
                                         >
-                                            <TableCell>{task.name}</TableCell>
-                                            <TableCell>{`${task.quantityDone ?? 0} / ${task.quantity ?? 'N/A'}`}</TableCell>
-                                            <TableCell>{task.dueDate ? format(new Date(task.dueDate), 'MMM dd, yyyy') : 'N/A'}</TableCell>
+                                            <TableCell className="font-medium">{task.name}</TableCell>
+                                            <TableCell className="text-center font-bold">{task.quantity ?? '---'}</TableCell>
+                                            <TableCell className="text-xs text-muted-foreground">{task.dueDate ? format(new Date(task.dueDate), 'MMM dd, yyyy') : 'N/A'}</TableCell>
+                                            <TableCell>
+                                                <Badge variant={task.status === 'Done' ? 'default' : 'secondary'} className="h-5 text-[9px] uppercase font-black">
+                                                    {task.status}
+                                                </Badge>
+                                            </TableCell>
                                             <TableCell>
                                               <div className="flex items-center gap-2">
-                                                <Progress value={taskProgress} className="h-2" />
-                                                <span className="text-xs font-semibold w-10 text-right">{taskProgress.toFixed(0)}%</span>
+                                                <Progress value={taskProgress} className="h-1.5 w-16" />
+                                                <span className="text-[10px] font-bold w-10 text-right">{taskProgress.toFixed(0)}%</span>
                                               </div>
                                             </TableCell>
                                         </TableRow>
