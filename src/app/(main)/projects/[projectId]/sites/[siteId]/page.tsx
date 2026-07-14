@@ -4,7 +4,7 @@ import { useProjects } from '@/context/projects-context';
 import { useParams, useRouter } from 'next/navigation';
 import { useMemo } from 'react';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Edit, FolderKanban, ChevronRight, LayoutGrid, Clock } from 'lucide-react';
+import { ArrowLeft, Edit, FolderKanban, ChevronRight, LayoutGrid, Clock, PlusCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useAuth } from '@/firebase';
 import WorkScopeList from '@/components/work-scopes/work-scope-list';
