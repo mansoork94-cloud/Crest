@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -22,7 +21,7 @@ import {
 import { useProjects } from '@/context/projects-context';
 import { useCollection, useFirestore, useMemoFirebase, useAuth } from '@/firebase';
 import { collection } from 'firebase/firestore';
-import { PlusCircle, Check, ChevronsUpDown, ArrowLeft, Loader2, MapPin } from 'lucide-react';
+import { PlusCircle, Check, ChevronsUpDown, ArrowLeft, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -32,9 +31,11 @@ import { useToast } from '@/hooks/use-toast';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import type { Client, Project, SiteDetail } from '@/lib/types';
 import AddClientDialog from '@/components/clients/add-client-dialog';
+import AddSiteDialog from '@/components/site-details/add-site-dialog';
 import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
 import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Badge } from '@/components/ui/badge';
 
 const projectSchema = z.object({
   name: z.string().min(2, { message: 'Project name must be at least 2 characters.' }),
@@ -54,6 +55,7 @@ export default function NewProjectPage() {
   const { profile, isLoading: isAuthLoading } = useAuth();
   const [openClientPopover, setOpenClientPopover] = useState(false);
   const [showAddClientDialog, setShowAddClientDialog] = useState(false);
+  const [showAddSiteDialog, setShowAddSiteDialog] = useState(false);
 
   const projectsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'projects') : null), [firestore]);
   const { data: existingProjects } = useCollection<Project>(projectsCollection);
@@ -85,6 +87,8 @@ export default function NewProjectPage() {
   const selectedClientId = form.watch('clientId');
   const allowMultipleSites = form.watch('allowMultipleSites');
 
+  const selectedClient = useMemo(() => clients?.find(c => c.id === selectedClientId), [clients, selectedClientId]);
+
   const availableSites = useMemo(() => {
       if (!selectedClientId || !allSites) return [];
       return allSites.filter(s => s.clientId === selectedClientId);
@@ -108,7 +112,6 @@ export default function NewProjectPage() {
     }
   }, [profile, isAuthLoading, router, toast]);
 
-  // Handle mode switch: ensure only one site if switched to single
   useEffect(() => {
       const currentIds = form.getValues('siteIds') || [];
       if (!allowMultipleSites && currentIds.length > 1) {
@@ -117,7 +120,6 @@ export default function NewProjectPage() {
   }, [allowMultipleSites, form]);
 
   async function onSubmit(values: z.infer<typeof projectSchema>) {
-    // Duplication Check
     const isDuplicate = existingProjects?.some(
       (p) => p.name.toLowerCase() === values.name.toLowerCase()
     );
@@ -131,7 +133,6 @@ export default function NewProjectPage() {
       return;
     }
 
-    const selectedClient = clients?.find((c) => c.id === values.clientId);
     if (!selectedClient) {
       toast({
         variant: 'destructive',
@@ -141,7 +142,6 @@ export default function NewProjectPage() {
       return;
     }
 
-    // Artificial delay for Saving Progress visibility
     await new Promise(resolve => setTimeout(resolve, 800));
 
     addProject({
@@ -157,20 +157,29 @@ export default function NewProjectPage() {
     router.push('/projects');
   }
 
+  const handleSiteAdded = (newSiteId: string) => {
+    const currentSiteIds = form.getValues('siteIds') || [];
+    if (allowMultipleSites) {
+      form.setValue('siteIds', [...currentSiteIds, newSiteId], { shouldDirty: true });
+    } else {
+      form.setValue('siteIds', [newSiteId], { shouldDirty: true });
+    }
+  };
+
   const isLoading = isAuthLoading || isClientsLoading || isSitesLoading;
 
   if (isLoading || profile?.role !== 'admin') {
     return (
       <div className="space-y-6">
-        <SkeletonLoader className="h-10 w-48" />
+        <Skeleton className="h-10 w-48" />
         <Card>
           <CardHeader>
-            <SkeletonLoader className="h-7 w-48" />
-            <SkeletonLoader className="h-4 w-64 mt-2" />
+            <Skeleton className="h-7 w-48" />
+            <Skeleton className="h-4 w-64 mt-2" />
           </CardHeader>
           <CardContent className="space-y-6 pt-6">
-            <SkeletonLoader className="h-10 w-full" />
-            <SkeletonLoader className="h-32 w-full" />
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-32 w-full" />
           </CardContent>
         </Card>
       </div>
@@ -281,7 +290,6 @@ export default function NewProjectPage() {
                         </Popover>
                         <Button variant="outline" size="icon" onClick={() => setShowAddClientDialog(true)} type="button" className="h-10 w-10 shrink-0">
                           <PlusCircle className="h-4 w-4" />
-                          <span className="sr-only">Add new client</span>
                         </Button>
                       </div>
                       <FormMessage />
@@ -331,34 +339,46 @@ export default function NewProjectPage() {
                     render={({ field }) => (
                     <FormItem className="flex flex-col">
                         <FormLabel>Project Sites {field.value && field.value.length > 0 && <Badge variant="secondary" className="ml-2 h-5">{field.value.length}</Badge>}</FormLabel>
-                        <FormControl>
-                            {allowMultipleSites ? (
-                                <MultiSelect
-                                    options={siteOptions}
-                                    selected={field.value || []}
-                                    onChange={field.onChange}
-                                    placeholder={!selectedClientId ? "Select a client first" : "Select one or more sites"}
-                                    disabled={!selectedClientId}
-                                    className="w-full"
-                                    badgeClassName="bg-primary/10 text-primary border-primary/20 font-bold"
-                                />
-                            ) : (
-                                <Select 
-                                    onValueChange={(val) => field.onChange([val])} 
-                                    value={field.value?.[0] || ''}
-                                    disabled={!selectedClientId}
-                                >
-                                    <SelectTrigger className="h-10">
-                                        <SelectValue placeholder={!selectedClientId ? "Select a client first" : "Select the primary site"} />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {siteOptions.map(opt => (
-                                            <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            )}
-                        </FormControl>
+                        <div className="flex items-center gap-2">
+                            <FormControl>
+                                {allowMultipleSites ? (
+                                    <MultiSelect
+                                        options={siteOptions}
+                                        selected={field.value || []}
+                                        onChange={field.onChange}
+                                        placeholder={!selectedClientId ? "Select a client first" : "Select one or more sites"}
+                                        disabled={!selectedClientId}
+                                        className="w-full"
+                                        badgeClassName="bg-primary/10 text-primary border-primary/20 font-bold"
+                                    />
+                                ) : (
+                                    <Select 
+                                        onValueChange={(val) => field.onChange([val])} 
+                                        value={field.value?.[0] || ''}
+                                        disabled={!selectedClientId}
+                                    >
+                                        <SelectTrigger className="h-10">
+                                            <SelectValue placeholder={!selectedClientId ? "Select a client first" : "Select the primary site"} />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {siteOptions.map(opt => (
+                                                <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                )}
+                            </FormControl>
+                            <Button 
+                                variant="outline" 
+                                size="icon" 
+                                type="button" 
+                                className="h-10 w-10 shrink-0"
+                                onClick={() => setShowAddSiteDialog(true)}
+                                disabled={!selectedClientId}
+                            >
+                                <PlusCircle className="h-4 w-4" />
+                            </Button>
+                        </div>
                         <FormDescription>
                             {allowMultipleSites 
                                 ? "Link multiple physical locations to this project." 
@@ -398,14 +418,17 @@ export default function NewProjectPage() {
           </Form>
         </CardContent>
       </Card>
-        <AddClientDialog 
-          open={showAddClientDialog} 
-          onOpenChange={setShowAddClientDialog}
-        />
+      <AddClientDialog 
+        open={showAddClientDialog} 
+        onOpenChange={setOpenClientPopover}
+      />
+      <AddSiteDialog
+        open={showAddSiteDialog}
+        onOpenChange={setShowAddSiteDialog}
+        clientId={selectedClientId}
+        clientName={selectedClient?.name || ''}
+        onSiteAdded={handleSiteAdded}
+      />
     </div>
   );
-}
-
-function SkeletonLoader({ className }: { className?: string }) {
-  return <div className={cn("animate-pulse rounded-md bg-muted", className)} />;
 }

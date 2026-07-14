@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -11,8 +10,9 @@ import { useProjects } from '@/context/projects-context';
 import { useCollection, useFirestore, useMemoFirebase, useDoc } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
-import { PlusCircle, ArrowLeft, Check, ChevronsUpDown, Loader2 } from 'lucide-react';
+import { PlusCircle, ArrowLeft, Check, ChevronsUpDown, Loader2, X, MapPin } from 'lucide-react';
 import AddClientDialog from '@/components/clients/add-client-dialog';
+import AddSiteDialog from '@/components/site-details/add-site-dialog';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { useParams, useRouter } from 'next/navigation';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -24,6 +24,7 @@ import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
 import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
+import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 
 export default function EditProjectPage() {
   const { projects, updateProject } = useProjects();
@@ -41,6 +42,7 @@ export default function EditProjectPage() {
   const [selectedSiteIds, setSelectedSiteIds] = useState<string[]>([]);
   const [allowMultipleSites, setAllowMultipleSites] = useState(false);
   const [showAddClientDialog, setShowAddClientDialog] = useState(false);
+  const [showAddSiteDialog, setShowAddSiteDialog] = useState(false);
   const [openClientPopover, setOpenClientPopover] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   
@@ -73,6 +75,8 @@ export default function EditProjectPage() {
     }
   }, [project]);
 
+  const selectedClient = useMemo(() => clients?.find(c => c.id === selectedClientId), [clients, selectedClientId]);
+
   const availableSites = useMemo(() => {
       if (!selectedClientId || !allSites) return [];
       return allSites.filter(s => s.clientId === selectedClientId);
@@ -85,6 +89,22 @@ export default function EditProjectPage() {
       }));
   }, [availableSites]);
 
+  const isDirty = useMemo(() => {
+    if (!project) return false;
+    const siteIdsChanged = (selectedSiteIds || []).length !== (project.siteIds || []).length || selectedSiteIds.some(id => !project.siteIds?.includes(id));
+    return (
+        name !== project.name ||
+        description !== project.description ||
+        category !== project.category ||
+        startDate !== (project.startDate || '') ||
+        selectedClientId !== project.clientId ||
+        allowMultipleSites !== !!project.allowMultipleSites ||
+        siteIdsChanged
+    );
+  }, [name, description, category, startDate, selectedClientId, selectedSiteIds, allowMultipleSites, project]);
+
+  useLeavePrompt(isDirty);
+
   const handleToggleMultipleSites = (checked: boolean) => {
       setAllowMultipleSites(checked);
       if (!checked && selectedSiteIds.length > 1) {
@@ -94,11 +114,10 @@ export default function EditProjectPage() {
 
   const handleSaveChanges = async () => {
     if (name && selectedClientId && category && project) {
-      const selectedClient = clients?.find(c => c.id === selectedClientId);
-      if (!selectedClient) return;
+      const selectedClientObj = clients?.find(c => c.id === selectedClientId);
+      if (!selectedClientObj) return;
 
       setIsSaving(true);
-      // Artificial delay for Saving Progress visibility
       await new Promise(resolve => setTimeout(resolve, 800));
 
       updateProject({ 
@@ -107,8 +126,8 @@ export default function EditProjectPage() {
         description, 
         category,
         startDate,
-        clientId: selectedClient.id,
-        clientName: selectedClient.name,
+        clientId: selectedClientObj.id,
+        clientName: selectedClientObj.name,
         siteIds: selectedSiteIds,
         allowMultipleSites,
       });
@@ -119,6 +138,14 @@ export default function EditProjectPage() {
       });
       setIsSaving(false);
       router.push('/settings/projects');
+    }
+  };
+
+  const handleSiteAdded = (newSiteId: string) => {
+    if (allowMultipleSites) {
+      setSelectedSiteIds(prev => [...prev, newSiteId]);
+    } else {
+      setSelectedSiteIds([newSiteId]);
     }
   };
   
@@ -213,7 +240,6 @@ export default function EditProjectPage() {
                   </Popover>
                   <Button variant="outline" size="icon" onClick={() => setShowAddClientDialog(true)}>
                     <PlusCircle className="h-4 w-4" />
-                    <span className="sr-only">Add new client</span>
                   </Button>
                 </div>
               </div>
@@ -235,32 +261,46 @@ export default function EditProjectPage() {
 
                 <div className="grid gap-2">
                     <Label>Project Sites {selectedSiteIds.length > 0 && <Badge variant="secondary" className="ml-2 h-5">{selectedSiteIds.length}</Badge>}</Label>
-                    {allowMultipleSites ? (
-                        <MultiSelect
-                            options={siteOptions}
-                            selected={selectedSiteIds}
-                            onChange={setSelectedSiteIds}
-                            placeholder={!selectedClientId ? "Select a client first" : "Link sites to this project"}
-                            disabled={!selectedClientId}
-                            className="w-full"
-                            badgeClassName="bg-primary/10 text-primary border-primary/20 font-bold"
-                        />
-                    ) : (
-                        <Select 
-                            onValueChange={(val) => setSelectedSiteIds([val])} 
-                            value={selectedSiteIds[0] || ''}
+                    <div className="flex items-center gap-2">
+                        <div className="flex-1">
+                            {allowMultipleSites ? (
+                                <MultiSelect
+                                    options={siteOptions}
+                                    selected={selectedSiteIds}
+                                    onChange={setSelectedSiteIds}
+                                    placeholder={!selectedClientId ? "Select a client first" : "Link sites to this project"}
+                                    disabled={!selectedClientId}
+                                    className="w-full"
+                                    badgeClassName="bg-primary/10 text-primary border-primary/20 font-bold"
+                                />
+                            ) : (
+                                <Select 
+                                    onValueChange={(val) => setSelectedSiteIds([val])} 
+                                    value={selectedSiteIds[0] || ''}
+                                    disabled={!selectedClientId}
+                                >
+                                    <SelectTrigger className="h-10">
+                                        <SelectValue placeholder={!selectedClientId ? "Select a client first" : "Select the primary site"} />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {siteOptions.map(opt => (
+                                            <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            )}
+                        </div>
+                        <Button 
+                            variant="outline" 
+                            size="icon" 
+                            type="button" 
+                            className="h-10 w-10 shrink-0"
+                            onClick={() => setShowAddSiteDialog(true)}
                             disabled={!selectedClientId}
                         >
-                            <SelectTrigger className="h-10">
-                                <SelectValue placeholder={!selectedClientId ? "Select a client first" : "Select the primary site"} />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {siteOptions.map(opt => (
-                                    <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                    )}
+                            <PlusCircle className="h-4 w-4" />
+                        </Button>
+                    </div>
                 </div>
               </div>
           </div>
@@ -275,6 +315,13 @@ export default function EditProjectPage() {
         <AddClientDialog 
           open={showAddClientDialog} 
           onOpenChange={setShowAddClientDialog}
+        />
+        <AddSiteDialog
+          open={showAddSiteDialog}
+          onOpenChange={setShowAddSiteDialog}
+          clientId={selectedClientId}
+          clientName={selectedClient?.name || ''}
+          onSiteAdded={handleSiteAdded}
         />
     </>
   );
