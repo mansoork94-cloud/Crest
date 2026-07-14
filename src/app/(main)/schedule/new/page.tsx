@@ -11,7 +11,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, setDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc, deleteDoc } from 'firebase/firestore';
 import type { Schedule, UserProfile, WorkLogUser, ProjectMember, PPMVisitMember, PPMVisitRole, MeetingRole, SiteVisitRole, TroubleshootingRole, InspectionRole } from '@/lib/types';
-import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList, ShieldQuestion, FolderKanban, Video, ClipboardCheck, Moon, RefreshCw, Replace, Info, Users, UserCheck, UserMinus, Search, Trash2, LayoutList, Clock, RotateCcw, ShieldAlert } from 'lucide-react';
+import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList, ShieldQuestion, FolderKanban, Video, ClipboardCheck, Moon, RefreshCw, Replace, Info, Users, UserCheck, UserMinus, Search, Trash2, LayoutList, Clock, RotateCcw, ShieldAlert, Eraser } from 'lucide-react';
 import Link from 'next/link';
 import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
 import { useProjects } from '@/context/projects-context';
@@ -410,6 +410,45 @@ export default function CreateSchedulePage() {
     });
   };
 
+  const handleWipeAllStaffAssignments = () => {
+    if (!firestore || !profile || !date) return;
+    const scheduleId = date;
+    const scheduleRef = doc(firestore, 'schedules', scheduleId);
+    const baseData = getBaseScheduleData();
+    if (!baseData) return;
+
+    const emptyAssignments: any = {
+        projects: {},
+        ppmVisits: {},
+        meetings: {},
+        siteVisits: {},
+        tickets: {},
+        troubleshootings: {},
+        generalTasks: {},
+        inspections: {},
+    };
+
+    // Explicitly set all currently visible items to empty array to force "Unassigned" status
+    activeProjects.forEach(p => emptyAssignments.projects[p.id] = []);
+    scheduledVisitsForDate.forEach(v => emptyAssignments.ppmVisits[v.id] = []);
+    [...scheduledMeetingsForDate, ...scheduledAppointmentsForDate].forEach(m => emptyAssignments.meetings[m.id] = []);
+    scheduledSiteVisitsForDate.forEach(v => emptyAssignments.siteVisits[v.id] = []);
+    scheduledTicketsForDate.forEach(t => emptyAssignments.tickets[t.id] = []);
+    scheduledTroubleshootingsForDate.forEach(s => emptyAssignments.troubleshootings[s.id] = []);
+    scheduledGeneralTasksForDate.forEach(t => emptyAssignments.generalTasks[t.id] = []);
+    scheduledInspectionsForDate.forEach(i => emptyAssignments.inspections[i.id] = []);
+
+    setDocumentNonBlocking(scheduleRef, {
+        ...baseData,
+        assignments: emptyAssignments
+    }, { merge: true });
+
+    toast({ 
+        title: 'Assignments Wiped', 
+        description: 'All items have been set to Unassigned.' 
+    });
+  };
+
   const handleClearAllAssignments = async () => {
     if (!firestore || !date) return;
     const scheduleId = date;
@@ -475,30 +514,54 @@ export default function CreateSchedulePage() {
                     <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Operational Actions</span>
                 </div>
                 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                     {date && (
-                        <AlertDialog>
-                            <AlertDialogTrigger asChild>
-                                <Button variant="outline" size="sm" className="h-9 px-4 border-primary/20 text-primary bg-background hover:bg-primary/5 font-bold shadow-sm">
-                                    <RotateCcw className="h-4 w-4 mr-2" />
-                                    Revert to Default Staffing
-                                </Button>
-                            </AlertDialogTrigger>
-                            <AlertDialogContent>
-                                <AlertDialogHeader>
-                                    <AlertDialogTitle>Reset Staff Assignments?</AlertDialogTitle>
-                                    <AlertDialogDescription>
-                                        This will clear all manual personnel overrides for {date}. 
-                                        Every project, visit, and ticket will revert back to its pre-assigned technical team. 
-                                        Notes and scheduled times will be preserved.
-                                    </AlertDialogDescription>
-                                </AlertDialogHeader>
-                                <AlertDialogFooter>
-                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                    <AlertDialogAction onClick={handleResetStaffToDefaults} className="font-bold">Reset Staffing</AlertDialogAction>
-                                </AlertDialogFooter>
-                            </AlertDialogContent>
-                        </AlertDialog>
+                        <>
+                            <AlertDialog>
+                                <AlertDialogTrigger asChild>
+                                    <Button variant="outline" size="sm" className="h-9 px-4 border-primary/20 text-primary bg-background hover:bg-primary/5 font-bold shadow-sm">
+                                        <RotateCcw className="h-4 w-4 mr-2" />
+                                        Revert to Defaults
+                                    </Button>
+                                </AlertDialogTrigger>
+                                <AlertDialogContent>
+                                    <AlertDialogHeader>
+                                        <AlertDialogTitle>Reset Staff Assignments?</AlertDialogTitle>
+                                        <AlertDialogDescription>
+                                            This will clear all manual personnel overrides for {date}. 
+                                            Every project, visit, and ticket will revert back to its pre-assigned technical team. 
+                                            Notes and scheduled times will be preserved.
+                                        </AlertDialogDescription>
+                                    </AlertDialogHeader>
+                                    <AlertDialogFooter>
+                                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                        <AlertDialogAction onClick={handleResetStaffToDefaults} className="font-bold">Reset Staffing</AlertDialogAction>
+                                    </AlertDialogFooter>
+                                </AlertDialogContent>
+                            </AlertDialog>
+
+                            <AlertDialog>
+                                <AlertDialogTrigger asChild>
+                                    <Button variant="outline" size="sm" className="h-9 px-4 border-destructive/20 text-destructive bg-background hover:bg-destructive/5 font-bold shadow-sm">
+                                        <Eraser className="h-4 w-4 mr-2" />
+                                        Wipe All Staff
+                                    </Button>
+                                </AlertDialogTrigger>
+                                <AlertDialogContent>
+                                    <AlertDialogHeader>
+                                        <AlertDialogTitle>Clear All Staff Assignments?</AlertDialogTitle>
+                                        <AlertDialogDescription>
+                                            This will set every scheduled item for {date} to "Unassigned". 
+                                            It clears both manual overrides AND ignores pre-assigned defaults for this specific date.
+                                        </AlertDialogDescription>
+                                    </AlertDialogHeader>
+                                    <AlertDialogFooter>
+                                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                        <AlertDialogAction onClick={handleWipeAllStaffAssignments} className="bg-destructive text-destructive-foreground hover:bg-destructive/90 font-bold">Wipe Staffing</AlertDialogAction>
+                                    </AlertDialogFooter>
+                                </AlertDialogContent>
+                            </AlertDialog>
+                        </>
                     )}
                     
                     {isEditing && (
