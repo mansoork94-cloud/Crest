@@ -22,6 +22,8 @@ import { useProjects } from '@/context/projects-context';
 import { useCollection, useFirestore, useMemoFirebase, useAuth } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import { PlusCircle, Check, ChevronsUpDown, ArrowLeft, Loader2 } from 'lucide-react';
+import { Skeleton } from '@/components/ui/skeleton';
+import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
 import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -29,7 +31,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
-import type { Client, Project } from '@/lib/types';
+import type { Client, Project, SiteDetail } from '@/lib/types';
 import AddClientDialog from '@/components/clients/add-client-dialog';
 import { Switch } from '@/components/ui/switch';
 
@@ -40,6 +42,7 @@ const projectSchema = z.object({
   description: z.string().min(10, { message: 'Description must be at least 10 characters.' }),
   clientId: z.string().min(1, { message: 'Please select a client.' }),
   allowMultipleSites: z.boolean().default(false),
+  siteIds: z.array(z.string()).default([]),
 });
 
 export default function NewProjectPage() {
@@ -60,6 +63,12 @@ export default function NewProjectPage() {
   }, [firestore]);
   const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
 
+  const sitesCollection = useMemoFirebase(() => {
+      if (!firestore) return null;
+      return collection(firestore, 'siteDetails');
+  }, [firestore]);
+  const { data: allSites, isLoading: isSitesLoading } = useCollection<SiteDetail>(sitesCollection);
+
   const form = useForm<z.infer<typeof projectSchema>>({
     resolver: zodResolver(projectSchema),
     defaultValues: {
@@ -69,6 +78,7 @@ export default function NewProjectPage() {
       description: '',
       clientId: '',
       allowMultipleSites: false,
+      siteIds: [],
     },
   });
 
@@ -76,6 +86,16 @@ export default function NewProjectPage() {
 
   const selectedClientId = form.watch('clientId');
   const selectedClient = useMemo(() => clients?.find(c => c.id === selectedClientId), [clients, selectedClientId]);
+
+  const siteOptions: OptionType[] = useMemo(() => {
+      if (!allSites || !selectedClientId) return [];
+      return allSites
+          .filter(s => s.clientId === selectedClientId)
+          .map(s => ({
+              value: s.id,
+              label: s.name,
+          }));
+  }, [allSites, selectedClientId]);
 
   useEffect(() => {
     if (!isAuthLoading && profile?.role !== 'admin') {
@@ -116,7 +136,6 @@ export default function NewProjectPage() {
     addProject({
       ...values,
       clientName: selectedClient.name,
-      projectSites: [],
     });
 
     toast({
@@ -127,7 +146,7 @@ export default function NewProjectPage() {
     router.back();
   }
 
-  const isLoading = isAuthLoading || isClientsLoading;
+  const isLoading = isAuthLoading || isClientsLoading || isSitesLoading;
 
   if (isLoading || (profile && profile.role !== 'admin')) {
     return (
@@ -267,6 +286,31 @@ export default function NewProjectPage() {
                   )}
                 />
               </div>
+
+              {selectedClientId && (
+                  <FormField
+                      control={form.control}
+                      name="siteIds"
+                      render={({ field }) => (
+                          <FormItem>
+                              <FormLabel>Associate Site Inventory (Optional)</FormLabel>
+                              <FormControl>
+                                  <MultiSelect
+                                      options={siteOptions}
+                                      selected={field.value}
+                                      onChange={field.onChange}
+                                      placeholder="Link existing sites to this project..."
+                                      className="w-full"
+                                  />
+                              </FormControl>
+                              <FormDescription>
+                                  Technical data from these sites will be linked to the project lifecycle.
+                              </FormDescription>
+                              <FormMessage />
+                          </FormItem>
+                      )}
+                  />
+              )}
 
               <div className="p-4 border rounded-lg bg-muted/20 space-y-6">
                 <FormField

@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -196,7 +195,7 @@ export default function NewAmcPage() {
     
     // Artificial delay for Saving Progress visibility
     await new Promise(resolve => setTimeout(resolve, 800));
-    addDocumentNonBlocking(amcCollectionRef, newSiteDetailData);
+    addDocumentNonBlocking(amcCollectionRef, newAmcData);
     
     toast({
       title: 'AMC Created',
@@ -328,7 +327,7 @@ export default function NewAmcPage() {
                                                 <Button
                                                     variant="outline"
                                                     role="combobox"
-                                                    className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                    className={cn("w-full justify-between h-10 px-3 font-normal", !field.value && "text-muted-foreground")}
                                                 >
                                                     {field.value
                                                         ? clients?.find(client => client.id === field.value)?.name

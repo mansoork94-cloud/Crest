@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -6,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import type { Project, Client } from '@/lib/types';
+import type { Project, Client, SiteDetail } from '@/lib/types';
 import { useProjects } from '@/context/projects-context';
 import { useCollection, useFirestore, useMemoFirebase, useDoc } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
@@ -23,6 +22,7 @@ import { cn } from '@/lib/utils';
 import { Switch } from '@/components/ui/switch';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import { Badge } from '@/components/ui/badge';
+import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
 
 export default function EditProjectPage() {
   const { projects, updateProject } = useProjects();
@@ -37,6 +37,7 @@ export default function EditProjectPage() {
   const [category, setCategory] = useState('');
   const [startDate, setStartDate] = useState('');
   const [selectedClientId, setSelectedClientId] = useState('');
+  const [siteIds, setSiteIds] = useState<string[]>([]);
   const [allowMultipleSites, setAllowMultipleSites] = useState(false);
   const [showAddClientDialog, setShowAddClientDialog] = useState(false);
   const [openClientPopover, setOpenClientPopover] = useState(false);
@@ -54,7 +55,13 @@ export default function EditProjectPage() {
   }, [firestore]);
   const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
 
-  const isLoading = isProjectLoading || isClientsLoading;
+  const sitesCollection = useMemoFirebase(() => {
+      if (!firestore) return null;
+      return collection(firestore, 'siteDetails');
+  }, [firestore]);
+  const { data: allSites, isLoading: isSitesLoading } = useCollection<SiteDetail>(sitesCollection);
+
+  const isLoading = isProjectLoading || isClientsLoading || isSitesLoading;
 
   useEffect(() => {
     if (project) {
@@ -64,23 +71,36 @@ export default function EditProjectPage() {
       setStartDate(project.startDate || '');
       setSelectedClientId(project.clientId);
       setAllowMultipleSites(!!project.allowMultipleSites);
+      setSiteIds(project.siteIds || []);
     }
   }, [project]);
 
-  const selectedClient = useMemo(() => clients?.find(c => c.id === selectedClientId), [clients, selectedClientId]);
+  const siteOptions: OptionType[] = useMemo(() => {
+      if (!allSites || !selectedClientId) return [];
+      return allSites
+          .filter(s => s.clientId === selectedClientId)
+          .map(s => ({
+              value: s.id,
+              label: s.name,
+          }));
+  }, [allSites, selectedClientId]);
 
   const isDirty = useMemo(() => {
     if (!project) return false;
     
+    const initialSiteIds = project.siteIds || [];
+    const siteIdsChanged = siteIds.length !== initialSiteIds.length || siteIds.some(id => !initialSiteIds.includes(id));
+
     return (
         name !== project.name ||
         description !== project.description ||
         category !== project.category ||
         startDate !== (project.startDate || '') ||
         selectedClientId !== project.clientId ||
-        allowMultipleSites !== !!project.allowMultipleSites
+        allowMultipleSites !== !!project.allowMultipleSites ||
+        siteIdsChanged
     );
-  }, [name, description, category, startDate, selectedClientId, allowMultipleSites, project]);
+  }, [name, description, category, startDate, selectedClientId, allowMultipleSites, siteIds, project]);
 
   useLeavePrompt(isDirty);
 
@@ -105,6 +125,7 @@ export default function EditProjectPage() {
         clientId: selectedClientObj.id,
         clientName: selectedClientObj.name,
         allowMultipleSites,
+        siteIds,
       });
 
       toast({
@@ -209,6 +230,20 @@ export default function EditProjectPage() {
                   </Button>
                 </div>
               </div>
+
+              {selectedClientId && (
+                  <div className="grid gap-2">
+                      <Label>Associate Site Inventory (Optional)</Label>
+                      <MultiSelect
+                          options={siteOptions}
+                          selected={siteIds}
+                          onChange={setSiteIds}
+                          placeholder="Link existing sites to this project..."
+                          className="w-full"
+                      />
+                      <p className="text-[10px] text-muted-foreground uppercase font-black tracking-widest mt-1">Linking sites allows for precise daily staffing deployment.</p>
+                  </div>
+              )}
 
               <div className="p-4 border rounded-lg bg-muted/20">
                 <div className="flex flex-row items-center justify-between rounded-lg border p-4 bg-background shadow-sm">
