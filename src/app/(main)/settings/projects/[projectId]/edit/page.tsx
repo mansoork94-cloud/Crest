@@ -112,7 +112,7 @@ export default function EditProjectPage() {
         description: 'The project details have been saved.',
       });
       setIsSaving(false);
-      router.push('/settings/projects');
+      router.push(`/projects/${projectId}`);
     }
   };
   
@@ -127,9 +127,9 @@ export default function EditProjectPage() {
   return (
     <>
       <Button variant="ghost" asChild className="mb-6">
-        <Link href="/settings/projects">
-          <ArrowLeft />
-          Back to Projects
+        <Link href={`/projects/${projectId}`}>
+          <ArrowLeft className="mr-2 h-4 w-4" />
+          Back to Project Dashboard
         </Link>
       </Button>
       <Card>

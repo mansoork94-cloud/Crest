@@ -1,3 +1,4 @@
+
 'use client';
 
 import type { Project, ProjectHandover } from '@/lib/types';
@@ -71,9 +72,11 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
     <div className="flex flex-col h-full">
       <header className="bg-card border-b p-4 sm:p-6">
         <div className="max-w-7xl mx-auto">
-          <Button variant="ghost" onClick={() => router.back()} className="mb-4">
-              <ArrowLeft className="mr-2 h-4 w-4" />
-              Back
+          <Button variant="ghost" asChild className="mb-4">
+              <Link href="/projects">
+                  <ArrowLeft className="mr-2 h-4 w-4" />
+                  Back to Projects
+              </Link>
           </Button>
           <div className="flex flex-col sm:flex-row gap-4 justify-between items-start">
             <div>
