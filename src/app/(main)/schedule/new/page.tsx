@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -11,7 +10,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, setDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc, deleteDoc } from 'firebase/firestore';
 import type { Schedule, UserProfile, WorkLogUser, ProjectMember, PPMVisitMember, PPMVisitRole, MeetingRole, SiteVisitRole, TroubleshootingRole, InspectionRole } from '@/lib/types';
-import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList, ShieldQuestion, FolderKanban, Video, ClipboardCheck, Moon, RefreshCw, Replace, Info, Users, UserCheck, UserMinus, Search, Trash2, LayoutList, Clock, RotateCcw, ShieldAlert, Eraser } from 'lucide-react';
+import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList, ShieldQuestion, FolderKanban, Video, ClipboardCheck, Moon, RefreshCw, Replace, Info, Users, UserCheck, UserMinus, Search, Trash2, LayoutList, Clock, RotateCcw, ShieldAlert, Eraser, Building } from 'lucide-react';
 import Link from 'next/link';
 import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
 import { useProjects } from '@/context/projects-context';
@@ -59,6 +58,7 @@ export default function CreateSchedulePage() {
   const {
     isLoading: isDataLoading,
     activeProjects,
+    schedulableProjectItems,
     scheduledVisitsForDate,
     scheduledAppointmentsForDate,
     scheduledSiteVisitsForDate,
@@ -99,11 +99,12 @@ export default function CreateSchedulePage() {
       v.title.toLowerCase().includes(searchTerm.toLowerCase())
     ), [scheduledSiteVisitsForDate, searchTerm]);
 
-  const filteredProjects = useMemo(() => 
-    activeProjects.filter(p => 
-      p.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
-      p.clientName.toLowerCase().includes(searchTerm.toLowerCase())
-    ), [activeProjects, searchTerm]);
+  const filteredProjectItems = useMemo(() => 
+    Object.values(scheduledTasksByProject).filter(p => 
+      p.projectName.toLowerCase().includes(searchTerm.toLowerCase()) || 
+      p.clientName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (p.siteName || '').toLowerCase().includes(searchTerm.toLowerCase())
+    ), [scheduledTasksByProject, searchTerm]);
 
   const filteredTickets = useMemo(() => 
     scheduledTicketsForDate.filter(t => 
@@ -200,13 +201,13 @@ export default function CreateSchedulePage() {
     (filteredVisits.length > 0 ? 'ppm-visits' : undefined),
     (filteredMeetings.length > 0 ? 'meetings' : undefined),
     (filteredSiteVisits.length > 0 ? 'site-visits' : undefined),
-    (filteredProjects.length > 0 ? 'projects' : undefined),
+    (filteredProjectItems.length > 0 ? 'projects' : undefined),
     (filteredTickets.length > 0 ? 'tickets' : undefined),
     (filteredTroubleshootings.length > 0 ? 'troubleshooting' : undefined),
     (filteredGeneralTasks.length > 0 ? 'general-tasks' : undefined),
     (filteredInspections.length > 0 ? 'inspections' : undefined),
     (scheduleForDate?.offDayUids?.length || scheduleForDate?.dayInLieuUids?.length || scheduleForDate?.restDaySwapUids?.length || scheduleForDate?.offDayNote ? 'off-day' : undefined),
-  ].filter(Boolean) as string[], [filteredVisits, filteredMeetings, filteredSiteVisits, filteredProjects, filteredTickets, filteredTroubleshootings, filteredGeneralTasks, filteredInspections, scheduleForDate]);
+  ].filter(Boolean) as string[], [filteredVisits, filteredMeetings, filteredSiteVisits, filteredProjectItems, filteredTickets, filteredTroubleshootings, filteredGeneralTasks, filteredInspections, scheduleForDate]);
 
   const isDirty = useMemo(() => {
     const isDateChanged = date !== initialDate;
@@ -363,9 +364,10 @@ export default function CreateSchedulePage() {
       toast({ title: "Troubleshooting Members Updated" });
   };
 
-  const handleProjectMembersChange = (projectId: string, newMemberIds: string[]) => {
-    updateScheduleAssignment('projects', projectId, newMemberIds);
-    toast({ title: 'Project Staffing Updated' });
+  const handleProjectItemMembersChange = (id: string, type: 'project' | 'site', newMemberIds: string[]) => {
+    const category = type === 'site' ? 'projectSites' : 'projects';
+    updateScheduleAssignment(category, id, newMemberIds);
+    toast({ title: `${type === 'site' ? 'Site' : 'Project'} Staffing Updated` });
   };
 
   const handleGeneralTaskDateChange = (taskId: string, newDate: string) => {
@@ -419,6 +421,7 @@ export default function CreateSchedulePage() {
 
     const emptyAssignments: any = {
         projects: {},
+        projectSites: {},
         ppmVisits: {},
         meetings: {},
         siteVisits: {},
@@ -429,7 +432,10 @@ export default function CreateSchedulePage() {
     };
 
     // Explicitly set all currently visible items to empty array to force "Unassigned" status
-    activeProjects.forEach(p => emptyAssignments.projects[p.id] = []);
+    Object.values(scheduledTasksByProject).forEach(p => {
+        const category = p.type === 'site' ? 'projectSites' : 'projects';
+        emptyAssignments[category][p.id] = [];
+    });
     scheduledVisitsForDate.forEach(v => emptyAssignments.ppmVisits[v.id] = []);
     [...scheduledMeetingsForDate, ...scheduledAppointmentsForDate].forEach(m => emptyAssignments.meetings[m.id] = []);
     scheduledSiteVisitsForDate.forEach(v => emptyAssignments.siteVisits[v.id] = []);
@@ -874,24 +880,32 @@ export default function CreateSchedulePage() {
                         <div className="flex items-center gap-3">
                             <FolderKanban className="h-4 w-4 text-primary"/>
                             <span>Project Work</span>
-                            <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{filteredProjects.length}</Badge>
+                            <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{filteredProjectItems.length}</Badge>
                         </div>
                         </AccordionTrigger>
                         <AccordionContent className="px-4 py-4 space-y-4 border-t">
-                            {filteredProjects && filteredProjects.length > 0 ? (
-                                filteredProjects.map((project) => {
-                                const projectData = scheduledTasksByProject[project.id];
-                                const effectiveMembers = projectData?.projectMembers || [];
+                            {filteredProjectItems && filteredProjectItems.length > 0 ? (
+                                filteredProjectItems.map((item) => {
+                                const effectiveMembers = item.projectMembers || [];
                                 return (
-                                    <div key={project.id} className="p-3 border rounded-md bg-muted/10 space-y-3">
+                                    <div key={item.id} className="p-3 border rounded-md bg-muted/10 space-y-3">
                                         <div className="flex flex-col md:flex-row gap-3 items-start">
                                             <div className="flex-1">
-                                                <p className="font-bold text-sm leading-tight">{project.name}</p>
-                                                <p className="text-[10px] text-muted-foreground uppercase mt-0.5">{project.clientName}</p>
+                                                <div className="flex items-center gap-2">
+                                                    <p className="font-bold text-sm leading-tight">{item.projectName}</p>
+                                                    {item.type === 'site' && (
+                                                        <Badge variant="outline" className="h-5 px-1.5 font-bold border-primary/30 text-primary uppercase text-[8px]">
+                                                            Site: {item.siteName}
+                                                        </Badge>
+                                                    )}
+                                                </div>
+                                                <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground uppercase mt-1">
+                                                    <Building className="h-3 w-3" /> {item.clientName}
+                                                </div>
                                             </div>
                                             <div className="w-full md:w-28">
                                                 <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Time at Site</Label>
-                                                <Input type="time" value={projectData?.timeAtSite || ''} onChange={(e) => updateScheduleTime('projects', project.id, e.target.value)} className="h-8" />
+                                                <Input type="time" value={item.timeAtSite || ''} onChange={(e) => updateScheduleTime(item.type === 'site' ? 'projectSites' : 'projects', item.id, e.target.value)} className="h-8" />
                                             </div>
                                         </div>
                                         <div className="space-y-1">
@@ -899,15 +913,15 @@ export default function CreateSchedulePage() {
                                             <MultiSelect
                                                 options={availableStaffOptions}
                                                 selected={effectiveMembers.map((m: any) => m.uid)}
-                                                onChange={(newMemberIds) => handleProjectMembersChange(project.id, newMemberIds)}
+                                                onChange={(newMemberIds) => handleProjectItemMembersChange(item.id, item.type, newMemberIds)}
                                                 placeholder="Select staff..."
                                                 disabled={isUsersLoading}
                                                 badgeClassName={assignmentBadgeStyles}
                                             />
                                         </div>
                                         <div className="space-y-1">
-                                            <Label className="text-[9px] uppercase font-bold text-muted-foreground block">Project Note</Label>
-                                            <Input placeholder="Specific instructions for this project today..." value={projectData?.note || ''} onChange={(e) => updateScheduleNote('projects', project.id, e.target.value)} className="h-8" />
+                                            <Label className="text-[9px] uppercase font-bold text-muted-foreground block">Planning Note</Label>
+                                            <Input placeholder="Specific instructions for this work today..." value={item.note || ''} onChange={(e) => updateScheduleNote(item.type === 'site' ? 'projectSites' : 'projects', item.id, e.target.value)} className="h-8" />
                                         </div>
                                     </div>
                                 )

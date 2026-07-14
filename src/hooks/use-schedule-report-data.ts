@@ -427,22 +427,62 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
         return !isAccomplishedByProgress;
     });
   }, [projects, scheduleForDate]);
+
+  /**
+   * Schedulable Items: Flattens projects into either a standard project or its internal sites
+   */
+  const schedulableProjectItems = useMemo(() => {
+    if (!activeProjects) return [];
+    const items: any[] = [];
+    activeProjects.forEach(project => {
+      if (project.allowMultipleSites && project.projectSites && project.projectSites.length > 0) {
+        project.projectSites.forEach(site => {
+            // Check if site is active (has incomplete tasks)
+            const allSiteTasks = (site.workScopes || []).flatMap(ws => ws.tasks || []);
+            const isSiteDone = allSiteTasks.length > 0 && allSiteTasks.every(t => t.status === 'Done');
+            if (!isSiteDone) {
+                items.push({
+                    id: site.id,
+                    parentId: project.id,
+                    name: site.name,
+                    projectName: project.name,
+                    clientName: project.clientName,
+                    type: 'site',
+                    members: project.members, // Use parent project members as defaults
+                });
+            }
+        });
+      } else {
+        items.push({
+          id: project.id,
+          name: project.name,
+          clientName: project.clientName,
+          type: 'project',
+          members: project.members,
+        });
+      }
+    });
+    return items;
+  }, [activeProjects]);
   
   const scheduledTasksByProject = useMemo(() => {
-    if (!activeProjects || !allUsers) return {};
-    return activeProjects.reduce((acc, project) => {
-      const projectId = project.id;
-      const assignedUids = scheduleForDate?.assignments?.projects?.[projectId];
-      const timeAtSite = scheduleForDate?.times?.projects?.[projectId];
-      const note = scheduleForDate?.notes?.projects?.[projectId];
+    if (!schedulableProjectItems || !allUsers) return {};
+    return schedulableProjectItems.reduce((acc, item) => {
+      const itemId = item.id;
+      const isSite = item.type === 'site';
+      const assignmentCategory = isSite ? 'projectSites' : 'projects';
+
+      const assignedUids = scheduleForDate?.assignments?.[assignmentCategory]?.[itemId];
+      const timeAtSite = scheduleForDate?.times?.[assignmentCategory]?.[itemId];
+      const note = scheduleForDate?.notes?.[assignmentCategory]?.[itemId];
       
-      const defaultUids = (project.members || [])
-        .filter(m => m.role !== 'owner')
-        .filter(m => {
+      const defaultUids = (item.members || [])
+        .filter((m: any) => m.role !== 'owner')
+        .filter((m: any) => {
             const user = allUsers.find(u => u.uid === m.uid);
             return user?.role !== 'manager';
         })
-        .map(m => m.uid);
+        .map((m: any) => m.uid);
 
       const effectiveIds = (assignedUids || defaultUids).filter(uid => !offDayUids.includes(uid));
 
@@ -453,18 +493,20 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
       }).filter((m): m is ProjectMember => m !== null);
 
       if (!filterUnassigned || membersToShow.length > 0) {
-        acc[projectId] = {
-          projectName: project.name,
-          clientName: project.clientName,
+        acc[itemId] = {
+          id: itemId,
+          type: item.type,
+          projectName: item.projectName || item.name,
+          siteName: isSite ? item.name : undefined,
+          clientName: item.clientName,
           projectMembers: membersToShow,
-          tasks: [],
           timeAtSite: timeAtSite || '',
           note: note || '',
         };
       }
       return acc;
-    }, {} as Record<string, { projectName: string; clientName: string; projectMembers: ProjectMember[]; tasks: any[]; timeAtSite?: string, note?: string }>);
-  }, [activeProjects, allUsers, filterUnassigned, scheduleForDate, offDayUids]);
+    }, {} as Record<string, { id: string; type: 'project' | 'site'; projectName: string; siteName?: string; clientName: string; projectMembers: ProjectMember[]; timeAtSite?: string, note?: string }>);
+  }, [schedulableProjectItems, allUsers, filterUnassigned, scheduleForDate, offDayUids]);
 
   const scheduledTasksByClient = useMemo(() => {
     const clients: Record<string, { projectMembers: ProjectMember[], tasks: any[], timeAtSite: string, note: string }> = {};
@@ -511,7 +553,10 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
         });
         scheduledGeneralTasksForDate.forEach(t => t.assignedTo?.forEach(a => addUserActivity(a.uid, a.displayName, 'General Task', t.title, t.timeAtSite, t.note)));
         scheduledInspectionsForDate.forEach(i => i.inspectors?.forEach(ins => addUserActivity(ins.uid, ins.displayName, 'Inspection', `${i.siteName}: ${i.title}`, i.timeAtSite, i.note)));
-        Object.values(scheduledTasksByProject).forEach(d => d.projectMembers.forEach(m => addUserActivity(m.uid, m.displayName || '', 'Project Work', d.projectName, d.timeAtSite, d.note)));
+        Object.values(scheduledTasksByProject).forEach(d => {
+            const title = d.type === 'site' ? `${d.projectName} (${d.siteName})` : d.projectName;
+            d.projectMembers.forEach(m => addUserActivity(m.uid, m.displayName || '', 'Project Work', title, d.timeAtSite, d.note));
+        });
 
         // For each member, sort activities by time
         const memberList = Object.values(members).map(m => {
@@ -528,6 +573,6 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
 
   return {
     isLoading: isProjectsLoading || isAmcsLoading || isAppointmentsLoading || isSiteVisitsLoading || isTicketsLoading || isHandoversLoading || isUsersLoading || isTroubleshootingsLoading || isCompanyProfileLoading || isMeetingsLoading || areGeneralTasksLoading || areInspectionsLoading || isSchedulesLoading,
-    allUsers, companyProfile, activeProjects, scheduledVisitsForDate, scheduledAppointmentsForDate, scheduledMeetingsForDate, scheduledSiteVisitsForDate, scheduledTicketsForDate, scheduledTasksByProject, scheduledTasksByClient, amcs, appointments, meetings, siteVisits, troubleshootings, tickets, generalTasks, inspections, scheduledTroubleshootingsForDate, scheduledGeneralTasksForDate, scheduledInspectionsForDate, activitiesByMember, scheduleForDate,
+    allUsers, companyProfile, activeProjects, schedulableProjectItems, scheduledVisitsForDate, scheduledAppointmentsForDate, scheduledMeetingsForDate, scheduledSiteVisitsForDate, scheduledTicketsForDate, scheduledTasksByProject, scheduledTasksByClient, amcs, appointments, meetings, siteVisits, troubleshootings, tickets, generalTasks, inspections, scheduledTroubleshootingsForDate, scheduledGeneralTasksForDate, scheduledInspectionsForDate, activitiesByMember, scheduleForDate,
   };
 }
