@@ -24,6 +24,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Checkbox } from '../ui/checkbox';
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
+import { Badge } from '../ui/badge';
 
 interface WorkScopeListProps {
   project: Project;
@@ -73,12 +74,8 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
             bValue = b[sortConfig.key as keyof typeof b];
         }
 
-        if (aValue < bValue) {
-          return sortConfig.direction === 'ascending' ? -1 : 1;
-        }
-        if (aValue > bValue) {
-          return sortConfig.direction === 'ascending' ? 1 : -1;
-        }
+        if (aValue < bValue) return sortConfig.direction === 'ascending' ? -1 : 1;
+        if (aValue > bValue) return sortConfig.direction === 'ascending' ? 1 : -1;
         return 0;
       });
     }
