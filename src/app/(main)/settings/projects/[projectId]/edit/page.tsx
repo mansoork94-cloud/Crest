@@ -11,7 +11,7 @@ import { useProjects } from '@/context/projects-context';
 import { useCollection, useFirestore, useMemoFirebase, useDoc } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
-import { PlusCircle, ArrowLeft, Check, ChevronsUpDown, Loader2 } from 'lucide-react';
+import { PlusCircle, ArrowLeft, Check, ChevronsUpDown, Loader2, Info } from 'lucide-react';
 import AddClientDialog from '@/components/clients/add-client-dialog';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { useParams, useRouter } from 'next/navigation';
@@ -70,6 +70,8 @@ export default function EditProjectPage() {
 
   const isDirty = useMemo(() => {
     if (!project) return false;
+    const initialProjectIds = project.siteIds || [];
+    
     return (
         name !== project.name ||
         description !== project.description ||
@@ -81,6 +83,10 @@ export default function EditProjectPage() {
   }, [name, description, category, startDate, selectedClientId, allowMultipleSites, project]);
 
   useLeavePrompt(isDirty);
+
+  const hasSites = useMemo(() => {
+    return project?.projectSites && project.projectSites.length > 0;
+  }, [project]);
 
   const handleSaveChanges = async () => {
     if (name && selectedClientId && category && project) {
@@ -207,15 +213,24 @@ export default function EditProjectPage() {
               <div className="p-4 border rounded-lg bg-muted/20">
                 <div className="flex flex-row items-center justify-between rounded-lg border p-4 bg-background shadow-sm">
                     <div className="space-y-0.5">
-                        <Label className="text-base font-bold" htmlFor="multiple-sites-switch">Partition by Site</Label>
+                        <div className="flex items-center gap-2">
+                            <Label className="text-base font-bold" htmlFor="multiple-sites-switch">Partition by Site</Label>
+                            {hasSites && <Badge variant="outline" className="text-[8px] h-4 uppercase bg-muted/30">Locked</Badge>}
+                        </div>
                         <p className="text-sm text-muted-foreground">
                             Allow this project to be partitioned into multiple sub-sites, each with its own work scopes.
                         </p>
+                        {hasSites && (
+                            <p className="text-[10px] text-destructive font-bold flex items-center gap-1 mt-1">
+                                <Info className="h-3 w-3" /> Cannot disable: this project already contains sub-sites.
+                            </p>
+                        )}
                     </div>
                     <Switch
                         id="multiple-sites-switch"
                         checked={allowMultipleSites}
                         onCheckedChange={setAllowMultipleSites}
+                        disabled={hasSites}
                     />
                 </div>
               </div>

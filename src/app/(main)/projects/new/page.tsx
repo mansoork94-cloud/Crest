@@ -325,7 +325,7 @@ export default function NewProjectPage() {
       </Card>
       <AddClientDialog 
         open={showAddClientDialog} 
-        onOpenChange={setOpenClientPopover}
+        onOpenChange={setShowAddClientDialog}
       />
     </div>
   );
