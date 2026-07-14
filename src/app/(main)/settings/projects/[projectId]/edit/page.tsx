@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -5,14 +6,13 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import type { Project, Client, SiteDetail } from '@/lib/types';
+import type { Project, Client } from '@/lib/types';
 import { useProjects } from '@/context/projects-context';
 import { useCollection, useFirestore, useMemoFirebase, useDoc } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
-import { PlusCircle, ArrowLeft, Check, ChevronsUpDown, Loader2, X, MapPin } from 'lucide-react';
+import { PlusCircle, ArrowLeft, Check, ChevronsUpDown, Loader2 } from 'lucide-react';
 import AddClientDialog from '@/components/clients/add-client-dialog';
-import AddSiteDialog from '@/components/site-details/add-site-dialog';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { useParams, useRouter } from 'next/navigation';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -20,10 +20,7 @@ import Link from 'next/link';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
-import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
 import { Switch } from '@/components/ui/switch';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Badge } from '@/components/ui/badge';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 
 export default function EditProjectPage() {
@@ -39,10 +36,8 @@ export default function EditProjectPage() {
   const [category, setCategory] = useState('');
   const [startDate, setStartDate] = useState('');
   const [selectedClientId, setSelectedClientId] = useState('');
-  const [selectedSiteIds, setSelectedSiteIds] = useState<string[]>([]);
   const [allowMultipleSites, setAllowMultipleSites] = useState(false);
   const [showAddClientDialog, setShowAddClientDialog] = useState(false);
-  const [showAddSiteDialog, setShowAddSiteDialog] = useState(false);
   const [openClientPopover, setOpenClientPopover] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   
@@ -58,10 +53,7 @@ export default function EditProjectPage() {
   }, [firestore]);
   const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
 
-  const siteDetailsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'siteDetails') : null), [firestore]);
-  const { data: allSites, isLoading: isSitesLoading } = useCollection<SiteDetail>(siteDetailsCollection);
-
-  const isLoading = isProjectLoading || isClientsLoading || isSitesLoading;
+  const isLoading = isProjectLoading || isClientsLoading;
 
   useEffect(() => {
     if (project) {
@@ -70,47 +62,25 @@ export default function EditProjectPage() {
       setCategory(project.category);
       setStartDate(project.startDate || '');
       setSelectedClientId(project.clientId);
-      setSelectedSiteIds(project.siteIds || []);
       setAllowMultipleSites(!!project.allowMultipleSites);
     }
   }, [project]);
 
   const selectedClient = useMemo(() => clients?.find(c => c.id === selectedClientId), [clients, selectedClientId]);
 
-  const availableSites = useMemo(() => {
-      if (!selectedClientId || !allSites) return [];
-      return allSites.filter(s => s.clientId === selectedClientId);
-  }, [allSites, selectedClientId]);
-
-  const siteOptions: OptionType[] = useMemo(() => {
-      return availableSites.map(s => ({
-          value: s.id,
-          label: s.name,
-      }));
-  }, [availableSites]);
-
   const isDirty = useMemo(() => {
     if (!project) return false;
-    const siteIdsChanged = (selectedSiteIds || []).length !== (project.siteIds || []).length || selectedSiteIds.some(id => !project.siteIds?.includes(id));
     return (
         name !== project.name ||
         description !== project.description ||
         category !== project.category ||
         startDate !== (project.startDate || '') ||
         selectedClientId !== project.clientId ||
-        allowMultipleSites !== !!project.allowMultipleSites ||
-        siteIdsChanged
+        allowMultipleSites !== !!project.allowMultipleSites
     );
-  }, [name, description, category, startDate, selectedClientId, selectedSiteIds, allowMultipleSites, project]);
+  }, [name, description, category, startDate, selectedClientId, allowMultipleSites, project]);
 
   useLeavePrompt(isDirty);
-
-  const handleToggleMultipleSites = (checked: boolean) => {
-      setAllowMultipleSites(checked);
-      if (!checked && selectedSiteIds.length > 1) {
-          setSelectedSiteIds([selectedSiteIds[0]]);
-      }
-  };
 
   const handleSaveChanges = async () => {
     if (name && selectedClientId && category && project) {
@@ -128,7 +98,6 @@ export default function EditProjectPage() {
         startDate,
         clientId: selectedClientObj.id,
         clientName: selectedClientObj.name,
-        siteIds: selectedSiteIds,
         allowMultipleSites,
       });
 
@@ -138,14 +107,6 @@ export default function EditProjectPage() {
       });
       setIsSaving(false);
       router.push('/settings/projects');
-    }
-  };
-
-  const handleSiteAdded = (newSiteId: string) => {
-    if (allowMultipleSites) {
-      setSelectedSiteIds(prev => [...prev, newSiteId]);
-    } else {
-      setSelectedSiteIds([newSiteId]);
     }
   };
   
@@ -220,7 +181,6 @@ export default function EditProjectPage() {
                                 value={client.name}
                                 onSelect={() => {
                                   setSelectedClientId(client.id === selectedClientId ? "" : client.id);
-                                  setSelectedSiteIds([]);
                                   setOpenClientPopover(false);
                                 }}
                               >
@@ -244,63 +204,19 @@ export default function EditProjectPage() {
                 </div>
               </div>
 
-              <div className="p-4 border rounded-lg bg-muted/20 space-y-6">
+              <div className="p-4 border rounded-lg bg-muted/20">
                 <div className="flex flex-row items-center justify-between rounded-lg border p-4 bg-background shadow-sm">
                     <div className="space-y-0.5">
-                        <Label className="text-base font-bold" htmlFor="multiple-sites-switch">Enable Multiple Sites</Label>
+                        <Label className="text-base font-bold" htmlFor="multiple-sites-switch">Partition by Site</Label>
                         <p className="text-sm text-muted-foreground">
-                            Allow this project to be linked to more than one physical location.
+                            Allow this project to be partitioned into multiple sub-sites, each with its own work scopes.
                         </p>
                     </div>
                     <Switch
                         id="multiple-sites-switch"
                         checked={allowMultipleSites}
-                        onCheckedChange={handleToggleMultipleSites}
+                        onCheckedChange={setAllowMultipleSites}
                     />
-                </div>
-
-                <div className="grid gap-2">
-                    <Label>Project Sites {selectedSiteIds.length > 0 && <Badge variant="secondary" className="ml-2 h-5">{selectedSiteIds.length}</Badge>}</Label>
-                    <div className="flex items-center gap-2">
-                        <div className="flex-1">
-                            {allowMultipleSites ? (
-                                <MultiSelect
-                                    options={siteOptions}
-                                    selected={selectedSiteIds}
-                                    onChange={setSelectedSiteIds}
-                                    placeholder={!selectedClientId ? "Select a client first" : "Link sites to this project"}
-                                    disabled={!selectedClientId}
-                                    className="w-full"
-                                    badgeClassName="bg-primary/10 text-primary border-primary/20 font-bold"
-                                />
-                            ) : (
-                                <Select 
-                                    onValueChange={(val) => setSelectedSiteIds([val])} 
-                                    value={selectedSiteIds[0] || ''}
-                                    disabled={!selectedClientId}
-                                >
-                                    <SelectTrigger className="h-10">
-                                        <SelectValue placeholder={!selectedClientId ? "Select a client first" : "Select the primary site"} />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {siteOptions.map(opt => (
-                                            <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            )}
-                        </div>
-                        <Button 
-                            variant="outline" 
-                            size="icon" 
-                            type="button" 
-                            className="h-10 w-10 shrink-0"
-                            onClick={() => setShowAddSiteDialog(true)}
-                            disabled={!selectedClientId}
-                        >
-                            <PlusCircle className="h-4 w-4" />
-                        </Button>
-                    </div>
                 </div>
               </div>
           </div>
@@ -315,13 +231,6 @@ export default function EditProjectPage() {
         <AddClientDialog 
           open={showAddClientDialog} 
           onOpenChange={setShowAddClientDialog}
-        />
-        <AddSiteDialog
-          open={showAddSiteDialog}
-          onOpenChange={setShowAddSiteDialog}
-          clientId={selectedClientId}
-          clientName={selectedClient?.name || ''}
-          onSiteAdded={handleSiteAdded}
         />
     </>
   );

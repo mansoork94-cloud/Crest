@@ -401,14 +401,6 @@
               "createdAt": { "type": "string", "format": "date-time" }
             }
           }
-        },
-        "workScopes": {
-            "type": "array",
-            "items": { "$ref": "#/backend/entities/WorkScope" }
-        },
-        "groupWorkLogs": {
-            "type": "array",
-            "items": { "$ref": "#/backend/entities/GroupWorkLog" }
         }
       },
       "required": ["name", "clientId", "clientName"]
@@ -615,9 +607,14 @@
         "category": { "type": "string", "description": "Category the project belongs to." },
         "clientId": { "type": "string", "description": "The ID of the associated client." },
         "clientName": { "type": "string", "description": "The name of the associated client." },
+        "allowMultipleSites": { "type": "boolean" },
+        "projectSites": {
+            "type": "array",
+            "items": { "$ref": "#/backend/entities/ProjectSite" }
+        },
         "workScopes": {
           "type": "array",
-          "description": "List of work scopes within the project.",
+          "description": "List of work scopes within the project (Global).",
           "items": { "$ref": "#/backend/entities/WorkScope" }
         },
         "members": {
@@ -638,11 +635,24 @@
         },
         "groupWorkLogs": {
           "type": "array",
-          "description": "List of group work logs for the project.",
+          "description": "List of group work logs for the project (Global).",
           "items": { "$ref": "#/backend/entities/GroupWorkLog" }
         }
       },
-      "required": ["id", "name", "description", "category", "workScopes", "clientId", "clientName", "members", "memberUids"]
+      "required": ["id", "name", "description", "category", "clientId", "clientName", "members", "memberUids"]
+    },
+    "ProjectSite": {
+        "title": "Project Site",
+        "description": "A sub-category within a project, having its own work scopes and tasks.",
+        "type": "object",
+        "properties": {
+            "id": { "type": "string" },
+            "name": { "type": "string" },
+            "description": { "type": "string" },
+            "workScopes": { "type": "array", "items": { "$ref": "#/backend/entities/WorkScope" } },
+            "groupWorkLogs": { "type": "array", "items": { "$ref": "#/backend/entities/GroupWorkLog" } }
+        },
+        "required": ["id", "name"]
     },
     "ProjectHandover": {
       "title": "Project Handover",

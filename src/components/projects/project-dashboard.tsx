@@ -1,10 +1,11 @@
+
 'use client';
 
-import type { Project, ProjectHandover, SiteDetail } from '@/lib/types';
+import type { Project, ProjectHandover, ProjectSite } from '@/lib/types';
 import { useState, useMemo } from 'react';
 import ProjectStats from './project-stats';
 import { Button } from '@/components/ui/button';
-import { FolderKanban, ArrowLeft, PlusCircle, Edit, FileText, MapPin, ChevronRight } from 'lucide-react';
+import { FolderKanban, ArrowLeft, PlusCircle, Edit, FileText, MapPin, ChevronRight, LayoutGrid } from 'lucide-react';
 import { useProjects } from '@/context/projects-context';
 import WorkScopeList from '../work-scopes/work-scope-list';
 import { formatDistanceToNow } from 'date-fns';
@@ -14,9 +15,9 @@ import Link from 'next/link';
 import GroupTaskHistory from './group-task-history';
 import HandoverDialog from './handover-dialog';
 import { collection, query, where } from 'firebase/firestore';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
+import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { HardDrive, Video } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 interface ProjectDashboardProps {
   project: Project;
@@ -34,54 +35,36 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
   }, [firestore, project.id]);
   const { data: handovers } = useCollection<ProjectHandover>(projectHandoversQuery);
 
-  const siteDetailsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'siteDetails') : null), [firestore]);
-  const { data: allSites, isLoading: isSitesLoading } = useCollection<SiteDetail>(siteDetailsCollection);
-
-  const projectSites = useMemo(() => {
-      if (!allSites || !project.siteIds) return [];
-      const siteIds = new Set(project.siteIds);
-      return allSites.filter(s => siteIds.has(s.id));
-  }, [allSites, project.siteIds]);
-  
   const isHandoverAccepted = useMemo(() => {
     return handovers?.some(h => h.status === 'accepted' || h.status === 'acknowledged');
   }, [handovers]);
 
   const currentUserProjectRole = (Array.isArray(project.members) ? project.members : []).find(m => m.uid === profile?.uid)?.role;
   
-  // Amendments (edit/delete of existing scopes/project info) restricted to Admin/Manager
   const isSystemManager = profile?.role === 'admin' || profile?.role === 'manager';
-  const canManageWorkScopes = isSystemManager;
   const canManageProject = isSystemManager;
-  
-  // Progress logging (new entries) allowed for Project Owners/Editors (Staff)
-  const canLogDailyTasks = currentUserProjectRole === 'owner' || currentUserProjectRole === 'editor';
-  const canSeeMembers = isSystemManager || currentUserProjectRole === 'owner';
-  
-  // Issuance permission
-  const canIssueHandover = isSystemManager || currentUserProjectRole === 'owner' || currentUserProjectRole === 'editor';
+  const canLogDailyTasks = currentUserProjectRole === 'owner' || currentUserProjectRole === 'editor' || isSystemManager;
   
   const completionPercentage = useMemo(() => {
-    const allTasks = (project.workScopes || []).flatMap(ws => ws.tasks || []);
-    if (allTasks.length === 0) {
-      return 0;
-    }
+    // Aggregate progress across all sites if allowed, otherwise global
+    const scopes = project.allowMultipleSites 
+        ? (project.projectSites || []).flatMap(s => s.workScopes)
+        : project.workScopes;
+
+    const allTasks = (scopes || []).flatMap(ws => ws.tasks || []);
+    if (allTasks.length === 0) return 0;
     
     const totalQuantity = allTasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
-    
     if (totalQuantity > 0) {
         const totalQuantityDone = allTasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
         return (totalQuantityDone / totalQuantity) * 100;
-    } else {
-        const allTasksDone = allTasks.every(t => t.status === 'Done');
-        return allTasksDone ? 100 : 0;
     }
-  }, [project.workScopes]);
+    return allTasks.every(t => t.status === 'Done') ? 100 : 0;
+  }, [project.workScopes, project.projectSites, project.allowMultipleSites]);
 
   const handleDeleteWorkScopes = (workScopeIds: string[]) => {
     const newWorkScopes = (project.workScopes || []).filter(ws => !workScopeIds.includes(ws.id));
-    const updatedProject = { ...project, workScopes: newWorkScopes };
-    updateProject(updatedProject);
+    updateProject({ ...project, workScopes: newWorkScopes });
   }
 
   return (
@@ -120,15 +103,16 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
                  <Button asChild variant="secondary" className="gap-2">
                     <Link href={`/projects/${project.id}/certificate`}>
                         <FileText className="h-4 w-4" />
-                        View Project Report
+                        Project Report
                     </Link>
                  </Button>
                )}
 
-               {completionPercentage >= 100 && canIssueHandover && (
+               {completionPercentage >= 100 && isSystemManager && (
                  <Button onClick={() => setShowHandoverDialog(true)} disabled={isHandoverAccepted}>Hand over</Button>
                )}
-               {canLogDailyTasks && (
+               
+               {!project.allowMultipleSites && canLogDailyTasks && (
                   <Button asChild disabled={isHandoverAccepted}>
                       <Link href={`/projects/${project.id}/group-tasks`}>
                           Daily Task
@@ -140,104 +124,100 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
         </div>
       </header>
 
-      <div className="flex-1 overflow-auto p-4 sm:p-6 bg-background/50">
-        <div className="max-w-7xl mx-auto">
-          {/* Conditional Sites Section */}
+      <div className="flex-1 overflow-auto p-4 sm:p-6 bg-muted/5">
+        <div className="max-w-7xl mx-auto space-y-8">
+          
+          {/* Conditional Sites Section (Internal Project Sites) */}
           {project.allowMultipleSites && (
-            <div className="mb-8">
-                  <div className="flex justify-between items-center mb-4">
-                      <h2 className="text-2xl font-headline font-bold flex items-center gap-2">
-                          <MapPin className="text-primary" /> Project Sites
-                      </h2>
-                      {canManageProject && (
-                          <Button variant="outline" size="sm" asChild>
-                              <Link href={`/settings/projects/${project.id}/edit`}>
-                                  Manage Sites
-                              </Link>
-                          </Button>
-                      )}
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                      {projectSites.map(site => (
-                          <Card key={site.id} className="hover:border-primary/40 transition-colors cursor-pointer group" asChild>
-                              <Link href={`/site-details/${site.id}`}>
-                                  <CardHeader className="p-4 pb-2">
-                                      <div className="flex justify-between items-start">
-                                          <CardTitle className="text-sm font-bold truncate pr-6">{site.name}</CardTitle>
-                                          <ChevronRight className="h-4 w-4 opacity-20 group-hover:opacity-100 transition-opacity" />
-                                      </div>
-                                      <div className="flex items-center gap-2 mt-1">
-                                          <Badge variant={site.verificationStatus === 'Verified' ? 'default' : 'secondary'} className="h-4 text-[8px] uppercase px-1">
-                                              {site.verificationStatus || 'Unverified'}
-                                          </Badge>
-                                          <Badge variant={site.operationalStatus === 'Open' ? 'outline' : 'destructive'} className="h-4 text-[8px] uppercase px-1">
-                                              {site.operationalStatus || 'Open'}
-                                          </Badge>
-                                      </div>
-                                  </CardHeader>
-                                  <CardContent className="p-4 pt-0">
-                                      <div className="grid grid-cols-2 gap-2 mt-3">
-                                          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                                              <Video className="h-3 w-3" />
-                                              <span>{site.totalCameras || 0} Cameras</span>
-                                          </div>
-                                          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                                              <HardDrive className="h-3 w-3" />
-                                              <span>{site.totalNvrs || 0} NVRs</span>
-                                          </div>
-                                      </div>
-                                      <p className="text-[10px] text-muted-foreground mt-3 italic truncate">{site.address || 'No address specified'}</p>
-                                  </CardContent>
-                              </Link>
-                          </Card>
-                      ))}
-                      {projectSites.length === 0 && !isSitesLoading && (
-                          <div className="col-span-full py-8 text-center border border-dashed rounded-lg bg-muted/5">
-                              <MapPin className="h-8 w-8 text-muted-foreground/20 mx-auto mb-2" />
-                              <p className="text-sm text-muted-foreground">No physical sites linked to this project yet.</p>
-                              {canManageProject && (
-                                  <Button variant="link" asChild className="mt-2 text-xs">
-                                      <Link href={`/settings/projects/${project.id}/edit`}>Select sites for this project</Link>
-                                  </Button>
-                              )}
-                          </div>
-                      )}
-                  </div>
+            <div className="space-y-4">
+                <div className="flex justify-between items-center">
+                    <h2 className="text-2xl font-headline font-bold flex items-center gap-2">
+                        <LayoutGrid className="text-primary h-6 w-6" /> Project Sites
+                    </h2>
+                    {canManageProject && (
+                        <Button asChild size="sm">
+                            <Link href={`/projects/${project.id}/sites/new`}>
+                                <PlusCircle className="mr-2 h-4 w-4" /> Add Site
+                            </Link>
+                        </Button>
+                    )}
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {project.projectSites?.map(site => {
+                        const allSiteTasks = (site.workScopes || []).flatMap(ws => ws.tasks || []);
+                        const siteTotalQty = allSiteTasks.reduce((acc, t) => acc + (t.quantity || 0), 0);
+                        const siteDoneQty = allSiteTasks.reduce((acc, t) => acc + (t.quantityDone || 0), 0);
+                        const siteProgress = siteTotalQty > 0 ? Math.round((siteDoneQty / siteTotalQty) * 100) : (allSiteTasks.length > 0 && allSiteTasks.every(t => t.status === 'Done') ? 100 : 0);
+
+                        return (
+                            <Card key={site.id} className="hover:border-primary/40 transition-all cursor-pointer group shadow-sm bg-card" asChild>
+                                <Link href={`/projects/${project.id}/sites/${site.id}`}>
+                                    <CardHeader className="p-4 pb-2">
+                                        <div className="flex justify-between items-start">
+                                            <CardTitle className="text-base font-bold truncate group-hover:text-primary transition-colors">{site.name}</CardTitle>
+                                            <ChevronRight className="h-4 w-4 opacity-20 group-hover:opacity-100 transition-all transform group-hover:translate-x-1" />
+                                        </div>
+                                    </CardHeader>
+                                    <CardContent className="p-4 pt-0">
+                                        <div className="flex items-center justify-between mb-2">
+                                            <span className="text-[10px] uppercase font-black tracking-widest text-muted-foreground">{site.workScopes?.length || 0} Work Scopes</span>
+                                            <span className="text-[10px] font-black text-primary">{siteProgress}%</span>
+                                        </div>
+                                        <Progress value={siteProgress} className="h-1.5" />
+                                        <p className="text-[10px] text-muted-foreground mt-3 italic line-clamp-2">{site.description || 'No description provided.'}</p>
+                                    </CardContent>
+                                </Link>
+                            </Card>
+                        );
+                    })}
+                    {(!project.projectSites || project.projectSites.length === 0) && (
+                        <div className="col-span-full py-12 text-center border border-dashed rounded-lg bg-card">
+                            <LayoutGrid className="h-10 w-10 text-muted-foreground/20 mx-auto mb-3" />
+                            <p className="text-sm font-bold uppercase tracking-widest text-muted-foreground">Empty Site Matrix</p>
+                            <p className="text-xs text-muted-foreground mt-1">This project is partitioned by site but no entries exist yet.</p>
+                            {canManageProject && (
+                                <Button variant="link" asChild className="mt-4 text-xs font-bold uppercase">
+                                    <Link href={`/projects/${project.id}/sites/new`}>Create your first project site</Link>
+                                </Button>
+                            )}
+                        </div>
+                    )}
+                </div>
             </div>
           )}
 
-          <div className="mb-6">
-            <div className="flex justify-between items-center mb-4">
-              <h2 className="text-2xl font-headline font-bold flex items-center gap-2">
-                <FolderKanban className="text-primary" /> Work Scopes
-              </h2>
-              {canManageWorkScopes && (
-                <Button asChild>
-                  <Link href={`/projects/${project.id}/work-scopes/new`}>
-                    <PlusCircle />
-                    Add Work Scope
-                  </Link>
-                </Button>
-              )}
-            </div>
-            <WorkScopeList 
-              project={project}
-              onDeleteWorkScopes={handleDeleteWorkScopes}
-              canManage={canManageWorkScopes}
-            />
+          {/* Global Work Scopes (Visible only if Multiple Sites is disabled, or as shared deliverables) */}
+          {!project.allowMultipleSites && (
+              <div className="space-y-4">
+                <div className="flex justify-between items-center">
+                  <h2 className="text-2xl font-headline font-bold flex items-center gap-2">
+                    <FolderKanban className="text-primary h-6 w-6" /> Work Scopes
+                  </h2>
+                  {canManageProject && (
+                    <Button asChild size="sm">
+                      <Link href={`/projects/${project.id}/work-scopes/new`}>
+                        <PlusCircle className="mr-2 h-4 w-4" /> Add Scope
+                      </Link>
+                    </Button>
+                  )}
+                </div>
+                <WorkScopeList 
+                  project={project}
+                  onDeleteWorkScopes={handleDeleteWorkScopes}
+                  canManage={canManageProject}
+                />
+              </div>
+          )}
+          
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <div className="lg:col-span-2 space-y-8">
+                     {!project.allowMultipleSites && <GroupTaskHistory project={project} />}
+                     <ProjectStats project={project} />
+                </div>
+                <div className="space-y-8">
+                    <ProjectMembers project={project} />
+                </div>
           </div>
-          
-           <div className="mb-6">
-                <GroupTaskHistory project={project} />
-           </div>
-
-          {canSeeMembers && (
-            <div className="mb-6">
-              <ProjectMembers project={project} />
-            </div>
-          )}
-          
-          <ProjectStats project={project} />
         </div>
       </div>
       <HandoverDialog

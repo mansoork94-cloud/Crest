@@ -1,5 +1,4 @@
 
-
 export type Layout = {
   i: string;
   x: number;
@@ -22,7 +21,7 @@ export type DashboardSettings = {
     showRecentRequests?: boolean;
     showLiveFeed?: boolean;
     uiScale?: number;
-    layouts?: { // For fallback
+    layouts?: {
       [breakpoint: string]: Layout[];
     };
     layouts_1?: {
@@ -220,6 +219,14 @@ export type WorkScopeTemplate = {
   createdAt: string;
 };
 
+export type ProjectSite = {
+    id: string;
+    name: string;
+    description: string;
+    workScopes: WorkScope[];
+    groupWorkLogs?: GroupWorkLog[];
+};
+
 export type ProjectMember = {
   uid: string;
   email: string;
@@ -234,9 +241,9 @@ export type Project = {
   category: string;
   startDate?: string;
   workScopes: WorkScope[];
+  projectSites?: ProjectSite[];
   clientId: string;
   clientName: string;
-  siteIds?: string[];
   allowMultipleSites?: boolean;
   members: ProjectMember[];
   memberUids: string[];
@@ -793,8 +800,6 @@ export type SiteDetail = {
   operationalStatus?: SiteOperationalStatus;
   createdAt: string;
   attachments?: SiteAttachment[];
-  workScopes?: WorkScope[];
-  groupWorkLogs?: GroupWorkLog[];
 };
 
 export type Camera = {
@@ -959,4 +964,3 @@ export type NvrConfig = {
   calculatedDays: number;
   recordingHours: number | string;
 };
-
