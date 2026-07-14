@@ -1,11 +1,10 @@
-
 'use client';
 
 import type { Project, ProjectHandover, SiteDetail } from '@/lib/types';
 import { useState, useMemo } from 'react';
 import ProjectStats from './project-stats';
 import { Button } from '@/components/ui/button';
-import { FolderKanban, ArrowLeft, PlusCircle, Edit, FileBadge, FileText, LayoutTemplate, ClipboardList, MapPin, CheckCircle2, CircleAlert, Ban, HardDrive, Video, ChevronRight } from 'lucide-react';
+import { FolderKanban, ArrowLeft, PlusCircle, Edit, FileText, MapPin, ChevronRight } from 'lucide-react';
 import { useProjects } from '@/context/projects-context';
 import WorkScopeList from '../work-scopes/work-scope-list';
 import { formatDistanceToNow } from 'date-fns';
@@ -15,10 +14,9 @@ import Link from 'next/link';
 import GroupTaskHistory from './group-task-history';
 import HandoverDialog from './handover-dialog';
 import { collection, query, where } from 'firebase/firestore';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
+import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from '@/components/ui/table';
+import { HardDrive, Video } from 'lucide-react';
 
 interface ProjectDashboardProps {
   project: Project;
@@ -144,67 +142,69 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
 
       <div className="flex-1 overflow-auto p-4 sm:p-6 bg-background/50">
         <div className="max-w-7xl mx-auto">
-            {/* Sites Section */}
-          <div className="mb-8">
-                <div className="flex justify-between items-center mb-4">
-                    <h2 className="text-2xl font-headline font-bold flex items-center gap-2">
-                        <MapPin className="text-primary" /> Project Sites
-                    </h2>
-                    {canManageProject && (
-                        <Button variant="outline" size="sm" asChild>
-                            <Link href={`/settings/projects/${project.id}/edit`}>
-                                Manage Sites
-                            </Link>
-                        </Button>
-                    )}
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {projectSites.map(site => (
-                        <Card key={site.id} className="hover:border-primary/40 transition-colors cursor-pointer group" asChild>
-                            <Link href={`/site-details/${site.id}`}>
-                                <CardHeader className="p-4 pb-2">
-                                    <div className="flex justify-between items-start">
-                                        <CardTitle className="text-sm font-bold truncate pr-6">{site.name}</CardTitle>
-                                        <ChevronRight className="h-4 w-4 opacity-20 group-hover:opacity-100 transition-opacity" />
-                                    </div>
-                                    <div className="flex items-center gap-2 mt-1">
-                                        <Badge variant={site.verificationStatus === 'Verified' ? 'default' : 'secondary'} className="h-4 text-[8px] uppercase px-1">
-                                            {site.verificationStatus || 'Unverified'}
-                                        </Badge>
-                                        <Badge variant={site.operationalStatus === 'Open' ? 'outline' : 'destructive'} className="h-4 text-[8px] uppercase px-1">
-                                            {site.operationalStatus || 'Open'}
-                                        </Badge>
-                                    </div>
-                                </CardHeader>
-                                <CardContent className="p-4 pt-0">
-                                    <div className="grid grid-cols-2 gap-2 mt-3">
-                                        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                                            <Video className="h-3 w-3" />
-                                            <span>{site.totalCameras || 0} Cameras</span>
-                                        </div>
-                                        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                                            <HardDrive className="h-3 w-3" />
-                                            <span>{site.totalNvrs || 0} NVRs</span>
-                                        </div>
-                                    </div>
-                                    <p className="text-[10px] text-muted-foreground mt-3 italic truncate">{site.address || 'No address specified'}</p>
-                                </CardContent>
-                            </Link>
-                        </Card>
-                    ))}
-                    {projectSites.length === 0 && !isSitesLoading && (
-                        <div className="col-span-full py-8 text-center border border-dashed rounded-lg bg-muted/5">
-                            <MapPin className="h-8 w-8 text-muted-foreground/20 mx-auto mb-2" />
-                            <p className="text-sm text-muted-foreground">No physical sites linked to this project yet.</p>
-                            {canManageProject && (
-                                <Button variant="link" asChild className="mt-2 text-xs">
-                                    <Link href={`/settings/projects/${project.id}/edit`}>Select sites for this project</Link>
-                                </Button>
-                            )}
-                        </div>
-                    )}
-                </div>
-          </div>
+          {/* Conditional Sites Section */}
+          {project.allowMultipleSites && (
+            <div className="mb-8">
+                  <div className="flex justify-between items-center mb-4">
+                      <h2 className="text-2xl font-headline font-bold flex items-center gap-2">
+                          <MapPin className="text-primary" /> Project Sites
+                      </h2>
+                      {canManageProject && (
+                          <Button variant="outline" size="sm" asChild>
+                              <Link href={`/settings/projects/${project.id}/edit`}>
+                                  Manage Sites
+                              </Link>
+                          </Button>
+                      )}
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                      {projectSites.map(site => (
+                          <Card key={site.id} className="hover:border-primary/40 transition-colors cursor-pointer group" asChild>
+                              <Link href={`/site-details/${site.id}`}>
+                                  <CardHeader className="p-4 pb-2">
+                                      <div className="flex justify-between items-start">
+                                          <CardTitle className="text-sm font-bold truncate pr-6">{site.name}</CardTitle>
+                                          <ChevronRight className="h-4 w-4 opacity-20 group-hover:opacity-100 transition-opacity" />
+                                      </div>
+                                      <div className="flex items-center gap-2 mt-1">
+                                          <Badge variant={site.verificationStatus === 'Verified' ? 'default' : 'secondary'} className="h-4 text-[8px] uppercase px-1">
+                                              {site.verificationStatus || 'Unverified'}
+                                          </Badge>
+                                          <Badge variant={site.operationalStatus === 'Open' ? 'outline' : 'destructive'} className="h-4 text-[8px] uppercase px-1">
+                                              {site.operationalStatus || 'Open'}
+                                          </Badge>
+                                      </div>
+                                  </CardHeader>
+                                  <CardContent className="p-4 pt-0">
+                                      <div className="grid grid-cols-2 gap-2 mt-3">
+                                          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                                              <Video className="h-3 w-3" />
+                                              <span>{site.totalCameras || 0} Cameras</span>
+                                          </div>
+                                          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                                              <HardDrive className="h-3 w-3" />
+                                              <span>{site.totalNvrs || 0} NVRs</span>
+                                          </div>
+                                      </div>
+                                      <p className="text-[10px] text-muted-foreground mt-3 italic truncate">{site.address || 'No address specified'}</p>
+                                  </CardContent>
+                              </Link>
+                          </Card>
+                      ))}
+                      {projectSites.length === 0 && !isSitesLoading && (
+                          <div className="col-span-full py-8 text-center border border-dashed rounded-lg bg-muted/5">
+                              <MapPin className="h-8 w-8 text-muted-foreground/20 mx-auto mb-2" />
+                              <p className="text-sm text-muted-foreground">No physical sites linked to this project yet.</p>
+                              {canManageProject && (
+                                  <Button variant="link" asChild className="mt-2 text-xs">
+                                      <Link href={`/settings/projects/${project.id}/edit`}>Select sites for this project</Link>
+                                  </Button>
+                              )}
+                          </div>
+                      )}
+                  </div>
+            </div>
+          )}
 
           <div className="mb-6">
             <div className="flex justify-between items-center mb-4">
