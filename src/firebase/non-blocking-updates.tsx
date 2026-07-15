@@ -1,4 +1,3 @@
-
 'use client';
     
 import {
@@ -17,7 +16,7 @@ import {FirestorePermissionError} from '@/firebase/errors';
  * Utility to remove undefined values from an object recursively.
  * Firestore does not accept undefined values; it requires null or omission.
  */
-function removeUndefined(data: any): any {
+export function removeUndefined(data: any): any {
   if (data === null || typeof data !== 'object' || data instanceof Date) {
     return data;
   }

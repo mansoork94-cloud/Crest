@@ -233,14 +233,19 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
       });
     });
 
-    const finalLoggedTasks = loggedTasks.filter(lt => lt.taskId).map(lt => ({ 
-        taskId: lt.taskId!, 
-        workScopeId: lt.workScopeId!, 
-        quantityDone: Number(lt.quantityDone) || 0,
-        logStatus: lt.logStatus || 'Complete',
-        showAgainInList: !!lt.showAgainInList,
-        note: lt.hasNote ? lt.note : undefined,
-    }) as LoggedTask);
+    const finalLoggedTasks = loggedTasks.filter(lt => lt.taskId).map(lt => {
+        const item: any = { 
+            taskId: lt.taskId!, 
+            workScopeId: lt.workScopeId!, 
+            quantityDone: Number(lt.quantityDone) || 0,
+            logStatus: lt.logStatus || 'Complete',
+            showAgainInList: !!lt.showAgainInList,
+        };
+        if (lt.hasNote && lt.note) {
+            item.note = lt.note;
+        }
+        return item;
+    });
 
     // 2. Add new log entries
     finalLoggedTasks.forEach(loggedTask => {
@@ -629,3 +634,4 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
         </div>
     );
 }
+

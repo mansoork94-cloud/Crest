@@ -1,4 +1,3 @@
-
 'use client';
 import {
   createContext,
@@ -7,14 +6,14 @@ import {
   useState,
   useEffect,
 } from 'react';
-import type { Project, UserProfile, SiteDetail } from '@/lib/types';
+import type { Project, UserProfile, SiteDetail, ProjectMember } from '@/lib/types';
 import {
   useFirestore,
   useCollection,
   useMemoFirebase,
 } from '@/firebase';
 import { collection, doc, query, where, writeBatch } from 'firebase/firestore';
-import { updateDocumentNonBlocking, addDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { removeUndefined } from '@/firebase/non-blocking-updates';
 import { useAuth } from '@/firebase/auth/auth-provider';
 
 
@@ -104,7 +103,7 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
     };
     
     const batch = writeBatch(firestore);
-    batch.set(newProjectRef, newProjectData);
+    batch.set(newProjectRef, removeUndefined(newProjectData));
 
     // Update selected sites to point to this project
     if (projectData.siteIds && projectData.siteIds.length > 0) {
@@ -134,14 +133,14 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
     const memberUids = members.map(m => m.uid);
 
     const batch = writeBatch(firestore);
-    batch.update(projectRef, {
+    batch.update(projectRef, removeUndefined({
       ...dataToUpdate,
       members,
       memberUids,
       updatedAt: new Date().toISOString(),
       updatedByUid: profile.uid,
       updatedByName: profile.displayName || profile.email,
-    });
+    }));
 
     // Handle Site Associations
     const oldSiteIds = new Set(oldProject?.siteIds || []);
