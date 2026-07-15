@@ -50,6 +50,7 @@ export default function CreateSchedulePage() {
   const { profile } = useAuth();
   const { projects } = useProjects();
   const [searchTerm, setSearchTerm] = useState('');
+  const [projectSearch, setProjectSearch] = useState('');
   const [activeView, setActiveView] = useState<'sites' | 'timeline'>('sites');
 
   const schedulesCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'schedules') : null), [firestore]);
@@ -94,20 +95,22 @@ export default function CreateSchedulePage() {
       v.title.toLowerCase().includes(searchTerm.toLowerCase())
     ), [scheduledSiteVisitsForDate, searchTerm]);
 
-  // Grouped Projects View Logic
+  // Grouped Projects View Logic - Combined global and local search
   const projectsForSchedule = useMemo(() => {
     if (!activeProjects) return [];
     
+    const combinedSearch = (projectSearch || searchTerm).toLowerCase();
+
     return activeProjects.filter(p => {
-        const matchesSearch = p.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
-                              p.clientName.toLowerCase().includes(searchTerm.toLowerCase());
+        const matchesSearch = p.name.toLowerCase().includes(combinedSearch) || 
+                              p.clientName.toLowerCase().includes(combinedSearch);
         
         // If it's a multi-site project, check if any internal site matches search
-        const siteMatches = p.allowMultipleSites && p.projectSites?.some(s => s.name.toLowerCase().includes(searchTerm.toLowerCase()));
+        const siteMatches = p.allowMultipleSites && p.projectSites?.some(s => s.name.toLowerCase().includes(combinedSearch));
         
         return matchesSearch || siteMatches;
     }).sort((a, b) => a.name.localeCompare(b.name));
-  }, [activeProjects, searchTerm]);
+  }, [activeProjects, searchTerm, projectSearch]);
 
   const filteredTickets = useMemo(() => 
     scheduledTicketsForDate.filter(t => 
@@ -871,6 +874,17 @@ export default function CreateSchedulePage() {
                         </div>
                         </AccordionTrigger>
                         <AccordionContent className="px-4 py-4 space-y-6 border-t">
+                            {/* Project Section Search */}
+                            <div className="relative w-full max-w-sm mb-4">
+                                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                                <Input
+                                    placeholder="Filter projects or clients..."
+                                    value={projectSearch}
+                                    onChange={(e) => setProjectSearch(e.target.value)}
+                                    className="pl-8 h-9 bg-background"
+                                />
+                            </div>
+
                             {projectsForSchedule && projectsForSchedule.length > 0 ? (
                                 projectsForSchedule.map((project) => {
                                     const isMultiSite = !!project.allowMultipleSites;
@@ -907,8 +921,6 @@ export default function CreateSchedulePage() {
                                                                     const existingStaff = scheduleForDate?.assignments?.[category]?.[sid] || [];
                                                                     updateScheduleAssignment(category, sid, existingStaff);
                                                                 });
-                                                                // To "unselect", we'd need to clear its assignments/times/notes. 
-                                                                // For now, let's just allow adding.
                                                             }}
                                                             placeholder="Select sites..."
                                                             className="w-48"
@@ -987,8 +999,6 @@ export default function CreateSchedulePage() {
                                                                             size="icon" 
                                                                             className="h-7 w-7 text-destructive opacity-0 group-hover/site:opacity-100 transition-opacity"
                                                                             onClick={() => {
-                                                                                // In a real app we'd clear all keys, here we clear assignments to remove from list
-                                                                                const newIds = scheduledSiteIds.filter(id => id !== sid);
                                                                                 const scheduleRef = doc(firestore, 'schedules', date);
                                                                                 const assignments = { ...scheduleForDate?.assignments?.projectSites };
                                                                                 delete assignments[sid];
