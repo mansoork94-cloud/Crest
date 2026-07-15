@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useProjects } from '@/context/projects-context';
@@ -10,6 +9,7 @@ import GroupTaskForm from '@/components/projects/group-task-form';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
+import type { Project } from '@/lib/types';
 
 export default function ProjectSiteDailyTasksPage() {
   const { projectId, siteId } = useParams<{ projectId: string; siteId: string }>();
@@ -23,22 +23,20 @@ export default function ProjectSiteDailyTasksPage() {
   const project = useMemo(() => projects.find(p => p.id === projectId), [projects, projectId]);
   const site = useMemo(() => project?.projectSites?.find(s => s.id === siteId), [project, siteId]);
 
-  if (isLoading) return <Skeleton className="h-screen w-full" />;
-  if (!project || !site) return <div className="p-12 text-center">Site not found.</div>;
+  const siteAsProject = useMemo(() => {
+    if (!project || !site) return null;
+    return {
+      ...project,
+      id: site.id, 
+      name: site.name,
+      workScopes: site.workScopes || [],
+      groupWorkLogs: site.groupWorkLogs || [],
+    } as Project;
+  }, [project, site]);
 
-  // Adapt ProjectSite to look like a Project for the reusable GroupTaskForm
-  const siteAsProject = {
-    ...project,
-    id: site.id, // Overriding ID for logging context
-    name: site.name,
-    workScopes: site.workScopes || [],
-    groupWorkLogs: site.groupWorkLogs || [],
-  };
-
-  const handleUpdateSite = async (updatedSiteAsProject: any) => {
+  const handleUpdateSite = async (updatedSiteAsProject: Project) => {
     if (!project || !site) return;
     
-    // Create the updated site object by mapping the adapted project back to its specific site data
     const updatedSite = {
         ...site,
         workScopes: updatedSiteAsProject.workScopes,
@@ -47,7 +45,7 @@ export default function ProjectSiteDailyTasksPage() {
     
     const updatedSites = project.projectSites!.map(s => s.id === siteId ? updatedSite : s);
     
-    updateProject({ 
+    await updateProject({ 
         ...project, 
         projectSites: updatedSites,
         updatedAt: new Date().toISOString() 
@@ -56,6 +54,9 @@ export default function ProjectSiteDailyTasksPage() {
     toast({ title: 'Daily Log Saved' });
     router.push(`/projects/${projectId}/sites/${siteId}`);
   };
+
+  if (isLoading) return <Skeleton className="h-screen w-full" />;
+  if (!project || !site || !siteAsProject) return <div className="p-12 text-center">Site not found.</div>;
 
   return (
     <div className="max-w-5xl mx-auto space-y-6 pb-12">
@@ -75,9 +76,10 @@ export default function ProjectSiteDailyTasksPage() {
         </div>
 
         <GroupTaskForm 
-            project={siteAsProject as any} 
+            project={siteAsProject} 
             initialDate={initialDate || undefined}
             isEmbedded={true}
+            onSave={handleUpdateSite}
         />
     </div>
   );

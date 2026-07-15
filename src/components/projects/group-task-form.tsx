@@ -2,23 +2,22 @@
 
 import { useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import type { Project, LoggedTask, UserProfile, GroupWorkLog, WorkLog, LoggedTaskStatus, Task } from '@/lib/types';
+import type { Project, LoggedTask, UserProfile, GroupWorkLog, WorkLog, Task } from '@/lib/types';
 import { useProjects } from '@/context/projects-context';
-import { useCollection, useValue, useFirestore, useMemoFirebase } from '@/firebase';
+import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { useAuth } from '@/firebase/auth/auth-provider';
-import { collection, doc, writeBatch } from 'firebase/firestore';
+import { collection } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
-import { ArrowLeft, PlusCircle, Trash2, ChevronDown, ChevronsUpDown, Loader2, StickyNote, Lock } from 'lucide-react';
+import { PlusCircle, Trash2, ChevronDown, Loader2, StickyNote, Lock, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Command, CommandGroup, CommandItem, CommandList } from '@/components/ui/command';
 import { formatDurationHHMM, cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 
@@ -28,11 +27,12 @@ interface GroupTaskFormProps {
   initialDate?: string;
   isEmbedded?: boolean;
   initialUserIds?: string[];
+  onSave?: (updatedProject: Project) => Promise<void>;
 }
 
 type LoggedTaskEntry = Partial<LoggedTask> & { localId: string; isOriginal?: boolean };
 
-export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEmbedded = false, initialUserIds }: GroupTaskFormProps) {
+export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEmbedded = false, initialUserIds, onSave }: GroupTaskFormProps) {
   const { updateProject } = useProjects();
   const firestore = useFirestore();
   const { profile } = useAuth();
@@ -72,7 +72,7 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
   const { data: allUsers } = useCollection<UserProfile>(usersQuery);
 
   const staffAndUsers = useMemo(() => (allUsers || []).filter(user =>
-    user.role === 'staff' || user.role === 'user' || user.role === 'admin' || user.role === 'manager'
+    user.status === 'active' && ['manager', 'staff', 'sales', 'admin'].includes(user.role)
   ), [allUsers]);
 
   const filteredUsers = useMemo(() => staffAndUsers.filter(user =>
@@ -83,13 +83,8 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
 
   const isSystemManager = useMemo(() => profile?.role === 'admin' || profile?.role === 'manager', [profile]);
   const isExistingLog = !!groupWorkLog;
-  const isAuditMode = isExistingLog;
   
-  // Permission Logic:
-  // - Global fields (Date, Time, Users) are read-only for staff on existing logs
   const isGlobalDisabled = isExistingLog && !isSystemManager;
-  // - The "Save" button is hidden only if the user is staff AND they haven't added any new rows (handled in JSX)
-  const hasAddedNewRows = loggedTasks.some(lt => !lt.isOriginal);
 
   const hours = useMemo(() => {
     if (!timeIn || !timeOut) return 0;
@@ -105,7 +100,6 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
     const taskIndex = loggedTasks.findIndex(t => t.localId === localId);
     if (taskIndex === -1) return;
     
-    // Safety check: Cannot edit original rows if not manager
     if (loggedTasks[taskIndex].isOriginal && !isSystemManager) return;
 
     setLoggedTasks(currentTasks => {
@@ -117,13 +111,11 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
       } else if (field === 'workScopeId') {
         updatedEntry = { ...updatedEntry, workScopeId: value, taskId: '', quantityDone: 0, logStatus: 'Complete', showAgainInList: false, hasNote: false, note: '' };
       } else {
-        // Handle specific fields with validation
         let processedValue = value;
 
         if (field === 'quantityDone') {
           processedValue = Math.max(0, Number(value));
           
-          // Validation for max quantity only applies if status is Complete
           const selectedTask = allProjectTasks.find(t => t.id === updatedEntry.taskId);
           if (selectedTask && selectedTask.quantity != null && updatedEntry.logStatus === 'Complete') {
             const otherEntriesInFormTotal = newTasks
@@ -149,12 +141,10 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
 
         updatedEntry = { ...updatedEntry, [field]: processedValue };
 
-        // Reset note if hasNote is unchecked
         if (field === 'hasNote' && processedValue === false) {
             updatedEntry.note = '';
         }
 
-        // Re-validate quantity if status switches to Complete
         if (field === 'logStatus' && processedValue === 'Complete') {
             const selectedTask = allProjectTasks.find(t => t.id === updatedEntry.taskId);
             if (selectedTask && selectedTask.quantity != null) {
@@ -190,7 +180,6 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
     const taskIndex = loggedTasks.findIndex(t => t.localId === localId);
     if (taskIndex === -1) return;
 
-    // Safety check: Cannot remove original rows if not manager
     if (loggedTasks[taskIndex].isOriginal && !isSystemManager) return;
 
     if (loggedTasks.length > 1) {
@@ -199,6 +188,8 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
   };
 
   const handleSubmit = async () => {
+    if (isSaving) return;
+
     if (loggedTasks.some(lt => !lt.taskId || !lt.workScopeId || lt.quantityDone == null)) {
       toast({ variant: 'destructive', title: 'Error', description: 'Please fill all fields for each task.' });
       return;
@@ -305,14 +296,22 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
       updatedProject.groupWorkLogs = [...(updatedProject.groupWorkLogs || []), newOrUpdatedLog];
     }
     
-    updateProject(updatedProject);
-    toast({ title: groupWorkLog ? 'Daily Log Updated' : 'Daily Log Created' });
-    setIsSaving(false);
-    
-    if (isEmbedded) {
-        toast({ title: 'Success', description: `Work logged for ${project.name}`});
-    } else {
-        router.push(`/projects/${project.id}`);
+    try {
+        if (onSave) {
+            await onSave(updatedProject);
+        } else {
+            await updateProject(updatedProject);
+        }
+
+        toast({ title: groupWorkLog ? 'Daily Log Updated' : 'Daily Log Created' });
+        
+        if (!isEmbedded) {
+            router.push(`/projects/${project.id}`);
+        }
+    } catch (error: any) {
+        toast({ variant: 'destructive', title: 'Save Failed', description: error.message });
+    } finally {
+        setIsSaving(false);
     }
   };
 
@@ -419,7 +418,7 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
                 const otherSelectedTaskIds = new Set(
                     loggedTasks
                         .filter(lt => lt.localId !== loggedTask.localId)
-                        .filter(lt => !lt.showAgainInList) // Do not filter out if Repeat is allowed
+                        .filter(lt => !lt.showAgainInList) 
                         .map(lt => lt.taskId)
                         .filter(Boolean)
                 );
@@ -570,7 +569,7 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
       </div>
   );
 
-    const canSubmit = !isExistingLog || isSystemManager || hasAddedNewRows;
+    const canSubmit = !isExistingLog || isSystemManager || (loggedTasks.some(lt => !lt.isOriginal));
 
     if (isEmbedded) {
         return (
@@ -580,7 +579,7 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
                     <div className="flex justify-end">
                         <Button onClick={handleSubmit} disabled={isSaving}>
                             {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                            {isSaving ? 'Saving Progress...' : (groupWorkLog ? 'Save Changes' : 'Save Daily Log')}
+                            {isSaving ? 'Saving Progress...' : (groupWorkLog ? 'Update Log' : 'Save Daily Log')}
                         </Button>
                     </div>
                 )}
@@ -590,14 +589,10 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
   
     return (
         <div>
-            {!isEmbedded && (
-                <Button variant="ghost" asChild className="mb-6">
-                    <Link href={`/projects/${project.id}`}>
-                        <ArrowLeft />
-                        Back to Project Overview
-                    </Link>
-                </Button>
-            )}
+            <Button variant="ghost" onClick={() => router.back()} className="mb-6">
+                <ArrowLeft className="mr-2 h-4 w-4" />
+                Back
+            </Button>
             <Card className="shadow-md">
                 <CardHeader>
                     <div className="flex justify-between items-start">
@@ -605,7 +600,7 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
                             <CardTitle className="font-headline text-2xl">{groupWorkLog ? 'Daily Task Log Audit' : 'Daily Task Logging'}</CardTitle>
                             <CardDescription>Consolidated work log for project members and task progress.</CardDescription>
                         </div>
-                        {isAuditMode && (
+                        {isExistingLog && (
                             <Badge variant="secondary" className="gap-1.5 h-6 uppercase font-black text-[10px] tracking-widest bg-muted border-none">
                                 <Lock className="h-3 w-3" /> Audit Mode
                             </Badge>

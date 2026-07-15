@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useFirestore, useDoc, useMemoFirebase } from '@/firebase';
@@ -10,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
 import GroupTaskForm from '@/components/projects/group-task-form';
 import { useToast } from '@/hooks/use-toast';
+import { useMemo } from 'react';
 
 export default function SiteDailyTasksPage() {
   const params = useParams<{ siteDetailId: string }>();
@@ -24,29 +24,27 @@ export default function SiteDailyTasksPage() {
   const siteDetailRef = useMemoFirebase(() => (firestore ? doc(firestore, 'siteDetails', siteDetailId) : null), [firestore, siteDetailId]);
   const { data: siteDetail, isLoading } = useDoc<SiteDetail>(siteDetailRef);
 
-  if (isLoading) return <Skeleton className="h-screen w-full" />;
-  if (!siteDetail) return <div>Site not found.</div>;
-
-  // Adapt SiteDetail to look like a Project for the reusable GroupTaskForm
-  const adaptedSiteAsProject: Project = {
-    id: siteDetail.id,
-    name: siteDetail.name,
-    clientName: siteDetail.clientName,
-    clientId: siteDetail.clientId,
-    workScopes: siteDetail.workScopes || [],
-    groupWorkLogs: siteDetail.groupWorkLogs || [],
-    description: siteDetail.notes || '',
-    category: 'Site Work',
-    members: [], // Simplified for site logging
-    memberUids: [],
-    createdAt: siteDetail.createdAt,
-    updatedAt: siteDetail.createdAt,
-  };
+  const adaptedSiteAsProject = useMemo(() => {
+    if (!siteDetail) return null;
+    return {
+      id: siteDetail.id,
+      name: siteDetail.name,
+      clientName: siteDetail.clientName,
+      clientId: siteDetail.clientId,
+      workScopes: siteDetail.workScopes || [],
+      groupWorkLogs: siteDetail.groupWorkLogs || [],
+      description: siteDetail.notes || '',
+      category: 'Site Work',
+      members: [],
+      memberUids: [],
+      createdAt: siteDetail.createdAt,
+      updatedAt: siteDetail.createdAt,
+    } as Project;
+  }, [siteDetail]);
 
   const handleUpdateSite = async (updatedSiteAsProject: Project) => {
     if (!siteDetailRef) return;
     
-    // Reverse the adaptation to save back to SiteDetail
     await updateDoc(siteDetailRef, {
         workScopes: updatedSiteAsProject.workScopes,
         groupWorkLogs: updatedSiteAsProject.groupWorkLogs,
@@ -55,6 +53,9 @@ export default function SiteDailyTasksPage() {
     toast({ title: 'Daily Log Saved' });
     router.push(`/site-details/${siteDetailId}?tab=work-scopes`);
   };
+
+  if (isLoading) return <Skeleton className="h-screen w-full" />;
+  if (!siteDetail || !adaptedSiteAsProject) return <div>Site not found.</div>;
 
   return (
     <div className="max-w-5xl mx-auto space-y-6">
@@ -65,6 +66,7 @@ export default function SiteDailyTasksPage() {
             project={adaptedSiteAsProject} 
             initialDate={initialDate || undefined}
             isEmbedded={true}
+            onSave={handleUpdateSite}
         />
     </div>
   );
