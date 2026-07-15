@@ -149,9 +149,11 @@ export default function GroupTaskHistory({ project, onUpdate }: GroupTaskHistory
 
   const handleSelect = (logId: string, checked: boolean) => {
     setSelectedLogIds(prev =>
-      checked ? [...prev, logId] : prev.filter(id => id !== logId)
+      checked ? [...prev, id] : prev.filter(id => id !== logId)
     );
   };
+
+  const numSelected = selectedLogIds.length;
 
   if (groupWorkLogs.length === 0) return null;
 
