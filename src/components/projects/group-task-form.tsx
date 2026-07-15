@@ -221,6 +221,19 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
     setIsSaving(true);
     await new Promise(resolve => setTimeout(resolve, 800));
 
+    // Deep clone to avoid mutating context
+    const updatedProject: Project = JSON.parse(JSON.stringify(project));
+    const groupLogId = groupWorkLog?.id || `gwl-${Date.now()}`;
+
+    // 1. If editing, remove old log entries from all tasks first
+    if (groupWorkLog) {
+      updatedProject.workScopes.forEach(ws => {
+        ws.tasks.forEach(task => {
+          task.workLogs = (task.workLogs || []).filter(wl => wl.groupWorkLogId !== groupWorkLog.id);
+        });
+      });
+    }
+
     const finalLoggedTasks = loggedTasks.filter(lt => lt.taskId).map(lt => ({ 
         taskId: lt.taskId!, 
         workScopeId: lt.workScopeId!, 
@@ -230,17 +243,7 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
         note: lt.hasNote ? lt.note : undefined,
     }) as LoggedTask);
 
-    const updatedProject = { ...project };
-    const groupLogId = groupWorkLog?.id || `gwl-${Date.now()}`;
-
-    if (groupWorkLog) {
-      updatedProject.workScopes.forEach(ws => {
-        ws.tasks.forEach(task => {
-          task.workLogs = (task.workLogs || []).filter(wl => wl.groupWorkLogId !== groupWorkLog.id);
-        });
-      });
-    }
-
+    // 2. Add new log entries
     finalLoggedTasks.forEach(loggedTask => {
         const workScope = updatedProject.workScopes.find(ws => ws.id === loggedTask.workScopeId);
         const task = workScope?.tasks.find(t => t.id === loggedTask.taskId);

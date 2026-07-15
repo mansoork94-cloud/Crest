@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
 import { useMemo } from 'react';
 import { Card } from '@/components/ui/card';
+import type { Project } from '@/lib/types';
 
 export default function GroupTasksEntryPage() {
   const searchParams = useSearchParams();
@@ -20,7 +21,26 @@ export default function GroupTasksEntryPage() {
   const userIds = useMemo(() => searchParams.get('userIds')?.split(',') || [], [searchParams]);
 
   const selectedProjects = useMemo(() => {
-    return projects.filter(p => projectIds.includes(p.id));
+    const items: Project[] = [];
+    projects.forEach(p => {
+        // Top-level project check
+        if (projectIds.includes(p.id)) {
+            items.push(p);
+        }
+        // Sub-site check
+        p.projectSites?.forEach(site => {
+            if (projectIds.includes(site.id)) {
+                items.push({
+                    ...p,
+                    id: site.id,
+                    name: site.name,
+                    workScopes: site.workScopes || [],
+                    groupWorkLogs: site.groupWorkLogs || [],
+                } as Project);
+            }
+        });
+    });
+    return items;
   }, [projects, projectIds]);
 
 
