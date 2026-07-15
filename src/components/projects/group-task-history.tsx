@@ -27,10 +27,9 @@ import { useState, useMemo } from 'react';
 import { useProjects } from '@/context/projects-context';
 import { format } from 'date-fns';
 import { useAuth, useFirestore, updateDocumentNonBlocking } from '@/firebase';
-import Link from 'next/link';
+import { doc } from 'firebase/firestore';
 import { Checkbox } from '../ui/checkbox';
 import { useRouter } from 'next/navigation';
-import { doc } from 'firebase/firestore';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 
@@ -149,7 +148,7 @@ export default function GroupTaskHistory({ project, onUpdate }: GroupTaskHistory
 
   const handleSelect = (logId: string, checked: boolean) => {
     setSelectedLogIds(prev =>
-      checked ? [...prev, id] : prev.filter(id => id !== logId)
+      checked ? [...prev, logId] : prev.filter(id => id !== logId)
     );
   };
 
