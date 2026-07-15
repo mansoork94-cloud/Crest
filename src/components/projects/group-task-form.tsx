@@ -14,7 +14,6 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { PlusCircle, Trash2, ChevronDown, Loader2, StickyNote, Lock, ArrowLeft } from 'lucide-react';
-import Link from 'next/link';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -219,6 +218,8 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
     }
 
     setIsSaving(true);
+    
+    // Artificial delay for Saving Progress visibility
     await new Promise(resolve => setTimeout(resolve, 800));
 
     // Deep clone to avoid mutating context
@@ -226,13 +227,11 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
     const groupLogId = groupWorkLog?.id || `gwl-${Date.now()}`;
 
     // 1. If editing, remove old log entries from all tasks first
-    if (groupWorkLog) {
-      updatedProject.workScopes.forEach(ws => {
-        ws.tasks.forEach(task => {
-          task.workLogs = (task.workLogs || []).filter(wl => wl.groupWorkLogId !== groupWorkLog.id);
-        });
+    updatedProject.workScopes.forEach(ws => {
+      ws.tasks.forEach(task => {
+        task.workLogs = (task.workLogs || []).filter(wl => wl.groupWorkLogId !== groupLogId);
       });
-    }
+    });
 
     const finalLoggedTasks = loggedTasks.filter(lt => lt.taskId).map(lt => ({ 
         taskId: lt.taskId!, 
@@ -312,7 +311,12 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
             router.push(`/projects/${project.id}`);
         }
     } catch (error: any) {
-        toast({ variant: 'destructive', title: 'Save Failed', description: error.message });
+        console.error("Save error:", error);
+        toast({ 
+            variant: 'destructive', 
+            title: 'Save Failed', 
+            description: error.message || "An unexpected error occurred while saving the log."
+        });
     } finally {
         setIsSaving(false);
     }
@@ -352,7 +356,7 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
                         <ChevronDown className="h-4 w-4 opacity-50" />
                     </Button>
                 </PopoverTrigger>
-                <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
                     <div className="p-2">
                         <Input
                             placeholder="Search users..."

@@ -7,25 +7,29 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft } from 'lucide-react';
-import { useMemo } from 'react';
+import { ArrowLeft, Loader2 } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { Card } from '@/components/ui/card';
 import type { Project } from '@/lib/types';
+import { useToast } from '@/hooks/use-toast';
 
 export default function GroupTasksEntryPage() {
   const searchParams = useSearchParams();
-  const { projects, isLoading } = useProjects();
+  const { projects, isLoading, updateProject } = useProjects();
+  const { toast } = useToast();
   
   const initialDate = searchParams.get('date');
   const projectIds = useMemo(() => searchParams.get('projectIds')?.split(',') || [], [searchParams]);
   const userIds = useMemo(() => searchParams.get('userIds')?.split(',') || [], [searchParams]);
 
+  const [savingProjectId, setSavingProjectId] = useState<string | null>(null);
+
   const selectedProjects = useMemo(() => {
-    const items: Project[] = [];
+    const items: (Project & { isSite?: boolean, parentProjectId?: string })[] = [];
     projects.forEach(p => {
         // Top-level project check
         if (projectIds.includes(p.id)) {
-            items.push(p);
+            items.push({ ...p, isSite: false });
         }
         // Sub-site check
         p.projectSites?.forEach(site => {
@@ -36,13 +40,63 @@ export default function GroupTasksEntryPage() {
                     name: site.name,
                     workScopes: site.workScopes || [],
                     groupWorkLogs: site.groupWorkLogs || [],
-                } as Project);
+                    isSite: true,
+                    parentProjectId: p.id
+                } as any);
             }
         });
     });
     return items;
   }, [projects, projectIds]);
 
+  const handleSave = async (updatedItemAsProject: Project) => {
+    const item = selectedProjects.find(p => p.id === updatedItemAsProject.id);
+    if (!item) return;
+
+    setSavingProjectId(updatedItemAsProject.id);
+
+    try {
+        if (item.isSite && item.parentProjectId) {
+            // Finding the actual top-level project to update
+            const parentProject = projects.find(p => p.id === item.parentProjectId);
+            if (!parentProject) throw new Error("Parent project not found");
+
+            const updatedSite = {
+                id: item.id,
+                name: item.name,
+                description: item.description || '',
+                workScopes: updatedItemAsProject.workScopes,
+                groupWorkLogs: updatedItemAsProject.groupWorkLogs || [],
+            };
+
+            const updatedSites = (parentProject.projectSites || []).map(s => 
+                s.id === item.id ? updatedSite : s
+            );
+
+            await updateProject({
+                ...parentProject,
+                projectSites: updatedSites,
+                updatedAt: new Date().toISOString()
+            });
+        } else {
+            // Standard top-level project
+            await updateProject({
+                ...updatedItemAsProject,
+                updatedAt: new Date().toISOString()
+            });
+        }
+        toast({ title: "Progress Saved Successfully" });
+    } catch (e: any) {
+        console.error("Failed to save progress:", e);
+        toast({
+            variant: "destructive",
+            title: "Save Failed",
+            description: e.message || "Could not save daily log. Please try again."
+        });
+    } finally {
+        setSavingProjectId(null);
+    }
+  };
 
   if (isLoading) {
     return (
@@ -59,37 +113,63 @@ export default function GroupTasksEntryPage() {
         <div>
              <Button variant="ghost" asChild className="mb-6">
                 <Link href="/schedule">
-                    <ArrowLeft />
+                    <ArrowLeft className="mr-2 h-4 w-4" />
                     Back to Schedule
                 </Link>
             </Button>
-            <p>No projects found for the provided IDs, or projects are still loading. Please try again.</p>
+            <Card className="p-12 text-center">
+                <p className="text-muted-foreground">No active projects found for the selected IDs.</p>
+                <Button variant="link" asChild className="mt-2">
+                    <Link href="/schedule">Return to Schedule</Link>
+                </Button>
+            </Card>
         </div>
     );
   }
-
 
   return (
     <div>
         <Button variant="ghost" asChild className="mb-6">
             <Link href="/schedule">
-                <ArrowLeft />
+                <ArrowLeft className="mr-2 h-4 w-4" />
                 Back to Schedule
             </Link>
         </Button>
-        <h1 className="text-3xl font-headline font-bold mb-2">Log Daily Work</h1>
-        <p className="text-muted-foreground mb-6">Logging work for {initialDate}. You have selected {selectedProjects.length} project(s).</p>
-        <Accordion type="multiple" defaultValue={projectIds.length > 0 ? [projectIds[0]] : []} className="w-full space-y-4">
+        <div className="mb-8">
+            <h1 className="text-3xl font-headline font-bold mb-2">Daily Task Entry</h1>
+            <p className="text-muted-foreground">
+                Logging work for <span className="font-bold text-foreground">{initialDate}</span>. 
+                Managing <span className="font-bold text-foreground">{selectedProjects.length}</span> active site(s)/project(s).
+            </p>
+        </div>
+
+        <Accordion type="multiple" defaultValue={projectIds.length > 0 ? [projectIds[0]] : []} className="w-full space-y-6">
             {selectedProjects.map(project => (
-                <AccordionItem value={project.id} key={project.id} className="border-none">
-                     <Card>
-                        <AccordionTrigger className="p-6 w-full text-left hover:no-underline [&[data-state=open]]:border-b">
-                            <div className="font-headline text-xl">{project.name}</div>
-                        </AccordionTrigger>
-                        <AccordionContent className="p-6">
-                           <GroupTaskForm project={project} initialDate={initialDate || undefined} isEmbedded initialUserIds={userIds} />
-                        </AccordionContent>
-                    </Card>
+                <AccordionItem value={project.id} key={project.id} className="border rounded-xl bg-card shadow-sm overflow-hidden">
+                    <AccordionTrigger className="p-6 w-full text-left hover:no-underline [&[data-state=open]]:bg-muted/30">
+                        <div className="flex items-center justify-between w-full pr-4">
+                            <div>
+                                <div className="font-headline text-xl">{project.name}</div>
+                                <p className="text-xs text-muted-foreground uppercase font-black tracking-widest mt-1">
+                                    {project.isSite ? 'Site Level Entry' : 'Project Level Entry'} • {project.clientName}
+                                </p>
+                            </div>
+                            {savingProjectId === project.id && (
+                                <Badge variant="secondary" className="animate-pulse">
+                                    <Loader2 className="h-3 w-3 animate-spin mr-1" /> Saving...
+                                </Badge>
+                            )}
+                        </div>
+                    </AccordionTrigger>
+                    <AccordionContent className="p-6 border-t bg-background">
+                        <GroupTaskForm 
+                            project={project} 
+                            initialDate={initialDate || undefined} 
+                            isEmbedded={true} 
+                            initialUserIds={userIds}
+                            onSave={handleSave}
+                        />
+                    </AccordionContent>
                 </AccordionItem>
             ))}
         </Accordion>
