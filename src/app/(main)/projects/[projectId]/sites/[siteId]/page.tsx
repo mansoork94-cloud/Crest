@@ -12,6 +12,7 @@ import GroupTaskHistory from '@/components/projects/group-task-history';
 import ProjectStats from '@/components/projects/project-stats';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
+import type { Project } from '@/lib/types';
 
 export default function ProjectSiteDashboardPage() {
   const { projectId, siteId } = useParams<{ projectId: string; siteId: string }>();
@@ -27,8 +28,15 @@ export default function ProjectSiteDashboardPage() {
   const canManage = isSystemManager;
   const canLogWork = isSystemManager || currentUserProjectRole === 'owner' || currentUserProjectRole === 'editor';
 
-  const handleUpdateProject = (updatedProject: any) => {
-    updateProject(updatedProject);
+  const handleUpdateSiteAsProject = (updatedSiteAsProject: Project) => {
+    if (!project || !site) return;
+    const updatedSite = {
+      ...site,
+      workScopes: updatedSiteAsProject.workScopes,
+      groupWorkLogs: updatedSiteAsProject.groupWorkLogs,
+    };
+    const updatedSites = project.projectSites!.map(s => s.id === siteId ? updatedSite : s);
+    updateProject({ ...project, projectSites: updatedSites, updatedAt: new Date().toISOString() });
   };
 
   const handleDeleteWorkScopes = (workScopeIds: string[]) => {
@@ -38,7 +46,7 @@ export default function ProjectSiteDashboardPage() {
       workScopes: (site.workScopes || []).filter(ws => !workScopeIds.includes(ws.id))
     };
     const updatedSites = project.projectSites!.map(s => s.id === siteId ? updatedSite : s);
-    handleUpdateProject({ ...project, projectSites: updatedSites });
+    updateProject({ ...project, projectSites: updatedSites, updatedAt: new Date().toISOString() });
   };
 
   if (isLoading) return <Skeleton className="h-screen w-full" />;
@@ -47,6 +55,7 @@ export default function ProjectSiteDashboardPage() {
   const siteAsProject = {
     ...project,
     id: site.id,
+    parentProjectId: project.id, // For routing in child components
     name: site.name,
     description: site.description,
     workScopes: site.workScopes || [],
@@ -58,11 +67,9 @@ export default function ProjectSiteDashboardPage() {
       <header className="bg-card border-b p-4 sm:p-6">
         <div className="max-w-7xl mx-auto">
           <div className="flex items-center gap-2 mb-4">
-              <Button variant="ghost" size="sm" onClick={() => router.back()}>
-                  <ArrowLeft className="mr-2 h-4 w-4" /> Back
+              <Button variant="ghost" size="sm" onClick={() => router.push(`/projects/${project.id}`)}>
+                  <ArrowLeft className="mr-2 h-4 w-4" /> Back to {project.name}
               </Button>
-              <ChevronRight className="h-3 w-3 opacity-30" />
-              <Badge variant="outline" className="bg-primary/5 text-primary border-primary/20">{project.name}</Badge>
           </div>
           
           <div className="flex flex-col sm:flex-row gap-4 justify-between items-start">
@@ -119,7 +126,10 @@ export default function ProjectSiteDashboardPage() {
                     <Clock className="h-6 w-6 text-primary" />
                     <h2 className="text-2xl font-headline font-bold">Site Activity History</h2>
                 </div>
-                <GroupTaskHistory project={siteAsProject as any} />
+                <GroupTaskHistory 
+                    project={siteAsProject as any} 
+                    onUpdate={handleUpdateSiteAsProject}
+                />
             </section>
 
             <ProjectStats project={siteAsProject as any} />
