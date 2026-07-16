@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useProjects } from '@/context/projects-context';
@@ -26,6 +25,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
+import { cn } from '@/lib/utils';
 
 export default function ProjectSiteDashboardPage() {
   const { projectId, siteId } = useParams<{ projectId: string; siteId: string }>();
