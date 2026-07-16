@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
@@ -80,8 +79,6 @@ function DebouncedInput({
     const [localValue, setLocalValue] = useState(value);
     const isFocused = useRef(false);
     
-    // Sync local state when external value changes (e.g. from server)
-    // ONLY if not currently being edited by the user to prevent cursor reset.
     useEffect(() => {
         if (!isFocused.current) {
             setLocalValue(value);
@@ -142,7 +139,6 @@ export default function CreateSchedulePage() {
     activitiesByMember,
   } = useScheduleReportData(date);
 
-  // Filtering Logic
   const filteredVisits = useMemo(() => 
     scheduledVisitsForDate.filter(v => 
       v.clientName.toLowerCase().includes(searchTerm.toLowerCase()) || 
@@ -205,7 +201,7 @@ export default function CreateSchedulePage() {
 
   const staffUsers = useMemo(() => {
     if (!allUsers) return [];
-    return allUsers.filter(user => user.status === 'active' && ['manager', 'staff'].includes(user.role));
+    return allUsers.filter(user => user.status === 'active' && ['manager', 'staff', 'sales', 'admin'].includes(user.role));
   }, [allUsers]);
 
   const vacationUids = useMemo(() => {
@@ -256,7 +252,7 @@ export default function CreateSchedulePage() {
         return { userId: u.uid, userName: u.displayName || u.email || 'Unknown', photoURL: u.photoURL, status };
     });
     const available = staffUsers
-        .filter(u => u.role !== 'manager')
+        .filter(u => !['manager', 'admin'].includes(u.role))
         .filter(u => !assignedUids.has(u.uid) && !allOffDutyUids.has(u.uid))
         .map(u => ({ userId: u.uid, userName: u.displayName || u.email || 'Unknown', photoURL: u.photoURL }));
     return { assigned, offDuty, available };
@@ -990,9 +986,18 @@ export default function CreateSchedulePage() {
                                                             selected={scheduledSiteIds}
                                                             onChange={(newIds) => {
                                                                 const category = 'projectSites';
+                                                                // Initialize new ones
                                                                 newIds.forEach(sid => {
-                                                                    const existingStaff = scheduleForDate?.assignments?.[category]?.[sid] || [];
-                                                                    updateScheduleAssignment(category, sid, existingStaff);
+                                                                    if (!scheduledSiteIds.includes(sid)) {
+                                                                        const existingStaff = scheduleForDate?.assignments?.[category]?.[sid] || [];
+                                                                        updateScheduleAssignment(category, sid, existingStaff);
+                                                                    }
+                                                                });
+                                                                // Explicitly clear removed ones to prevent data ghosts
+                                                                scheduledSiteIds.forEach(sid => {
+                                                                    if (!newIds.includes(sid)) {
+                                                                        updateScheduleAssignment(category, sid, []);
+                                                                    }
                                                                 });
                                                             }}
                                                             placeholder="Select active sites..."

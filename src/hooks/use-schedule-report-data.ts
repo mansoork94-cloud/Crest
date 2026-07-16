@@ -15,10 +15,11 @@ function getOrdinalSuffix(i: number) {
 
 const isStaff = (user?: UserProfile) => {
     if (!user) return false;
-    // Strictly filter to internal operational roles: Manager, Staff
+    // Strictly filter to internal operational roles: Manager, Staff, Sales, Admin
     // Also exclude users who have Resigned or been Terminated
     const isInactive = user.jobType === 'Resigned' || user.jobType === 'Terminated';
-    return ['manager', 'staff'].includes(user.role) && !isInactive;
+    const isInternalRole = ['manager', 'staff', 'sales', 'admin'].includes(user.role);
+    return isInternalRole && !isInactive;
 }
 
 export function useScheduleReportData(date: string | null, filterUnassigned = false) {
@@ -101,7 +102,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
                         .filter(member => !offDayUids.includes(member.uid)) // Filter off-day users
                         .filter(member => {
                             const userProfile = allUsers.find(u => u.uid === member.uid);
-                            // Exclude managers from default
+                            // Exclude managers from default automatic view unless explicitly assigned
                             return isStaff(userProfile) && userProfile?.role !== 'manager';
                         });
                 }
@@ -144,11 +145,10 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
             }).filter(m => m && m.displayName);
         } else {
             members = (appointment.members || [])
-                .filter(member => member.role !== 'owner') // Exclude owners by default
+                .filter(member => member.role !== 'owner') // Exclude organizers by default
                 .filter(member => !offDayUids.includes(member.uid)) // Filter off-day users
                 .filter(member => {
                     const userProfile = allUsers.find(u => u.uid === member.uid);
-                    // Exclude managers from default
                     return isStaff(userProfile) && userProfile?.role !== 'manager';
                 });
             memberUids = members.map(m => m.uid);
@@ -187,11 +187,10 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
             }).filter(m => m && m.displayName);
         } else {
             members = (meeting.members || [])
-                .filter(member => member.role !== 'owner') // Exclude owners by default
+                .filter(member => member.role !== 'owner') // Exclude organizers by default
                 .filter(member => !offDayUids.includes(member.uid)) // Filter off-day users
                 .filter(member => {
                     const userProfile = allUsers.find(u => u.uid === member.uid);
-                    // Exclude managers from default
                     return isStaff(userProfile) && userProfile?.role !== 'manager';
                 });
             memberUids = members.map(m => m.uid);
@@ -234,7 +233,6 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
                     .filter(member => !offDayUids.includes(member.uid)) // Filter off-day users
                     .filter(member => {
                         const userProfile = allUsers.find(u => u.uid === member.uid);
-                        // Exclude managers from default
                         return isStaff(userProfile) && userProfile?.role !== 'manager';
                     });
                 memberUids = members.map(m => m.uid);
@@ -256,7 +254,6 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
         const timeAtSite = scheduleForDate?.times?.tickets?.[ticket.id];
         const note = scheduleForDate?.notes?.tickets?.[ticket.id];
         
-        // Exclude managers from default if no manual assignment exists
         const defaultUids = (ticket.assignedToUids || []).filter(uid => {
             const user = allUsers.find(u => u.uid === uid);
             return isStaff(user) && user?.role !== 'manager';
@@ -305,11 +302,10 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
             }).filter(m => m && m.displayName);
         } else {
             members = (troubleshooting.members || [])
-                .filter(member => member.role !== 'owner') // Exclude owners by default
+                .filter(member => member.role !== 'owner') // Exclude lead by default
                 .filter(member => !offDayUids.includes(member.uid))
                 .filter(member => {
                     const userProfile = allUsers.find(u => u.uid === member.uid);
-                    // Exclude managers from default
                     return isStaff(userProfile) && userProfile?.role !== 'manager';
                 });
             memberUids = members.map(m => m.uid);
@@ -347,8 +343,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
             .filter(m => m.role !== 'owner')
             .filter(m => {
                 const user = allUsers.find(u => u.uid === m.uid);
-                // Exclude managers from default
-                return user?.role !== 'manager';
+                return isStaff(user) && user?.role !== 'manager';
             })
             .map(m => m.uid);
 
@@ -387,8 +382,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
                 .filter(m => m.role !== 'owner')
                 .filter(m => {
                     const user = allUsers.find(u => u.uid === m.uid);
-                    // Exclude managers from default
-                    return user?.role !== 'manager';
+                    return isStaff(user) && user?.role !== 'manager';
                 })
                 .map(m => m.uid);
 
@@ -425,7 +419,6 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
             }
             return !allTasks.every(t => t.status === 'Done');
         } else {
-            // Multi-site project is active if ANY site is not done
             const sites = project.projectSites || [];
             if (sites.length === 0) return true;
             return sites.some(site => {
@@ -442,16 +435,12 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
     });
   }, [projects, scheduleForDate]);
 
-  /**
-   * Schedulable Items: Flattens projects into either a standard project or its internal sites
-   */
   const schedulableProjectItems = useMemo(() => {
     if (!activeProjects) return [];
     const items: any[] = [];
     activeProjects.forEach(project => {
       if (project.allowMultipleSites && project.projectSites && project.projectSites.length > 0) {
         project.projectSites.forEach(site => {
-            // Check if site is active (has incomplete tasks)
             const allSiteTasks = (site.workScopes || []).flatMap(ws => ws.tasks || []);
             const isSiteDone = allSiteTasks.length > 0 && allSiteTasks.every(t => t.status === 'Done');
             if (!isSiteDone) {
@@ -462,7 +451,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
                     projectName: project.name,
                     clientName: project.clientName,
                     type: 'site',
-                    members: project.members, // Use parent project members as defaults
+                    members: project.members, 
                 });
             }
         });
@@ -494,7 +483,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
         .filter((m: any) => m.role !== 'owner')
         .filter((m: any) => {
             const user = allUsers.find(u => u.uid === m.uid);
-            return user?.role !== 'manager';
+            return isStaff(user) && user?.role !== 'manager';
         })
         .map((m: any) => m.uid);
 
@@ -572,7 +561,6 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
             d.projectMembers.forEach(m => addUserActivity(m.uid, m.displayName || '', 'Project Work', title, d.timeAtSite, d.note));
         });
 
-        // For each member, sort activities by time
         const memberList = Object.values(members).map(m => {
             const sortedActivities = m.activities.sort((a, b) => {
                 const timeA = a.timeAtSite || '99:99';
