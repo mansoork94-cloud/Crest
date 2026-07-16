@@ -20,7 +20,7 @@ import { Badge } from '@/components/ui/badge';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import { format } from 'date-fns';
 import { cn, formatTime12h } from '@/lib/utils';
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetDescription } from '@/components/ui/sidebar';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetDescription } from '@/components/ui/sheet';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
@@ -36,6 +36,8 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
+import { Slider } from '@/components/ui/slider';
+import { Switch } from '@/components/ui/switch';
 
 /**
  * Isolated clock component to prevent the entire page from re-rendering every second.
@@ -1069,7 +1071,7 @@ export default function CreateSchedulePage() {
                                                                     <div className="flex justify-between items-start gap-4">
                                                                         <div className="flex-1">
                                                                             <div className="flex items-center gap-2">
-                                                                                <LayoutList className="h-3 w-3 text-primary" />
+                                                                                <LayoutGrid className="h-3 w-3 text-primary" />
                                                                                 <p className="font-black text-xs uppercase tracking-tight">{site.name}</p>
                                                                             </div>
                                                                         </div>
@@ -1391,7 +1393,7 @@ export default function CreateSchedulePage() {
                                 </CardHeader>
                                 <CardContent className="p-4 space-y-4">
                                     {staff.activities.length > 0 ? (
-                                        <div className="relative pl-6 border-l-2 border-primary/20 space-y-6">
+                                        <div className="relative pl-6 border-l-2 border-primary/20 space-y-6 print:space-y-1">
                                             {staff.activities.map((activity, idx) => (
                                                 <div key={idx} className="relative">
                                                     <div className="absolute -left-[31px] top-1 h-4 w-4 rounded-full border-2 border-primary bg-background shadow-sm" />
