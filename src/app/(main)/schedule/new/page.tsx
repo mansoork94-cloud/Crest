@@ -20,7 +20,7 @@ import { Badge } from '@/components/ui/badge';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import { format } from 'date-fns';
 import { cn, formatTime12h } from '@/lib/utils';
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetDescription } from '@/components/ui/sheet';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetDescription } from '@/components/ui/sidebar';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
@@ -204,7 +204,8 @@ export default function CreateSchedulePage() {
 
   const staffUsers = useMemo(() => {
     if (!allUsers) return [];
-    return allUsers.filter(user => user.status === 'active' && ['manager', 'staff', 'sales', 'admin'].includes(user.role));
+    // Strictly filter to the 'staff' role for deployment planning
+    return allUsers.filter(user => user.status === 'active' && user.role === 'staff');
   }, [allUsers]);
 
   const vacationUids = useMemo(() => {
@@ -296,7 +297,6 @@ export default function CreateSchedulePage() {
     const baseData = getBaseScheduleData();
     if (!baseData) return;
     
-    // Fix: Use structured object for merge to ensure proper data syncing
     const payload = {
         ...baseData,
         assignments: {
