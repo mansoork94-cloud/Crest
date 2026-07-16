@@ -4,7 +4,7 @@ import type { Project, ProjectHandover, ProjectSite } from '@/lib/types';
 import { useState, useMemo } from 'react';
 import ProjectStats from './project-stats';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { FolderKanban, ArrowLeft, PlusCircle, Edit, FileText, ChevronRight, LayoutGrid, Clock, Trash2, Loader2 } from 'lucide-react';
+import { FolderKanban, ArrowLeft, PlusCircle, Edit, FileText, ChevronRight, LayoutGrid, Clock, Trash2, Loader2, Lock } from 'lucide-react';
 import { useProjects } from '@/context/projects-context';
 import WorkScopeList from '../work-scopes/work-scope-list';
 import { formatDistanceToNow } from 'date-fns';
@@ -27,8 +27,10 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { useToast } from '@/hooks/use-toast';
+import { cn } from '@/lib/utils';
 
 interface ProjectDashboardProps {
   project: Project;
@@ -83,10 +85,15 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
 
   const handleDeleteSite = async () => {
     if (!siteToDelete) return;
+    const hasHistory = (siteToDelete.groupWorkLogs || []).length > 0;
+    if (hasHistory) {
+        toast({ variant: 'destructive', title: 'Action blocked', description: 'Cannot delete site with activity history.' });
+        return;
+    }
+
     setIsDeletingSite(true);
 
     try {
-        // Artificial delay for Saving Progress visibility
         await new Promise(resolve => setTimeout(resolve, 800));
 
         const updatedSites = (project.projectSites || []).filter(s => s.id !== siteToDelete.id);
@@ -101,7 +108,7 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
 
         toast({
             title: 'Site Removed',
-            description: `"${siteToDelete.name}" has been removed from the project.`
+            description: `"${siteToDelete.name}" has been removed.`
         });
     } catch (e: any) {
         toast({
@@ -114,6 +121,8 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
         setSiteToDelete(null);
     }
   };
+
+  const siteToDeleteHasHistory = siteToDelete ? (siteToDelete.groupWorkLogs || []).length > 0 : false;
 
   return (
     <div className="flex flex-col h-full">
@@ -290,23 +299,37 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
       <AlertDialog open={!!siteToDelete} onOpenChange={(open) => !open && !isDeletingSite && setSiteToDelete(null)}>
         <AlertDialogContent>
             <AlertDialogHeader>
-                <AlertDialogTitle>Remove Project Site?</AlertDialogTitle>
+                <AlertDialogTitle>{siteToDeleteHasHistory ? 'Deletion Restricted' : 'Remove Project Site?'}</AlertDialogTitle>
                 <AlertDialogDescription>
-                    This will permanently delete "{siteToDelete?.name}" from this project, along with all its work scopes and historical task logs.
-                    <br /><br />
-                    <span className="font-bold text-destructive">This action cannot be undone.</span>
+                    {siteToDeleteHasHistory ? (
+                        <div className="space-y-4">
+                            <div className="flex items-start gap-2 p-3 bg-destructive/5 rounded-lg border border-destructive/10 text-destructive text-sm font-medium">
+                                <Lock className="h-4 w-4 mt-0.5" />
+                                <p>This site contains <strong>Site Activity History</strong> (Daily Logs) and cannot be removed.</p>
+                            </div>
+                            <p>To preserve audit integrity and accurate project accounting, sites with recorded work history must remain part of the project record.</p>
+                        </div>
+                    ) : (
+                        <>
+                            This will permanently delete "{siteToDelete?.name}" from this project, along with all its work scopes.
+                            <br /><br />
+                            <span className="font-bold text-destructive">This action cannot be undone.</span>
+                        </>
+                    )}
                 </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
                 <AlertDialogCancel disabled={isDeletingSite}>Cancel</AlertDialogCancel>
-                <AlertDialogAction 
-                    onClick={handleDeleteSite} 
-                    className={buttonVariants({ variant: 'destructive' })}
-                    disabled={isDeletingSite}
-                >
-                    {isDeletingSite && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    Delete Site
-                </AlertDialogAction>
+                {!siteToDeleteHasHistory && (
+                    <AlertDialogAction 
+                        onClick={handleDeleteSite} 
+                        className={cn(buttonVariants({ variant: 'destructive' }), "font-bold")}
+                        disabled={isDeletingSite}
+                    >
+                        {isDeletingSite && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        Delete Site
+                    </AlertDialogAction>
+                )}
             </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

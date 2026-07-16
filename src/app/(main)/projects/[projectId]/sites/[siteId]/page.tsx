@@ -4,7 +4,7 @@ import { useProjects } from '@/context/projects-context';
 import { useParams, useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { ArrowLeft, Edit, FolderKanban, ChevronRight, LayoutGrid, Clock, PlusCircle, Trash2, Loader2 } from 'lucide-react';
+import { ArrowLeft, Edit, FolderKanban, LayoutGrid, Clock, PlusCircle, Trash2, Loader2, Info, Lock } from 'lucide-react';
 import Link from 'next/link';
 import { useAuth } from '@/firebase';
 import WorkScopeList from '@/components/work-scopes/work-scope-list';
@@ -39,6 +39,8 @@ export default function ProjectSiteDashboardPage() {
   const project = useMemo(() => projects.find(p => p.id === projectId), [projects, projectId]);
   const site = useMemo(() => project?.projectSites?.find(s => s.id === siteId), [project, siteId]);
 
+  const hasHistory = useMemo(() => (site?.groupWorkLogs || []).length > 0, [site]);
+
   const isSystemManager = profile?.role === 'admin' || profile?.role === 'manager';
   const currentUserProjectRole = project?.members?.find(m => m.uid === profile?.uid)?.role;
   const canManage = isSystemManager;
@@ -66,11 +68,10 @@ export default function ProjectSiteDashboardPage() {
   };
 
   const handleDeleteSite = async () => {
-    if (!project || !site) return;
+    if (!project || !site || hasHistory) return;
     setIsDeleting(true);
 
     try {
-        // Artificial delay for Saving Progress visibility
         await new Promise(resolve => setTimeout(resolve, 800));
 
         const updatedSites = (project.projectSites || []).filter(s => s.id !== siteId);
@@ -85,7 +86,7 @@ export default function ProjectSiteDashboardPage() {
 
         toast({
             title: 'Site Deleted',
-            description: `"${site.name}" and its activity history have been removed.`
+            description: `"${site.name}" has been removed.`
         });
         router.push(`/projects/${projectId}`);
     } catch (e: any) {
@@ -105,7 +106,7 @@ export default function ProjectSiteDashboardPage() {
   const siteAsProject = {
     ...project,
     id: site.id,
-    parentProjectId: project.id, // For routing in child components
+    parentProjectId: project.id,
     name: site.name,
     description: site.description,
     workScopes: site.workScopes || [],
@@ -145,23 +146,35 @@ export default function ProjectSiteDashboardPage() {
                       </AlertDialogTrigger>
                       <AlertDialogContent>
                         <AlertDialogHeader>
-                          <AlertDialogTitle>Permanently Delete Site?</AlertDialogTitle>
+                          <AlertDialogTitle>{hasHistory ? 'Deletion Restricted' : 'Permanently Delete Site?'}</AlertDialogTitle>
                           <AlertDialogDescription>
-                            This will remove "{site.name}" from the project.
-                            <br /><br />
-                            <span className="font-bold text-destructive">WARNING:</span> This will also permanently delete all Work Scopes and <span className="font-bold underline">Site Activity History</span> (Daily Logs) recorded for this location. This action cannot be undone.
+                            {hasHistory ? (
+                                <div className="space-y-4">
+                                    <div className="flex items-start gap-2 p-3 bg-destructive/5 rounded-lg border border-destructive/10 text-destructive text-sm font-medium">
+                                        <Lock className="h-4 w-4 mt-0.5" />
+                                        <p>This site contains <strong>Site Activity History</strong> (Daily Logs) and cannot be deleted.</p>
+                                    </div>
+                                    <p>To preserve audit integrity and accurate project accounting, sites with work history must remain part of the project record.</p>
+                                </div>
+                            ) : (
+                                <>
+                                    This will remove "{site.name}" from the project. This action cannot be undone.
+                                </>
+                            )}
                           </AlertDialogDescription>
                         </AlertDialogHeader>
                         <AlertDialogFooter>
                           <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
-                          <AlertDialogAction 
-                            onClick={(e) => { e.preventDefault(); handleDeleteSite(); }} 
-                            className={cn(buttonVariants({ variant: 'destructive' }), "font-bold")}
-                            disabled={isDeleting}
-                          >
-                            {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                            Delete Everything
-                          </AlertDialogAction>
+                          {!hasHistory && (
+                            <AlertDialogAction 
+                                onClick={(e) => { e.preventDefault(); handleDeleteSite(); }} 
+                                className={cn(buttonVariants({ variant: 'destructive' }), "font-bold")}
+                                disabled={isDeleting}
+                            >
+                                {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                Delete Site
+                            </AlertDialogAction>
+                          )}
                         </AlertDialogFooter>
                       </AlertDialogContent>
                     </AlertDialog>
