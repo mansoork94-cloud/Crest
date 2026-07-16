@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -213,8 +212,6 @@ export default function CreateSchedulePage() {
     (filteredInspections.length > 0 ? 'inspections' : undefined),
     (scheduleForDate?.offDayUids?.length || scheduleForDate?.dayInLieuUids?.length || scheduleForDate?.restDaySwapUids?.length || scheduleForDate?.offDayNote ? 'off-day' : undefined),
   ].filter(Boolean) as string[], [filteredVisits, filteredMeetings, filteredSiteVisits, projectsForSchedule, filteredTickets, filteredTroubleshootings, filteredGeneralTasks, filteredInspections, scheduleForDate]);
-
-  useLeavePrompt(date !== initialDate);
 
   const getBaseScheduleData = () => {
     if (!profile) return null;
@@ -894,8 +891,14 @@ export default function CreateSchedulePage() {
                                         project.projectSites?.some(ps => ps.id === sid)
                                     );
 
-                                    // Option for picking sites
-                                    const siteOptions: OptionType[] = (project.projectSites || []).map(s => ({ value: s.id, label: s.name }));
+                                    // Option for picking sites - FILTER OUT COMPLETED SITES
+                                    const siteOptions: OptionType[] = (project.projectSites || [])
+                                        .filter(site => {
+                                            const allSiteTasks = (site.workScopes || []).flatMap(ws => ws.tasks || []);
+                                            const isSiteDone = allSiteTasks.length > 0 && allSiteTasks.every(t => t.status === 'Done');
+                                            return !isSiteDone;
+                                        })
+                                        .map(s => ({ value: s.id, label: s.name }));
 
                                     return (
                                         <div key={project.id} className="space-y-4 p-4 border rounded-xl bg-card shadow-sm">
@@ -922,7 +925,7 @@ export default function CreateSchedulePage() {
                                                                     updateScheduleAssignment(category, sid, existingStaff);
                                                                 });
                                                             }}
-                                                            placeholder="Select sites..."
+                                                            placeholder="Select active sites..."
                                                             className="w-48"
                                                             badgeClassName="bg-primary text-primary-foreground"
                                                         />

@@ -412,19 +412,33 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
   const activeProjects = useMemo(() => {
     if (!projects) return [];
     return projects.filter(project => {
-        const allTasks = (project.workScopes || []).flatMap(ws => ws.tasks || []);
         const hasAssignmentOnThisDate = !!scheduleForDate?.assignments?.projects?.[project.id];
         if (hasAssignmentOnThisDate) return true;
-        if (allTasks.length === 0) return true;
-        const totalProjectQuantity = allTasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
-        let isAccomplishedByProgress = false;
-        if (totalProjectQuantity > 0) {
-          const totalProjectQuantityDone = allTasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
-          if ((totalProjectQuantityDone / totalProjectQuantity) * 100 >= 100) isAccomplishedByProgress = true;
-        } else if (allTasks.every(t => t.status === 'Done')) {
-          isAccomplishedByProgress = true;
+
+        if (!project.allowMultipleSites) {
+            const allTasks = (project.workScopes || []).flatMap(ws => ws.tasks || []);
+            if (allTasks.length === 0) return true;
+            const totalQty = allTasks.reduce((acc, t) => acc + (t.quantity || 0), 0);
+            if (totalQty > 0) {
+                const doneQty = allTasks.reduce((acc, t) => acc + (t.quantityDone || 0), 0);
+                return (doneQty / totalQty) * 100 < 100;
+            }
+            return !allTasks.every(t => t.status === 'Done');
+        } else {
+            // Multi-site project is active if ANY site is not done
+            const sites = project.projectSites || [];
+            if (sites.length === 0) return true;
+            return sites.some(site => {
+                const tasks = (site.workScopes || []).flatMap(ws => ws.tasks || []);
+                if (tasks.length === 0) return true;
+                const totalQty = tasks.reduce((acc, t) => acc + (t.quantity || 0), 0);
+                if (totalQty > 0) {
+                    const doneQty = tasks.reduce((acc, t) => acc + (t.quantityDone || 0), 0);
+                    return (doneQty / totalQty) * 100 < 100;
+                }
+                return !tasks.every(t => t.status === 'Done');
+            });
         }
-        return !isAccomplishedByProgress;
     });
   }, [projects, scheduleForDate]);
 
