@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useMemo, useEffect, useCallback } from 'react';
+import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -10,7 +10,7 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, setDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc, deleteDoc } from 'firebase/firestore';
-import type { Schedule, UserProfile, WorkLogUser, ProjectMember, PPMVisitMember, PPMVisitRole, MeetingRole, SiteVisitRole, TroubleshootingRole, InspectionRole, Project } from '@/lib/types';
+import type { Schedule, UserProfile, WorkLogUser, ProjectMember, PPMVisitMember, Project, UserDutyStatus } from '@/lib/types';
 import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList, ShieldQuestion, FolderKanban, Video, ClipboardCheck, Moon, RefreshCw, Replace, Info, Users, UserCheck, UserMinus, Search, Trash2, LayoutList, Clock, RotateCcw, ShieldAlert, Eraser, Building, Check, ChevronsUpDown, PlusCircle, X } from 'lucide-react';
 import Link from 'next/link';
 import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
@@ -22,7 +22,7 @@ import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import { format } from 'date-fns';
 import { cn, formatTime12h } from '@/lib/utils';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetDescription } from '@/components/ui/sheet';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -37,13 +37,32 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 
 /**
- * A helper component to handle local state for inputs that sync to Firestore.
- * This prevents the cursor from jumping to the end of the line on every keystroke
- * caused by the real-time listener re-rendering the parent.
+ * Isolated clock component to prevent the entire page from re-rendering every second.
+ */
+function LiveClock() {
+    const [now, setNow] = useState<Date | null>(null);
+
+    useEffect(() => {
+        setNow(new Date());
+        const timer = setInterval(() => setNow(new Date()), 1000);
+        return () => clearInterval(timer);
+    }, []);
+
+    if (!now) return null;
+
+    return (
+        <div className="text-right">
+            <p className="text-base font-black leading-none">{format(now, 'p')}</p>
+            <p className="text-[8px] uppercase font-bold text-muted-foreground mt-0.5">{format(now, 'EEE, MMM dd')}</p>
+        </div>
+    );
+}
+
+/**
+ * Enhanced DebouncedInput to prevent cursor jumps.
+ * It only syncs with the prop value when the input is not focused.
  */
 function DebouncedInput({ 
     value, 
@@ -59,10 +78,14 @@ function DebouncedInput({
     type?: string
 }) {
     const [localValue, setLocalValue] = useState(value);
+    const isFocused = useRef(false);
     
     // Sync local state when external value changes (e.g. from server)
+    // ONLY if not currently being edited by the user to prevent cursor reset.
     useEffect(() => {
-        setLocalValue(value);
+        if (!isFocused.current) {
+            setLocalValue(value);
+        }
     }, [value]);
 
     return (
@@ -71,7 +94,9 @@ function DebouncedInput({
             placeholder={placeholder}
             value={localValue}
             onChange={(e) => setLocalValue(e.target.value)}
+            onFocus={() => { isFocused.current = true; }}
             onBlur={() => {
+                isFocused.current = false;
                 if (localValue !== value) {
                     onSave(localValue);
                 }
@@ -251,22 +276,21 @@ export default function CreateSchedulePage() {
 
   const getBaseScheduleData = useCallback(() => {
     if (!profile) return null;
-    const now = new Date().toISOString();
+    const nowStr = new Date().toISOString();
     const baseData: any = {
         date,
-        updatedAt: now,
+        updatedAt: nowStr,
         createdBy: {
             uid: profile.uid,
             displayName: profile.displayName || profile.email,
         },
     };
     if (!scheduleForDate) {
-        baseData.createdAt = now;
+        baseData.createdAt = nowStr;
     }
     return baseData;
   }, [profile, date, scheduleForDate]);
 
-  // CRITICAL FIX: Use dot-notation for nested map updates to avoid clobbering siblings
   const updateScheduleAssignment = (category: string, entityId: string, memberIds: string[]) => {
     if (!firestore || !profile || !date) return;
     const scheduleRef = doc(firestore, 'schedules', date);
@@ -317,7 +341,6 @@ export default function CreateSchedulePage() {
     const baseData = getBaseScheduleData();
     if (!baseData) return;
     
-    // Dot notation prevents category-wide overwrite
     setDocumentNonBlocking(scheduleRef, { 
         ...baseData, 
         [`times.${category}.${entityId}`]: timeAtSite 
@@ -330,7 +353,6 @@ export default function CreateSchedulePage() {
     const baseData = getBaseScheduleData();
     if (!baseData) return;
     
-    // Dot notation prevents category-wide overwrite
     setDocumentNonBlocking(scheduleRef, { 
         ...baseData, 
         [`notes.${category}.${entityId}`]: note 
@@ -535,6 +557,7 @@ export default function CreateSchedulePage() {
                 <div className="grid gap-1.5 w-full md:w-auto">
                     <Input id="date" type="date" value={date} onChange={e => setDate(e.target.value)} className="h-9 font-medium" />
                 </div>
+                <LiveClock />
             </div>
           </div>
         </CardHeader>
@@ -1044,7 +1067,7 @@ export default function CreateSchedulePage() {
                                                                         <Button 
                                                                             variant="ghost" 
                                                                             size="icon" 
-                                                                            className="h-7 w-7 text-destructive opacity-0 group-hover/site:opacity-100 transition-opacity"
+                                                                            className="h-7 w-7 text-muted-foreground hover:text-destructive opacity-0 group-hover/site:opacity-100 transition-opacity z-10"
                                                                             onClick={() => {
                                                                                 const scheduleRef = doc(firestore, 'schedules', date);
                                                                                 const assignments = { ...scheduleForDate?.assignments?.projectSites };
