@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -174,17 +175,20 @@ export default function ProjectReportsPage() {
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {filteredAndSortedProjects.length > 0 ? filteredAndSortedProjects.map(project => {
-                                const allTasks = (project.workScopes || []).flatMap(ws => ws.tasks || []);
+                            {filteredAndSortedProjects.length > 0 ? filteredAndSortedProjects.map(p => {
+                                const scopes = p.allowMultipleSites 
+                                    ? (p.projectSites || []).flatMap(s => s.workScopes || [])
+                                    : p.workScopes || [];
+                                const allTasks = scopes.flatMap(ws => ws.tasks || []);
                                 const totalQty = allTasks.reduce((acc, t) => acc + (t.quantity || 0), 0);
                                 const totalDone = allTasks.reduce((acc, t) => acc + (t.quantityDone || 0), 0);
                                 const progress = totalQty > 0 ? (totalDone / totalQty) * 100 : (allTasks.length > 0 && allTasks.every(t => t.status === 'Done') ? 100 : 0);
 
                                 return (
-                                    <TableRow key={project.id} onClick={() => router.push(`/reports/projects/${project.id}`)} className="cursor-pointer">
-                                        <TableCell className="font-medium">{project.name}</TableCell>
-                                        {columnVisibility.client && <TableCell>{project.clientName}</TableCell>}
-                                        {columnVisibility.category && <TableCell>{project.category}</TableCell>}
+                                    <TableRow key={p.id} onClick={() => router.push(`/reports/projects/${p.id}`)} className="cursor-pointer">
+                                        <TableCell className="font-medium">{p.name}</TableCell>
+                                        {columnVisibility.client && <TableCell>{p.clientName}</TableCell>}
+                                        {columnVisibility.category && <TableCell>{p.category}</TableCell>}
                                         {columnVisibility.progress && (
                                             <TableCell>
                                                 <div className="flex items-center gap-2">
@@ -195,7 +199,7 @@ export default function ProjectReportsPage() {
                                         )}
                                         {columnVisibility.createdAt && (
                                             <TableCell className="text-sm">
-                                                {project.createdAt ? format(new Date(project.createdAt), 'MMM dd, yyyy') : 'N/A'}
+                                                {p.createdAt ? format(new Date(p.createdAt), 'MMM dd, yyyy') : 'N/A'}
                                             </TableCell>
                                         )}
                                     </TableRow>

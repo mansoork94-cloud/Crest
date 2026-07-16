@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -132,7 +133,12 @@ export default function ProjectsPage() {
     const handover: Project[] = [];
 
     sortedProjects.forEach(project => {
-      const allTasks = (project.workScopes || []).flatMap(ws => ws.tasks || []);
+      // Aggregating tasks from both project scopes and site scopes
+      const scopes = project.allowMultipleSites 
+        ? (project.projectSites || []).flatMap(s => s.workScopes || [])
+        : project.workScopes || [];
+        
+      const allTasks = scopes.flatMap(ws => ws.tasks || []);
       let isAccomplishedByProgress = false;
       
       if (allTasks.length > 0) {
@@ -247,11 +253,19 @@ export default function ProjectsPage() {
                   const userProfile = allUsers?.find(u => u.uid === m.uid);
                   return userProfile?.role !== 'client';
                 });
-                const allTasks = (project.workScopes || []).flatMap(ws => ws.tasks || []);
+                
+                // Aggregating tasks from both project scopes and site scopes
+                const scopes = project.allowMultipleSites 
+                  ? (project.projectSites || []).flatMap(s => s.workScopes || [])
+                  : project.workScopes || [];
+                
+                const allTasks = scopes.flatMap(ws => ws.tasks || []);
                 
                 const totalProjectQuantity = allTasks.reduce((acc: number, task: any) => acc + (task.quantity || 0), 0);
                 const totalProjectQuantityDone = allTasks.reduce((acc: number, task: any) => acc + (task.quantityDone || 0), 0);
-                const completionPercentage = totalProjectQuantity > 0 ? (totalProjectQuantityDone / totalProjectQuantity) * 100 : (allTasks.length > 0 && allTasks.every(t => t.status === 'Done') ? 100 : 0);
+                const completionPercentage = totalProjectQuantity > 0 
+                    ? (totalProjectQuantityDone / totalProjectQuantity) * 100 
+                    : (allTasks.length > 0 && allTasks.every(t => t.status === 'Done') ? 100 : 0);
 
                 return (
                     <TableRow 
@@ -273,8 +287,8 @@ export default function ProjectsPage() {
                         {columnVisibility.startDate && <TableCell className="hidden md:table-cell">{project.startDate ? format(new Date(project.startDate), 'MMM dd, yyyy') : 'N/A'}</TableCell>}
                         {columnVisibility.workScopes && 
                           <TableCell className="text-sm text-muted-foreground max-w-xs truncate hidden lg:table-cell">
-                              {project.workScopes && project.workScopes.length > 0 
-                              ? project.workScopes.map(ws => ws.name).join(', ') 
+                              {scopes && scopes.length > 0 
+                              ? scopes.map(ws => ws.name).join(', ') 
                               : 'No scopes'}
                           </TableCell>
                         }

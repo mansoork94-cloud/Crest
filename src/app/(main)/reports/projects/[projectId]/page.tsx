@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useParams } from 'next/navigation';
@@ -38,11 +39,18 @@ export default function ProjectReportDetailPage() {
     return notFound();
   }
   
-  const allTasks = (project.workScopes || []).flatMap(ws => ws.tasks || []);
+  const scopes = project.allowMultipleSites 
+    ? (project.projectSites || []).flatMap(s => s.workScopes || [])
+    : project.workScopes || [];
+
+  const allTasks = scopes.flatMap(ws => ws.tasks || []);
   const totalQuantity = allTasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
   const totalQuantityDone = allTasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
-  const completionPercentage = totalQuantity > 0 ? (totalQuantityDone / totalQuantity) * 100 : 0;
-  const totalHoursLogged = (project.groupWorkLogs || []).reduce((acc, log) => acc + log.hours, 0);
+  const completionPercentage = totalQuantity > 0 ? (totalQuantityDone / totalQuantity) * 100 : (allTasks.length > 0 && allTasks.every(t => t.status === 'Done') ? 100 : 0);
+  
+  const totalHoursLogged = project.allowMultipleSites 
+    ? (project.projectSites || []).reduce((acc, site) => acc + (site.groupWorkLogs || []).reduce((logAcc, log) => logAcc + log.hours, 0), 0)
+    : (project.groupWorkLogs || []).reduce((acc, log) => acc + log.hours, 0);
 
   const totalHoursRequired = allTasks.reduce((acc, task) => {
     if (task.minutesPerQty && task.quantity) {
@@ -120,7 +128,7 @@ export default function ProjectReportDetailPage() {
                     <CardTitle>Project Summary</CardTitle>
                 </CardHeader>
                  <CardContent className="grid grid-cols-1 md:grid-cols-4 gap-4 text-sm">
-                    <div><span className="font-semibold">Work Scopes:</span> {project.workScopes.length}</div>
+                    <div><span className="font-semibold">Partitions:</span> {project.allowMultipleSites ? `${project.projectSites?.length || 0} Sites` : 'Standard'}</div>
                     <div><span className="font-semibold">Total Tasks:</span> {allTasks.length}</div>
                     <div><span className="font-semibold">Hours Logged:</span> {totalHoursLogged.toFixed(2)}</div>
                     <div><span className="font-semibold">Hours Required:</span> {totalHoursRequired.toFixed(2)}</div>
@@ -140,107 +148,76 @@ export default function ProjectReportDetailPage() {
         <section>
             <Card>
                 <CardHeader>
-                    <CardTitle>Work Scopes & Tasks</CardTitle>
+                    <CardTitle>Scope & Partition Breakdown</CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-4">
-                    {(project.workScopes || []).map(scope => (
-                        <div key={scope.id} className="border p-4 rounded-lg">
-                            <h3 className="font-semibold text-lg">{scope.name}</h3>
-                            <p className="text-sm text-muted-foreground mb-4">{scope.description}</p>
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Task</TableHead>
-                                        <TableHead>Status</TableHead>
-                                        <TableHead>Due Date</TableHead>
-                                        <TableHead>Qty</TableHead>
-                                        <TableHead>Hrs Logged</TableHead>
-                                        <TableHead>Hrs Req.</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {scope.tasks.length > 0 ? scope.tasks.map(task => {
-                                      const hoursRequired = (task.minutesPerQty && task.quantity)
-                                        ? (task.minutesPerQty * task.quantity) / 60
-                                        : 0;
-
-                                      return (
-                                        <TableRow key={task.id}>
-                                            <TableCell>{task.name}</TableCell>
-                                            <TableCell><Badge variant={task.status === 'Done' ? 'default' : 'secondary'}>{task.status}</Badge></TableCell>
-                                            <TableCell>{task.dueDate ? format(new Date(task.dueDate), 'PPP') : 'N/A'}</TableCell>
-                                            <TableCell>{`${task.quantityDone || 0} / ${task.quantity || 'N/A'}`}</TableCell>
-                                            <TableCell>{(task.loggedHours || 0).toFixed(2)}</TableCell>
-                                            <TableCell>{hoursRequired.toFixed(2)}</TableCell>
-                                        </TableRow>
-                                      )
-                                    }) : (
-                                        <TableRow>
-                                            <TableCell colSpan={6} className="text-center">No tasks in this scope.</TableCell>
-                                        </TableRow>
-                                    )}
-                                </TableBody>
-                            </Table>
-                        </div>
-                    ))}
+                <CardContent className="space-y-8">
+                    {project.allowMultipleSites ? (
+                        project.projectSites?.map(site => (
+                            <div key={site.id} className="space-y-4">
+                                <h3 className="font-bold text-lg border-b pb-2 flex items-center justify-between">
+                                    {site.name}
+                                    <Badge variant="outline">Site Partition</Badge>
+                                </h3>
+                                {site.workScopes?.map(scope => (
+                                    <div key={scope.id} className="border p-4 rounded-lg bg-muted/5">
+                                        <h4 className="font-semibold text-md mb-2">{scope.name}</h4>
+                                        {renderTaskTable(scope.tasks)}
+                                    </div>
+                                ))}
+                            </div>
+                        ))
+                    ) : (
+                        project.workScopes?.map(scope => (
+                            <div key={scope.id} className="border p-4 rounded-lg">
+                                <h3 className="font-semibold text-lg">{scope.name}</h3>
+                                <p className="text-sm text-muted-foreground mb-4">{scope.description}</p>
+                                {renderTaskTable(scope.tasks)}
+                            </div>
+                        ))
+                    )}
                 </CardContent>
             </Card>
         </section>
-        
-        <div className="page-break" />
-
-        {project.groupWorkLogs && project.groupWorkLogs.length > 0 && (
-            <section>
-                 <Card>
-                    <CardHeader>
-                        <CardTitle>Work Log History</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>Date</TableHead>
-                                    <TableHead>Time</TableHead>
-                                    <TableHead>Hours</TableHead>
-                                    <TableHead>Hrs Req.</TableHead>
-                                    <TableHead>Users</TableHead>
-                                    <TableHead>Logged Tasks</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {project.groupWorkLogs.sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime()).map(log => {
-                                    const totalHoursRequiredForLog = log.loggedTasks.reduce((acc, loggedTask) => {
-                                        const task = allTasks.find(t => t.id === loggedTask.taskId);
-                                        if (task && task.minutesPerQty) {
-                                            return acc + (loggedTask.quantityDone * task.minutesPerQty) / 60;
-                                        }
-                                        return acc;
-                                    }, 0);
-
-                                    return (
-                                    <TableRow key={log.id}>
-                                        <TableCell>{format(new Date(log.date), 'PPP')}</TableCell>
-                                        <TableCell>{log.timeIn} - {log.timeOut}</TableCell>
-                                        <TableCell>{log.hours.toFixed(2)}</TableCell>
-                                        <TableCell>{totalHoursRequiredForLog.toFixed(2)}</TableCell>
-                                        <TableCell>{log.users.map(u => u.displayName).join(', ')}</TableCell>
-                                        <TableCell>
-                                            <ul className="text-xs">
-                                            {log.loggedTasks.map((lt, i) => {
-                                                const task = allTasks.find(t => t.id === lt.taskId);
-                                                return <li key={i}>{task?.name || 'Unknown'}: {lt.quantityDone}</li>
-                                            })}
-                                            </ul>
-                                        </TableCell>
-                                    </TableRow>
-                                )})}
-                            </TableBody>
-                        </Table>
-                    </CardContent>
-                </Card>
-            </section>
-        )}
       </div>
     </>
   );
+
+  function renderTaskTable(tasks: any[]) {
+      return (
+          <Table>
+                <TableHeader>
+                    <TableRow>
+                        <TableHead>Task</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead>Due Date</TableHead>
+                        <TableHead>Qty</TableHead>
+                        <TableHead>Hrs Logged</TableHead>
+                        <TableHead>Hrs Req.</TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    {tasks.length > 0 ? tasks.map(task => {
+                        const hoursRequired = (task.minutesPerQty && task.quantity)
+                        ? (task.minutesPerQty * task.quantity) / 60
+                        : 0;
+
+                        return (
+                        <TableRow key={task.id}>
+                            <TableCell className="font-medium">{task.name}</TableCell>
+                            <TableCell><Badge variant={task.status === 'Done' ? 'default' : 'secondary'}>{task.status}</Badge></TableCell>
+                            <TableCell>{task.dueDate ? format(new Date(task.dueDate), 'MMM dd, yyyy') : 'N/A'}</TableCell>
+                            <TableCell>{`${task.quantityDone || 0} / ${task.quantity || 'N/A'}`}</TableCell>
+                            <TableCell>{(task.loggedHours || 0).toFixed(2)}</TableCell>
+                            <TableCell>{hoursRequired.toFixed(2)}</TableCell>
+                        </TableRow>
+                        )
+                    }) : (
+                        <TableRow>
+                            <TableCell colSpan={6} className="text-center">No tasks in this scope.</TableCell>
+                        </TableRow>
+                    )}
+                </TableBody>
+            </Table>
+      );
+  }
 }

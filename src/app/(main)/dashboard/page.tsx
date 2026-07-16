@@ -2,7 +2,7 @@
 'use client';
 
 import { useProjects } from '@/context/projects-context';
-import { useCollection, useFirestore, useMemoFirebase, useAuth, useDoc, updateDocumentNonBlocking } from '@/firebase';
+import { useCollection, useValue, useFirestore, useMemoFirebase, useAuth, useDoc, updateDocumentNonBlocking } from '@/firebase';
 import { collection, query, where, doc } from 'firebase/firestore';
 import type { Ticket, ProjectHandover, CompanyProfile, AMC, UserProfile, Troubleshooting, GeneralTask, Inspection, Layout, Project } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -185,20 +185,31 @@ export default function DashboardPage() {
   const activeProjectsList = useMemo(() => {
       if (!projects) return [];
       return projects.filter(p => {
-          const tasks = p.workScopes.flatMap(ws => ws.tasks);
+          const scopes = p.allowMultipleSites 
+            ? (p.projectSites || []).flatMap(s => s.workScopes || [])
+            : p.workScopes || [];
+          const tasks = scopes.flatMap(ws => ws.tasks);
           return tasks.length > 0 && !tasks.every(t => t.status === 'Done');
       }).map(p => {
-          const tasks = p.workScopes.flatMap(ws => ws.tasks);
+          const scopes = p.allowMultipleSites 
+            ? (p.projectSites || []).flatMap(s => s.workScopes || [])
+            : p.workScopes || [];
+          const tasks = scopes.flatMap(ws => ws.tasks);
           const totalQty = tasks.reduce((acc, t) => acc + (t.quantity || 0), 0);
           const doneQty = tasks.reduce((acc, t) => acc + (t.quantityDone || 0), 0);
-          const progress = totalQty > 0 ? Math.round((doneQty / totalQty) * 100) : 0;
+          const progress = totalQty > 0 ? Math.round((doneQty / totalQty) * 100) : (tasks.length > 0 && tasks.every(t => t.status === 'Done') ? 100 : 0);
           return { ...p, progress };
       }).sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
   }, [projects]);
 
   const overdueTasks = useMemo(() => {
     if (!now || !projects) return [];
-    const allTasks = projects.flatMap(p => p.workScopes?.flatMap(ws => ws.tasks) || []);
+    const allTasks = projects.flatMap(p => {
+        const scopes = p.allowMultipleSites 
+          ? (p.projectSites || []).flatMap(s => s.workScopes || [])
+          : p.workScopes || [];
+        return scopes.flatMap(ws => ws.tasks || []);
+    });
     return allTasks.filter(t => t.dueDate && new Date(t.dueDate) < now && t.status !== 'Done');
   }, [projects, now]);
 

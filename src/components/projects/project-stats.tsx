@@ -1,3 +1,4 @@
+
 'use client';
 
 import type { Project } from '@/lib/types';
@@ -7,7 +8,12 @@ import { CheckCircle2, AlertTriangle, Package, Clock } from 'lucide-react';
 import { useEffect, useState, useMemo } from 'react';
 
 export default function ProjectStats({ project }: { project: Project }) {
-  const allTasks = useMemo(() => project.workScopes?.flatMap(ws => ws.tasks) || [], [project.workScopes]);
+  const allTasks = useMemo(() => {
+    const scopes = project.allowMultipleSites 
+        ? (project.projectSites || []).flatMap(s => s.workScopes || [])
+        : project.workScopes || [];
+    return scopes.flatMap(ws => ws.tasks || []);
+  }, [project.workScopes, project.projectSites, project.allowMultipleSites]);
   
   const totalTasks = allTasks.length;
   const completedTasks = allTasks.filter(t => t.status === 'Done').length;
@@ -36,7 +42,15 @@ export default function ProjectStats({ project }: { project: Project }) {
       return acc;
     }, 0);
   }, [allTasks]);
-  const totalHoursTracked = useMemo(() => (project.groupWorkLogs || []).reduce((acc, log) => acc + log.hours, 0), [project.groupWorkLogs]);
+
+  const totalHoursTracked = useMemo(() => {
+      if (project.allowMultipleSites) {
+          return (project.projectSites || []).reduce((acc, site) => {
+              return acc + (site.groupWorkLogs || []).reduce((logAcc, log) => logAcc + log.hours, 0);
+          }, 0);
+      }
+      return (project.groupWorkLogs || []).reduce((acc, log) => acc + log.hours, 0);
+  }, [project.groupWorkLogs, project.projectSites, project.allowMultipleSites]);
 
   return (
     <div>
@@ -90,7 +104,7 @@ export default function ProjectStats({ project }: { project: Project }) {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{totalHoursTracked.toFixed(2)}</div>
-            <p className="text-xs text-muted-foreground">from group task logs</p>
+            <p className="text-xs text-muted-foreground">from daily logs</p>
           </CardContent>
         </Card>
       </div>

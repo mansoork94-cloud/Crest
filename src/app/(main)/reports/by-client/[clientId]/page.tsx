@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
@@ -309,7 +310,10 @@ export default function ClientTransactionAuditPage() {
                                 </TableHeader>
                                 <TableBody>
                                     {auditData.projects.map(p => {
-                                        const tasks = p.workScopes?.flatMap(ws => ws.tasks) || [];
+                                        const scopes = p.allowMultipleSites 
+                                          ? (p.projectSites || []).flatMap(s => s.workScopes || [])
+                                          : p.workScopes || [];
+                                        const tasks = scopes.flatMap(ws => ws.tasks) || [];
                                         const totalQty = tasks.reduce((acc, t) => acc + (t.quantity || 0), 0);
                                         const doneQty = tasks.reduce((acc, t) => acc + (t.quantityDone || 0), 0);
                                         const progress = totalQty > 0 ? Math.round((doneQty / totalQty) * 100) : (tasks.length > 0 && tasks.every(t => t.status === 'Done') ? 100 : 0);

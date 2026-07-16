@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -92,7 +93,11 @@ export default function ReportByClientPage() {
             let accomplishedProjectsCount = 0;
 
             clientProjects.forEach(project => {
-                const allTasks = (project.workScopes || []).flatMap(ws => ws.tasks || []);
+                const scopes = project.allowMultipleSites 
+                  ? (project.projectSites || []).flatMap(s => s.workScopes || [])
+                  : project.workScopes || [];
+                
+                const allTasks = scopes.flatMap(ws => ws.tasks || []);
                 let isAccomplishedByProgress = false;
                 
                 if (allTasks.length > 0) {
