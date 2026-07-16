@@ -1,11 +1,10 @@
-
 'use client';
 
-import type { Project, ProjectHandover } from '@/lib/types';
+import type { Project, ProjectHandover, ProjectSite } from '@/lib/types';
 import { useState, useMemo } from 'react';
 import ProjectStats from './project-stats';
-import { Button } from '@/components/ui/button';
-import { FolderKanban, ArrowLeft, PlusCircle, Edit, FileText, ChevronRight, LayoutGrid } from 'lucide-react';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { FolderKanban, ArrowLeft, PlusCircle, Edit, FileText, ChevronRight, LayoutGrid, Clock, Trash2, Loader2 } from 'lucide-react';
 import { useProjects } from '@/context/projects-context';
 import WorkScopeList from '../work-scopes/work-scope-list';
 import { formatDistanceToNow } from 'date-fns';
@@ -19,6 +18,17 @@ import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { useRouter } from 'next/navigation';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { useToast } from '@/hooks/use-toast';
 
 interface ProjectDashboardProps {
   project: Project;
@@ -28,7 +38,10 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
   const router = useRouter();
   const { updateProject } = useProjects();
   const { profile } = useAuth();
+  const { toast } = useToast();
   const [showHandoverDialog, setShowHandoverDialog] = useState(false);
+  const [siteToDelete, setSiteToDelete] = useState<ProjectSite | null>(null);
+  const [isDeletingSite, setIsDeletingSite] = useState(false);
   const firestore = useFirestore();
 
   const projectHandoversQuery = useMemoFirebase(() => {
@@ -66,7 +79,41 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
   const handleDeleteWorkScopes = (workScopeIds: string[]) => {
     const newWorkScopes = (project.workScopes || []).filter(ws => !workScopeIds.includes(ws.id));
     updateProject({ ...project, workScopes: newWorkScopes });
-  }
+  };
+
+  const handleDeleteSite = async () => {
+    if (!siteToDelete) return;
+    setIsDeletingSite(true);
+
+    try {
+        // Artificial delay for Saving Progress visibility
+        await new Promise(resolve => setTimeout(resolve, 800));
+
+        const updatedSites = (project.projectSites || []).filter(s => s.id !== siteToDelete.id);
+        const updatedSiteIds = (project.siteIds || []).filter(id => id !== siteToDelete.id);
+
+        await updateProject({
+            ...project,
+            projectSites: updatedSites,
+            siteIds: updatedSiteIds,
+            updatedAt: new Date().toISOString()
+        });
+
+        toast({
+            title: 'Site Removed',
+            description: `"${siteToDelete.name}" has been removed from the project.`
+        });
+    } catch (e: any) {
+        toast({
+            variant: 'destructive',
+            title: 'Error',
+            description: e.message || 'Could not delete site.'
+        });
+    } finally {
+        setIsDeletingSite(false);
+        setSiteToDelete(null);
+    }
+  };
 
   return (
     <div className="flex flex-col h-full">
@@ -150,10 +197,10 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
                         const siteProgress = siteTotalQty > 0 ? Math.round((siteDoneQty / siteTotalQty) * 100) : (allSiteTasks.length > 0 && allSiteTasks.every(t => t.status === 'Done') ? 100 : 0);
 
                         return (
-                            <Card key={site.id} className="hover:border-primary/40 transition-all cursor-pointer group shadow-sm bg-card" asChild>
-                                <Link href={`/projects/${project.id}/sites/${site.id}`}>
+                            <Card key={site.id} className="hover:border-primary/40 transition-all cursor-pointer group shadow-sm bg-card relative overflow-hidden">
+                                <Link href={`/projects/${project.id}/sites/${site.id}`} className="block h-full">
                                     <CardHeader className="p-4 pb-2">
-                                        <div className="flex justify-between items-start">
+                                        <div className="flex justify-between items-start pr-8">
                                             <CardTitle className="text-base font-bold truncate group-hover:text-primary transition-colors">{site.name}</CardTitle>
                                             <ChevronRight className="h-4 w-4 opacity-20 group-hover:opacity-100 transition-all transform group-hover:translate-x-1" />
                                         </div>
@@ -167,6 +214,20 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
                                         <p className="text-[10px] text-muted-foreground mt-3 italic line-clamp-2">{site.description || 'No description provided.'}</p>
                                     </CardContent>
                                 </Link>
+                                {canManageProject && (
+                                    <Button 
+                                        variant="ghost" 
+                                        size="icon" 
+                                        className="absolute top-2 right-2 h-7 w-7 text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100 transition-opacity z-10"
+                                        onClick={(e) => {
+                                            e.preventDefault();
+                                            e.stopPropagation();
+                                            setSiteToDelete(site);
+                                        }}
+                                    >
+                                        <Trash2 className="h-4 w-4" />
+                                    </Button>
+                                )}
                             </Card>
                         );
                     })}
@@ -219,11 +280,36 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
           </div>
         </div>
       </div>
+
       <HandoverDialog
         project={project}
         open={showHandoverDialog}
         onOpenChange={setShowHandoverDialog}
       />
+
+      <AlertDialog open={!!siteToDelete} onOpenChange={(open) => !open && !isDeletingSite && setSiteToDelete(null)}>
+        <AlertDialogContent>
+            <AlertDialogHeader>
+                <AlertDialogTitle>Remove Project Site?</AlertDialogTitle>
+                <AlertDialogDescription>
+                    This will permanently delete "{siteToDelete?.name}" from this project, along with all its work scopes and historical task logs.
+                    <br /><br />
+                    <span className="font-bold text-destructive">This action cannot be undone.</span>
+                </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+                <AlertDialogCancel disabled={isDeletingSite}>Cancel</AlertDialogCancel>
+                <AlertDialogAction 
+                    onClick={handleDeleteSite} 
+                    className={buttonVariants({ variant: 'destructive' })}
+                    disabled={isDeletingSite}
+                >
+                    {isDeletingSite && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    Delete Site
+                </AlertDialogAction>
+            </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
