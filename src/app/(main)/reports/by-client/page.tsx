@@ -93,27 +93,28 @@ export default function ReportByClientPage() {
             let accomplishedProjectsCount = 0;
 
             clientProjects.forEach(project => {
-                const scopes = project.allowMultipleSites 
-                  ? (project.projectSites || []).flatMap(s => s.workScopes || [])
-                  : project.workScopes || [];
-                
-                const allTasks = scopes.flatMap(ws => ws.tasks || []);
-                let isAccomplishedByProgress = false;
-                
-                if (allTasks.length > 0) {
-                    const totalProjectQuantity = allTasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
-                    if (totalProjectQuantity > 0) {
-                        const totalProjectQuantityDone = allTasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
-                        const completionPercentage = (totalProjectQuantityDone / totalProjectQuantity) * 100;
-                        if (completionPercentage >= 100) isAccomplishedByProgress = true;
-                    } else {
-                        if (allTasks.every(t => t.status === 'Done')) isAccomplishedByProgress = true;
+                let completionPercentage = 0;
+                if (!project.allowMultipleSites) {
+                    const tasks = project.workScopes.flatMap(ws => ws.tasks || []);
+                    const totalQty = tasks.reduce((acc, t) => acc + (t.quantity || 0), 0);
+                    if (totalQty > 0) completionPercentage = (tasks.reduce((acc, t) => acc + (t.quantityDone || 0), 0) / totalQty) * 100;
+                    else completionPercentage = tasks.length > 0 && tasks.every(t => t.status === 'Done') ? 100 : 0;
+                } else {
+                    const sites = project.projectSites || [];
+                    if (sites.length > 0) {
+                        const siteProgresses = sites.map(s => {
+                            const tasks = (s.workScopes || []).flatMap(ws => ws.tasks || []);
+                            const totalQty = tasks.reduce((acc, t) => acc + (t.quantity || 0), 0);
+                            if (totalQty > 0) return (tasks.reduce((acc, t) => acc + (t.quantityDone || 0), 0) / totalQty) * 100;
+                            return tasks.length > 0 && tasks.every(t => t.status === 'Done') ? 100 : 0;
+                        });
+                        completionPercentage = siteProgresses.reduce((acc, val) => acc + val, 0) / siteProgresses.length;
                     }
                 }
                 
                 const handoverAccepted = allHandovers?.some(h => h.projectId === project.id && (h.status === 'accepted' || h.status === 'acknowledged'));
 
-                if (isAccomplishedByProgress && handoverAccepted) {
+                if (completionPercentage >= 100 && handoverAccepted) {
                     accomplishedProjectsCount++;
                 } else {
                     activeProjectsCount++;

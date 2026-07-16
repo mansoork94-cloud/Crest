@@ -185,20 +185,45 @@ export default function DashboardPage() {
   const activeProjectsList = useMemo(() => {
       if (!projects) return [];
       return projects.filter(p => {
-          const scopes = p.allowMultipleSites 
-            ? (p.projectSites || []).flatMap(s => s.workScopes || [])
-            : p.workScopes || [];
-          const tasks = scopes.flatMap(ws => ws.tasks);
-          return tasks.length > 0 && !tasks.every(t => t.status === 'Done');
+          let completionPercentage = 0;
+          if (!p.allowMultipleSites) {
+              const tasks = p.workScopes.flatMap(ws => ws.tasks || []);
+              const totalQty = tasks.reduce((acc, t) => acc + (t.quantity || 0), 0);
+              if (totalQty > 0) completionPercentage = (tasks.reduce((acc, t) => acc + (t.quantityDone || 0), 0) / totalQty) * 100;
+              else completionPercentage = tasks.length > 0 && tasks.every(t => t.status === 'Done') ? 100 : 0;
+          } else {
+              const sites = p.projectSites || [];
+              if (sites.length > 0) {
+                  const siteProgresses = sites.map(s => {
+                      const tasks = (s.workScopes || []).flatMap(ws => ws.tasks || []);
+                      const totalQty = tasks.reduce((acc, t) => acc + (t.quantity || 0), 0);
+                      if (totalQty > 0) return (tasks.reduce((acc, t) => acc + (t.quantityDone || 0), 0) / totalQty) * 100;
+                      return tasks.length > 0 && tasks.every(t => t.status === 'Done') ? 100 : 0;
+                  });
+                  completionPercentage = siteProgresses.reduce((acc, val) => acc + val, 0) / siteProgresses.length;
+              }
+          }
+          return completionPercentage < 100;
       }).map(p => {
-          const scopes = p.allowMultipleSites 
-            ? (p.projectSites || []).flatMap(s => s.workScopes || [])
-            : p.workScopes || [];
-          const tasks = scopes.flatMap(ws => ws.tasks);
-          const totalQty = tasks.reduce((acc, t) => acc + (t.quantity || 0), 0);
-          const doneQty = tasks.reduce((acc, t) => acc + (t.quantityDone || 0), 0);
-          const progress = totalQty > 0 ? Math.round((doneQty / totalQty) * 100) : (tasks.length > 0 && tasks.every(t => t.status === 'Done') ? 100 : 0);
-          return { ...p, progress };
+          let progress = 0;
+          if (!p.allowMultipleSites) {
+              const tasks = p.workScopes.flatMap(ws => ws.tasks || []);
+              const totalQty = tasks.reduce((acc, t) => acc + (t.quantity || 0), 0);
+              if (totalQty > 0) progress = (tasks.reduce((acc, t) => acc + (t.quantityDone || 0), 0) / totalQty) * 100;
+              else progress = tasks.length > 0 && tasks.every(t => t.status === 'Done') ? 100 : 0;
+          } else {
+              const sites = p.projectSites || [];
+              if (sites.length > 0) {
+                  const siteProgresses = sites.map(s => {
+                      const tasks = (s.workScopes || []).flatMap(ws => ws.tasks || []);
+                      const totalQty = tasks.reduce((acc, t) => acc + (t.quantity || 0), 0);
+                      if (totalQty > 0) return (tasks.reduce((acc, t) => acc + (t.quantityDone || 0), 0) / totalQty) * 100;
+                      return tasks.length > 0 && tasks.every(t => t.status === 'Done') ? 100 : 0;
+                  });
+                  progress = siteProgresses.reduce((acc, val) => acc + val, 0) / siteProgresses.length;
+              }
+          }
+          return { ...p, progress: Math.round(progress) };
       }).sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
   }, [projects]);
 

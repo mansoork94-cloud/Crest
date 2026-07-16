@@ -176,13 +176,24 @@ export default function ProjectReportsPage() {
                         </TableHeader>
                         <TableBody>
                             {filteredAndSortedProjects.length > 0 ? filteredAndSortedProjects.map(p => {
-                                const scopes = p.allowMultipleSites 
-                                    ? (p.projectSites || []).flatMap(s => s.workScopes || [])
-                                    : p.workScopes || [];
-                                const allTasks = scopes.flatMap(ws => ws.tasks || []);
-                                const totalQty = allTasks.reduce((acc, t) => acc + (t.quantity || 0), 0);
-                                const totalDone = allTasks.reduce((acc, t) => acc + (t.quantityDone || 0), 0);
-                                const progress = totalQty > 0 ? (totalDone / totalQty) * 100 : (allTasks.length > 0 && allTasks.every(t => t.status === 'Done') ? 100 : 0);
+                                let completionPercentage = 0;
+                                if (!p.allowMultipleSites) {
+                                    const tasks = p.workScopes.flatMap(ws => ws.tasks || []);
+                                    const totalQty = tasks.reduce((acc, t) => acc + (t.quantity || 0), 0);
+                                    if (totalQty > 0) completionPercentage = (tasks.reduce((acc, t) => acc + (t.quantityDone || 0), 0) / totalQty) * 100;
+                                    else completionPercentage = tasks.length > 0 && tasks.every(t => t.status === 'Done') ? 100 : 0;
+                                } else {
+                                    const sites = p.projectSites || [];
+                                    if (sites.length > 0) {
+                                        const siteProgresses = sites.map(s => {
+                                            const tasks = (s.workScopes || []).flatMap(ws => ws.tasks || []);
+                                            const totalQty = tasks.reduce((acc, t) => acc + (t.quantity || 0), 0);
+                                            if (totalQty > 0) return (tasks.reduce((acc, t) => acc + (t.quantityDone || 0), 0) / totalQty) * 100;
+                                            return tasks.length > 0 && tasks.every(t => t.status === 'Done') ? 100 : 0;
+                                        });
+                                        completionPercentage = siteProgresses.reduce((acc, val) => acc + val, 0) / siteProgresses.length;
+                                    }
+                                }
 
                                 return (
                                     <TableRow key={p.id} onClick={() => router.push(`/reports/projects/${p.id}`)} className="cursor-pointer">
@@ -192,8 +203,8 @@ export default function ProjectReportsPage() {
                                         {columnVisibility.progress && (
                                             <TableCell>
                                                 <div className="flex items-center gap-2">
-                                                    <Progress value={progress} className="h-2 w-24" />
-                                                    <span className="text-xs">{progress.toFixed(0)}%</span>
+                                                    <Progress value={completionPercentage} className="h-2 w-24" />
+                                                    <span className="text-xs">{completionPercentage.toFixed(0)}%</span>
                                                 </div>
                                             </TableCell>
                                         )}

@@ -1,3 +1,4 @@
+
 'use client';
 
 import type { Project, ProjectHandover, ProjectSite } from '@/lib/types';
@@ -8,7 +9,7 @@ import { FolderKanban, ArrowLeft, PlusCircle, Edit, FileText, ChevronRight, Layo
 import { useProjects } from '@/context/projects-context';
 import WorkScopeList from '../work-scopes/work-scope-list';
 import { formatDistanceToNow } from 'date-fns';
-import { useAuth, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { useAuth, useCollection, useValue, useFirestore, useMemoFirebase } from '@/firebase';
 import ProjectMembers from './project-members';
 import Link from 'next/link';
 import GroupTaskHistory from './group-task-history';
@@ -63,19 +64,25 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
   const canLogDailyTasks = currentUserProjectRole === 'owner' || currentUserProjectRole === 'editor' || isSystemManager;
   
   const completionPercentage = useMemo(() => {
-    const scopes = project.allowMultipleSites 
-        ? (project.projectSites || []).flatMap(s => s.workScopes)
-        : project.workScopes;
-
-    const allTasks = (scopes || []).flatMap(ws => ws.tasks || []);
-    if (allTasks.length === 0) return 0;
-    
-    const totalQuantity = allTasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
-    if (totalQuantity > 0) {
-        const totalQuantityDone = allTasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
-        return (totalQuantityDone / totalQuantity) * 100;
+    if (!project.allowMultipleSites) {
+        const tasks = project.workScopes.flatMap(ws => ws.tasks || []);
+        if (tasks.length === 0) return 0;
+        const totalQty = tasks.reduce((acc, t) => acc + (t.quantity || 0), 0);
+        if (totalQty > 0) {
+            return (tasks.reduce((acc, t) => acc + (t.quantityDone || 0), 0) / totalQty) * 100;
+        }
+        return tasks.every(t => t.status === 'Done') ? 100 : 0;
+    } else {
+        const sites = project.projectSites || [];
+        if (sites.length === 0) return 0;
+        const siteProgresses = sites.map(s => {
+            const tasks = (s.workScopes || []).flatMap(ws => ws.tasks || []);
+            const totalQty = tasks.reduce((acc, t) => acc + (t.quantity || 0), 0);
+            if (totalQty > 0) return (tasks.reduce((acc, t) => acc + (t.quantityDone || 0), 0) / totalQty) * 100;
+            return tasks.length > 0 && tasks.every(t => t.status === 'Done') ? 100 : 0;
+        });
+        return siteProgresses.reduce((acc, p) => acc + p, 0) / siteProgresses.length;
     }
-    return allTasks.every(t => t.status === 'Done') ? 100 : 0;
   }, [project.workScopes, project.projectSites, project.allowMultipleSites]);
 
   const handleDeleteWorkScopes = (workScopeIds: string[]) => {

@@ -17,7 +17,25 @@ export default function ProjectStats({ project }: { project: Project }) {
   
   const totalTasks = allTasks.length;
   const completedTasks = allTasks.filter(t => t.status === 'Done').length;
-  const completionPercentage = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0;
+  
+  const completionPercentage = useMemo(() => {
+    if (!project.allowMultipleSites) {
+        if (totalTasks === 0) return 0;
+        const totalQty = allTasks.reduce((acc, t) => acc + (t.quantity || 0), 0);
+        if (totalQty > 0) return (allTasks.reduce((acc, t) => acc + (t.quantityDone || 0), 0) / totalQty) * 100;
+        return allTasks.every(t => t.status === 'Done') ? 100 : 0;
+    } else {
+        const sites = project.projectSites || [];
+        if (sites.length === 0) return 0;
+        const siteProgresses = sites.map(s => {
+            const tasks = (s.workScopes || []).flatMap(ws => ws.tasks || []);
+            const totalQty = tasks.reduce((acc, t) => acc + (t.quantity || 0), 0);
+            if (totalQty > 0) return (tasks.reduce((acc, t) => acc + (t.quantityDone || 0), 0) / totalQty) * 100;
+            return tasks.length > 0 && tasks.every(t => t.status === 'Done') ? 100 : 0;
+        });
+        return siteProgresses.reduce((acc, p) => acc + p, 0) / siteProgresses.length;
+    }
+  }, [project.allowMultipleSites, project.projectSites, allTasks, totalTasks]);
 
   const [overdueTasks, setOverdueTasks] = useState(0);
 
@@ -57,12 +75,12 @@ export default function ProjectStats({ project }: { project: Project }) {
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Task Completion</CardTitle>
+            <CardTitle className="text-sm font-medium">Overall Progress</CardTitle>
             <CheckCircle2 className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{completedTasks} / {totalTasks}</div>
-            <p className="text-xs text-muted-foreground">tasks completed</p>
+            <div className="text-2xl font-bold">{completionPercentage.toFixed(0)}%</div>
+            <p className="text-xs text-muted-foreground">based on site completion</p>
             <Progress value={completionPercentage} className="mt-2 h-2" />
           </CardContent>
         </Card>

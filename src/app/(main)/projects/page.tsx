@@ -133,27 +133,30 @@ export default function ProjectsPage() {
     const handover: Project[] = [];
 
     sortedProjects.forEach(project => {
-      // Aggregating tasks from both project scopes and site scopes
-      const scopes = project.allowMultipleSites 
-        ? (project.projectSites || []).flatMap(s => s.workScopes || [])
-        : project.workScopes || [];
-        
-      const allTasks = scopes.flatMap(ws => ws.tasks || []);
       let isAccomplishedByProgress = false;
       
-      if (allTasks.length > 0) {
-        const totalProjectQuantity = allTasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
-        
-        if (totalProjectQuantity > 0) {
-          const totalProjectQuantityDone = allTasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
-          const completionPercentage = (totalProjectQuantityDone / totalProjectQuantity) * 100;
-          if (completionPercentage >= 100) {
-              isAccomplishedByProgress = true;
-          }
-        } else {
-          if (allTasks.every(t => t.status === 'Done')) {
-              isAccomplishedByProgress = true;
-          }
+      if (!project.allowMultipleSites) {
+        const allTasks = project.workScopes.flatMap(ws => ws.tasks || []);
+        if (allTasks.length > 0) {
+            const totalQty = allTasks.reduce((acc, t) => acc + (t.quantity || 0), 0);
+            if (totalQty > 0) {
+                const doneQty = allTasks.reduce((acc, t) => acc + (t.quantityDone || 0), 0);
+                if ((doneQty / totalQty) * 100 >= 100) isAccomplishedByProgress = true;
+            } else {
+                if (allTasks.every(t => t.status === 'Done')) isAccomplishedByProgress = true;
+            }
+        }
+      } else {
+        const sites = project.projectSites || [];
+        if (sites.length > 0) {
+            const siteProgresses = sites.map(s => {
+                const tasks = (s.workScopes || []).flatMap(ws => ws.tasks || []);
+                const totalQty = tasks.reduce((acc, t) => acc + (t.quantity || 0), 0);
+                if (totalQty > 0) return (tasks.reduce((acc, t) => acc + (t.quantityDone || 0), 0) / totalQty) * 100;
+                return tasks.length > 0 && tasks.every(t => t.status === 'Done') ? 100 : 0;
+            });
+            const avgProgress = siteProgresses.reduce((acc, val) => acc + val, 0) / siteProgresses.length;
+            if (avgProgress >= 100) isAccomplishedByProgress = true;
         }
       }
       
@@ -254,18 +257,35 @@ export default function ProjectsPage() {
                   return userProfile?.role !== 'client';
                 });
                 
-                // Aggregating tasks from both project scopes and site scopes
-                const scopes = project.allowMultipleSites 
-                  ? (project.projectSites || []).flatMap(s => s.workScopes || [])
-                  : project.workScopes || [];
-                
-                const allTasks = scopes.flatMap(ws => ws.tasks || []);
-                
-                const totalProjectQuantity = allTasks.reduce((acc: number, task: any) => acc + (task.quantity || 0), 0);
-                const totalProjectQuantityDone = allTasks.reduce((acc: number, task: any) => acc + (task.quantityDone || 0), 0);
-                const completionPercentage = totalProjectQuantity > 0 
-                    ? (totalProjectQuantityDone / totalProjectQuantity) * 100 
-                    : (allTasks.length > 0 && allTasks.every(t => t.status === 'Done') ? 100 : 0);
+                let completionPercentage = 0;
+                let totalTasksCount = 0;
+                let totalScopesCount = 0;
+
+                if (!project.allowMultipleSites) {
+                    const allTasks = project.workScopes.flatMap(ws => ws.tasks || []);
+                    totalTasksCount = allTasks.length;
+                    totalScopesCount = project.workScopes.length;
+                    const totalQty = allTasks.reduce((acc, t) => acc + (t.quantity || 0), 0);
+                    if (totalQty > 0) {
+                        completionPercentage = (allTasks.reduce((acc, t) => acc + (t.quantityDone || 0), 0) / totalQty) * 100;
+                    } else {
+                        completionPercentage = allTasks.length > 0 && allTasks.every(t => t.status === 'Done') ? 100 : 0;
+                    }
+                } else {
+                    const sites = project.projectSites || [];
+                    totalScopesCount = sites.reduce((acc, s) => acc + (s.workScopes?.length || 0), 0);
+                    totalTasksCount = sites.reduce((acc, s) => acc + (s.workScopes?.flatMap(ws => ws.tasks || []).length || 0), 0);
+                    
+                    if (sites.length > 0) {
+                        const siteProgresses = sites.map(s => {
+                            const tasks = (s.workScopes || []).flatMap(ws => ws.tasks || []);
+                            const totalQty = tasks.reduce((acc, t) => acc + (t.quantity || 0), 0);
+                            if (totalQty > 0) return (tasks.reduce((acc, t) => acc + (t.quantityDone || 0), 0) / totalQty) * 100;
+                            return tasks.length > 0 && tasks.every(t => t.status === 'Done') ? 100 : 0;
+                        });
+                        completionPercentage = siteProgresses.reduce((acc, val) => acc + val, 0) / siteProgresses.length;
+                    }
+                }
 
                 return (
                     <TableRow 
@@ -287,14 +307,12 @@ export default function ProjectsPage() {
                         {columnVisibility.startDate && <TableCell className="hidden md:table-cell">{project.startDate ? format(new Date(project.startDate), 'MMM dd, yyyy') : 'N/A'}</TableCell>}
                         {columnVisibility.workScopes && 
                           <TableCell className="text-sm text-muted-foreground max-w-xs truncate hidden lg:table-cell">
-                              {scopes && scopes.length > 0 
-                              ? scopes.map(ws => ws.name).join(', ') 
-                              : 'No scopes'}
+                              {totalScopesCount > 0 ? `${totalScopesCount} scopes` : 'No scopes'}
                           </TableCell>
                         }
                         {columnVisibility.tasks && 
                           <TableCell className="hidden lg:table-cell">
-                              {allTasks.length}
+                              {totalTasksCount}
                           </TableCell>
                         }
                         <TableCell>
