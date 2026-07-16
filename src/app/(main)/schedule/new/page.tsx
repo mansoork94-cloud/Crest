@@ -1,6 +1,7 @@
+
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -38,6 +39,47 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+
+/**
+ * A helper component to handle local state for inputs that sync to Firestore.
+ * This prevents the cursor from jumping to the end of the line on every keystroke
+ * caused by the real-time listener re-rendering the parent.
+ */
+function DebouncedInput({ 
+    value, 
+    onSave, 
+    placeholder, 
+    className, 
+    type = "text" 
+}: { 
+    value: string, 
+    onSave: (val: string) => void, 
+    placeholder?: string, 
+    className?: string,
+    type?: string
+}) {
+    const [localValue, setLocalValue] = useState(value);
+    
+    // Sync local state when external value changes (e.g. from server)
+    useEffect(() => {
+        setLocalValue(value);
+    }, [value]);
+
+    return (
+        <Input 
+            type={type}
+            placeholder={placeholder}
+            value={localValue}
+            onChange={(e) => setLocalValue(e.target.value)}
+            onBlur={() => {
+                if (localValue !== value) {
+                    onSave(localValue);
+                }
+            }}
+            className={className}
+        />
+    );
+}
 
 export default function CreateSchedulePage() {
   const router = useRouter();
@@ -94,19 +136,13 @@ export default function CreateSchedulePage() {
       v.title.toLowerCase().includes(searchTerm.toLowerCase())
     ), [scheduledSiteVisitsForDate, searchTerm]);
 
-  // Grouped Projects View Logic - Combined global and local search
   const projectsForSchedule = useMemo(() => {
     if (!activeProjects) return [];
-    
     const combinedSearch = (projectSearch || searchTerm).toLowerCase();
-
     return activeProjects.filter(p => {
         const matchesSearch = p.name.toLowerCase().includes(combinedSearch) || 
                               p.clientName.toLowerCase().includes(combinedSearch);
-        
-        // If it's a multi-site project, check if any internal site matches search
         const siteMatches = p.allowMultipleSites && p.projectSites?.some(s => s.name.toLowerCase().includes(combinedSearch));
-        
         return matchesSearch || siteMatches;
     }).sort((a, b) => a.name.localeCompare(b.name));
   }, [activeProjects, searchTerm, projectSearch]);
@@ -213,7 +249,7 @@ export default function CreateSchedulePage() {
     (scheduleForDate?.offDayUids?.length || scheduleForDate?.dayInLieuUids?.length || scheduleForDate?.restDaySwapUids?.length || scheduleForDate?.offDayNote ? 'off-day' : undefined),
   ].filter(Boolean) as string[], [filteredVisits, filteredMeetings, filteredSiteVisits, projectsForSchedule, filteredTickets, filteredTroubleshootings, filteredGeneralTasks, filteredInspections, scheduleForDate]);
 
-  const getBaseScheduleData = () => {
+  const getBaseScheduleData = useCallback(() => {
     if (!profile) return null;
     const now = new Date().toISOString();
     const baseData: any = {
@@ -228,24 +264,24 @@ export default function CreateSchedulePage() {
         baseData.createdAt = now;
     }
     return baseData;
-  };
+  }, [profile, date, scheduleForDate]);
 
+  // CRITICAL FIX: Use dot-notation for nested map updates to avoid clobbering siblings
   const updateScheduleAssignment = (category: string, entityId: string, memberIds: string[]) => {
     if (!firestore || !profile || !date) return;
-    const scheduleId = date;
-    const scheduleRef = doc(firestore, 'schedules', scheduleId);
+    const scheduleRef = doc(firestore, 'schedules', date);
     const baseData = getBaseScheduleData();
     if (!baseData) return;
+    
     setDocumentNonBlocking(scheduleRef, {
         ...baseData,
-        assignments: { [category]: { [entityId]: memberIds } }
+        [`assignments.${category}.${entityId}`]: memberIds
     }, { merge: true });
   };
 
   const updateOffDays = (uids: string[]) => {
     if (!firestore || !profile || !date) return;
-    const scheduleId = date;
-    const scheduleRef = doc(firestore, 'schedules', scheduleId);
+    const scheduleRef = doc(firestore, 'schedules', date);
     const baseData = getBaseScheduleData();
     if (!baseData) return;
     setDocumentNonBlocking(scheduleRef, { ...baseData, offDayUids: uids }, { merge: true });
@@ -253,8 +289,7 @@ export default function CreateSchedulePage() {
 
   const updateDayInLieuUids = (uids: string[]) => {
     if (!firestore || !profile || !date) return;
-    const scheduleId = date;
-    const scheduleRef = doc(firestore, 'schedules', scheduleId);
+    const scheduleRef = doc(firestore, 'schedules', date);
     const baseData = getBaseScheduleData();
     if (!baseData) return;
     setDocumentNonBlocking(scheduleRef, { ...baseData, dayInLieuUids: uids }, { merge: true });
@@ -262,8 +297,7 @@ export default function CreateSchedulePage() {
 
   const updateRestDaySwapUids = (uids: string[]) => {
     if (!firestore || !profile || !date) return;
-    const scheduleId = date;
-    const scheduleRef = doc(firestore, 'schedules', scheduleId);
+    const scheduleRef = doc(firestore, 'schedules', date);
     const baseData = getBaseScheduleData();
     if (!baseData) return;
     setDocumentNonBlocking(scheduleRef, { ...baseData, restDaySwapUids: uids }, { merge: true });
@@ -271,8 +305,7 @@ export default function CreateSchedulePage() {
 
   const updateOffDayNote = (note: string) => {
     if (!firestore || !profile || !date) return;
-    const scheduleId = date;
-    const scheduleRef = doc(firestore, 'schedules', scheduleId);
+    const scheduleRef = doc(firestore, 'schedules', date);
     const baseData = getBaseScheduleData();
     if (!baseData) return;
     setDocumentNonBlocking(scheduleRef, { ...baseData, offDayNote: note }, { merge: true });
@@ -280,20 +313,28 @@ export default function CreateSchedulePage() {
 
   const updateScheduleTime = (category: string, entityId: string, timeAtSite: string) => {
     if (!firestore || !profile || !date) return;
-    const scheduleId = date;
-    const scheduleRef = doc(firestore, 'schedules', scheduleId);
+    const scheduleRef = doc(firestore, 'schedules', date);
     const baseData = getBaseScheduleData();
     if (!baseData) return;
-    setDocumentNonBlocking(scheduleRef, { ...baseData, times: { [category]: { [entityId]: timeAtSite } } }, { merge: true });
+    
+    // Dot notation prevents category-wide overwrite
+    setDocumentNonBlocking(scheduleRef, { 
+        ...baseData, 
+        [`times.${category}.${entityId}`]: timeAtSite 
+    }, { merge: true });
   };
 
   const updateScheduleNote = (category: string, entityId: string, note: string) => {
     if (!firestore || !profile || !date) return;
-    const scheduleId = date;
-    const scheduleRef = doc(firestore, 'schedules', scheduleId);
+    const scheduleRef = doc(firestore, 'schedules', date);
     const baseData = getBaseScheduleData();
     if (!baseData) return;
-    setDocumentNonBlocking(scheduleRef, { ...baseData, notes: { [category]: { [entityId]: note } } }, { merge: true });
+    
+    // Dot notation prevents category-wide overwrite
+    setDocumentNonBlocking(scheduleRef, { 
+        ...baseData, 
+        [`notes.${category}.${entityId}`]: note 
+    }, { merge: true });
   };
 
   const handlePpmVisitDateChange = (amcId: string, visitId: string, newDate: string) => {
@@ -421,7 +462,6 @@ export default function CreateSchedulePage() {
         inspections: {},
     };
 
-    // Explicitly set all currently visible items to empty array to force "Unassigned" status
     Object.values(scheduledTasksByProject).forEach(p => {
         const category = p.type === 'site' ? 'projectSites' : 'projects';
         emptyAssignments[category][p.id] = [];
@@ -686,12 +726,11 @@ export default function CreateSchedulePage() {
 
                         <div className="space-y-1.5">
                             <Label htmlFor="offDayNote" className="text-[10px] uppercase font-bold text-muted-foreground">General Note</Label>
-                            <Input 
-                            id="offDayNote"
-                            placeholder="Add general context for today's absences or swaps..."
-                            value={scheduleForDate?.offDayNote || ''}
-                            onChange={(e) => updateOffDayNote(e.target.value)}
-                            className="h-9"
+                            <DebouncedInput 
+                                value={scheduleForDate?.offDayNote || ''}
+                                onSave={updateOffDayNote}
+                                placeholder="Add general context for today's absences or swaps..."
+                                className="h-9"
                             />
                         </div>
                         </AccordionContent>
@@ -718,7 +757,7 @@ export default function CreateSchedulePage() {
                                             <div className="flex gap-2 w-full md:w-auto">
                                                 <div className="flex-1 md:w-28">
                                                     <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Time at Site</Label>
-                                                    <Input type="time" value={visit.timeAtSite || ''} onChange={(e) => updateScheduleTime('ppmVisits', visit.id, e.target.value)} className="h-8" />
+                                                    <DebouncedInput type="time" value={visit.timeAtSite || ''} onSave={(val) => updateScheduleTime('ppmVisits', visit.id, val)} className="h-8" />
                                                 </div>
                                                 <div className="flex-1 md:w-36">
                                                     <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Date</Label>
@@ -739,7 +778,12 @@ export default function CreateSchedulePage() {
                                         </div>
                                         <div className="space-y-1">
                                             <Label className="text-[9px] uppercase font-bold text-muted-foreground block">Visit Note</Label>
-                                            <Input placeholder="Specific instructions for this visit..." value={visit.note || ''} onChange={(e) => updateScheduleNote('ppmVisits', visit.id, e.target.value)} className="h-8" />
+                                            <DebouncedInput 
+                                                placeholder="Specific instructions for this visit..." 
+                                                value={visit.note || ''} 
+                                                onSave={(val) => updateScheduleNote('ppmVisits', visit.id, val)} 
+                                                className="h-8" 
+                                            />
                                         </div>
                                     </div>
                                 ))
@@ -774,7 +818,7 @@ export default function CreateSchedulePage() {
                                             <div className="flex gap-2 w-full md:w-auto">
                                                 <div className="flex-1 md:w-28">
                                                     <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Time at Site</Label>
-                                                    <Input type="time" value={meeting.timeAtSite || ''} onChange={(e) => updateScheduleTime('meetings', meeting.id, e.target.value)} className="h-8" />
+                                                    <DebouncedInput type="time" value={meeting.timeAtSite || ''} onSave={(val) => updateScheduleTime('meetings', meeting.id, val)} className="h-8" />
                                                 </div>
                                                 <div className="flex-1 md:w-36">
                                                     <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Date</Label>
@@ -795,7 +839,12 @@ export default function CreateSchedulePage() {
                                         </div>
                                         <div className="space-y-1">
                                             <Label className="text-[9px] uppercase font-bold text-muted-foreground block">Meeting Note</Label>
-                                            <Input placeholder="Specific instructions..." value={meeting.note || ''} onChange={(e) => updateScheduleNote('meetings', meeting.id, e.target.value)} className="h-8" />
+                                            <DebouncedInput 
+                                                placeholder="Specific instructions..." 
+                                                value={meeting.note || ''} 
+                                                onSave={(val) => updateScheduleNote('meetings', meeting.id, val)} 
+                                                className="h-8" 
+                                            />
                                         </div>
                                     </div>
                                 ))
@@ -830,7 +879,7 @@ export default function CreateSchedulePage() {
                                             <div className="flex gap-2 w-full md:w-auto">
                                                 <div className="flex-1 md:w-28">
                                                     <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Time at Site</Label>
-                                                    <Input type="time" value={visit.timeAtSite || ''} onChange={(e) => updateScheduleTime('siteVisits', visit.id, e.target.value)} className="h-8" />
+                                                    <DebouncedInput type="time" value={visit.timeAtSite || ''} onSave={(val) => updateScheduleTime('siteVisits', visit.id, val)} className="h-8" />
                                                 </div>
                                                 <div className="flex-1 md:w-36">
                                                     <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Date</Label>
@@ -851,7 +900,12 @@ export default function CreateSchedulePage() {
                                         </div>
                                         <div className="space-y-1">
                                             <Label className="text-[9px] uppercase font-bold text-muted-foreground block">Visit Note</Label>
-                                            <Input placeholder="Add specific details for this visit..." value={visit.note || ''} onChange={(e) => updateScheduleNote('siteVisits', visit.id, e.target.value)} className="h-8" />
+                                            <DebouncedInput 
+                                                placeholder="Add specific details for this visit..." 
+                                                value={visit.note || ''} 
+                                                onSave={(val) => updateScheduleNote('siteVisits', visit.id, val)} 
+                                                className="h-8" 
+                                            />
                                         </div>
                                     </div>
                                 ))
@@ -871,7 +925,6 @@ export default function CreateSchedulePage() {
                         </div>
                         </AccordionTrigger>
                         <AccordionContent className="px-4 py-4 space-y-6 border-t">
-                            {/* Project Section Search */}
                             <div className="relative w-full max-w-sm mb-4">
                                 <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                                 <Input
@@ -885,13 +938,10 @@ export default function CreateSchedulePage() {
                             {projectsForSchedule && projectsForSchedule.length > 0 ? (
                                 projectsForSchedule.map((project) => {
                                     const isMultiSite = !!project.allowMultipleSites;
-                                    
-                                    // Identify sites already in the schedule
                                     const scheduledSiteIds = Object.keys(scheduleForDate?.assignments?.projectSites || {}).filter(sid => 
                                         project.projectSites?.some(ps => ps.id === sid)
                                     );
 
-                                    // Option for picking sites - FILTER OUT COMPLETED SITES
                                     const siteOptions: OptionType[] = (project.projectSites || [])
                                         .filter(site => {
                                             const allSiteTasks = (site.workScopes || []).flatMap(ws => ws.tasks || []);
@@ -902,7 +952,6 @@ export default function CreateSchedulePage() {
 
                                     return (
                                         <div key={project.id} className="space-y-4 p-4 border rounded-xl bg-card shadow-sm">
-                                            {/* Project Header */}
                                             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-3 border-dashed">
                                                 <div>
                                                     <h3 className="font-headline text-lg font-bold text-foreground">{project.name}</h3>
@@ -918,8 +967,6 @@ export default function CreateSchedulePage() {
                                                             selected={scheduledSiteIds}
                                                             onChange={(newIds) => {
                                                                 const category = 'projectSites';
-                                                                // To "select" a site without assigning staff, we set it to an empty array if it wasn't there
-                                                                // or we keep its staff if it was already there.
                                                                 newIds.forEach(sid => {
                                                                     const existingStaff = scheduleForDate?.assignments?.[category]?.[sid] || [];
                                                                     updateScheduleAssignment(category, sid, existingStaff);
@@ -933,10 +980,8 @@ export default function CreateSchedulePage() {
                                                 )}
                                             </div>
 
-                                            {/* Assignment Blocks */}
                                             <div className="space-y-4">
                                                 {!isMultiSite ? (
-                                                    // Single Project Assignment
                                                     <div className="p-3 border rounded-lg bg-muted/10 space-y-3">
                                                         <div className="flex justify-between items-start gap-4">
                                                             <div className="flex-1">
@@ -944,10 +989,10 @@ export default function CreateSchedulePage() {
                                                             </div>
                                                             <div className="w-28">
                                                                 <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Time at Site</Label>
-                                                                <Input 
+                                                                <DebouncedInput 
                                                                     type="time" 
                                                                     value={scheduleForDate?.times?.projects?.[project.id] || ''} 
-                                                                    onChange={(e) => updateScheduleTime('projects', project.id, e.target.value)} 
+                                                                    onSave={(val) => updateScheduleTime('projects', project.id, val)} 
                                                                     className="h-8" 
                                                                 />
                                                             </div>
@@ -965,16 +1010,15 @@ export default function CreateSchedulePage() {
                                                         </div>
                                                         <div className="space-y-1">
                                                             <Label className="text-[9px] uppercase font-bold text-muted-foreground block">Planning Note</Label>
-                                                            <Input 
+                                                            <DebouncedInput 
                                                                 placeholder="Instructions..." 
                                                                 value={scheduleForDate?.notes?.projects?.[project.id] || ''} 
-                                                                onChange={(e) => updateScheduleNote('projects', project.id, e.target.value)} 
+                                                                onSave={(val) => updateScheduleNote('projects', project.id, val)} 
                                                                 className="h-8" 
                                                             />
                                                         </div>
                                                     </div>
                                                 ) : (
-                                                    // Multiple Sites List
                                                     <div className="grid gap-3">
                                                         {scheduledSiteIds.map(sid => {
                                                             const site = project.projectSites?.find(ps => ps.id === sid);
@@ -990,10 +1034,10 @@ export default function CreateSchedulePage() {
                                                                         </div>
                                                                         <div className="w-24">
                                                                             <Label className="text-[8px] uppercase font-black text-muted-foreground mb-1 block">Time</Label>
-                                                                            <Input 
+                                                                            <DebouncedInput 
                                                                                 type="time" 
                                                                                 value={scheduleForDate?.times?.projectSites?.[sid] || ''} 
-                                                                                onChange={(e) => updateScheduleTime('projectSites', sid, e.target.value)} 
+                                                                                onSave={(val) => updateScheduleTime('projectSites', sid, val)} 
                                                                                 className="h-7 text-xs" 
                                                                             />
                                                                         </div>
@@ -1021,10 +1065,10 @@ export default function CreateSchedulePage() {
                                                                             badgeClassName={assignmentBadgeStyles}
                                                                         />
                                                                     </div>
-                                                                    <Input 
+                                                                    <DebouncedInput 
                                                                         placeholder="Site-specific note..." 
                                                                         value={scheduleForDate?.notes?.projectSites?.[sid] || ''} 
-                                                                        onChange={(e) => updateScheduleNote('projectSites', sid, e.target.value)} 
+                                                                        onSave={(val) => updateScheduleNote('projectSites', sid, val)} 
                                                                         className="h-7 text-[11px]" 
                                                                     />
                                                                 </div>
@@ -1071,7 +1115,7 @@ export default function CreateSchedulePage() {
                                             <div className="flex gap-2 w-full md:w-auto">
                                                 <div className="flex-1 md:w-28">
                                                     <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Time at Site</Label>
-                                                    <Input type="time" value={ticket.timeAtSite || ''} onChange={(e) => updateScheduleTime('tickets', ticket.id, e.target.value)} className="h-8" />
+                                                    <DebouncedInput type="time" value={ticket.timeAtSite || ''} onSave={(val) => updateScheduleTime('tickets', ticket.id, val)} className="h-8" />
                                                 </div>
                                                 <div className="flex-1 md:w-36">
                                                     <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Scheduled Date</Label>
@@ -1092,7 +1136,12 @@ export default function CreateSchedulePage() {
                                         </div>
                                         <div className="space-y-1">
                                             <Label className="text-[9px] uppercase font-bold text-muted-foreground block">Ticket Note</Label>
-                                            <Input placeholder="Add instructions for this ticket..." value={ticket.note || ''} onChange={(e) => updateScheduleNote('tickets', ticket.id, e.target.value)} className="h-8" />
+                                            <DebouncedInput 
+                                                placeholder="Add instructions for this ticket..." 
+                                                value={ticket.note || ''} 
+                                                onSave={(val) => updateScheduleNote('tickets', ticket.id, val)} 
+                                                className="h-8" 
+                                            />
                                         </div>
                                     </div>
                                 ))
@@ -1127,7 +1176,7 @@ export default function CreateSchedulePage() {
                                         <div className="flex gap-2 w-full md:w-auto">
                                             <div className="flex-1 md:w-28">
                                                 <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Time at Site</Label>
-                                                <Input type="time" value={session.timeAtSite || ''} onChange={(e) => updateScheduleTime('troubleshootings', session.id, e.target.value)} className="h-8" />
+                                                <DebouncedInput type="time" value={session.timeAtSite || ''} onSave={(val) => updateScheduleTime('troubleshootings', session.id, val)} className="h-8" />
                                             </div>
                                             <div className="flex-1 md:w-36">
                                                 <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Scheduled Date</Label>
@@ -1148,7 +1197,12 @@ export default function CreateSchedulePage() {
                                     </div>
                                     <div className="space-y-1">
                                         <Label className="text-[9px] uppercase font-bold text-muted-foreground block">Troubleshooting Note</Label>
-                                        <Input placeholder="Specific instructions for this session..." value={session.note || ''} onChange={(e) => updateScheduleNote('troubleshootings', session.id, e.target.value)} className="h-8" />
+                                        <DebouncedInput 
+                                            placeholder="Specific instructions for this session..." 
+                                            value={session.note || ''} 
+                                            onSave={(val) => updateScheduleNote('troubleshootings', session.id, val)} 
+                                            className="h-8" 
+                                        />
                                     </div>
                                 </div>
                             ))
@@ -1182,7 +1236,7 @@ export default function CreateSchedulePage() {
                                             <div className="flex gap-2 w-full md:w-auto">
                                                 <div className="flex-1 md:w-28">
                                                     <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Time at Site</Label>
-                                                    <Input type="time" value={task.timeAtSite || ''} onChange={(e) => updateScheduleTime('generalTasks', task.id, e.target.value)} className="h-8" />
+                                                    <DebouncedInput type="time" value={task.timeAtSite || ''} onSave={(val) => updateScheduleTime('generalTasks', task.id, val)} className="h-8" />
                                                 </div>
                                                 <div className="flex-1 md:w-36">
                                                     <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Due Date</Label>
@@ -1203,7 +1257,12 @@ export default function CreateSchedulePage() {
                                         </div>
                                         <div className="space-y-1">
                                             <Label className="text-[9px] uppercase font-bold text-muted-foreground block">Task Note</Label>
-                                            <Input placeholder="Additional context for this task..." value={task.note || ''} onChange={(e) => updateScheduleNote('generalTasks', task.id, e.target.value)} className="h-8" />
+                                            <DebouncedInput 
+                                                placeholder="Additional context for this task..." 
+                                                value={task.note || ''} 
+                                                onSave={(val) => updateScheduleNote('generalTasks', task.id, val)} 
+                                                className="h-8" 
+                                            />
                                         </div>
                                     </div>
                                 ))
@@ -1234,7 +1293,7 @@ export default function CreateSchedulePage() {
                                             <div className="flex gap-2 w-full md:w-auto">
                                                 <div className="flex-1 md:w-28">
                                                     <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Time at Site</Label>
-                                                    <Input type="time" value={inspection.timeAtSite || ''} onChange={(e) => updateScheduleTime('inspections', inspection.id, e.target.value)} className="h-8" />
+                                                    <DebouncedInput type="time" value={inspection.timeAtSite || ''} onSave={(val) => updateScheduleTime('inspections', inspection.id, val)} className="h-8" />
                                                 </div>
                                                 <div className="flex-1 md:w-36">
                                                     <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Date</Label>
@@ -1255,7 +1314,12 @@ export default function CreateSchedulePage() {
                                         </div>
                                         <div className="space-y-1">
                                             <Label className="text-[9px] uppercase font-bold text-muted-foreground block">Inspection Note</Label>
-                                            <Input placeholder="Specific audit focus or notes..." value={inspection.note || ''} onChange={(e) => updateScheduleNote('inspections', inspection.id, e.target.value)} className="h-8" />
+                                            <DebouncedInput 
+                                                placeholder="Specific audit focus or notes..." 
+                                                value={inspection.note || ''} 
+                                                onSave={(val) => updateScheduleNote('inspections', inspection.id, val)} 
+                                                className="h-8" 
+                                            />
                                         </div>
                                     </div>
                                 ))
