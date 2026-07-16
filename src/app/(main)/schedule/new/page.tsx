@@ -86,7 +86,7 @@ function DebouncedInput({
     }, [value]);
 
     return (
-        <Input 
+        <input 
             type={type}
             placeholder={placeholder}
             value={localValue}
@@ -98,7 +98,10 @@ function DebouncedInput({
                     onSave(localValue);
                 }
             }}
-            className={className}
+            className={cn(
+                "flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
+                className
+            )}
         />
     );
 }
@@ -293,10 +296,16 @@ export default function CreateSchedulePage() {
     const baseData = getBaseScheduleData();
     if (!baseData) return;
     
-    setDocumentNonBlocking(scheduleRef, {
+    // Fix: Use structured object for merge to ensure proper data syncing
+    const payload = {
         ...baseData,
-        [`assignments.${category}.${entityId}`]: memberIds
-    }, { merge: true });
+        assignments: {
+            [category]: {
+                [entityId]: memberIds
+            }
+        }
+    };
+    setDocumentNonBlocking(scheduleRef, payload, { merge: true });
   };
 
   const updateOffDays = (uids: string[]) => {
@@ -337,10 +346,15 @@ export default function CreateSchedulePage() {
     const baseData = getBaseScheduleData();
     if (!baseData) return;
     
-    setDocumentNonBlocking(scheduleRef, { 
-        ...baseData, 
-        [`times.${category}.${entityId}`]: timeAtSite 
-    }, { merge: true });
+    const payload = {
+        ...baseData,
+        times: {
+            [category]: {
+                [entityId]: timeAtSite
+            }
+        }
+    };
+    setDocumentNonBlocking(scheduleRef, payload, { merge: true });
   };
 
   const updateScheduleNote = (category: string, entityId: string, note: string) => {
@@ -349,10 +363,15 @@ export default function CreateSchedulePage() {
     const baseData = getBaseScheduleData();
     if (!baseData) return;
     
-    setDocumentNonBlocking(scheduleRef, { 
-        ...baseData, 
-        [`notes.${category}.${entityId}`]: note 
-    }, { merge: true });
+    const payload = {
+        ...baseData,
+        notes: {
+            [category]: {
+                [entityId]: note
+            }
+        }
+    };
+    setDocumentNonBlocking(scheduleRef, payload, { merge: true });
   };
 
   const handlePpmVisitDateChange = (amcId: string, visitId: string, newDate: string) => {
@@ -577,14 +596,12 @@ export default function CreateSchedulePage() {
                                     </Button>
                                 </AlertDialogTrigger>
                                 <AlertDialogContent>
-                                    <AlertDialogHeader>
-                                        <AlertDialogTitle>Reset Staff Assignments?</AlertDialogTitle>
-                                        <AlertDialogDescription>
-                                            This will clear all manual personnel overrides for {date}. 
-                                            Every project, visit, and ticket will revert back to its pre-assigned technical team. 
-                                            Notes and scheduled times will be preserved.
-                                        </AlertDialogDescription>
-                                    </AlertDialogHeader>
+                                    <AlertDialogTitle>Reset Staff Assignments?</AlertDialogTitle>
+                                    <AlertDialogDescription>
+                                        This will clear all manual personnel overrides for {date}. 
+                                        Every project, visit, and ticket will revert back to its pre-assigned technical team. 
+                                        Notes and scheduled times will be preserved.
+                                    </AlertDialogDescription>
                                     <AlertDialogFooter>
                                         <AlertDialogCancel>Cancel</AlertDialogCancel>
                                         <AlertDialogAction onClick={handleResetStaffToDefaults} className="font-bold">Reset Staffing</AlertDialogAction>
@@ -600,13 +617,11 @@ export default function CreateSchedulePage() {
                                     </Button>
                                 </AlertDialogTrigger>
                                 <AlertDialogContent>
-                                    <AlertDialogHeader>
-                                        <AlertDialogTitle>Clear All Staff Assignments?</AlertDialogTitle>
-                                        <AlertDialogDescription>
-                                            This will set every scheduled item for {date} to "Unassigned". 
-                                            It clears both manual overrides AND ignores pre-assigned defaults for this specific date.
-                                        </AlertDialogDescription>
-                                    </AlertDialogHeader>
+                                    <AlertDialogTitle>Clear All Staff Assignments?</AlertDialogTitle>
+                                    <AlertDialogDescription>
+                                        This will set every scheduled item for {date} to "Unassigned". 
+                                        It clears both manual overrides AND ignores pre-assigned defaults for this specific date.
+                                    </AlertDialogDescription>
                                     <AlertDialogFooter>
                                         <AlertDialogCancel>Cancel</AlertDialogCancel>
                                         <AlertDialogAction onClick={handleWipeAllStaffAssignments} className="bg-destructive text-destructive-foreground hover:bg-destructive/90 font-bold">Wipe Staffing</AlertDialogAction>
@@ -625,13 +640,11 @@ export default function CreateSchedulePage() {
                                 </Button>
                             </AlertDialogTrigger>
                             <AlertDialogContent>
-                                <AlertDialogHeader>
-                                    <AlertDialogTitle>Wipe Daily Plan?</AlertDialogTitle>
-                                    <AlertDialogDescription>
-                                        This will permanently delete all assignments, notes, times, and off-day data for {date}. 
-                                        This action cannot be undone.
-                                    </AlertDialogDescription>
-                                </AlertDialogHeader>
+                                <AlertDialogTitle>Wipe Daily Plan?</AlertDialogTitle>
+                                <AlertDialogDescription>
+                                    This will permanently delete all assignments, notes, times, and off-day data for {date}. 
+                                    This action cannot be undone.
+                                </AlertDialogDescription>
                                 <AlertDialogFooter>
                                     <AlertDialogCancel>Cancel</AlertDialogCancel>
                                     <AlertDialogAction onClick={handleClearAllAssignments} className="bg-destructive text-destructive-foreground hover:bg-destructive/90 font-bold">
