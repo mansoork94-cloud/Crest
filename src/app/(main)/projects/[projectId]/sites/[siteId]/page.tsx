@@ -1,10 +1,11 @@
+
 'use client';
 
 import { useProjects } from '@/context/projects-context';
 import { useParams, useRouter } from 'next/navigation';
-import { useMemo } from 'react';
-import { Button } from '@/components/ui/button';
-import { ArrowLeft, Edit, FolderKanban, ChevronRight, LayoutGrid, Clock, PlusCircle } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { ArrowLeft, Edit, FolderKanban, ChevronRight, LayoutGrid, Clock, PlusCircle, Trash2, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useAuth } from '@/firebase';
 import WorkScopeList from '@/components/work-scopes/work-scope-list';
@@ -13,12 +14,27 @@ import ProjectStats from '@/components/projects/project-stats';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import type { Project } from '@/lib/types';
+import { useToast } from '@/hooks/use-toast';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
 
 export default function ProjectSiteDashboardPage() {
   const { projectId, siteId } = useParams<{ projectId: string; siteId: string }>();
   const { projects, isLoading, updateProject } = useProjects();
   const { profile } = useAuth();
   const router = useRouter();
+  const { toast } = useToast();
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const project = useMemo(() => projects.find(p => p.id === projectId), [projects, projectId]);
   const site = useMemo(() => project?.projectSites?.find(s => s.id === siteId), [project, siteId]);
@@ -47,6 +63,40 @@ export default function ProjectSiteDashboardPage() {
     };
     const updatedSites = project.projectSites!.map(s => s.id === siteId ? updatedSite : s);
     updateProject({ ...project, projectSites: updatedSites, updatedAt: new Date().toISOString() });
+  };
+
+  const handleDeleteSite = async () => {
+    if (!project || !site) return;
+    setIsDeleting(true);
+
+    try {
+        // Artificial delay for Saving Progress visibility
+        await new Promise(resolve => setTimeout(resolve, 800));
+
+        const updatedSites = (project.projectSites || []).filter(s => s.id !== siteId);
+        const updatedSiteIds = (project.siteIds || []).filter(id => id !== siteId);
+
+        await updateProject({
+            ...project,
+            projectSites: updatedSites,
+            siteIds: updatedSiteIds,
+            updatedAt: new Date().toISOString()
+        });
+
+        toast({
+            title: 'Site Deleted',
+            description: `"${site.name}" and its activity history have been removed.`
+        });
+        router.push(`/projects/${projectId}`);
+    } catch (e: any) {
+        toast({
+            variant: 'destructive',
+            title: 'Error',
+            description: e.message || 'Could not delete site.'
+        });
+        setIsDeleting(false);
+        setShowDeleteConfirm(false);
+    }
   };
 
   if (isLoading) return <Skeleton className="h-screen w-full" />;
@@ -81,11 +131,41 @@ export default function ProjectSiteDashboardPage() {
             </div>
             <div className="flex items-center gap-3 flex-shrink-0">
                {canManage && (
-                 <Button asChild variant="outline" size="sm">
-                   <Link href={`/projects/${projectId}/sites/${siteId}/edit`}>
-                     <Edit className="mr-2 h-4 w-4" /> Edit Site Meta
-                   </Link>
-                 </Button>
+                 <>
+                   <Button asChild variant="outline" size="sm">
+                     <Link href={`/projects/${projectId}/sites/${siteId}/edit`}>
+                       <Edit className="mr-2 h-4 w-4" /> Edit Site Meta
+                     </Link>
+                   </Button>
+                   <AlertDialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
+                      <AlertDialogTrigger asChild>
+                        <Button variant="outline" size="sm" className="text-destructive hover:bg-destructive/10 border-destructive/20">
+                          <Trash2 className="mr-2 h-4 w-4" /> Delete Site
+                        </Button>
+                      </AlertDialogTrigger>
+                      <AlertDialogContent>
+                        <AlertDialogHeader>
+                          <AlertDialogTitle>Permanently Delete Site?</AlertDialogTitle>
+                          <AlertDialogDescription>
+                            This will remove "{site.name}" from the project.
+                            <br /><br />
+                            <span className="font-bold text-destructive">WARNING:</span> This will also permanently delete all Work Scopes and <span className="font-bold underline">Site Activity History</span> (Daily Logs) recorded for this location. This action cannot be undone.
+                          </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                          <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+                          <AlertDialogAction 
+                            onClick={(e) => { e.preventDefault(); handleDeleteSite(); }} 
+                            className={cn(buttonVariants({ variant: 'destructive' }), "font-bold")}
+                            disabled={isDeleting}
+                          >
+                            {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            Delete Everything
+                          </AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
+                 </>
                )}
                {canLogWork && (
                   <Button asChild>
