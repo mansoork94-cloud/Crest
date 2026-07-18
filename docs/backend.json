@@ -121,31 +121,6 @@
       },
       "required": ["assetType", "toolType"]
     },
-    "Vehicle": {
-      "title": "Vehicle",
-      "description": "Represents a company vehicle in the fleet.",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string" },
-        "plateNumber": { "type": "string", "description": "Vehicle registration plate number." },
-        "brand": { "type": "string" },
-        "model": { "type": "string" },
-        "year": { "type": "number" },
-        "status": {
-          "type": "string",
-          "enum": ["available", "maintenance", "assigned"]
-        },
-        "assignedToUid": { "type": "string" },
-        "assignedToName": { "type": "string" },
-        "mulkiaExpiry": { "type": "string", "format": "date" },
-        "insuranceExpiry": { "type": "string", "format": "date" },
-        "lastServiceDate": { "type": "string", "format": "date" },
-        "nextServiceDate": { "type": "string", "format": "date" },
-        "notes": { "type": "string" },
-        "createdAt": { "type": "string", "format": "date-time" }
-      },
-      "required": ["plateNumber", "brand", "status"]
-    },
     "Camera": {
       "title": "Camera",
       "description": "Represents a single camera's details at a site.",
@@ -1672,10 +1647,6 @@
     "/generalTasks/{taskId}": {
       "schema": { "$ref": "#/backend/entities/GeneralTask" },
       "description": "Collection of standalone general tasks."
-    },
-    "/vehicles/{vehicleId}": {
-      "schema": { "$ref": "#/backend/entities/Vehicle" },
-      "description": "Collection of company vehicles in the fleet."
     }
   }
 }

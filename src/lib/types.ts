@@ -1,4 +1,5 @@
 
+
 export type Layout = {
   i: string;
   x: number;
@@ -964,3 +965,4 @@ export type NvrConfig = {
   calculatedDays: number;
   recordingHours: number | string;
 };
+

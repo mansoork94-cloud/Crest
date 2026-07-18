@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import * as React from 'react';
@@ -39,7 +40,6 @@ import {
   UserCheck,
   Search,
   PhoneForwarded,
-  Car,
   Building2,
 } from 'lucide-react';
 import { usePathname } from 'next/navigation';
@@ -370,42 +370,6 @@ export default function AppSidebar() {
                                           "transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap",
                                           isCollapsed ? "max-w-0 opacity-0" : "max-w-[200px] opacity-100"
                                         )}>Meeting</span>
-                                    </SafeLink>
-                                </SidebarMenuButton>
-                            </SidebarMenuItem>
-                        </SidebarMenu>
-                    </CollapsibleContent>
-                </SidebarGroup>
-            </Collapsible>
-        )}
-
-        {isSystemManager && (
-            <Collapsible defaultOpen={false} className="group/fleet">
-                <SidebarGroup>
-                    <CollapsibleTrigger asChild>
-                        <SidebarGroupLabel className="flex w-full items-center justify-between cursor-pointer hover:text-white transition-colors duration-200 py-2 rounded-md mb-2 px-3 text-sidebar-foreground">
-                            <div className="flex items-center gap-3">
-                                <Car className="h-4 w-4 text-primary" />
-                                <span className={cn(
-                                  "font-headline text-[10px] font-black uppercase tracking-widest transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap",
-                                  isCollapsed ? "max-w-0 opacity-0" : "max-w-[100px] opacity-70"
-                                )}>
-                                  Fleet
-                                </span>
-                            </div>
-                            {!isCollapsed && <ChevronRight className="h-3 w-3 transition-transform duration-300 group-data-[state=open]/fleet:rotate-90 opacity-40" />}
-                        </SidebarGroupLabel>
-                    </CollapsibleTrigger>
-                    <CollapsibleContent className="transition-all duration-300 ease-in-out animate-collapsible-down data-[state=closed]:animate-collapsible-up overflow-hidden">
-                        <SidebarMenu>
-                            <SidebarMenuItem>
-                                <SidebarMenuButton asChild isActive={pathname.startsWith('/vehicles')} tooltip="Vehicles">
-                                    <SafeLink href="/vehicles">
-                                        <Car className="h-4 w-4" />
-                                        <span className={cn(
-                                          "transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap",
-                                          isCollapsed ? "max-w-0 opacity-0" : "max-w-[200px] opacity-100"
-                                        )}>Vehicles</span>
                                     </SafeLink>
                                 </SidebarMenuButton>
                             </SidebarMenuItem>
