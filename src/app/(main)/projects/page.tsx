@@ -203,6 +203,16 @@ export default function ProjectsPage() {
   }
 
   const renderProjectTable = (projectList: Project[]) => {
+    // Recalculate colSpan inside the helper function to ensure it is correctly defined and up-to-date
+    let colSpan = 2; // Always includes Name and Progress
+    if (isSystemManager && columnVisibility.members) colSpan++;
+    if (columnVisibility.category) colSpan++;
+    if (isSystemManager && columnVisibility.client) colSpan++;
+    if (columnVisibility.createdAt) colSpan++;
+    if (columnVisibility.startDate) colSpan++;
+    if (columnVisibility.workScopes) colSpan++;
+    if (columnVisibility.tasks) colSpan++;
+
     return (
     <Table>
         <TableHeader>
