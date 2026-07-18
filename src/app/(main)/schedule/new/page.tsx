@@ -10,7 +10,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, setDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc, deleteDoc } from 'firebase/firestore';
 import type { Schedule, UserProfile, WorkLogUser, ProjectMember, PPMVisitMember, Project, UserDutyStatus } from '@/lib/types';
-import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList, ShieldQuestion, FolderKanban, Video, ClipboardCheck, Moon, RefreshCw, Replace, Info, Users, UserCheck, UserMinus, Search, Trash2, LayoutList, Clock, RotateCcw, ShieldAlert, Eraser, Building, Check, ChevronsUpDown, PlusCircle, X } from 'lucide-react';
+import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList, ShieldQuestion, FolderKanban, Video, ClipboardCheck, Moon, RefreshCw, Replace, Info, Users, UserCheck, UserMinus, Search, Trash2, LayoutList, Clock, RotateCcw, ShieldAlert, Eraser, Building, Check, ChevronsUpDown, PlusCircle, X, LayoutGrid } from 'lucide-react';
 import Link from 'next/link';
 import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
 import { useProjects } from '@/context/projects-context';
