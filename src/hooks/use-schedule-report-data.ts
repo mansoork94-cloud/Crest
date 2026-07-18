@@ -13,12 +13,14 @@ function getOrdinalSuffix(i: number) {
     return "th";
 }
 
+/**
+ * Utility to identify if a user should be part of the daily technical deployment plan.
+ * STRICT: Only users with 'staff' role, who are active and not resigned/terminated.
+ */
 const isStaff = (user?: UserProfile) => {
     if (!user) return false;
-    // strictly include only users with the 'staff' role for the daily staff plan
-    // also exclude users who have Resigned or been Terminated
     const isInactive = user.jobType === 'Resigned' || user.jobType === 'Terminated';
-    return user.role === 'staff' && !isInactive;
+    return user.role === 'staff' && !isInactive && user.status === 'active';
 }
 
 export function useScheduleReportData(date: string | null, filterUnassigned = false) {
@@ -537,7 +539,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
         const addUserActivity = (userId: string, userName: string | null, type: string, title: string, timeAtSite?: string, note?: string) => {
             if (!userName) return;
             const userProfile = allUsers.find(u => u.uid === userId);
-            if (!isStaff(userProfile)) return;
+            if (!isStaff(userProfile)) return; // This filters out non-staff
             if (!members[userId]) members[userId] = { userId, userName, photoURL: userProfile?.photoURL || null, activities: [] };
             if (!members[userId].activities.some(a => a.title === title && a.timeAtSite === timeAtSite && a.note === note)) {
                 members[userId].activities.push({ type, title, timeAtSite, note });
