@@ -70,6 +70,11 @@ export default function AttendancePage() {
     
     const canDoAttendance = useMemo(() => ['staff', 'sales', 'manager', 'office-staff'].includes(profile?.role || ''), [profile]);
     const isClient = profile?.role === 'client';
+    const isAdmin = profile?.role === 'admin';
+    const isManager = profile?.role === 'manager';
+    const isOfficeStaff = profile?.role === 'office-staff';
+    const isSystemAdmin = isAdmin || isManager;
+    const isPrivileged = isSystemAdmin || isOfficeStaff;
 
     useEffect(() => {
         if (!isAuthLoading && isClient) {
@@ -235,9 +240,9 @@ export default function AttendancePage() {
     };
 
     const allAttendanceCollection = useMemoFirebase(() => {
-        if (!firestore || !profile || (profile.role !== 'admin' && profile.role !== 'manager')) return null;
+        if (!firestore || !profile || !isPrivileged) return null;
         return collection(firestore, 'timeAttendance');
-    }, [firestore, profile]);
+    }, [firestore, profile, isPrivileged]);
     const { data: allAttendances, isLoading: isAllAttendancesLoading } = useCollection<TimeAttendance>(allAttendanceCollection);
 
     const usersCollection = useMemoFirebase(() => {
@@ -252,7 +257,7 @@ export default function AttendancePage() {
     const isLoading = isAuthLoading || isMyAttendancesLoading || isAllAttendancesLoading || isUsersLoading || isMyLeavesLoading || isSchedulesLoading;
 
     const handleClearAll = async () => {
-        if (!firestore || !allAttendances) return;
+        if (!firestore || !allAttendances || !isSystemAdmin) return;
         setIsClearing(true);
         const batch = writeBatch(firestore);
         allAttendances.forEach(att => {
@@ -422,7 +427,7 @@ export default function AttendancePage() {
         );
     }
     
-    if (profile?.role === 'admin' || profile?.role === 'manager') {
+    if (isPrivileged) {
         const visibleColumns = Object.keys(columnVisibility).filter(key => columnVisibility[key as keyof typeof columnVisibility]);
         const colSpan = 4 + visibleColumns.length;
 
@@ -504,15 +509,17 @@ export default function AttendancePage() {
         return (
             <div>
                  <div className="flex justify-between items-center mb-6">
-                    <h1 className="text-3xl font-headline font-bold">Attendance Management</h1>
+                    <h1 className="text-3xl font-headline font-bold">Attendance</h1>
                     <div className="flex items-center gap-2">
-                        <Button asChild variant="outline">
-                            <Link href="/attendance/manage-leaves">
-                                <CalendarDays />
-                                Manage Leaves
-                            </Link>
-                        </Button>
-                        {profile?.role === 'admin' && (
+                        {isSystemAdmin && (
+                            <Button asChild variant="outline">
+                                <Link href="/attendance/manage-leaves">
+                                    <CalendarDays className="mr-2 h-4 w-4" />
+                                    Manage Leaves
+                                </Link>
+                            </Button>
+                        )}
+                        {isAdmin && (
                             <AlertDialog>
                                 <AlertDialogTrigger asChild>
                                     <Button variant="destructive" disabled={isClearing || !allAttendances || allAttendances.length === 0}>

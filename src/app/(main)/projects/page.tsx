@@ -83,9 +83,9 @@ export default function ProjectsPage() {
   }, [firestore]);
   const { data: allUsers, isLoading: isAllUsersLoading } = useCollection<UserProfile>(usersCollection);
 
-  const isManagerOrAdmin = useMemo(() => {
+  const isSystemManager = useMemo(() => {
     if (!profile) return false;
-    return profile.role === 'admin' || profile.role === 'manager';
+    return profile.role === 'admin' || profile.role === 'manager' || profile.role === 'office-staff';
   }, [profile]);
   
   const isClient = useMemo(() => profile?.role === 'client', [profile]);
@@ -212,7 +212,7 @@ export default function ProjectsPage() {
                     {getSortIndicator('name')}
                 </Button>
             </TableHead>
-            {isManagerOrAdmin && columnVisibility.members && <TableHead className="hidden md:table-cell font-bold">Technical Team</TableHead>}
+            {isSystemManager && columnVisibility.members && <TableHead className="hidden md:table-cell font-bold">Technical Team</TableHead>}
             {columnVisibility.category && (
                 <TableHead className="hidden md:table-cell">
                     <Button variant="ghost" onClick={() => requestSort('category')} className="-ml-4 hover:bg-transparent font-bold">
@@ -221,7 +221,7 @@ export default function ProjectsPage() {
                     </Button>
                 </TableHead>
             )}
-            {isManagerOrAdmin && columnVisibility.client && (
+            {isSystemManager && columnVisibility.client && (
                 <TableHead>
                     <Button variant="ghost" onClick={() => requestSort('clientName')} className="-ml-4 hover:bg-transparent font-bold">
                         Client
@@ -296,13 +296,13 @@ export default function ProjectsPage() {
                         <TableCell className="font-medium">
                             {project.name}
                         </TableCell>
-                        {isManagerOrAdmin && columnVisibility.members && (
+                        {isSystemManager && columnVisibility.members && (
                           <TableCell className="text-sm text-muted-foreground max-w-xs truncate hidden md:table-cell">
                               {techMembers.length > 0 ? techMembers.map(m => m.displayName).join(', ') : 'Unassigned'}
                           </TableCell>
                         )}
                         {columnVisibility.category && <TableCell className="hidden md:table-cell">{project.category}</TableCell>}
-                        {isManagerOrAdmin && columnVisibility.client && <TableCell>{project.clientName || 'N/A'}</TableCell>}
+                        {isSystemManager && columnVisibility.client && <TableCell>{project.clientName || 'N/A'}</TableCell>}
                         {columnVisibility.createdAt && <TableCell className="hidden md:table-cell">{project.createdAt ? format(new Date(project.createdAt), 'MMM dd, yyyy') : 'N/A'}</TableCell>}
                         {columnVisibility.startDate && <TableCell className="hidden md:table-cell">{project.startDate ? format(new Date(project.startDate), 'MMM dd, yyyy') : 'N/A'}</TableCell>}
                         {columnVisibility.workScopes && 
@@ -338,7 +338,7 @@ export default function ProjectsPage() {
     <div>
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-headline font-bold">Projects</h1>
-        {profile?.role === 'admin' && (
+        {(isAdmin || isOfficeStaff) && (
           <Button asChild>
             <Link href="/projects/new">
               <PlusCircle />

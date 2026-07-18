@@ -40,6 +40,7 @@ import {
   Search,
   PhoneForwarded,
   Car,
+  Building2,
 } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/firebase/auth/auth-provider';
@@ -56,10 +57,13 @@ export default function AppSidebar() {
   const isStaff = profile?.role === 'staff';
   const isSales = profile?.role === 'sales';
   const isClient = profile?.role === 'client';
+  const isOfficeStaff = profile?.role === 'office-staff';
 
   const isCollapsed = state === "collapsed";
 
-  const canSeeReports = isAdmin || isManager || isSales;
+  const canSeeReports = isAdmin || isManager || isSales || isOfficeStaff;
+  const isSystemManager = isAdmin || isManager || isOfficeStaff;
+  const canManageHR = isAdmin || isManager;
 
   return (
     <Sidebar collapsible="icon" className="print:hidden border-r border-sidebar-border shadow-2xl transition-all duration-300 ease-in-out">
@@ -103,7 +107,7 @@ export default function AppSidebar() {
             </SidebarMenu>
         </SidebarGroup>
 
-        {(isAdmin || isManager || isStaff) && (
+        {(isSystemManager || isStaff) && (
             <Collapsible defaultOpen={false} className="group/project">
                 <SidebarGroup>
                     <CollapsibleTrigger asChild>
@@ -283,7 +287,7 @@ export default function AppSidebar() {
             </Collapsible>
         )}
 
-        {(isAdmin || isManager || isSales) && (
+        {(isSystemManager || isSales) && (
             <Collapsible defaultOpen={false} className="group/sales">
                 <SidebarGroup>
                     <CollapsibleTrigger asChild>
@@ -375,7 +379,7 @@ export default function AppSidebar() {
             </Collapsible>
         )}
 
-        {(isAdmin || isManager) && (
+        {isSystemManager && (
             <Collapsible defaultOpen={false} className="group/fleet">
                 <SidebarGroup>
                     <CollapsibleTrigger asChild>
@@ -434,14 +438,14 @@ export default function AppSidebar() {
                                 <SidebarMenuButton
                                     asChild
                                     isActive={pathname.startsWith('/attendance')}
-                                    tooltip={isAdmin ? "Attendance Management" : "Attendance"}
+                                    tooltip={canManageHR ? "Attendance Management" : "Attendance"}
                                 >
                                     <SafeLink href="/attendance">
                                         <Clock className="h-4 w-4" />
                                         <span className={cn(
                                           "transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap",
                                           isCollapsed ? "max-w-0 opacity-0" : "max-w-[200px] opacity-100"
-                                        )}>{isAdmin ? "Attendance Management" : "Attendance"}</span>
+                                        )}>{canManageHR ? "Attendance Management" : "Attendance"}</span>
                                     </SafeLink>
                                 </SidebarMenuButton>
                             </SidebarMenuItem>

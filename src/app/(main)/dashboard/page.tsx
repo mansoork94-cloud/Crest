@@ -124,6 +124,8 @@ export default function DashboardPage() {
   const isAdmin = profile?.role === 'admin';
   const isManager = profile?.role === 'manager';
   const isClient = profile?.role === 'client';
+  const isOfficeStaff = profile?.role === 'office-staff';
+  const isSystemManager = isAdmin || isManager || isOfficeStaff;
 
   // Data Fetching
   const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
@@ -132,27 +134,27 @@ export default function DashboardPage() {
   const ticketsQuery = useMemoFirebase(() => {
       if (!firestore || !profile) return null;
       const baseQuery = collection(firestore, 'tickets');
-      if (isAdmin || isManager) return baseQuery;
+      if (isSystemManager) return baseQuery;
       if (isClient) {
           const ids = profile.clientIds || (profile.clientId ? [profile.clientId] : []);
           if (ids.length === 0) return null;
           return query(baseQuery, where('clientId', 'in', ids));
       }
       return query(baseQuery, where('assignedToUids', 'array-contains', profile.uid));
-  }, [firestore, profile, isAdmin, isManager, isClient]);
+  }, [firestore, profile, isSystemManager, isClient]);
   const { data: tickets } = useCollection<Ticket>(ticketsQuery);
 
   const troubleshootingsQuery = useMemoFirebase(() => {
     if (!firestore || !profile) return null;
     const baseQuery = collection(firestore, 'troubleshooting');
-    if (isAdmin || isManager) return baseQuery;
+    if (isSystemManager) return baseQuery;
     if (isClient) {
         const ids = profile.clientIds || (profile.clientId ? [profile.clientId] : []);
         if (ids.length === 0) return null;
         return query(baseQuery, where('clientId', 'in', ids));
     }
     return query(baseQuery, where('memberUids', 'array-contains', profile.uid));
-  }, [firestore, profile, isAdmin, isManager, isClient]);
+  }, [firestore, profile, isSystemManager, isClient]);
   const { data: troubleshootings } = useCollection<Troubleshooting>(troubleshootingsQuery);
 
   const generalTasksCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'generalTasks') : null), [firestore]);
@@ -422,13 +424,11 @@ export default function DashboardPage() {
     }
   };
 
-  const isLoading = isAuthLoading || isProjectsLoading;
-
-  if (isLoading) {
+  if (isAuthLoading || isProjectsLoading) {
     return <div className="p-8"><Skeleton className="h-screen w-full" /></div>;
   }
 
-  if (isAdmin || isManager) {
+  if (isSystemManager) {
     return (
       <div className="flex flex-col gap-2 pb-2 px-2 overflow-x-hidden min-h-screen">
         {/* COMMAND BAR */}
