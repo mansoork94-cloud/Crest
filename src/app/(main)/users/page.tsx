@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useState, useMemo } from 'react';
@@ -343,6 +342,10 @@ export default function UsersPage() {
 
   const usersForCurrentTab = activeTab === 'company' ? companyUsers : activeTab === 'client' ? clientUsers : activeTab === 'vacation' ? vacationUsers : inactiveUsers;
 
+  const numSelected = selectedUserIds.length;
+  const allSelected = usersForCurrentTab.length > 0 && usersForCurrentTab.every(u => selectedUserIds.includes(u.uid));
+  const isIndeterminate = numSelected > 0 && !allSelected;
+
   const handleSelectAll = (checked: boolean | 'indeterminate') => {
     if (checked === true) {
       setSelectedUserIds(usersForCurrentTab?.map(u => u.uid) || []);
@@ -355,6 +358,21 @@ export default function UsersPage() {
     setSelectedUserIds(prev =>
       checked ? [...prev, userId] : prev.filter(id => id !== userId)
     );
+  };
+
+  const handleColumnVisibilityChange = (key: keyof typeof columnVisibility, value: boolean) => {
+    if (!currentUserProfile || !firestore) return;
+
+    const newVisibility = {
+        ...columnVisibility,
+        [key]: value,
+    };
+    setColumnVisibility(newVisibility);
+
+    const userDocRef = doc(firestore, 'users', currentUserProfile.uid);
+    updateDocumentNonBlocking(userDocRef, {
+        'dashboardSettings.userColumns': newVisibility,
+    });
   };
 
   const renderUserTable = (usersToRender: UserProfile[]) => {
@@ -572,7 +590,7 @@ export default function UsersPage() {
                                     key={key}
                                     className="capitalize"
                                     checked={columnVisibility[key as keyof typeof columnVisibility]}
-                                    onCheckedChange={(value) => setColumnVisibility(prev => ({...prev, [key]: !!value}))}
+                                    onCheckedChange={(value) => handleColumnVisibilityChange(key as keyof typeof columnVisibility, !!value)}
                                 >
                                     {key.replace(/([A-Z])/g, ' $1')}
                                 </DropdownMenuCheckboxItem>
