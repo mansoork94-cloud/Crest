@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useMemo, useState, useEffect } from 'react';
@@ -67,7 +68,7 @@ export default function AttendancePage() {
         duration: true,
     });
     
-    const canDoAttendance = useMemo(() => profile?.role === 'staff' || profile?.role === 'sales' || profile?.role === 'manager', [profile]);
+    const canDoAttendance = useMemo(() => ['staff', 'sales', 'manager', 'office-staff'].includes(profile?.role || ''), [profile]);
     const isClient = profile?.role === 'client';
 
     useEffect(() => {
@@ -306,13 +307,13 @@ export default function AttendancePage() {
     const attendanceReportData = useMemo(() => {
         if (activeTab !== 'report' || !users || !allAttendances || !startDate || !endDate) return [];
 
-        const staffRoles = ['staff', 'sales', 'manager'];
-        const staff = users.filter(u => {
-            const isStaffRole = staffRoles.includes(u.role);
+        const trackedRoles = ['staff', 'sales', 'manager', 'office-staff'];
+        const targetUsers = users.filter(u => {
+            const matchesRole = trackedRoles.includes(u.role);
             // REQUIREMENT: Filter out Resigned and Terminated staff from report
             const isActiveJob = u.jobType !== 'Terminated' && u.jobType !== 'Resigned';
             const matchesSelection = selectedReportUserId === 'all' || u.uid === selectedReportUserId;
-            return isStaffRole && isActiveJob && matchesSelection;
+            return matchesRole && isActiveJob && matchesSelection;
         });
 
         // Use string comparison for date parsing to avoid timezone shift errors
@@ -327,7 +328,7 @@ export default function AttendancePage() {
         
         const daysInRange = getDaysInInterval();
 
-        return staff.map(user => {
+        return targetUsers.map(user => {
             // Robust string-based range filter
             const userLogs = allAttendances
                 .filter(att => att.userId === user.uid && att.date >= startDate && att.date <= endDate)
@@ -385,7 +386,7 @@ export default function AttendancePage() {
             return {
                 userId: user.uid,
                 userName: user.displayName || user.email,
-                role: user.role,
+                role: user.role === 'office-staff' ? 'Office staff' : user.role,
                 daysPresent,
                 daysAbsent,
                 daysOff,
@@ -553,14 +554,14 @@ export default function AttendancePage() {
                                 {activeTab === 'report' && (
                                     <>
                                         <div className="flex items-center gap-2">
-                                            <Label htmlFor="staff-filter" className="text-sm whitespace-nowrap">Staff Member:</Label>
+                                            <Label htmlFor="staff-filter" className="text-sm whitespace-nowrap">Member:</Label>
                                             <Select value={selectedReportUserId} onValueChange={setSelectedReportUserId}>
                                                 <SelectTrigger id="staff-filter" className="w-[180px] h-9">
-                                                    <SelectValue placeholder="All Staff" />
+                                                    <SelectValue placeholder="All Members" />
                                                 </SelectTrigger>
                                                 <SelectContent>
-                                                    <SelectItem value="all">All Staff</SelectItem>
-                                                    {users?.filter(u => ['manager', 'staff', 'sales'].includes(u.role) && u.jobType !== 'Terminated' && u.jobType !== 'Resigned').map(user => (
+                                                    <SelectItem value="all">All Members</SelectItem>
+                                                    {users?.filter(u => ['manager', 'staff', 'sales', 'office-staff'].includes(u.role) && u.jobType !== 'Terminated' && u.jobType !== 'Resigned').map(user => (
                                                         <SelectItem key={user.uid} value={user.uid}>{user.displayName || user.email}</SelectItem>
                                                     ))}
                                                 </SelectContent>
@@ -601,7 +602,7 @@ export default function AttendancePage() {
                         <CardHeader>
                             <div className="flex justify-between items-center">
                                 <div>
-                                    <CardTitle className="text-lg">{activeTab === 'report' ? 'Staff Presence & Absence Report' : 'Records'}</CardTitle>
+                                    <CardTitle className="text-lg">{activeTab === 'report' ? 'Presence & Absence Report' : 'Records'}</CardTitle>
                                     <CardDescription>{getDescription()}</CardDescription>
                                 </div>
                                 {activeTab !== 'report' && (
@@ -641,7 +642,7 @@ export default function AttendancePage() {
                                         <TableHeader>
                                             <TableRow>
                                                 <TableHead className="w-[40px]"></TableHead>
-                                                <TableHead>Staff Member</TableHead>
+                                                <TableHead>Member</TableHead>
                                                 <TableHead>Role</TableHead>
                                                 <TableHead className="text-center">Days Present</TableHead>
                                                 <TableHead className="text-center">Days Absent</TableHead>
@@ -775,7 +776,7 @@ export default function AttendancePage() {
                                                 ))
                                             ) : (
                                                 <TableRow>
-                                                    <TableCell colSpan={9} className="text-center h-24 text-muted-foreground italic">No staff data available for the selected period.</TableCell>
+                                                    <TableCell colSpan={9} className="text-center h-24 text-muted-foreground italic">No data available for the selected period.</TableCell>
                                                 </TableRow>
                                             )}
                                         </TableBody>

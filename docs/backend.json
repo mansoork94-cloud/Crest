@@ -439,7 +439,7 @@
         "role": {
           "type": "string",
           "description": "The user's role in the application.",
-          "enum": ["admin", "manager", "staff", "sales", "client"]
+          "enum": ["admin", "manager", "staff", "sales", "client", "office-staff"]
         },
         "status": {
           "type": "string",
@@ -1250,7 +1250,7 @@
         "date": { "type": "string", "format": "date" },
         "createdAt": { "type": "string", "format": "date-time" },
         "createdBy": {
-          "type": "object",
+          "object": "object",
           "properties": {
             "uid": { "type": "string" },
             "displayName": { "type": "string" }

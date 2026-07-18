@@ -96,7 +96,7 @@ export default function NewGeneralTaskPage() {
 
   const canCreate = useMemo(() => {
     if (!profile) return false;
-    return ['admin', 'manager', 'staff'].includes(profile.role);
+    return ['admin', 'manager', 'staff', 'office-staff'].includes(profile.role);
   }, [profile]);
 
   const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
@@ -106,7 +106,7 @@ export default function NewGeneralTaskPage() {
   const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
 
   const staffAndUsers = useMemo(() => (allUsers || []).filter(user =>
-    user.status === 'active' && ['admin', 'manager', 'staff', 'sales'].includes(user.role)
+    user.status === 'active' && ['admin', 'manager', 'staff', 'sales', 'office-staff'].includes(user.role)
   ), [allUsers]);
 
   const staffOptions: OptionType[] = useMemo(() => {
@@ -254,7 +254,7 @@ export default function NewGeneralTaskPage() {
 
   const isLoading = isAuthLoading || isUsersLoading || isClientsLoading || isProjectsLoading;
 
-  if (isLoading || (profile && profile.role !== 'admin' && profile.role !== 'manager' && profile.role !== 'staff')) {
+  if (isLoading || (profile && !['admin', 'manager', 'staff', 'office-staff'].includes(profile.role))) {
     return (
       <div className="space-y-6">
         <Button variant="ghost" onClick={() => router.back()} className="mb-6">
@@ -611,7 +611,7 @@ export default function NewGeneralTaskPage() {
                                     <Button
                                         variant="outline"
                                         role="combobox"
-                                        className={cn("flex-1 justify-between", !newMemberId && "text-muted-foreground")}
+                                        className={cn("flex-1 justify-between h-9 px-3 font-normal", !newMemberId && "text-muted-foreground")}
                                         disabled={isUsersLoading}
                                     >
                                         {newMemberId
@@ -650,7 +650,7 @@ export default function NewGeneralTaskPage() {
                                 </PopoverContent>
                             </Popover>
                             <Select value={newMemberRole} onValueChange={(value: GeneralTaskRole) => setNewMemberRole(value)}>
-                                <SelectTrigger className="w-[120px]">
+                                <SelectTrigger className="w-[120px] h-9">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -659,7 +659,7 @@ export default function NewGeneralTaskPage() {
                                     ))}
                                 </SelectContent>
                             </Select>
-                            <Button type="button" onClick={handleAddMember} disabled={!newMemberId}>
+                            <Button type="button" onClick={handleAddMember} disabled={!newMemberId} size="sm">
                                 <UserPlus className="h-4 w-4 mr-2" /> Add Member
                             </Button>
                         </div>
@@ -677,13 +677,13 @@ export default function NewGeneralTaskPage() {
                                     <TableRow key={member.id}>
                                         <TableCell>
                                             <div className="flex items-center gap-3">
-                                                <Avatar>
+                                                <Avatar className="h-8 w-8">
                                                     <AvatarFallback>
                                                         {member.displayName?.charAt(0) || '?'}
                                                     </AvatarFallback>
                                                 </Avatar>
                                                 <div>
-                                                    <p className="font-medium">{member.displayName || 'No Name'}</p>
+                                                    <p className="font-medium text-sm">{member.displayName || 'No Name'}</p>
                                                 </div>
                                             </div>
                                         </TableCell>
@@ -692,12 +692,12 @@ export default function NewGeneralTaskPage() {
                                                 value={member.role}
                                                 onValueChange={(value: GeneralTaskRole) => updateMember(index, { ...member, role: value })}
                                             >
-                                                <SelectTrigger className="w-[120px]">
+                                                <SelectTrigger className="w-[120px] h-8 text-xs capitalize">
                                                     <SelectValue />
                                                 </SelectTrigger>
                                                 <SelectContent>
                                                     {generalTaskRoles.map(role => (
-                                                        <SelectItem key={role} value={role} className="capitalize">{role}</SelectItem>
+                                                        <SelectItem key={role} value={role} className="capitalize text-xs">{role}</SelectItem>
                                                     ))}
                                                 </SelectContent>
                                             </Select>
@@ -709,7 +709,7 @@ export default function NewGeneralTaskPage() {
                                                 size="icon" 
                                                 onClick={() => removeMember(index)} 
                                                 disabled={member.uid === profile?.uid}
-                                                className="text-destructive hover:text-destructive"
+                                                className="text-destructive hover:text-destructive h-8 w-8"
                                             >
                                                 <Trash2 className="h-4 w-4" />
                                             </Button>

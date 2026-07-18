@@ -11,7 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { UserCog, Shield, Briefcase, User as UserIcon, Check, X, Trash2, Search, Building, Columns, Clock, Users, Plane, ChevronDown, UserX, UserMinus } from 'lucide-react';
+import { UserCog, Shield, Briefcase, User as UserIcon, Check, X, Trash2, Search, Building, Columns, Clock, Users, Plane, ChevronDown, UserX, UserMinus, Building2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useToast } from '@/hooks/use-toast';
@@ -30,12 +30,12 @@ import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   DropdownMenu,
-  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  DropdownMenuCheckboxItem,
 } from "@/components/ui/dropdown-menu";
 import { format } from 'date-fns';
 import { Switch } from '@/components/ui/switch';
@@ -48,6 +48,7 @@ const roleIcons = {
   staff: <Briefcase className="h-4 w-4 text-green-500" />,
   sales: <UserIcon className="h-4 w-4 text-gray-500" />,
   client: <Building className="h-4 w-4 text-purple-500" />,
+  'office-staff': <Building2 className="h-4 w-4 text-cyan-600" />,
 };
 
 export default function UsersPage() {
@@ -356,10 +357,6 @@ export default function UsersPage() {
     );
   };
 
-  const numSelected = selectedUserIds.length;
-  const allSelected = usersForCurrentTab && usersForCurrentTab.length > 0 && numSelected === usersForCurrentTab.length;
-  const isIndeterminate = numSelected > 0 && numSelected < usersForCurrentTab?.length;
-
   const renderUserTable = (usersToRender: UserProfile[]) => {
     const colSpan = 2 + (columnVisibility.phoneNumber ? 1 : 0) + (columnVisibility.role ? 1 : 0) + (columnVisibility.dutyStatus ? 1 : 0) + (columnVisibility.status ? 1 : 0) + (columnVisibility.lastLogin ? 1 : 0);
     return (
@@ -431,7 +428,7 @@ export default function UsersPage() {
                 <TableCell className="hidden md:table-cell">
                   <div className="flex items-center gap-2 capitalize">
                     {roleIcons[user.role as keyof typeof roleIcons] || <UserIcon className="h-4 w-4 text-gray-500" />}
-                    {user.role || 'Unassigned'}
+                    {user.role === 'office-staff' ? 'Office staff' : (user.role || 'Unassigned')}
                   </div>
                 </TableCell>
               }

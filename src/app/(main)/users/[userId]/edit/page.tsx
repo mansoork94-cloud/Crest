@@ -48,7 +48,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 
-const roles: UserRole[] = ['admin', 'manager', 'staff', 'sales', 'client'];
+const roles: UserRole[] = ['admin', 'manager', 'staff', 'sales', 'client', 'office-staff'];
 const statuses: UserStatus[] = ['active', 'disabled'];
 const genders: UserGender[] = ['Male', 'Female', 'Other', 'Prefer not to say'];
 const jobTypes: UserJobType[] = ['Full-time', 'Part-time', 'Contract', 'Resigned', 'Terminated'];
@@ -628,7 +628,7 @@ export default function EditUserPage() {
                                     <Select value={role} onValueChange={(value: UserRole) => handleRoleChange(value)}>
                                         <SelectTrigger id="role"><SelectValue placeholder="Select..." /></SelectTrigger>
                                         <SelectContent>
-                                            {roles.map(r => <SelectItem key={r} value={r} className="capitalize">{r}</SelectItem>)}
+                                            {roles.map(r => <SelectItem key={r} value={r} className="capitalize">{r === 'office-staff' ? 'Office staff' : r}</SelectItem>)}
                                         </SelectContent>
                                     </Select>
                                 </div>

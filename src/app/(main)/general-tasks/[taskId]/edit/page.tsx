@@ -96,7 +96,7 @@ export default function EditGeneralTaskPage() {
   const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
 
   const staffAndUsers = useMemo(() => (allUsers || []).filter(user =>
-    user.status === 'active' && (user.role === 'staff' || user.role === 'admin' || user.role === 'manager')
+    user.status === 'active' && ['staff', 'admin', 'manager', 'sales', 'office-staff'].includes(user.role)
   ), [allUsers]);
   
   const staffOptions: OptionType[] = useMemo(() => {
@@ -581,6 +581,13 @@ export default function EditGeneralTaskPage() {
                                 )}
                             />
                         </div>
+
+                        {duration && (
+                          <div className="flex items-center gap-2 pt-2 text-sm font-semibold text-primary">
+                            <Clock className="h-4 w-4" />
+                            <span>On-Site Duration: {duration}</span>
+                          </div>
+                        )}
 
                         <FormField
                             control={form.control}

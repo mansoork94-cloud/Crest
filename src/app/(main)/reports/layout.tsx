@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useAuth } from '@/firebase';
@@ -11,8 +12,8 @@ export default function ReportsLayout({ children }: { children: React.ReactNode 
   const router = useRouter();
 
   useEffect(() => {
-    // Allow admin, manager, and sales roles to access the reports section
-    const allowedRoles = ['admin', 'manager', 'sales'];
+    // Allow admin, manager, sales, and office-staff roles to access the reports section
+    const allowedRoles = ['admin', 'manager', 'sales', 'office-staff'];
     if (!isLoading && profile && !allowedRoles.includes(profile.role)) {
       router.push('/dashboard');
     }
