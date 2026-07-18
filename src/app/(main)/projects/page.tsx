@@ -9,7 +9,7 @@ import Link from 'next/link';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { useAuth, useCollection, useFirestore, useMemoFirebase, updateDocumentNonBlocking } from '@/firebase';
+import { useAuth, useCollection, useValue, useFirestore, useMemoFirebase, updateDocumentNonBlocking } from '@/firebase';
 import { Progress } from '@/components/ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { collection, doc } from 'firebase/firestore';
@@ -83,10 +83,10 @@ export default function ProjectsPage() {
   }, [firestore]);
   const { data: allUsers, isLoading: isAllUsersLoading } = useCollection<UserProfile>(usersCollection);
 
-  const isSystemManager = useMemo(() => {
-    if (!profile) return false;
-    return profile.role === 'admin' || profile.role === 'manager' || profile.role === 'office-staff';
-  }, [profile]);
+  const isAdmin = profile?.role === 'admin';
+  const isManager = profile?.role === 'manager';
+  const isOfficeStaff = profile?.role === 'office-staff';
+  const isSystemManager = isAdmin || isManager || isOfficeStaff;
   
   const isClient = useMemo(() => profile?.role === 'client', [profile]);
 
@@ -139,8 +139,8 @@ export default function ProjectsPage() {
         const allTasks = project.workScopes.flatMap(ws => ws.tasks || []);
         if (allTasks.length > 0) {
             const totalQty = allTasks.reduce((acc, t) => acc + (t.quantity || 0), 0);
+            const doneQty = allTasks.reduce((acc, t) => acc + (t.quantityDone || 0), 0);
             if (totalQty > 0) {
-                const doneQty = allTasks.reduce((acc, t) => acc + (t.quantityDone || 0), 0);
                 if ((doneQty / totalQty) * 100 >= 100) isAccomplishedByProgress = true;
             } else {
                 if (allTasks.every(t => t.status === 'Done')) isAccomplishedByProgress = true;
@@ -152,7 +152,8 @@ export default function ProjectsPage() {
             const siteProgresses = sites.map(s => {
                 const tasks = (s.workScopes || []).flatMap(ws => ws.tasks || []);
                 const totalQty = tasks.reduce((acc, t) => acc + (t.quantity || 0), 0);
-                if (totalQty > 0) return (tasks.reduce((acc, t) => acc + (t.quantityDone || 0), 0) / totalQty) * 100;
+                const doneQty = tasks.reduce((acc, t) => acc + (t.quantityDone || 0), 0);
+                if (totalQty > 0) return (doneQty / totalQty) * 100;
                 return tasks.length > 0 && tasks.every(t => t.status === 'Done') ? 100 : 0;
             });
             const avgProgress = siteProgresses.reduce((acc, val) => acc + val, 0) / siteProgresses.length;
@@ -181,7 +182,7 @@ export default function ProjectsPage() {
       <div>
         <div className="flex justify-between items-center mb-6">
           <Skeleton className="h-9 w-48" />
-          {profile?.role === 'admin' && <Skeleton className="h-10 w-36" />}
+          <Skeleton className="h-10 w-36" />
         </div>
         <Card>
           <CardHeader>
@@ -266,8 +267,9 @@ export default function ProjectsPage() {
                     totalTasksCount = allTasks.length;
                     totalScopesCount = project.workScopes.length;
                     const totalQty = allTasks.reduce((acc, t) => acc + (t.quantity || 0), 0);
+                    const doneQty = allTasks.reduce((acc, t) => acc + (t.quantityDone || 0), 0);
                     if (totalQty > 0) {
-                        completionPercentage = (allTasks.reduce((acc, t) => acc + (t.quantityDone || 0), 0) / totalQty) * 100;
+                        completionPercentage = (doneQty / totalQty) * 100;
                     } else {
                         completionPercentage = allTasks.length > 0 && allTasks.every(t => t.status === 'Done') ? 100 : 0;
                     }
@@ -280,7 +282,8 @@ export default function ProjectsPage() {
                         const siteProgresses = sites.map(s => {
                             const tasks = (s.workScopes || []).flatMap(ws => ws.tasks || []);
                             const totalQty = tasks.reduce((acc, t) => acc + (t.quantity || 0), 0);
-                            if (totalQty > 0) return (tasks.reduce((acc, t) => acc + (t.quantityDone || 0), 0) / totalQty) * 100;
+                            const doneQty = tasks.reduce((acc, t) => acc + (t.quantityDone || 0), 0);
+                            if (totalQty > 0) return (doneQty / totalQty) * 100;
                             return tasks.length > 0 && tasks.every(t => t.status === 'Done') ? 100 : 0;
                         });
                         completionPercentage = siteProgresses.reduce((acc, val) => acc + val, 0) / siteProgresses.length;
@@ -325,7 +328,7 @@ export default function ProjectsPage() {
                 );
             }) : (
               <TableRow>
-                <TableCell colSpan={10} className="h-24 text-center">
+                <TableCell colSpan={colSpan} className="h-24 text-center">
                   No projects found.
                 </TableCell>
               </TableRow>
@@ -338,7 +341,7 @@ export default function ProjectsPage() {
     <div>
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-headline font-bold">Projects</h1>
-        {(isAdmin || isOfficeStaff) && (
+        {(isAdmin || isManager || isOfficeStaff) && (
           <Button asChild>
             <Link href="/projects/new">
               <PlusCircle />
