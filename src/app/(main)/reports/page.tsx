@@ -1,4 +1,3 @@
-
 'use client';
 
 import { Card, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -6,6 +5,7 @@ import { User, Building, FileText, Wrench, TrendingUp } from 'lucide-react';
 import Link from 'next/link';
 import { useAuth } from '@/firebase';
 import { useMemo } from 'react';
+import { Badge } from '@/components/ui/badge';
 
 const reportTypes = [
   {
@@ -62,7 +62,11 @@ export default function ReportsPage() {
                         <Card className="hover:bg-muted/50 transition-colors h-full">
                             <CardHeader className="flex flex-row items-center gap-4">
                                 <report.icon className="h-8 w-8 text-muted-foreground" />
-                                {report.title === 'Sales Activity' && <Badge variant="outline" className="text-[8px] h-4 uppercase font-black bg-primary/5 text-primary border-primary/20">Sales Only</Badge>}
+                                {report.title === 'Sales Activity' && (
+                                  <Badge variant="outline" className="text-[8px] h-4 uppercase font-black bg-primary/5 text-primary border-primary/20">
+                                    Sales Only
+                                  </Badge>
+                                )}
                                 <div>
                                     <CardTitle>{report.title}</CardTitle>
                                     <CardDescription>{report.description}</CardDescription>
