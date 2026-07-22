@@ -63,7 +63,7 @@ export default function ProjectMembers({ project }: ProjectMembersProps) {
     if (!allUsers) return [];
     return allUsers.filter(user => 
         user.status === 'active' &&
-        user.role !== 'admin' &&
+        user.role === 'project staff' &&
         !members.some(member => member.uid === user.uid)
     );
   }, [allUsers, members]);

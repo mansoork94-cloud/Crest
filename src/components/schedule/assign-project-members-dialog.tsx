@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -34,7 +33,7 @@ export default function AssignProjectMembersDialog({ project, open, onOpenChange
 
   const userOptions: OptionType[] = useMemo(() => {
     return (allUsers || [])
-      .filter(user => user.status === 'active' && user.role !== 'client') // Hide clients
+      .filter(user => user.status === 'active' && user.role === 'project staff')
       .map(user => ({
         value: user.uid,
         label: user.displayName || user.email,
