@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import type { Inspection, InspectionMember, UserProfile, InspectionRole } from '@/lib/types';
 import { useAuth } from '@/firebase/auth/auth-provider';
-import { useCollection, useFirestore, useMemoFirebase, updateDocumentNonBlocking } from '@/firebase';
+import { useCollection, useValue, useFirestore, useMemoFirebase, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -71,7 +71,7 @@ export default function InspectionMembers({ inspection }: InspectionMembersProps
     if (!allUsers) return [];
     return allUsers.filter(user => 
         user.status === 'active' &&
-        user.role !== 'client' &&
+        user.role === 'project staff' &&
         !members.some(member => member.uid === user.uid)
     );
   }, [allUsers, members]);
@@ -150,7 +150,12 @@ export default function InspectionMembers({ inspection }: InspectionMembersProps
             <div className="flex gap-2">
               <Popover open={openUserPopover} onOpenChange={setOpenUserPopover}>
                 <PopoverTrigger asChild>
-                    <Button variant="outline" className={cn("flex-1 justify-between text-xs", !newMemberId && "text-muted-foreground")} disabled={isUsersLoading}>
+                    <Button
+                        variant="outline"
+                        role="combobox"
+                        className={cn("flex-1 justify-between text-xs", !newMemberId && "text-muted-foreground")}
+                        disabled={isUsersLoading}
+                    >
                         {newMemberId ? allUsers?.find(u => u.uid === newMemberId)?.displayName : "Add inspector..."}
                         <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                     </Button>

@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm, useFieldArray } from 'react-hook-form';
@@ -20,7 +19,7 @@ import { collection } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Check, ChevronsUpDown, Trash2, UserPlus, Calendar } from 'lucide-react';
+import { ArrowLeft, Check, ChevronsUpDown, Trash2, UserPlus, Calendar, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { UserProfile, InspectionStatus, AMCType, AMC, InspectionRole, Client, InspectionResult } from '@/lib/types';
@@ -110,11 +109,11 @@ export default function NewInspectionPage() {
 
   const canCreate = useMemo(() => {
     if (!profile) return false;
-    return profile.role === 'admin' || profile.role === 'manager';
+    return ['admin', 'manager', 'project staff', 'office-staff'].includes(profile.role);
   }, [profile]);
   
   const staffUsers = useMemo(() => (allUsers || []).filter(user =>
-    user.status === 'active' && ['admin', 'manager', 'staff', 'sales'].includes(user.role)
+    user.status === 'active' && user.role === 'project staff'
   ), [allUsers]);
 
   const form = useForm<z.infer<typeof inspectionSchema>>({
@@ -140,7 +139,7 @@ export default function NewInspectionPage() {
   });
 
   useEffect(() => {
-    if (profile) {
+    if (profile && profile.role === 'project staff') {
       const currentMembers = form.getValues('members') || [];
       const isAlreadyAdded = currentMembers.some(m => m.uid === profile.uid);
       if (!isAlreadyAdded) {
@@ -265,7 +264,7 @@ export default function NewInspectionPage() {
 
   const isLoading = isAuthLoading || isUsersLoading || isAmcsLoading || isClientsLoading;
 
-  if (isLoading || (profile && profile.role !== 'admin' && profile.role !== 'manager')) {
+  if (isLoading || (profile && !['admin', 'manager', 'office-staff'].includes(profile.role) && profile.role !== 'project staff')) {
     return <Skeleton className="h-screen w-full" />;
   }
 
@@ -337,7 +336,7 @@ export default function NewInspectionPage() {
                                                     {field.value
                                                         ? clients?.find(c => c.id === field.value)?.name
                                                         : "Select a client"}
-                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                    <Check className={cn("ml-2 h-4 w-4 shrink-0 opacity-50")} />
                                                 </Button>
                                             </FormControl>
                                         </PopoverTrigger>
@@ -628,7 +627,7 @@ export default function NewInspectionPage() {
                                     <Button
                                         variant="outline"
                                         role="combobox"
-                                        className={cn("flex-1 justify-between", !newMemberId && "text-muted-foreground")}
+                                        className={cn("flex-1 justify-between h-9 px-3 font-normal", !newMemberId && "text-muted-foreground")}
                                         disabled={isUsersLoading}
                                     >
                                         {newMemberId
@@ -748,6 +747,7 @@ export default function NewInspectionPage() {
 
                 <CardFooter className="justify-end px-0">
                     <Button type="submit" disabled={form.formState.isSubmitting}>
+                        {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                         {form.formState.isSubmitting ? 'Creating...' : 'Create Inspection'}
                     </Button>
                 </CardFooter>
