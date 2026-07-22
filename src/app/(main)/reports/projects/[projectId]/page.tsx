@@ -5,6 +5,7 @@ import { useProjects } from '@/context/projects-context';
 import { notFound } from 'next/navigation';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
 import { ArrowLeft, Printer, Users, Clock, ClipboardCheck, History, UserCheck, ShieldCheck, Mail, Phone, ExternalLink, FolderKanban } from 'lucide-react';
 import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -214,7 +215,7 @@ export default function ProjectReportDetailPage() {
                         <CardContent className="p-4 flex items-center gap-4">
                             <Avatar className="h-12 w-12 border shadow-sm">
                                 <AvatarImage src={staff.photoURL || undefined} className="object-cover" />
-                                <AvatarFallback className="font-bold">{staff.displayName?.charAt(0)}</AvatarFallback>
+                                <AvatarFallback className="font-bold bg-primary/10 text-primary">{staff.displayName?.charAt(0) || '?'}</AvatarFallback>
                             </Avatar>
                             <div className="flex-1 min-w-0">
                                 <p className="font-bold text-sm truncate">{staff.displayName}</p>
