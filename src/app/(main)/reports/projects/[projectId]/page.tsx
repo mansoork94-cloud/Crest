@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useParams, useRouter } from 'next/navigation';
@@ -42,18 +43,6 @@ export default function ProjectReportDetailPage() {
 
   const project = projects.find(p => p.id === projectId);
 
-  const isLoading = isProjectsLoading || isCompanyProfileLoading || isUsersLoading;
-
-  const staffMembers = useMemo(() => {
-    if (!project || !allUsers) return [];
-    return project.members
-        .map(m => {
-            const user = allUsers.find(u => u.uid === m.uid);
-            return user ? { ...user, projectRole: m.role } : null;
-        })
-        .filter((u): u is (UserProfile & { projectRole: string }) => !!u && u.role !== 'client');
-  }, [project, allUsers]);
-
   const serviceHistory = useMemo(() => {
     if (!project) return [];
     // Aggregate logs from top level or sites
@@ -67,6 +56,30 @@ export default function ProjectReportDetailPage() {
     }
     return logs.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
   }, [project]);
+
+  const staffMembers = useMemo(() => {
+    if (!project || !allUsers || !serviceHistory) return [];
+    
+    // REQUIREMENT: List only staff which include in Daily Task Logging
+    const activeStaffUids = new Set<string>();
+    serviceHistory.forEach(log => {
+        log.users.forEach(u => activeStaffUids.add(u.uid));
+    });
+
+    return Array.from(activeStaffUids).map(uid => {
+        const user = allUsers.find(u => u.uid === uid);
+        // Strictly filter to the 'staff' role
+        if (!user || user.role !== 'staff') return null;
+
+        const memberInfo = project.members.find(m => m.uid === uid);
+        return { 
+            ...user, 
+            projectRole: memberInfo?.role || 'staff' 
+        };
+    }).filter((u): u is (UserProfile & { projectRole: string }) => !!u);
+  }, [project, allUsers, serviceHistory]);
+
+  const isLoading = isProjectsLoading || isCompanyProfileLoading || isUsersLoading;
 
   if (isLoading) {
     return <Skeleton className="h-screen w-full" />;
@@ -207,7 +220,7 @@ export default function ProjectReportDetailPage() {
         <section>
             <div className="flex items-center gap-2 mb-3 border-b border-primary/20 pb-1">
                 <Users className="h-5 w-5 text-primary" />
-                <h3 className="text-sm font-black uppercase tracking-widest text-primary">Technical Deployment Team</h3>
+                <h3 className="text-sm font-black uppercase tracking-widest text-primary">Verified Technical Deployment Team</h3>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                 {staffMembers.map((staff) => (
@@ -221,10 +234,9 @@ export default function ProjectReportDetailPage() {
                                 <p className="font-bold text-sm truncate">{staff.displayName}</p>
                                 <p className="text-[10px] text-muted-foreground uppercase font-black tracking-tight">{staff.jobTitle || 'Technician'}</p>
                                 <Badge variant="outline" className={cn(
-                                    "mt-1 text-[8px] h-4 uppercase font-black px-1 border-none",
-                                    staff.projectRole === 'owner' ? "bg-primary/10 text-primary" : "bg-blue-50 text-blue-600"
+                                    "mt-1 text-[8px] h-4 uppercase font-black px-1 border-none bg-primary/10 text-primary"
                                 )}>
-                                    {staff.projectRole === 'owner' ? 'Project Manager' : 'Field Engineer'}
+                                    Field Staff
                                 </Badge>
                             </div>
                         </CardContent>
@@ -232,7 +244,7 @@ export default function ProjectReportDetailPage() {
                 ))}
                 {staffMembers.length === 0 && (
                     <div className="col-span-full p-8 text-center border border-dashed rounded-lg text-muted-foreground italic text-sm">
-                        No technical staff formally assigned to this project record.
+                        No technical staff members have recorded work in the daily logs for this project yet.
                     </div>
                 )}
             </div>
