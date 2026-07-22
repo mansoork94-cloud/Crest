@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import type { GeneralTask, GeneralTaskMember, UserProfile, GeneralTaskRole } from '@/lib/types';
 import { useAuth } from '@/firebase/auth/auth-provider';
 import { useCollection, useFirestore, useMemoFirebase, updateDocumentNonBlocking } from '@/firebase';
@@ -56,7 +56,7 @@ export default function GeneralTaskMembers({ task }: GeneralTaskMembersProps) {
 
   const potentialNewMembers = allUsers?.filter(user => 
     user.status === 'active' &&
-    ['admin', 'manager', 'staff'].includes(user.role) &&
+    user.role === 'project staff' &&
     !members.some(member => member.uid === user.uid)
   ) || [];
 
@@ -195,7 +195,7 @@ export default function GeneralTaskMembers({ task }: GeneralTaskMembersProps) {
                 </SelectContent>
               </Select>
               <Button type="button" onClick={handleAddMember} disabled={!newMemberId}>
-                <UserPlus /> Add Member
+                <UserPlus className="h-4 w-4 mr-2" /> Add
               </Button>
             </div>
           )}
@@ -249,7 +249,7 @@ export default function GeneralTaskMembers({ task }: GeneralTaskMembersProps) {
                           disabled={member.uid === currentUser?.uid}
                           className="text-destructive hover:text-destructive"
                         >
-                            <Trash2 />
+                            <Trash2 className="h-4 w-4" />
                         </Button>
                     </TableCell>
                   )}

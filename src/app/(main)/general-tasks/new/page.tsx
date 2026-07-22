@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm, useFieldArray } from 'react-hook-form';
@@ -101,7 +100,7 @@ export default function NewGeneralTaskPage() {
   const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
 
   const staffAndUsers = useMemo(() => (allUsers || []).filter(user =>
-    user.status === 'active' && ['admin', 'manager', 'project staff', 'office-staff'].includes(user.role)
+    user.status === 'active' && user.role === 'project staff'
   ), [allUsers]);
 
   const staffOptions: OptionType[] = useMemo(() => {
@@ -135,7 +134,7 @@ export default function NewGeneralTaskPage() {
   });
 
   useEffect(() => {
-    if (profile) {
+    if (profile && profile.role === 'project staff') {
       const currentMembers = form.getValues('members') || [];
       const isAlreadyAdded = currentMembers.some(m => m.uid === profile.uid);
       if (!isAlreadyAdded) {
@@ -470,8 +469,8 @@ export default function NewGeneralTaskPage() {
 
                 <Card>
                     <CardHeader>
-                        <CardTitle className="text-xl font-bold">Assign Members</CardTitle>
-                        <CardDescription>Primary team members assigned to this task.</CardDescription>
+                      <CardTitle className="text-xl font-bold">Assign Members</CardTitle>
+                      <CardDescription>Primary team members assigned to this task.</CardDescription>
                     </CardHeader>
                     <CardContent>
                         <div className="flex gap-2 mb-4 p-4 border rounded-lg bg-muted/50">
