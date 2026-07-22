@@ -42,20 +42,20 @@ export default function EditPpmVisitForm({ amcId, visit, onSave, onCancel }: Edi
   const firestore = useFirestore();
   const { toast } = useToast();
 
-  const isStaff = profile?.role === 'staff' || profile?.role === 'sales';
+  const isStaff = profile?.role === 'project staff';
   const isAdminOrManager = profile?.role === 'admin' || profile?.role === 'manager';
 
   const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
   const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
 
-  const staffUsers = useMemo(() => {
+  const technicalStaff = useMemo(() => {
     if (!allUsers) return [];
-    return allUsers.filter(user => user.status === 'active' && ['manager', 'staff'].includes(user.role));
+    return allUsers.filter(user => user.status === 'active' && user.role === 'project staff');
   }, [allUsers]);
 
   const potentialNewMembers = useMemo(() => {
-    return staffUsers.filter(user => !members.some(member => member.uid === user.uid));
-  }, [staffUsers, members]);
+    return technicalStaff.filter(user => !members.some(member => member.uid === user.uid));
+  }, [technicalStaff, members]);
   
   useEffect(() => {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars

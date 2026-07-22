@@ -8,7 +8,7 @@ import { useCollection, useValue, useFirestore, useMemoFirebase } from '@/fireba
 import { useAuth } from '@/firebase/auth/auth-provider';
 import { collection } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -46,7 +46,7 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>(() => {
     if (initialUserIds && initialUserIds.length > 0) return initialUserIds;
     if (groupWorkLog) return groupWorkLog.users.map(u => u.uid);
-    return profile?.role === 'staff' ? [profile.uid] : [];
+    return profile?.role === 'project staff' ? [profile.uid] : [];
   });
   
   const [loggedTasks, setLoggedTasks] = useState<LoggedTaskEntry[]>(
@@ -71,7 +71,7 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
   const { data: allUsers } = useCollection<UserProfile>(usersQuery);
 
   const staffUsers = useMemo(() => (allUsers || []).filter(user =>
-    user.status === 'active' && user.role === 'staff'
+    user.status === 'active' && user.role === 'project staff'
   ), [allUsers]);
 
   const filteredUsers = useMemo(() => staffUsers.filter(user =>
