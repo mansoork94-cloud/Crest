@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -16,7 +15,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
-import { useFirestore, useCollection, useMemoFirebase, addDocumentNonBlocking, useAuth } from '@/firebase';
+import { useFirestore, addDocumentNonBlocking, useAuth, useCollection, useMemoFirebase } from '@/firebase';
 import { useProjects } from '@/context/projects-context';
 import { collection } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
@@ -118,7 +117,7 @@ export default function NewSiteVisitPage() {
   });
 
   useEffect(() => {
-    if (profile) {
+    if (profile && profile.role === 'project staff') {
       const currentMembers = form.getValues('members') || [];
       const isAlreadyAdded = currentMembers.some(m => m.uid === profile.uid);
       if (!isAlreadyAdded) {
@@ -145,7 +144,7 @@ export default function NewSiteVisitPage() {
   }, [selectedClientId, form]);
 
   const staffAndUsers = useMemo(() => (allUsers || []).filter(user =>
-    user.status === 'active' && ['admin', 'manager', 'project staff', 'sales', 'office-staff'].includes(user.role)
+    user.status === 'active' && user.role === 'project staff'
   ), [allUsers]);
 
   const potentialNewMembers = useMemo(() => {
@@ -372,9 +371,13 @@ export default function NewSiteVisitPage() {
                                 </Popover>
                                 <Select value={newMemberRole} onValueChange={(v: any) => setNewMemberRole(v)}>
                                     <SelectTrigger className="w-[120px] h-9"><SelectValue /></SelectTrigger>
-                                    <SelectContent>{siteVisitRoles.map(role => (<SelectItem key={role} value={role} className="capitalize">{role}</SelectItem>))}</SelectContent>
+                                    <SelectContent>{siteVisitRoles.map(role => (
+                                        <SelectItem key={role} value={role} className="capitalize">{role}</SelectItem>
+                                    ))}</SelectContent>
                                 </Select>
-                                <Button type="button" onClick={handleAddMember} disabled={!newMemberId} size="icon"><UserPlus className="h-4 w-4" /></Button>
+                                <Button type="button" onClick={handleAddMember} disabled={!newMemberId} size="sm">
+                                    <UserPlus className="h-4 w-4 mr-2" /> Add
+                                </Button>
                             </div>
                             <Table>
                                 <TableHeader><TableRow><TableHead>User</TableHead><TableHead>Role</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import type { SiteVisit, SiteVisitMember, UserProfile, SiteVisitRole } from '@/lib/types';
 import { useAuth } from '@/firebase/auth/auth-provider';
 import { useCollection, useFirestore, useMemoFirebase, updateDocumentNonBlocking } from '@/firebase';
@@ -54,9 +54,14 @@ export default function SiteVisitMembers({ siteVisit }: SiteVisitMembersProps) {
   const currentUserSiteVisitRole = members.find(m => m.uid === currentUser?.uid)?.role;
   const canManageMembers = currentUserSiteVisitRole === 'owner' || currentUser?.role === 'admin' || currentUser?.role === 'manager';
 
-  const potentialNewMembers = allUsers?.filter(user => 
-    user.status === 'active' && !members.some(member => member.uid === user.uid)
-  ) || [];
+  const potentialNewMembers = useMemo(() => {
+    if (!allUsers) return [];
+    return allUsers.filter(user => 
+        user.status === 'active' &&
+        user.role === 'project staff' &&
+        !members.some(member => member.uid === user.uid)
+    );
+  }, [allUsers, members]);
 
   const updateSiteVisitMembers = (updatedMembers: SiteVisitMember[]) => {
       if (!firestore) return;
@@ -84,6 +89,7 @@ export default function SiteVisitMembers({ siteVisit }: SiteVisitMembersProps) {
     updateSiteVisitMembers(updatedMembers);
     setNewMemberId('');
     setNewMemberRole('viewer');
+    toast({ title: "Personnel Assigned" });
   };
 
   const handleRemoveMember = () => {
@@ -146,7 +152,7 @@ export default function SiteVisitMembers({ siteVisit }: SiteVisitMembersProps) {
                         variant="outline"
                         role="combobox"
                         type="button"
-                        className={cn("flex-1 justify-between", !newMemberId && "text-muted-foreground")}
+                        className={cn("flex-1 justify-between h-9", !newMemberId && "text-muted-foreground")}
                         disabled={isUsersLoading}
                     >
                         {newMemberId
@@ -195,7 +201,7 @@ export default function SiteVisitMembers({ siteVisit }: SiteVisitMembersProps) {
                 </SelectContent>
               </Select>
               <Button type="button" onClick={handleAddMember} disabled={!newMemberId}>
-                <UserPlus /> Add Member
+                <UserPlus className="h-4 w-4 mr-2" /> Add
               </Button>
             </div>
           )}
@@ -249,7 +255,7 @@ export default function SiteVisitMembers({ siteVisit }: SiteVisitMembersProps) {
                           disabled={member.uid === currentUser?.uid}
                           className="text-destructive hover:text-destructive"
                         >
-                            <Trash2 />
+                            <Trash2 className="h-4 w-4" />
                         </Button>
                     </TableCell>
                   )}
