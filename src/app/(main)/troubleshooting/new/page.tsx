@@ -193,7 +193,7 @@ export default function NewTroubleshootingPage() {
   }, [selectedClientId, form]);
 
   const staffAndUsers = useMemo(() => (allUsers || []).filter(user =>
-    user.status === 'active' && ['admin', 'manager', 'staff', 'sales'].includes(user.role)
+    user.status === 'active' && user.role === 'staff' // Filter strictly to staff
   ), [allUsers]);
 
   const potentialNewMembers = useMemo(() => {

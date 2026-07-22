@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -71,7 +72,7 @@ export default function TroubleshootingMembers({ troubleshooting }: Troubleshoot
     if (!allUsers) return [];
     return allUsers.filter(user => 
         user.status === 'active' &&
-        user.role !== 'client' &&
+        user.role === 'staff' && // Strictly filter to staff role as per requirement
         !members.some(member => member.uid === user.uid)
     );
   }, [allUsers, members]);
@@ -150,7 +151,12 @@ export default function TroubleshootingMembers({ troubleshooting }: Troubleshoot
             <div className="flex gap-2">
               <Popover open={openUserPopover} onOpenChange={setOpenUserPopover}>
                 <PopoverTrigger asChild>
-                    <Button variant="outline" className={cn("flex-1 justify-between text-xs", !newMemberId && "text-muted-foreground")} disabled={isUsersLoading}>
+                    <Button
+                        variant="outline"
+                        role="combobox"
+                        className={cn("flex-1 justify-between text-xs", !newMemberId && "text-muted-foreground")}
+                        disabled={isUsersLoading}
+                    >
                         {newMemberId ? allUsers?.find(u => u.uid === newMemberId)?.displayName : "Assign technician..."}
                         <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                     </Button>
