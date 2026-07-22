@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -24,7 +25,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { SalesCompany, Appointment, AppointmentStatus } from '@/lib/types';
+import type { SalesCompany, Appointment, AppointmentStatus, UserProfile } from '@/lib/types';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
@@ -91,7 +92,7 @@ export default function EditAppointmentPage() {
 
   const isManagerOrAdmin = useMemo(() => {
     if (!profile) return false;
-    return profile.role === 'admin' || profile.role === 'manager';
+    return profile.role === 'admin' || profile.role === 'manager' || profile.role === 'office-staff';
   }, [profile]);
   
   const canEditDetails = useMemo(() => {
@@ -258,7 +259,7 @@ export default function EditAppointmentPage() {
                                                 </Command>
                                             </PopoverContent>
                                         </Popover>
-                                        {canManageMembers && (
+                                        {isManagerOrAdmin && (
                                             <Button variant="outline" size="icon" onClick={() => setShowAddCompanyDialog(true)} type="button" className="h-10 w-10 flex-shrink-0">
                                                 <PlusCircle className="h-4 w-4" />
                                             </Button>

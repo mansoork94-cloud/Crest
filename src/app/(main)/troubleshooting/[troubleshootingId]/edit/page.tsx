@@ -135,7 +135,7 @@ export default function EditTroubleshootingPage() {
 
   const isManagerOrAdmin = useMemo(() => {
     if (!profile) return false;
-    return profile.role === 'admin' || profile.role === 'manager';
+    return profile.role === 'admin' || profile.role === 'manager' || profile.role === 'office-staff';
   }, [profile]);
   
   const isAssignedAssistant = useMemo(() => {
@@ -783,4 +783,3 @@ export default function EditTroubleshootingPage() {
     </div>
   );
 }
-

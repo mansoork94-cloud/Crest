@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -24,14 +25,13 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, MapPin, X, Calendar, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { Client, Meeting, MeetingStatus, MeetingType, UserProfile, MeetingMember } from '@/lib/types';
+import type { Client, Meeting, MeetingStatus, MeetingType, UserProfile, MeetingMember, SalesCompany } from '@/lib/types';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import { format } from 'date-fns';
-import { MultiSelect, OptionType } from '@/components/ui/multi-select';
 import MeetingMembers from '@/components/meetings/meeting-members';
 import AddSalesCompanyDialog from '@/components/sales-companies/add-sales-company-dialog';
 
@@ -107,7 +107,7 @@ export default function EditMeetingPage() {
 
   const isManagerOrAdmin = useMemo(() => {
     if (!profile) return false;
-    return profile.role === 'admin' || profile.role === 'manager';
+    return profile.role === 'admin' || profile.role === 'manager' || profile.role === 'office-staff';
   }, [profile]);
   
   const canEditDetails = useMemo(() => {

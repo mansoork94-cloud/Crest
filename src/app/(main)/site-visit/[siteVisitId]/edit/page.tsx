@@ -81,22 +81,23 @@ export default function EditSiteVisitPage() {
     return siteVisit.members.find(m => m.uid === profile.uid)?.role;
   }, [siteVisit, profile]);
 
-  const canEditDetails = useMemo(() => {
-    if (!currentUserRole) return false;
-    return currentUserRole === 'owner' || currentUserRole === 'editor';
-  }, [currentUserRole]);
-  
   const isManagerOrAdmin = useMemo(() => {
     if (!profile) return false;
-    return profile.role === 'admin' || profile.role === 'manager';
+    return profile.role === 'admin' || profile.role === 'manager' || profile.role === 'office-staff';
   }, [profile]);
+  
+  const canEditDetails = useMemo(() => {
+    if (isManagerOrAdmin) return true;
+    if (!currentUserRole) return false;
+    return currentUserRole === 'owner' || currentUserRole === 'editor';
+  }, [currentUserRole, isManagerOrAdmin]);
 
   useEffect(() => {
     if (!isSiteVisitLoading && !isAuthLoading && siteVisit && !canEditDetails) {
         toast({
             variant: 'destructive',
             title: 'Permission Denied',
-            description: 'You do not have permission to edit this site visit.',
+            description: 'You do not have permission to access this site visit.',
         });
         router.push('/site-visit');
     }
@@ -219,24 +220,14 @@ export default function EditSiteVisitPage() {
 
   const isLoading = isClientsLoading || isSiteVisitLoading || isAuthLoading || isProjectsLoading;
 
-  if (isLoading || !canEditDetails) {
+  if (isLoading || !canAccessSession) {
     return (
-      <div className="space-y-6">
+      <div className="p-8 space-y-6">
         <Button variant="ghost" onClick={() => router.back()} className="mb-6">
             <ArrowLeft />
             Back
         </Button>
-        <Card>
-          <CardHeader>
-            <Skeleton className="h-7 w-48" />
-            <Skeleton className="h-4 w-64 mt-2" />
-          </CardHeader>
-          <CardContent className="space-y-6 pt-6">
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-10 w-full" />
-          </CardContent>
-        </Card>
+        <Skeleton className="h-96 w-full"/>
       </div>
     );
   }
@@ -245,10 +236,13 @@ export default function EditSiteVisitPage() {
     return <div>Site Visit not found.</div>;
   }
 
+  const canAccessSession = canEditDetails || isAssignedAssistant;
+  const isAssignedAssistant = siteVisit.memberUids?.includes(profile?.uid || '');
+
   return (
     <>
       <Button variant="ghost" onClick={() => router.back()} className="mb-6">
-        <ArrowLeft />
+        <ArrowLeft className="mr-2 h-4 w-4" />
         Back
       </Button>
       <Form {...form}>
@@ -282,7 +276,7 @@ export default function EditSiteVisitPage() {
                               <FormItem className="flex flex-col">
                                 <FormLabel>Title</FormLabel>
                                 <FormControl>
-                                  <Input placeholder="e.g. Initial Site Survey" {...field} className="h-10" />
+                                  <Input placeholder="e.g. Initial Site Survey" {...field} className="h-10" disabled={isReadOnly} />
                                 </FormControl>
                                 <FormMessage />
                               </FormItem>
@@ -295,7 +289,7 @@ export default function EditSiteVisitPage() {
                               <FormItem className="flex flex-col">
                                   <FormLabel>Date &amp; Time</FormLabel>
                                   <FormControl>
-                                      <Input type="datetime-local" {...field} className="h-10" />
+                                      <Input type="datetime-local" {...field} className="h-10" disabled={isReadOnly} />
                                   </FormControl>
                                   <FormMessage />
                               </FormItem>
@@ -315,7 +309,7 @@ export default function EditSiteVisitPage() {
                                   <Popover open={openClientPopover} onOpenChange={setOpenClientPopover}>
                                     <PopoverTrigger asChild>
                                       <FormControl>
-                                        <Button variant="outline" role="combobox" className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}>
+                                        <Button variant="outline" role="combobox" className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")} disabled={isReadOnly}>
                                           {field.value ? clients?.find(client => client.id === field.value)?.name : "Select a client"}
                                           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                         </Button>
@@ -342,7 +336,7 @@ export default function EditSiteVisitPage() {
                                     </PopoverContent>
                                   </Popover>
                                   {isManagerOrAdmin && (
-                                    <Button variant="outline" size="icon" asChild type="button" className="h-10 w-10 flex-shrink-0">
+                                    <Button variant="outline" size="icon" asChild type="button" disabled={isReadOnly} className="h-10 w-10 flex-shrink-0">
                                       <Link href="/clients/new">
                                         <PlusCircle className="h-4 w-4" />
                                       </Link>
@@ -366,7 +360,7 @@ export default function EditSiteVisitPage() {
                                                   variant="outline"
                                                   role="combobox"
                                                   className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
-                                                  disabled={!selectedClientId}
+                                                  disabled={isReadOnly || !selectedClientId}
                                               >
                                                   {field.value
                                                       ? clientProjects.find(project => project.id === field.value)?.name
@@ -421,20 +415,22 @@ export default function EditSiteVisitPage() {
                               <FormItem className="flex flex-col">
                                   <FormLabel>Map Location URL (Optional)</FormLabel>
                                   <div className="flex items-center gap-2">
-                                      <Input placeholder="https://maps.google.com/..." {...field} value={field.value ?? ''} className="h-10" />
-                                      <Button variant="outline" type="button" onClick={handlePinLocation} size="icon" className="h-10 w-10 flex-shrink-0">
+                                      <Input placeholder="https://maps.google.com/..." {...field} value={field.value ?? ''} className="h-10" disabled={isReadOnly} />
+                                      <Button variant="outline" type="button" onClick={handlePinLocation} size="icon" className="h-10 w-10 flex-shrink-0" disabled={isReadOnly}>
                                           <MapPin className="h-4 w-4" />
                                       </Button>
                                   </div>
                                       {latitude && longitude && (
                                       <div className="text-sm text-muted-foreground flex items-center gap-2 mt-1">
                                           <span>Pinned at: {latitude.toFixed(4)}, {longitude.toFixed(4)}</span>
-                                          <Button variant="ghost" size="icon" className="h-6 w-6" type="button" onClick={() => {
-                                              form.setValue('latitude', undefined);
-                                              form.setValue('longitude', undefined);
-                                          }}>
-                                              <X className="h-4 w-4"/>
-                                          </Button>
+                                          {!isReadOnly && (
+                                            <Button variant="ghost" size="icon" className="h-6 w-6" type="button" onClick={() => {
+                                                form.setValue('latitude', undefined);
+                                                form.setValue('longitude', undefined);
+                                            }}>
+                                                <X className="h-4 w-4"/>
+                                            </Button>
+                                          )}
                                       </div>
                                   )}
                                   <FormMessage />
@@ -454,6 +450,7 @@ export default function EditSiteVisitPage() {
                                         variant="outline"
                                         role="combobox"
                                         className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
+                                        disabled={isReadOnly}
                                       >
                                         {field.value
                                           ? statusOptions.find((option) => option.value === field.value)?.label
@@ -511,6 +508,7 @@ export default function EditSiteVisitPage() {
                                         {...field} 
                                         value={field.value ?? ''} 
                                         className="h-full min-h-[200px]"
+                                        disabled={isReadOnly}
                                     />
                                 </FormControl>
                                 <FormMessage />
@@ -529,17 +527,24 @@ export default function EditSiteVisitPage() {
                     </div>
                 )}
             </CardContent>
-            <CardFooter className="justify-end border-t pt-6">
-                <div className="flex gap-4">
-                    <Button type="button" variant="outline" onClick={() => router.back()}>Cancel</Button>
-                    <Button type="submit" disabled={form.formState.isSubmitting}>
-                        {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
-                    </Button>
-                </div>
-            </CardFooter>
+            {!isReadOnly && (
+                <CardFooter className="justify-end border-t pt-6">
+                    <div className="flex gap-4">
+                        <Button type="button" variant="outline" onClick={() => router.back()}>Cancel</Button>
+                        <Button type="submit" disabled={form.formState.isSubmitting}>
+                            {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
+                        </Button>
+                    </div>
+                </CardFooter>
+            )}
           </Card>
         </form>
       </Form>
     </>
   );
 }
+
+const isReadOnly = useMemo(() => {
+    return isAssignedAssistant && !canEditDetails;
+}, [isAssignedAssistant, canEditDetails]);
+
