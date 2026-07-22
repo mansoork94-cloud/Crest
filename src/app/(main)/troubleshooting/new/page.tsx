@@ -1,7 +1,6 @@
 
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -16,7 +15,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
-import { useFirestore, useCollection, useMemoFirebase, addDocumentNonBlocking, useAuth } from '@/firebase';
+import { useFirestore, addDocumentNonBlocking, useAuth, useCollection, useMemoFirebase } from '@/firebase';
 import { useProjects } from '@/context/projects-context';
 import { collection } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
@@ -153,7 +152,7 @@ export default function NewTroubleshootingPage() {
   });
 
   useEffect(() => {
-    if (profile) {
+    if (profile && profile.role === 'project staff') {
       const currentMembers = form.getValues('members') || [];
       const isAlreadyAdded = currentMembers.some(m => m.uid === profile.uid);
       if (!isAlreadyAdded) {
@@ -654,7 +653,7 @@ export default function NewTroubleshootingPage() {
                 <Card>
                     <CardHeader>
                       <CardTitle className="text-xl font-bold">Assign Members</CardTitle>
-                      <CardDescription>Primary technicians for this session.</CardDescription>
+                      <CardDescription>Primary technical staff for this session.</CardDescription>
                     </CardHeader>
                     <CardContent>
                         <div className="flex gap-2 mb-4 p-4 border rounded-lg bg-muted/50">
@@ -667,9 +666,9 @@ export default function NewTroubleshootingPage() {
                                 </PopoverTrigger>
                                 <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
                                   <Command>
-                                    <CommandInput placeholder="Search users..." />
+                                    <CommandInput placeholder="Search staff members..." />
                                     <CommandList>
-                                      <CommandEmpty>No user found.</CommandEmpty>
+                                      <CommandEmpty>No results found.</CommandEmpty>
                                       <CommandGroup>
                                         {potentialNewMembers.map(u => (
                                           <CommandItem key={u.uid} value={u.displayName || u.email || ''} onSelect={() => { setNewMemberId(u.uid); setOpenUserPopover(false); }}>
@@ -736,7 +735,7 @@ export default function NewTroubleshootingPage() {
                             ))}
                             {memberFields.length === 0 && (
                               <TableRow>
-                                <TableCell colSpan={3} className="text-center py-4 text-muted-foreground text-xs">No members assigned.</TableCell>
+                                <TableCell colSpan={3} className="text-center py-4 text-muted-foreground text-xs">No technicians assigned.</TableCell>
                               </TableRow>
                             )}
                           </TableBody>
@@ -755,3 +754,4 @@ export default function NewTroubleshootingPage() {
     </div>
   );
 }
+

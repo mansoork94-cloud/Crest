@@ -83,7 +83,10 @@ export default function TroubleshootingMembers({ troubleshooting }: Troubleshoot
   }
 
   const handleAddMember = () => {
-    if (!newMemberId) return;
+    if (!newMemberId) {
+        toast({ variant: 'destructive', title: 'Please select a user to add.' });
+        return;
+    }
     const userToAdd = allUsers?.find(u => u.uid === newMemberId);
     if (!userToAdd) return;
 
@@ -102,14 +105,19 @@ export default function TroubleshootingMembers({ troubleshooting }: Troubleshoot
 
   const handleRemoveMember = () => {
     if (!memberToRemove) return;
-    if (memberToRemove.uid === currentUser?.uid) return;
+    
+    if (memberToRemove.uid === currentUser?.uid) {
+        toast({ variant: 'destructive', title: "You can't remove yourself."});
+        setMemberToRemove(null);
+        return;
+    }
 
     const owners = members.filter(m => m.role === 'owner');
     if (memberToRemove.role === 'owner' && owners.length <= 1) {
       toast({
         variant: 'destructive',
-        title: 'Action blocked',
-        description: 'At least one lead is required.',
+        title: 'Action not allowed',
+        description: 'A session must have at least one owner.',
       });
       setMemberToRemove(null);
       return;
@@ -127,8 +135,8 @@ export default function TroubleshootingMembers({ troubleshooting }: Troubleshoot
         if (owners.length <= 1) {
             toast({
                 variant: 'destructive',
-                title: 'Action blocked',
-                description: 'At least one lead is required.',
+                title: 'Action not allowed',
+                description: 'A session must have at least one owner.',
             });
             return;
         }
