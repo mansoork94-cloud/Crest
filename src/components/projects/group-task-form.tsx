@@ -4,7 +4,7 @@ import { useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Project, LoggedTask, UserProfile, GroupWorkLog, WorkLog, Task } from '@/lib/types';
 import { useProjects } from '@/context/projects-context';
-import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { useCollection, useValue, useFirestore, useMemoFirebase } from '@/firebase';
 import { useAuth } from '@/firebase/auth/auth-provider';
 import { collection } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
@@ -46,7 +46,7 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>(() => {
     if (initialUserIds && initialUserIds.length > 0) return initialUserIds;
     if (groupWorkLog) return groupWorkLog.users.map(u => u.uid);
-    return profile ? [profile.uid] : [];
+    return profile?.role === 'staff' ? [profile.uid] : [];
   });
   
   const [loggedTasks, setLoggedTasks] = useState<LoggedTaskEntry[]>(
@@ -70,13 +70,13 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
   }, [firestore]);
   const { data: allUsers } = useCollection<UserProfile>(usersQuery);
 
-  const staffAndUsers = useMemo(() => (allUsers || []).filter(user =>
-    user.status === 'active' && ['manager', 'staff', 'sales', 'admin'].includes(user.role)
+  const staffUsers = useMemo(() => (allUsers || []).filter(user =>
+    user.status === 'active' && user.role === 'staff'
   ), [allUsers]);
 
-  const filteredUsers = useMemo(() => staffAndUsers.filter(user =>
+  const filteredUsers = useMemo(() => staffUsers.filter(user =>
     (user.displayName || user.email).toLowerCase().includes(userSearch.toLowerCase())
-  ), [staffAndUsers, userSearch]);
+  ), [staffUsers, userSearch]);
   
   const allProjectTasks = useMemo(() => project.workScopes.flatMap(ws => ws.tasks.map(t => ({...t, workScopeId: ws.id}))), [project.workScopes]);
 
@@ -349,14 +349,14 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
         </div>
 
         <div className="grid gap-2">
-            <Label>Users</Label>
+            <Label>Technical Staff</Label>
             <Popover>
                 <PopoverTrigger asChild>
                     <Button variant="outline" className="w-full justify-between" disabled={isGlobalDisabled}>
                         <span>
                             {selectedUserIds.length > 0
-                                ? `${selectedUserIds.length} user(s) selected`
-                                : 'Select users'}
+                                ? `${selectedUserIds.length} staff member(s) selected`
+                                : 'Select technical staff'}
                         </span>
                         <ChevronDown className="h-4 w-4 opacity-50" />
                     </Button>
@@ -364,7 +364,7 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
                 <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
                     <div className="p-2">
                         <Input
-                            placeholder="Search users..."
+                            placeholder="Search staff..."
                             value={userSearch}
                             onChange={(e) => setUserSearch(e.target.value)}
                         />
@@ -392,6 +392,9 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
                                     </Label>
                                 </div>
                             ))}
+                            {filteredUsers.length === 0 && (
+                                <p className="text-xs text-muted-foreground text-center py-4 italic">No technical staff found.</p>
+                            )}
                         </div>
                     </ScrollArea>
                 </PopoverContent>
@@ -634,4 +637,3 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
         </div>
     );
 }
-
