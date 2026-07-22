@@ -106,7 +106,7 @@ export default function NewTroubleshootingPage() {
 
   const canCreate = useMemo(() => {
     if (!profile) return false;
-    return ['admin', 'manager', 'staff'].includes(profile.role);
+    return ['admin', 'manager', 'project staff', 'office-staff'].includes(profile.role);
   }, [profile]);
   
   useEffect(() => {
@@ -193,7 +193,7 @@ export default function NewTroubleshootingPage() {
   }, [selectedClientId, form]);
 
   const staffAndUsers = useMemo(() => (allUsers || []).filter(user =>
-    user.status === 'active' && user.role === 'staff' // Filter strictly to staff
+    user.status === 'active' && user.role === 'project staff'
   ), [allUsers]);
 
   const potentialNewMembers = useMemo(() => {
@@ -227,7 +227,6 @@ export default function NewTroubleshootingPage() {
   async function onSubmit(values: z.infer<typeof troubleshootingSchema>) {
     if (!firestore || !allUsers || !profile) return;
 
-    // Duplication Check: Same Title, Same Client, Same Date
     const isDuplicate = existingSessions?.some(
       (s) =>
         s.title.toLowerCase() === values.title.toLowerCase() &&
@@ -244,7 +243,7 @@ export default function NewTroubleshootingPage() {
       return;
     }
 
-    const selectedClient = values.clientId ? clients?.find(c => c.id === values.clientId) : null;
+    const selectedClient = clients?.find(c => c.id === values.clientId);
     const selectedProject = projects.find(p => p.id === values.projectId);
     
     await new Promise(resolve => setTimeout(resolve, 800));
@@ -296,7 +295,6 @@ export default function NewTroubleshootingPage() {
                     </CardHeader>
                     <CardContent>
                         <div className="space-y-6 pt-4">
-                            {/* Row 1: Title and Client */}
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                                 <FormField
                                   control={form.control}
@@ -367,7 +365,6 @@ export default function NewTroubleshootingPage() {
                                 />
                             </div>
                             
-                            {/* Row 2: Met Person and Contact */}
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                                 <FormField
                                   control={form.control}
@@ -397,7 +394,6 @@ export default function NewTroubleshootingPage() {
                                 />
                             </div>
 
-                            {/* Row 3: Project | Support Type */}
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                                 <FormField
                                   control={form.control}
@@ -492,7 +488,6 @@ export default function NewTroubleshootingPage() {
                                 />
                             </div>
 
-                            {/* Row 4: Session Date | Due Date */}
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                                 <FormField
                                   control={form.control}
@@ -522,7 +517,6 @@ export default function NewTroubleshootingPage() {
                                 />
                             </div>
                             
-                            {/* Row 5: Status | Assistance Selection */}
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                                 <FormField
                                   control={form.control}
@@ -578,7 +572,7 @@ export default function NewTroubleshootingPage() {
                                           options={staffOptions}
                                           selected={field.value || []}
                                           onChange={field.onChange}
-                                          placeholder="Select staff members"
+                                          placeholder="Select project staff members"
                                           className="w-full"
                                           disabled={isUsersLoading}
                                         />
@@ -589,7 +583,6 @@ export default function NewTroubleshootingPage() {
                                 />
                             </div>
 
-                            {/* Row 6: Time In | Time Out */}
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                                 <FormField
                                   control={form.control}

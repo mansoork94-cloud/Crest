@@ -32,7 +32,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
 import { MultiSelect, OptionType } from '@/components/ui/multi-select';
-import { format } from 'date-fns';
+import { format, differenceInMinutes } from 'date-fns';
 import GeneralTaskMembers from '@/components/general-tasks/general-task-members';
 
 
@@ -96,19 +96,21 @@ export default function EditGeneralTaskPage() {
   const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
 
   const staffAndUsers = useMemo(() => (allUsers || []).filter(user =>
-    user.status === 'active' && ['staff', 'admin', 'manager', 'sales', 'office-staff'].includes(user.role)
+    user.status === 'active' && ['project staff', 'admin', 'manager', 'sales', 'office-staff'].includes(user.role)
   ), [allUsers]);
   
   const staffOptions: OptionType[] = useMemo(() => {
-    return (staffAndUsers || []).map(user => ({
-        value: user.uid,
-        label: user.displayName || user.email,
-    }));
-  }, [staffAndUsers]);
+    return (allUsers || [])
+        .filter(u => u.role === 'project staff' && u.status === 'active')
+        .map(user => ({
+            value: user.uid,
+            label: user.displayName || user.email,
+        }));
+  }, [allUsers]);
 
   const isManagerOrAdmin = useMemo(() => {
     if (!profile) return false;
-    return profile.role === 'admin' || profile.role === 'manager';
+    return profile.role === 'admin' || profile.role === 'manager' || profile.role === 'office-staff';
   }, [profile]);
 
   const currentUserTaskRole = useMemo(() => {
@@ -162,6 +164,19 @@ export default function EditGeneralTaskPage() {
   
   const selectedClientId = form.watch('clientId');
   const status = form.watch('status');
+  const timeInValue = form.watch('timeIn');
+  const timeOutValue = form.watch('timeOut');
+
+  const duration = useMemo(() => {
+    if (!timeInValue || !timeOutValue) return null;
+    try {
+        const start = new Date(timeInValue);
+        const end = new Date(timeOutValue);
+        const diff = differenceInMinutes(end, start);
+        if (diff < 0) return 'Invalid range';
+        return `${Math.floor(diff / 60)}h ${diff % 60}m`;
+    } catch (e) { return null; }
+  }, [timeInValue, timeOutValue]);
 
   const clientProjects = useMemo(() => {
     if (!selectedClientId) return [];
@@ -223,7 +238,6 @@ export default function EditGeneralTaskPage() {
         updatedByName: profile.displayName || profile.email,
     };
 
-    // Artificial delay for Saving Progress visibility
     await new Promise(resolve => setTimeout(resolve, 800));
     updateDocumentNonBlocking(taskRef, dataToUpdate);
     
@@ -231,7 +245,7 @@ export default function EditGeneralTaskPage() {
       title: 'Task Updated',
       description: `The task has been updated.`,
     });
-    form.reset({}, { keepValues: true });
+    form.reset(values);
     router.push(`/general-tasks`);
   }
 
@@ -267,7 +281,7 @@ export default function EditGeneralTaskPage() {
   const isTimeOutEditable = !isReadOnly && (status === 'Done');
 
   return (
-    <div className="space-y-6">
+    <div className="max-w-7xl mx-auto space-y-6 pb-12">
         <Button variant="ghost" onClick={() => router.back()} className="mb-6">
             <ArrowLeft className="mr-2 h-4 w-4" />
             Back
@@ -295,7 +309,6 @@ export default function EditGeneralTaskPage() {
                         </div>
                     </CardHeader>
                     <CardContent className="space-y-6 pt-4">
-                        {/* Row 1: Title | Client */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                             <FormField
                                 control={form.control}
@@ -343,7 +356,7 @@ export default function EditGeneralTaskPage() {
                                                                 value={client.name}
                                                                 key={client.id}
                                                                 onSelect={() => {
-                                                                    form.setValue("clientId", client.id === field.value ? "" : client.id)
+                                                                    form.setValue("clientId", client.id === field.value ? "" : client.id, { shouldDirty: true })
                                                                     setOpenClientPopover(false)
                                                                 }}
                                                             >
@@ -369,7 +382,6 @@ export default function EditGeneralTaskPage() {
                             />
                         </div>
 
-                        {/* Row 2: Project | Status */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                             <FormField
                                 control={form.control}
@@ -404,7 +416,7 @@ export default function EditGeneralTaskPage() {
                                                                 value={project.name}
                                                                 key={project.id}
                                                                 onSelect={() => {
-                                                                    form.setValue("projectId", project.id === field.value ? "" : project.id)
+                                                                    form.setValue("projectId", project.id === field.value ? "" : project.id, { shouldDirty: true })
                                                                     setOpenProjectPopover(false)
                                                                 }}
                                                             >
@@ -438,7 +450,7 @@ export default function EditGeneralTaskPage() {
                                         <PopoverTrigger asChild>
                                             <FormControl>
                                                 <Button variant="outline" role="combobox" className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")} disabled={isReadOnly}>
-                                                    {field.value ? statuses.find(s => s === field.value) : "Select status"}
+                                                    {field.value || "Select status"}
                                                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                                 </Button>
                                             </FormControl>
@@ -448,7 +460,7 @@ export default function EditGeneralTaskPage() {
                                                 <CommandList>
                                                     <CommandGroup>
                                                         {statuses.map(s => (
-                                                            <CommandItem value={s} key={s} onSelect={() => { form.setValue("status", s); setOpenStatusPopover(false); }}>
+                                                            <CommandItem value={s} key={s} onSelect={() => { form.setValue("status", s, { shouldDirty: true }); setOpenStatusPopover(false); }}>
                                                                 <Check className={cn("mr-2 h-4 w-4", s === field.value ? "opacity-100" : "opacity-0")} />
                                                                 {s}
                                                             </CommandItem>
@@ -464,7 +476,6 @@ export default function EditGeneralTaskPage() {
                             />
                         </div>
 
-                        {/* Row 3: Priority | Assistance */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                             <FormField
                                 control={form.control}
@@ -476,7 +487,7 @@ export default function EditGeneralTaskPage() {
                                         <PopoverTrigger asChild>
                                             <FormControl>
                                                 <Button variant="outline" role="combobox" className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")} disabled={isReadOnly}>
-                                                    {field.value ? priorities.find(p => p === field.value) : "Select priority"}
+                                                    {field.value || "Select priority"}
                                                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                                 </Button>
                                             </FormControl>
@@ -486,7 +497,7 @@ export default function EditGeneralTaskPage() {
                                                 <CommandList>
                                                     <CommandGroup>
                                                         {priorities.map(p => (
-                                                            <CommandItem value={p} key={p} onSelect={() => { form.setValue("priority", p); setOpenPriorityPopover(false); }}>
+                                                            <CommandItem value={p} key={p} onSelect={() => { form.setValue("priority", p, { shouldDirty: true }); setOpenPriorityPopover(false); }}>
                                                                 <Check className={cn("mr-2 h-4 w-4", p === field.value ? "opacity-100" : "opacity-0")} />
                                                                 {p}
                                                             </CommandItem>
@@ -511,7 +522,7 @@ export default function EditGeneralTaskPage() {
                                             options={staffOptions}
                                             selected={field.value || []}
                                             onChange={field.onChange}
-                                            placeholder={isUsersLoading ? "Loading staff..." : "Select staff for assistance"}
+                                            placeholder={isUsersLoading ? "Loading personnel..." : "Select project staff for assistance"}
                                             className="w-full"
                                             disabled={isUsersLoading || isReadOnly}
                                         />
@@ -522,7 +533,6 @@ export default function EditGeneralTaskPage() {
                             />
                         </div>
 
-                        {/* Row 4: Task Date | Due Date */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                             <FormField
                                 control={form.control}
@@ -552,7 +562,6 @@ export default function EditGeneralTaskPage() {
                             />
                         </div>
 
-                        {/* Row 5: Time In | Time Out */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                             <FormField
                                 control={form.control}
@@ -609,9 +618,9 @@ export default function EditGeneralTaskPage() {
 
                 {!isReadOnly && (
                     <div className="flex justify-end pt-4">
-                        <Button type="submit" disabled={form.formState.isSubmitting}>
+                        <Button type="submit" size="lg" disabled={form.formState.isSubmitting || !form.formState.isDirty}>
                             {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                            {form.formState.isSubmitting ? 'Saving Progress...' : 'Save Changes'}
+                            Save Changes
                         </Button>
                     </div>
                 )}

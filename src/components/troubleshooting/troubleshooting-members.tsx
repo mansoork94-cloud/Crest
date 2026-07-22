@@ -4,7 +4,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import type { Troubleshooting, TroubleshootingMember, UserProfile, TroubleshootingRole } from '@/lib/types';
 import { useAuth } from '@/firebase/auth/auth-provider';
-import { useCollection, useFirestore, useMemoFirebase, updateDocumentNonBlocking } from '@/firebase';
+import { useCollection, useValue, useFirestore, useMemoFirebase, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -68,14 +68,11 @@ export default function TroubleshootingMembers({ troubleshooting }: Troubleshoot
   const currentUserRole = members.find(m => m.uid === currentUser?.uid)?.role;
   const canManageMembers = currentUserRole === 'owner' || currentUser?.role === 'admin' || currentUser?.role === 'manager';
 
-  const potentialNewMembers = useMemo(() => {
-    if (!allUsers) return [];
-    return allUsers.filter(user => 
-        user.status === 'active' &&
-        user.role === 'staff' && // Strictly filter to staff role as per requirement
-        !members.some(member => member.uid === user.uid)
-    );
-  }, [allUsers, members]);
+  const potentialNewMembers = allUsers?.filter(user => 
+    user.status === 'active' &&
+    user.role === 'project staff' && 
+    !members.some(member => member.uid === user.uid)
+  ) || [];
 
   const updateTroubleshootingMembers = (updatedMembers: TroubleshootingMember[]) => {
       if (!firestore) return;
@@ -211,7 +208,7 @@ export default function TroubleshootingMembers({ troubleshooting }: Troubleshoot
                                       ))}
                                       <DropdownMenuSeparator />
                                       <DropdownMenuItem onClick={() => setMemberToRemove(member)} className="text-destructive text-xs gap-2">
-                                          <Trash2 className="h-3 w-3" /> Remove
+                                          <Trash2 className="h-3 w-3" /> Remove Member
                                       </DropdownMenuItem>
                                   </DropdownMenuContent>
                               </DropdownMenu>

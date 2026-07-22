@@ -118,8 +118,7 @@ export default function EditTroubleshootingPage() {
 
   const staffUsers = useMemo(() => {
     if (!allUsers) return [];
-    // Strictly filter to 'staff' role only as per requirement
-    return allUsers.filter(user => user.role === 'staff' && user.status === 'active');
+    return allUsers.filter(user => user.role === 'project staff' && user.status === 'active');
   }, [allUsers]);
 
   const staffOptions: OptionType[] = useMemo(() => {
@@ -211,7 +210,6 @@ export default function EditTroubleshootingPage() {
     return projects.filter(p => p.clientId === selectedClientId);
   }, [projects, selectedClientId, isProjectsLoading]);
 
-  // Sync troubleshooting data to form only when not dirty to avoid losing user input
   useEffect(() => {
     if (troubleshooting && !form.formState.isDirty) {
       form.reset({
@@ -271,7 +269,6 @@ export default function EditTroubleshootingPage() {
     setIsSaving(true);
     await new Promise(resolve => setTimeout(resolve, 800));
 
-    // Exclude members/memberUids from this update to avoid clobbering separate management logic
     const { ...dataToSave } = values;
 
     updateDocumentNonBlocking(doc(firestore, 'troubleshooting', troubleshooting.id), {
@@ -286,7 +283,7 @@ export default function EditTroubleshootingPage() {
     });
     
     toast({ title: 'Session Updated' });
-    form.reset(values); // Reset dirty state with new values
+    form.reset(values);
     setIsSaving(false);
     router.push('/troubleshooting');
   }
@@ -636,7 +633,7 @@ export default function EditTroubleshootingPage() {
                                           options={staffOptions}
                                           selected={field.value || []}
                                           onChange={field.onChange}
-                                          placeholder="Select staff members"
+                                          placeholder="Select project staff members"
                                           className="w-full"
                                           disabled={isUsersLoading || isReadOnly}
                                         />

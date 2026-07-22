@@ -89,14 +89,9 @@ export default function NewGeneralTaskPage() {
   const [newMemberId, setNewMemberId] = useState('');
   const [newMemberRole, setNewMemberRole] = useState<GeneralTaskRole>('viewer');
 
-  const isManagerOrAdmin = useMemo(() => {
-    if (!profile) return false;
-    return profile.role === 'admin' || profile.role === 'manager';
-  }, [profile]);
-
   const canCreate = useMemo(() => {
     if (!profile) return false;
-    return ['admin', 'manager', 'staff', 'office-staff'].includes(profile.role);
+    return ['admin', 'manager', 'project staff', 'office-staff'].includes(profile.role);
   }, [profile]);
 
   const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
@@ -106,15 +101,17 @@ export default function NewGeneralTaskPage() {
   const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
 
   const staffAndUsers = useMemo(() => (allUsers || []).filter(user =>
-    user.status === 'active' && ['admin', 'manager', 'staff', 'sales', 'office-staff'].includes(user.role)
+    user.status === 'active' && ['admin', 'manager', 'project staff', 'office-staff'].includes(user.role)
   ), [allUsers]);
 
   const staffOptions: OptionType[] = useMemo(() => {
-    return staffAndUsers.map(user => ({
-        value: user.uid,
-        label: user.displayName || user.email,
-    }));
-  }, [staffAndUsers]);
+    return (allUsers || [])
+        .filter(u => u.role === 'project staff' && u.status === 'active')
+        .map(user => ({
+            value: user.uid,
+            label: user.displayName || user.email,
+        }));
+  }, [allUsers]);
 
   const form = useForm<z.infer<typeof generalTaskSchema>>({
     resolver: zodResolver(generalTaskSchema),
@@ -137,7 +134,6 @@ export default function NewGeneralTaskPage() {
     name: "members"
   });
 
-  // Safe initialization of the creator as owner
   useEffect(() => {
     if (profile) {
       const currentMembers = form.getValues('members') || [];
@@ -164,7 +160,6 @@ export default function NewGeneralTaskPage() {
   }, [profile, isAuthLoading, canCreate, router, toast]);
 
   const selectedClientId = form.watch('clientId');
-  const status = form.watch('status');
 
   const clientProjects = useMemo(() => {
     if (!selectedClientId) return [];
@@ -187,13 +182,6 @@ export default function NewGeneralTaskPage() {
     const userToAdd = allUsers?.find(u => u.uid === newMemberId);
     if (!userToAdd) return;
 
-    // Preventive check for duplicates
-    const currentMembers = form.getValues('members') || [];
-    if (currentMembers.some(m => m.uid === userToAdd.uid)) {
-        setNewMemberId('');
-        return;
-    }
-
     appendMember({
       uid: userToAdd.uid,
       displayName: userToAdd.displayName || userToAdd.email,
@@ -204,19 +192,14 @@ export default function NewGeneralTaskPage() {
   };
 
   async function onSubmit(values: z.infer<typeof generalTaskSchema>) {
-    if (!firestore || !profile) {
-      toast({ variant: 'destructive', title: 'Error', description: 'You must be logged in to create a task.' });
-      return;
-    }
+    if (!firestore || !profile) return;
     
     const assistanceUsers = staffAndUsers.filter(u => (values.assistanceUids || []).includes(u.uid));
-    
     const selectedClient = clients?.find(c => c.id === values.clientId);
     const selectedProject = projects.find(p => p.id === values.projectId);
 
-    const generalTasksCollectionRef = collection(firestore, 'generalTasks');
-    const now = new Date().toISOString();
-    
+    await new Promise(resolve => setTimeout(resolve, 800));
+
     const newGeneralTaskData = {
       title: values.title,
       description: values.description,
@@ -234,53 +217,42 @@ export default function NewGeneralTaskPage() {
       memberUids: values.members.map(m => m.uid),
       assistance: assistanceUsers.map(u => ({ uid: u.uid, displayName: u.displayName || u.email })),
       assistanceUids: values.assistanceUids || [],
-      createdAt: now,
-      updatedAt: now,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
       createdByUid: profile.uid,
       createdByName: profile.displayName || profile.email,
     };
     
-    // Artificial delay for Saving Progress visibility
-    await new Promise(resolve => setTimeout(resolve, 800));
-    addDocumentNonBlocking(generalTasksCollectionRef, newGeneralTaskData);
+    addDocumentNonBlocking(collection(firestore, 'generalTasks'), newGeneralTaskData);
     
     toast({
       title: 'General Task Created',
       description: `A new task "${values.title}" has been created.`,
     });
-    form.reset({}, { keepValues: true });
+    form.reset();
     router.push('/general-tasks');
   }
 
   const isLoading = isAuthLoading || isUsersLoading || isClientsLoading || isProjectsLoading;
 
-  if (isLoading || (profile && !['admin', 'manager', 'staff', 'office-staff'].includes(profile.role))) {
+  if (isLoading || !canCreate) {
     return (
       <div className="space-y-6">
         <Button variant="ghost" onClick={() => router.back()} className="mb-6">
             <ArrowLeft />
             Back
         </Button>
-        <Card>
-          <CardHeader>
-            <Skeleton className="h-7 w-48" />
-            <Skeleton className="h-4 w-64 mt-2" />
-          </CardHeader>
-          <CardContent className="space-y-6 pt-6">
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-24 w-full" />
-            <Skeleton className="h-10 w-full" />
-          </CardContent>
-        </Card>
+        <Skeleton className="h-96 w-full" />
       </div>
     );
   }
 
-  const isTimeInEditable = status === 'In Progress' || status === 'Done';
-  const isTimeOutEditable = status === 'Done';
+  const statusValue = form.watch('status');
+  const isTimeInEditable = statusValue === 'In Progress' || statusValue === 'Done';
+  const isTimeOutEditable = statusValue === 'Done';
 
   return (
-    <div className="space-y-6">
+    <div className="max-w-7xl mx-auto space-y-6 pb-12">
         <Button variant="ghost" onClick={() => router.back()} className="mb-6">
             <ArrowLeft className="mr-2 h-4 w-4" />
             Back
@@ -291,12 +263,9 @@ export default function NewGeneralTaskPage() {
                 <Card>
                     <CardHeader>
                         <CardTitle className="font-headline text-2xl">New General Task</CardTitle>
-                        <CardDescription>
-                            Fill in the details to create a new standalone task.
-                        </CardDescription>
+                        <CardDescription>Fill in the details to create a new standalone task.</CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-6 pt-4">
-                        {/* Row 1: Title | Client */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                             <FormField
                                 control={form.control}
@@ -304,9 +273,7 @@ export default function NewGeneralTaskPage() {
                                 render={({ field }) => (
                                 <FormItem>
                                     <FormLabel>Title</FormLabel>
-                                    <FormControl>
-                                        <Input placeholder="Task title" {...field} />
-                                    </FormControl>
+                                    <FormControl><Input placeholder="Task title" {...field} /></FormControl>
                                     <FormMessage />
                                 </FormItem>
                                 )}
@@ -320,14 +287,8 @@ export default function NewGeneralTaskPage() {
                                     <Popover open={openClientPopover} onOpenChange={setOpenClientPopover}>
                                         <PopoverTrigger asChild>
                                             <FormControl>
-                                                <Button
-                                                    variant="outline"
-                                                    role="combobox"
-                                                    className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
-                                                >
-                                                    {field.value
-                                                        ? clients?.find(client => client.id === field.value)?.name
-                                                        : "Select a client"}
+                                                <Button variant="outline" role="combobox" className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}>
+                                                    {field.value ? clients?.find(client => client.id === field.value)?.name : "Select a client"}
                                                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                                 </Button>
                                             </FormControl>
@@ -339,22 +300,11 @@ export default function NewGeneralTaskPage() {
                                                     <CommandEmpty>No client found.</CommandEmpty>
                                                     <CommandGroup>
                                                         {clients?.map(client => (
-                                                            <CommandItem
-                                                                value={client.name}
-                                                                key={client.id}
-                                                                onSelect={() => {
-                                                                    form.setValue("clientId", client.id === field.value ? "" : client.id)
-                                                                    setOpenClientPopover(false)
-                                                                }}
-                                                            >
-                                                                <Check
-                                                                    className={cn(
-                                                                        "mr-2 h-4 w-4",
-                                                                        client.id === field.value
-                                                                            ? "opacity-100"
-                                                                            : "opacity-0"
-                                                                    )}
-                                                                />
+                                                            <CommandItem key={client.id} value={client.name} onSelect={() => {
+                                                                form.setValue("clientId", client.id === field.value ? "" : client.id, { shouldDirty: true });
+                                                                setOpenClientPopover(false);
+                                                            }}>
+                                                                <Check className={cn("mr-2 h-4 w-4", client.id === field.value ? "opacity-100" : "opacity-0")} />
                                                                 {client.name}
                                                             </CommandItem>
                                                         ))}
@@ -369,7 +319,6 @@ export default function NewGeneralTaskPage() {
                             />
                         </div>
 
-                        {/* Row 2: Project | Status */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                             <FormField
                                 control={form.control}
@@ -380,15 +329,8 @@ export default function NewGeneralTaskPage() {
                                     <Popover open={openProjectPopover} onOpenChange={setOpenProjectPopover}>
                                         <PopoverTrigger asChild>
                                             <FormControl>
-                                                <Button
-                                                    variant="outline"
-                                                    role="combobox"
-                                                    className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
-                                                    disabled={!selectedClientId || clientProjects.length === 0}
-                                                >
-                                                    {field.value
-                                                        ? clientProjects.find(project => project.id === field.value)?.name
-                                                        : "Select a project"}
+                                                <Button variant="outline" role="combobox" className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")} disabled={!selectedClientId}>
+                                                    {field.value ? clientProjects.find(p => p.id === field.value)?.name : "Select a project"}
                                                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                                 </Button>
                                             </FormControl>
@@ -399,24 +341,13 @@ export default function NewGeneralTaskPage() {
                                                 <CommandList>
                                                     <CommandEmpty>No projects found.</CommandEmpty>
                                                     <CommandGroup>
-                                                                {clientProjects.map(project => (
-                                                                    <CommandItem
-                                                                        value={project.name}
-                                                                        key={project.id}
-                                                                        onSelect={() => {
-                                                                            form.setValue("projectId", project.id === field.value ? "" : project.id)
-                                                                            setOpenProjectPopover(false)
-                                                                        }}
-                                                                    >
-                                                                        <Check
-                                                                            className={cn(
-                                                                                "mr-2 h-4 w-4",
-                                                                                project.id === field.value
-                                                                                    ? "opacity-100"
-                                                                                    : "opacity-0"
-                                                                            )}
-                                                                        />
-                                                                        {project.name}
+                                                                {clientProjects.map(p => (
+                                                                    <CommandItem key={p.id} value={p.name} onSelect={() => {
+                                                                        form.setValue("projectId", p.id === field.value ? "" : p.id, { shouldDirty: true });
+                                                                        setOpenProjectPopover(false);
+                                                                    }}>
+                                                                        <Check className={cn("mr-2 h-4 w-4", p.id === field.value ? "opacity-100" : "opacity-0")} />
+                                                                        {p.name}
                                                                     </CommandItem>
                                                                 ))}
                                                     </CommandGroup>
@@ -437,25 +368,21 @@ export default function NewGeneralTaskPage() {
                                      <Popover open={openStatusPopover} onOpenChange={setOpenStatusPopover}>
                                         <PopoverTrigger asChild>
                                             <FormControl>
-                                                <Button variant="outline" role="combobox" className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}>
-                                                    {field.value ? statuses.find(s => s === field.value) : "Select status"}
+                                                <Button variant="outline" className="w-full justify-between h-10">
+                                                    {field.value || "Select status"}
                                                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                                 </Button>
                                             </FormControl>
                                         </PopoverTrigger>
                                         <PopoverContent className="w-full p-0">
-                                            <Command>
-                                                <CommandList>
-                                                    <CommandGroup>
-                                                        {statuses.map(s => (
-                                                            <CommandItem value={s} key={s} onSelect={() => { form.setValue("status", s); setOpenStatusPopover(false); }}>
-                                                                <Check className={cn("mr-2 h-4 w-4", s === field.value ? "opacity-100" : "opacity-0")} />
-                                                                {s}
-                                                            </CommandItem>
-                                                        ))}
-                                                    </CommandGroup>
-                                                </CommandList>
-                                            </Command>
+                                            <Command><CommandList><CommandGroup>
+                                                {statuses.map(s => (
+                                                    <CommandItem key={s} value={s} onSelect={() => { form.setValue("status", s, { shouldDirty: true }); setOpenStatusPopover(false); }}>
+                                                        <Check className={cn("mr-2 h-4 w-4", s === field.value ? "opacity-100" : "opacity-0")} />
+                                                        {s}
+                                                    </CommandItem>
+                                                ))}
+                                            </CommandGroup></CommandList></Command>
                                         </PopoverContent>
                                     </Popover>
                                     <FormMessage />
@@ -464,7 +391,6 @@ export default function NewGeneralTaskPage() {
                             />
                         </div>
 
-                        {/* Row 3: Priority | Assistance */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                             <FormField
                                 control={form.control}
@@ -475,25 +401,21 @@ export default function NewGeneralTaskPage() {
                                     <Popover open={openPriorityPopover} onOpenChange={setOpenPriorityPopover}>
                                         <PopoverTrigger asChild>
                                             <FormControl>
-                                                <Button variant="outline" role="combobox" className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}>
-                                                    {field.value ? priorities.find(p => p === field.value) : "Select priority"}
+                                                <Button variant="outline" className="w-full justify-between h-10">
+                                                    {field.value || "Select priority"}
                                                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                                 </Button>
                                             </FormControl>
                                         </PopoverTrigger>
                                         <PopoverContent className="w-full p-0">
-                                            <Command>
-                                                <CommandList>
-                                                    <CommandGroup>
-                                                        {priorities.map(p => (
-                                                            <CommandItem value={p} key={p} onSelect={() => { form.setValue("priority", p); setOpenPriorityPopover(false); }}>
-                                                                <Check className={cn("mr-2 h-4 w-4", p === field.value ? "opacity-100" : "opacity-0")} />
-                                                                {p}
-                                                            </CommandItem>
-                                                        ))}
-                                                    </CommandGroup>
-                                                </CommandList>
-                                            </Command>
+                                            <Command><CommandList><CommandGroup>
+                                                {priorities.map(p => (
+                                                    <CommandItem key={p} value={p} onSelect={() => { form.setValue("priority", p, { shouldDirty: true }); setOpenPriorityPopover(false); }}>
+                                                        <Check className={cn("mr-2 h-4 w-4", p === field.value ? "opacity-100" : "opacity-0")} />
+                                                        {p}
+                                                    </CommandItem>
+                                                ))}
+                                            </CommandGroup></CommandList></Command>
                                         </PopoverContent>
                                     </Popover>
                                     <FormMessage />
@@ -511,7 +433,7 @@ export default function NewGeneralTaskPage() {
                                             options={staffOptions}
                                             selected={field.value || []}
                                             onChange={field.onChange}
-                                            placeholder={isUsersLoading ? "Loading staff..." : "Select staff for assistance"}
+                                            placeholder="Select field staff for assistance"
                                             className="w-full"
                                             disabled={isUsersLoading}
                                         />
@@ -522,64 +444,14 @@ export default function NewGeneralTaskPage() {
                             />
                         </div>
 
-                        {/* Row 4: Task Date | Due Date */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
-                            <FormField
-                                control={form.control}
-                                name="taskDate"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Task Date</FormLabel>
-                                    <FormControl>
-                                        <Input type="date" className="h-10" {...field} />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
-                            <FormField
-                                control={form.control}
-                                name="dueDate"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Due Date</FormLabel>
-                                    <FormControl>
-                                        <Input type="date" className="h-10" {...field} />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
+                            <FormField control={form.control} name="taskDate" render={({ field }) => (<FormItem><FormLabel>Task Date</FormLabel><FormControl><Input type="date" className="h-10" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                            <FormField control={form.control} name="dueDate" render={({ field }) => (<FormItem><FormLabel>Due Date</FormLabel><FormControl><Input type="date" className="h-10" {...field} /></FormControl><FormMessage /></FormItem>)} />
                         </div>
 
-                        {/* Row 5: Time In | Time Out */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
-                            <FormField
-                                control={form.control}
-                                name="timeIn"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Time In (Date & Time)</FormLabel>
-                                    <FormControl>
-                                        <Input type="datetime-local" className="h-10" {...field} value={field.value ?? ''} disabled={!isTimeInEditable} />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
-                            <FormField
-                                control={form.control}
-                                name="timeOut"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Time Out (Date & Time)</FormLabel>
-                                    <FormControl>
-                                        <Input type="datetime-local" className="h-10" {...field} value={field.value ?? ''} disabled={!isTimeOutEditable} />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
+                            <FormField control={form.control} name="timeIn" render={({ field }) => (<FormItem><FormLabel>Time In (Date & Time)</FormLabel><FormControl><Input type="datetime-local" className="h-10" {...field} value={field.value ?? ''} disabled={!isTimeInEditable} /></FormControl><FormMessage /></FormItem>)} />
+                            <FormField control={form.control} name="timeOut" render={({ field }) => (<FormItem><FormLabel>Time Out (Date & Time)</FormLabel><FormControl><Input type="datetime-local" className="h-10" {...field} value={field.value ?? ''} disabled={!isTimeOutEditable} /></FormControl><FormMessage /></FormItem>)} />
                         </div>
 
                         <FormField
@@ -588,9 +460,7 @@ export default function NewGeneralTaskPage() {
                             render={({ field }) => (
                             <FormItem>
                                 <FormLabel>Description</FormLabel>
-                                <FormControl>
-                                    <Textarea placeholder="Task details..." {...field} rows={6} />
-                                </FormControl>
+                                <FormControl><Textarea placeholder="Task details..." {...field} rows={6} /></FormControl>
                                 <FormMessage />
                             </FormItem>
                             )}
@@ -598,141 +468,68 @@ export default function NewGeneralTaskPage() {
                     </CardContent>
                 </Card>
 
-                {isManagerOrAdmin && (
                 <Card>
                     <CardHeader>
                         <CardTitle className="text-xl font-bold">Assign Members</CardTitle>
-                        <CardDescription>Manage who has primary access to this task.</CardDescription>
+                        <CardDescription>Primary team members assigned to this task.</CardDescription>
                     </CardHeader>
                     <CardContent>
                         <div className="flex gap-2 mb-4 p-4 border rounded-lg bg-muted/50">
                             <Popover open={openUserPopover} onOpenChange={setOpenUserPopover}>
                                 <PopoverTrigger asChild>
-                                    <Button
-                                        variant="outline"
-                                        role="combobox"
-                                        className={cn("flex-1 justify-between h-9 px-3 font-normal", !newMemberId && "text-muted-foreground")}
-                                        disabled={isUsersLoading}
-                                    >
-                                        {newMemberId
-                                            ? allUsers?.find((user) => user.uid === newMemberId)?.displayName || allUsers?.find((user) => user.uid === newMemberId)?.email
-                                            : "Select a user to add"}
+                                    <Button variant="outline" className={cn("flex-1 justify-between h-9", !newMemberId && "text-muted-foreground")} disabled={isUsersLoading}>
+                                        {newMemberId ? allUsers?.find(u => u.uid === newMemberId)?.displayName : "Select personnel..."}
                                         <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                     </Button>
                                 </PopoverTrigger>
                                 <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                                    <Command>
-                                        <CommandInput placeholder="Search users..." />
-                                        <CommandList>
-                                            <CommandEmpty>No user found.</CommandEmpty>
-                                            <CommandGroup>
-                                                {potentialNewMembers.map((user) => (
-                                                    <CommandItem
-                                                        key={user.uid}
-                                                        value={user.displayName || user.email || ''}
-                                                        onSelect={() => {
-                                                            setNewMemberId(user.uid);
-                                                            setOpenUserPopover(false);
-                                                        }}
-                                                    >
-                                                        <Check
-                                                            className={cn(
-                                                                "mr-2 h-4 w-4",
-                                                                newMemberId === user.uid ? "opacity-100" : "opacity-0"
-                                                            )}
-                                                        />
-                                                        {user.displayName || user.email}
-                                                    </CommandItem>
-                                                ))}
-                                            </CommandGroup>
-                                        </CommandList>
-                                    </Command>
+                                    <Command><CommandInput placeholder="Search..." /><CommandList><CommandEmpty>No results.</CommandEmpty><CommandGroup>
+                                        {potentialNewMembers.map(u => (
+                                            <CommandItem key={u.uid} value={u.displayName || u.email || ''} onSelect={() => { setNewMemberId(u.uid); setOpenUserPopover(false); }}>
+                                                <Check className={cn("mr-2 h-4 w-4", newMemberId === u.uid ? "opacity-100" : "opacity-0")} />
+                                                {u.displayName || u.email}
+                                            </CommandItem>
+                                        ))}
+                                    </CommandGroup></CommandList></Command>
                                 </PopoverContent>
                             </Popover>
-                            <Select value={newMemberRole} onValueChange={(value: GeneralTaskRole) => setNewMemberRole(value)}>
-                                <SelectTrigger className="w-[120px] h-9">
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {generalTaskRoles.map(role => (
-                                        <SelectItem key={role} value={role} className="capitalize">{role}</SelectItem>
-                                    ))}
-                                </SelectContent>
+                            <Select value={newMemberRole} onValueChange={(v: any) => setNewMemberRole(v)}>
+                                <SelectTrigger className="w-[120px] h-9"><SelectValue /></SelectTrigger>
+                                <SelectContent>{generalTaskRoles.map(role => (<SelectItem key={role} value={role} className="capitalize">{role}</SelectItem>))}</SelectContent>
                             </Select>
-                            <Button type="button" onClick={handleAddMember} disabled={!newMemberId} size="sm">
-                                <UserPlus className="h-4 w-4 mr-2" /> Add Member
-                            </Button>
+                            <Button type="button" onClick={handleAddMember} disabled={!newMemberId} size="sm"><UserPlus className="h-4 w-4 mr-2" /> Add</Button>
                         </div>
-
                         <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>User</TableHead>
-                                    <TableHead>Role</TableHead>
-                                    <TableHead className="text-right">Actions</TableHead>
-                                </TableRow>
-                            </TableHeader>
+                            <TableHeader><TableRow><TableHead>User</TableHead><TableHead>Role</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
                             <TableBody>
                                 {memberFields.map((member, index) => (
                                     <TableRow key={member.id}>
                                         <TableCell>
                                             <div className="flex items-center gap-3">
-                                                <Avatar className="h-8 w-8">
-                                                    <AvatarFallback>
-                                                        {member.displayName?.charAt(0) || '?'}
-                                                    </AvatarFallback>
-                                                </Avatar>
-                                                <div>
-                                                    <p className="font-medium text-sm">{member.displayName || 'No Name'}</p>
-                                                </div>
+                                                <Avatar className="h-8 w-8"><AvatarFallback>{member.displayName?.charAt(0)}</AvatarFallback></Avatar>
+                                                <p className="font-medium text-sm">{member.displayName}</p>
                                             </div>
                                         </TableCell>
                                         <TableCell>
-                                            <Select
-                                                value={member.role}
-                                                onValueChange={(value: GeneralTaskRole) => updateMember(index, { ...member, role: value })}
-                                            >
-                                                <SelectTrigger className="w-[120px] h-8 text-xs capitalize">
-                                                    <SelectValue />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    {generalTaskRoles.map(role => (
-                                                        <SelectItem key={role} value={role} className="capitalize text-xs">{role}</SelectItem>
-                                                    ))}
-                                                </SelectContent>
+                                            <Select value={member.role} onValueChange={(v: any) => updateMember(index, { ...member, role: v })}>
+                                                <SelectTrigger className="w-[120px] h-8 text-xs capitalize"><SelectValue /></SelectTrigger>
+                                                <SelectContent>{generalTaskRoles.map(role => (<SelectItem key={role} value={role} className="capitalize text-xs">{role}</SelectItem>))}</SelectContent>
                                             </Select>
                                         </TableCell>
                                         <TableCell className="text-right">
-                                            <Button 
-                                                type="button"
-                                                variant="ghost" 
-                                                size="icon" 
-                                                onClick={() => removeMember(index)} 
-                                                disabled={member.uid === profile?.uid}
-                                                className="text-destructive hover:text-destructive h-8 w-8"
-                                            >
-                                                <Trash2 className="h-4 w-4" />
-                                            </Button>
+                                            <Button type="button" variant="ghost" size="icon" onClick={() => removeMember(index)} disabled={member.uid === profile?.uid} className="text-destructive h-8 w-8"><Trash2 className="h-4 w-4" /></Button>
                                         </TableCell>
                                     </TableRow>
                                 ))}
-                                {memberFields.length === 0 && (
-                                    <TableRow>
-                                        <TableCell colSpan={3} className="text-center h-24 text-muted-foreground">
-                                            No members assigned yet.
-                                        </TableCell>
-                                    </TableRow>
-                                )}
                             </TableBody>
                         </Table>
                     </CardContent>
                 </Card>
-                )}
 
                 <div className="flex justify-end pt-4">
-                    <Button type="submit" disabled={form.formState.isSubmitting}>
+                    <Button type="submit" size="lg" disabled={form.formState.isSubmitting}>
                         {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                        {form.formState.isSubmitting ? 'Saving Progress...' : 'Create Task'}
+                        Create Task
                     </Button>
                 </div>
             </form>
