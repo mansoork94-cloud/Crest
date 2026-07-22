@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -22,7 +21,7 @@ import { collection, doc } from 'firebase/firestore';
 import { useParams, useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, MapPin, X, Calendar } from 'lucide-react';
+import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, MapPin, X, Calendar, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { Client, SiteVisit, SiteVisitStatus } from '@/lib/types';
@@ -76,32 +75,35 @@ export default function EditSiteVisitPage() {
   }, [firestore]);
   const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
 
+  const isManagerOrAdmin = useMemo(() => {
+    if (!profile) return false;
+    return profile.role === 'admin' || profile.role === 'manager' || profile.role === 'office-staff';
+  }, [profile]);
+
   const currentUserRole = useMemo(() => {
     if (!siteVisit || !profile) return null;
     return siteVisit.members.find(m => m.uid === profile.uid)?.role;
   }, [siteVisit, profile]);
 
-  const isManagerOrAdmin = useMemo(() => {
-    if (!profile) return false;
-    return profile.role === 'admin' || profile.role === 'manager' || profile.role === 'office-staff';
-  }, [profile]);
-  
+  const isAssignedAssistant = useMemo(() => {
+    if (!siteVisit || !profile) return false;
+    return siteVisit.memberUids?.includes(profile.uid);
+  }, [siteVisit, profile]);
+
   const canEditDetails = useMemo(() => {
     if (isManagerOrAdmin) return true;
     if (!currentUserRole) return false;
     return currentUserRole === 'owner' || currentUserRole === 'editor';
   }, [currentUserRole, isManagerOrAdmin]);
 
-  useEffect(() => {
-    if (!isSiteVisitLoading && !isAuthLoading && siteVisit && !canEditDetails) {
-        toast({
-            variant: 'destructive',
-            title: 'Permission Denied',
-            description: 'You do not have permission to access this site visit.',
-        });
-        router.push('/site-visit');
-    }
-  }, [isSiteVisitLoading, isAuthLoading, canEditDetails, router, toast, siteVisit]);
+  const canAccessSession = useMemo(() => {
+    return isManagerOrAdmin || canEditDetails || isAssignedAssistant;
+  }, [isManagerOrAdmin, canEditDetails, isAssignedAssistant]);
+
+  const isReadOnly = useMemo(() => {
+    if (isManagerOrAdmin) return false;
+    return isAssignedAssistant && !canEditDetails;
+  }, [isManagerOrAdmin, isAssignedAssistant, canEditDetails]);
 
   const form = useForm<z.infer<typeof siteVisitSchema>>({
     resolver: zodResolver(siteVisitSchema),
@@ -117,7 +119,7 @@ export default function EditSiteVisitPage() {
       mapLocation: '',
     },
   });
-  
+
   const selectedClientId = form.watch('clientId');
 
   const clientProjects = useMemo(() => {
@@ -151,6 +153,19 @@ export default function EditSiteVisitPage() {
       form.setValue('projectId', '');
     }
   }, [selectedClientId, clientProjects, form]);
+
+  useLeavePrompt(form.formState.isDirty && !isReadOnly);
+
+  useEffect(() => {
+    if (!isSiteVisitLoading && !isAuthLoading && siteVisit && !canAccessSession) {
+        toast({
+            variant: 'destructive',
+            title: 'Permission Denied',
+            description: 'You do not have permission to access this site visit.',
+        });
+        router.push('/site-visit');
+    }
+  }, [isSiteVisitLoading, isAuthLoading, canAccessSession, router, toast, siteVisit]);
 
   const handlePinLocation = () => {
     if (!navigator.geolocation) {
@@ -191,7 +206,6 @@ export default function EditSiteVisitPage() {
     const selectedProject = values.projectId ? clientProjects.find(p => p.id === values.projectId) : null;
     
     const siteVisitDocRef = doc(firestore, 'site-visits', siteVisit.id);
-    
     const [date, time] = values.dateTime.split('T');
     
     const updatedSiteVisitData = {
@@ -210,11 +224,7 @@ export default function EditSiteVisitPage() {
     };
     
     updateDocumentNonBlocking(siteVisitDocRef, updatedSiteVisitData);
-    
-    toast({
-      title: 'Site Visit Updated',
-      description: `The details for the site visit have been updated.`,
-    });
+    toast({ title: 'Site Visit Updated' });
     router.push('/site-visit');
   }
 
@@ -235,9 +245,6 @@ export default function EditSiteVisitPage() {
   if (!siteVisit) {
     return <div>Site Visit not found.</div>;
   }
-
-  const canAccessSession = canEditDetails || isAssignedAssistant;
-  const isAssignedAssistant = siteVisit.memberUids?.includes(profile?.uid || '');
 
   return (
     <>
@@ -263,11 +270,8 @@ export default function EditSiteVisitPage() {
               </div>
             </CardHeader>
             <CardContent className="space-y-8">
-                {/* Core Details and Notes Grid */}
                 <div className="grid grid-cols-1 lg:grid-cols-5 gap-8">
-                    {/* Left Column: Details (3/5 width) */}
                     <div className="lg:col-span-3 space-y-6">
-                        {/* Row 1: Title and Date & Time */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                           <FormField
                             control={form.control}
@@ -297,7 +301,6 @@ export default function EditSiteVisitPage() {
                           />
                         </div>
 
-                        {/* Row 2: Client and Project */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                           <FormField
                             control={form.control}
@@ -406,7 +409,6 @@ export default function EditSiteVisitPage() {
                           />
                         </div>
 
-                        {/* Row 3: Map Location and Status */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                           <FormField
                               control={form.control}
@@ -494,7 +496,6 @@ export default function EditSiteVisitPage() {
                         </div>
                     </div>
 
-                    {/* Right Column: Visit Notes (2/5 width) */}
                     <div className="lg:col-span-2">
                         <FormField
                             control={form.control}
@@ -518,7 +519,6 @@ export default function EditSiteVisitPage() {
                     </div>
                 </div>
 
-                {/* Team Assignment Section (Full Width) */}
                 {isManagerOrAdmin && (
                     <div className="space-y-4 pt-4">
                         <Separator />
@@ -528,11 +528,12 @@ export default function EditSiteVisitPage() {
                 )}
             </CardContent>
             {!isReadOnly && (
-                <CardFooter className="justify-end border-t pt-6">
+                <CardFooter className="justify-end border-t pt-6 bg-muted/5">
                     <div className="flex gap-4">
                         <Button type="button" variant="outline" onClick={() => router.back()}>Cancel</Button>
                         <Button type="submit" disabled={form.formState.isSubmitting}>
-                            {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
+                            {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            {form.formState.isSubmitting ? 'Saving Progress...' : 'Save Changes'}
                         </Button>
                     </div>
                 </CardFooter>
@@ -543,8 +544,3 @@ export default function EditSiteVisitPage() {
     </>
   );
 }
-
-const isReadOnly = useMemo(() => {
-    return isAssignedAssistant && !canEditDetails;
-}, [isAssignedAssistant, canEditDetails]);
-
