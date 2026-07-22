@@ -5,7 +5,7 @@ import { useProjects } from '@/context/projects-context';
 import { notFound } from 'next/navigation';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Printer, Users, Clock, ClipboardCheck, History, UserCheck, ShieldCheck, Mail, Phone, ExternalLink } from 'lucide-react';
+import { ArrowLeft, Printer, Users, Clock, ClipboardCheck, History, UserCheck, ShieldCheck, Mail, Phone, ExternalLink, FolderKanban } from 'lucide-react';
 import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
