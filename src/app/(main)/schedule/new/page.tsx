@@ -404,13 +404,6 @@ export default function CreateSchedulePage() {
       toast({ title: "Meeting Members Updated" });
   };
 
-  const handleSiteVisitDateChange = (visitId: string, newDate: string) => {
-      if (!firestore) return;
-      const siteVisitRef = doc(firestore, 'site-visits', visitId);
-      updateDocumentNonBlocking(siteVisitRef, { date: newDate });
-      toast({ title: "Site Visit Rescheduled", description: `Moved to ${newDate}.` });
-  };
-
   const handleSiteVisitMembersChange = (visitId: string, newMemberIds: string[]) => {
       updateScheduleAssignment('siteVisits', visitId, newMemberIds);
       toast({ title: "Site Visit Members Updated" });
@@ -910,13 +903,9 @@ export default function CreateSchedulePage() {
                                                 <p className="text-[10px] text-muted-foreground uppercase mt-0.5">{visit.clientName || 'Internal'}</p>
                                             </div>
                                             <div className="flex gap-2 w-full md:w-auto">
-                                                <div className="flex-1 md:w-28">
+                                                <div className="w-full md:w-32">
                                                     <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Time at Site</Label>
                                                     <DebouncedInput type="time" value={visit.timeAtSite || ''} onSave={(val) => updateScheduleTime('siteVisits', visit.id, val)} className="h-8" />
-                                                </div>
-                                                <div className="flex-1 md:w-36">
-                                                    <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Date</Label>
-                                                    <Input type="date" value={visit.date} onChange={(e) => handleSiteVisitDateChange(visit.id, e.target.value)} className="h-8" />
                                                 </div>
                                             </div>
                                         </div>
