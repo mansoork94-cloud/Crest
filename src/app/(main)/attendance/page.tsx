@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useMemo, useState, useEffect } from 'react';
@@ -68,7 +67,7 @@ export default function AttendancePage() {
         duration: true,
     });
     
-    const canDoAttendance = useMemo(() => ['staff', 'sales', 'manager', 'office-staff'].includes(profile?.role || ''), [profile]);
+    const canDoAttendance = useMemo(() => ['project staff', 'sales', 'manager', 'office-staff'].includes(profile?.role || ''), [profile]);
     const isClient = profile?.role === 'client';
     const isAdmin = profile?.role === 'admin';
     const isManager = profile?.role === 'manager';
@@ -245,10 +244,7 @@ export default function AttendancePage() {
     }, [firestore, profile, isPrivileged]);
     const { data: allAttendances, isLoading: isAllAttendancesLoading } = useCollection<TimeAttendance>(allAttendanceCollection);
 
-    const usersCollection = useMemoFirebase(() => {
-        if (!firestore) return null;
-        return collection(firestore, 'users');
-    }, [firestore]);
+    const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
     const { data: users, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
 
     const schedulesCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'schedules') : null), [firestore]);
@@ -291,7 +287,6 @@ export default function AttendancePage() {
             filtered = allAttendances.filter(att => att.date === todayStr);
         } else if (activeTab === 'history' || activeTab === 'all') {
             if (startDate && endDate) {
-                // Robust string-based date range comparison
                 filtered = allAttendances.filter(att => att.date >= startDate && att.date <= endDate);
             } else {
                 filtered = [];
@@ -312,16 +307,14 @@ export default function AttendancePage() {
     const attendanceReportData = useMemo(() => {
         if (activeTab !== 'report' || !users || !allAttendances || !startDate || !endDate) return [];
 
-        const trackedRoles = ['staff', 'sales', 'manager', 'office-staff'];
+        const trackedRoles = ['project staff', 'sales', 'manager', 'office-staff'];
         const targetUsers = users.filter(u => {
             const matchesRole = trackedRoles.includes(u.role);
-            // REQUIREMENT: Filter out Resigned and Terminated staff from report
             const isActiveJob = u.jobType !== 'Terminated' && u.jobType !== 'Resigned';
             const matchesSelection = selectedReportUserId === 'all' || u.uid === selectedReportUserId;
             return matchesRole && isActiveJob && matchesSelection;
         });
 
-        // Use string comparison for date parsing to avoid timezone shift errors
         const getDaysInInterval = () => {
             const [startY, startM, startD] = startDate.split('-').map(Number);
             const [endY, endM, endD] = endDate.split('-').map(Number);
@@ -334,7 +327,6 @@ export default function AttendancePage() {
         const daysInRange = getDaysInInterval();
 
         return targetUsers.map(user => {
-            // Robust string-based range filter
             const userLogs = allAttendances
                 .filter(att => att.userId === user.uid && att.date >= startDate && att.date <= endDate)
                 .sort((a, b) => b.date.localeCompare(a.date));
@@ -391,7 +383,7 @@ export default function AttendancePage() {
             return {
                 userId: user.uid,
                 userName: user.displayName || user.email,
-                role: user.role === 'office-staff' ? 'Office staff' : user.role,
+                role: user.role === 'office-staff' ? 'Office staff' : (user.role === 'project staff' ? 'Project staff' : user.role),
                 daysPresent,
                 daysAbsent,
                 daysOff,
@@ -428,8 +420,8 @@ export default function AttendancePage() {
     }
     
     if (isPrivileged) {
-        const visibleColumns = Object.keys(columnVisibility).filter(key => columnVisibility[key as keyof typeof columnVisibility]);
-        const colSpan = 4 + visibleColumns.length;
+        const visibleCols = Object.values(columnVisibility).filter(Boolean).length;
+        const colSpan = 4 + visibleCols;
 
         const getDescription = () => {
             switch(activeTab) {
@@ -568,7 +560,7 @@ export default function AttendancePage() {
                                                 </SelectTrigger>
                                                 <SelectContent>
                                                     <SelectItem value="all">All Members</SelectItem>
-                                                    {users?.filter(u => ['manager', 'staff', 'sales', 'office-staff'].includes(u.role) && u.jobType !== 'Terminated' && u.jobType !== 'Resigned').map(user => (
+                                                    {users?.filter(u => ['manager', 'project staff', 'sales', 'office-staff'].includes(u.role) && u.jobType !== 'Terminated' && u.jobType !== 'Resigned').map(user => (
                                                         <SelectItem key={user.uid} value={user.uid}>{user.displayName || user.email}</SelectItem>
                                                     ))}
                                                 </SelectContent>

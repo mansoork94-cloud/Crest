@@ -232,7 +232,7 @@ export default function StaffMemberReportPage() {
     }
     
     if (!staffUser) {
-        return <div className="p-12 text-center">Staff member not found.</div>;
+        return <div className="p-12 text-center">Member not found.</div>;
     }
 
     const reportRange = (startDate && endDate) ? `${format(new Date(startDate), 'PPP')} to ${format(new Date(endDate), 'PPP')}` : 'Full History';
@@ -259,7 +259,7 @@ export default function StaffMemberReportPage() {
                     Back
                 </Button>
                 <Button onClick={() => window.print()} className="gap-2">
-                    <Printer className="h-4 w-4" />
+                    <Printer className="mr-2 h-4 w-4" />
                     Print Activity Audit
                 </Button>
             </div>
@@ -267,7 +267,7 @@ export default function StaffMemberReportPage() {
             <div className="hidden print:flex justify-between items-start mb-8 border-b-2 pb-6 border-slate-100">
                 <div className="flex items-center gap-4">
                     {companyProfile?.logoUrl && (
-                        <img src={companyProfile.logoUrl} alt={companyProfile.name} className="h-14 w-auto object-contain" />
+                        <img src={companyProfile.logoUrl} alt="Logo" className="h-14 w-auto object-contain" />
                     )}
                     <div>
                         <h1 className="text-xl font-black font-headline uppercase tracking-tight">{companyProfile?.name}</h1>

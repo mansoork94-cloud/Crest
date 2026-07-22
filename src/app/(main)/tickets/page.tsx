@@ -70,10 +70,9 @@ export default function TicketsPage() {
     if (profile.role === 'client') {
       const ids = profile.clientIds || (profile.clientId ? [profile.clientId] : []);
       if (ids.length === 0) return null;
-      // Use 'in' operator for multiple client IDs
       return query(baseQuery, where('clientId', 'in', ids));
     }
-    if (profile.role === 'staff' || profile.role === 'sales') {
+    if (profile.role === 'project staff' || profile.role === 'sales') {
         return query(baseQuery, where('assignedToUids', 'array-contains', profile.uid));
     }
     return baseQuery;
@@ -134,7 +133,7 @@ export default function TicketsPage() {
   }, [profile]);
 
   const handleBatchDelete = async () => {
-    if (!firestore || selectedTicketIds.length === 0) return;
+    if (!firestore || selectedTicketIds.length === 0 || !canManageTickets) return;
 
     const batch = writeBatch(firestore);
     selectedTicketIds.forEach(ticketId => {

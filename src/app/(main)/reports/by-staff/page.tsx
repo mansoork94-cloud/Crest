@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -94,7 +93,7 @@ export default function ReportByStaffPage() {
 
     const staffUsers = useMemo(() => {
         if (!allUsers) return [];
-        return allUsers.filter(u => ['manager', 'staff', 'sales'].includes(u.role));
+        return allUsers.filter(u => ['manager', 'project staff', 'sales'].includes(u.role));
     }, [allUsers]);
 
     const dateRange = useMemo(() => {

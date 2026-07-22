@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useParams, useRouter } from 'next/navigation';
@@ -60,7 +59,6 @@ export default function ProjectReportDetailPage() {
   const staffMembers = useMemo(() => {
     if (!project || !allUsers || !serviceHistory) return [];
     
-    // REQUIREMENT: List only staff which include in Daily Task Logging
     const activeStaffUids = new Set<string>();
     serviceHistory.forEach(log => {
         log.users.forEach(u => activeStaffUids.add(u.uid));
@@ -68,8 +66,7 @@ export default function ProjectReportDetailPage() {
 
     return Array.from(activeStaffUids).map(uid => {
         const user = allUsers.find(u => u.uid === uid);
-        // Strictly filter to the 'staff' role
-        if (!user || user.role !== 'staff') return null;
+        if (!user || user.role !== 'project staff') return null;
 
         const memberInfo = project.members.find(m => m.uid === uid);
         return { 

@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useMemo } from 'react';
@@ -16,12 +15,12 @@ function getOrdinalSuffix(i: number) {
 
 /**
  * Utility to identify if a user should be part of the daily technical deployment plan.
- * STRICT: Only users with 'staff' role, who are active and not resigned/terminated.
+ * STRICT: Only users with 'project staff' role, who are active and not resigned/terminated.
  */
-const isStaff = (user?: UserProfile) => {
+const isProjectStaff = (user?: UserProfile) => {
     if (!user) return false;
     const isInactive = user.jobType === 'Resigned' || user.jobType === 'Terminated';
-    return user.role === 'staff' && !isInactive && user.status === 'active';
+    return user.role === 'project staff' && !isInactive && user.status === 'active';
 }
 
 export function useScheduleReportData(date: string | null, filterUnassigned = false) {
@@ -96,7 +95,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
                         .filter(uid => !offDayUids.includes(uid)) // Filter off-day users
                         .map(uid => {
                             const user = allUsers.find(u => u.uid === uid);
-                            if (!isStaff(user)) return null;
+                            if (!isProjectStaff(user)) return null;
                             return { uid, displayName: user?.displayName || user?.email || '', role: 'viewer' as const };
                         }).filter((m): m is PPMVisitMember => !!m && !!m.displayName);
                 } else {
@@ -105,7 +104,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
                         .filter(member => {
                             const userProfile = allUsers.find(u => u.uid === member.uid);
                             // Exclude non-staff roles from default automatic view unless explicitly assigned
-                            return isStaff(userProfile);
+                            return isProjectStaff(userProfile);
                         });
                 }
                 
@@ -142,7 +141,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
             memberUids = assignedUids.filter(uid => !offDayUids.includes(uid)); // Filter off-day users
             members = memberUids.map(uid => {
                 const user = allUsers.find(u => u.uid === uid);
-                if (!isStaff(user)) return null;
+                if (!isProjectStaff(user)) return null;
                 return { uid, displayName: user?.displayName || user?.email || '', role: 'viewer' };
             }).filter(m => m && m.displayName);
         } else {
@@ -151,7 +150,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
                 .filter(member => !offDayUids.includes(member.uid)) // Filter off-day users
                 .filter(member => {
                     const userProfile = allUsers.find(u => u.uid === member.uid);
-                    return isStaff(userProfile);
+                    return isProjectStaff(userProfile);
                 });
             memberUids = members.map(m => m.uid);
         }
@@ -184,7 +183,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
             memberUids = assignedUids.filter(uid => !offDayUids.includes(uid)); // Filter off-day users
             members = memberUids.map(uid => {
                 const user = allUsers.find(u => u.uid === uid);
-                if (!isStaff(user)) return null;
+                if (!isProjectStaff(user)) return null;
                 return { uid, displayName: user?.displayName || user?.email || '', role: 'viewer' };
             }).filter(m => m && m.displayName);
         } else {
@@ -193,7 +192,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
                 .filter(member => !offDayUids.includes(member.uid)) // Filter off-day users
                 .filter(member => {
                     const userProfile = allUsers.find(u => u.uid === member.uid);
-                    return isStaff(userProfile);
+                    return isProjectStaff(userProfile);
                 });
             memberUids = members.map(m => m.uid);
         }
@@ -226,7 +225,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
                 memberUids = assignedUids.filter(uid => !offDayUids.includes(uid)); // Filter off-day users
                 members = memberUids.map(uid => {
                     const user = allUsers.find(u => u.uid === uid);
-                    if (!isStaff(user)) return null;
+                    if (!isProjectStaff(user)) return null;
                     return { uid, displayName: user?.displayName || user?.email || '', role: 'viewer' };
                 }).filter(m => m && m.displayName);
             } else {
@@ -235,7 +234,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
                     .filter(member => !offDayUids.includes(member.uid)) // Filter off-day users
                     .filter(member => {
                         const userProfile = allUsers.find(u => u.uid === member.uid);
-                        return isStaff(userProfile);
+                        return isProjectStaff(userProfile);
                     });
                 memberUids = members.map(m => m.uid);
             }
@@ -258,14 +257,14 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
         
         const defaultUids = (ticket.assignedToUids || []).filter(uid => {
             const user = allUsers.find(u => u.uid === uid);
-            return isStaff(user);
+            return isProjectStaff(user);
         });
 
         const effectiveIds = (assignedUids || defaultUids).filter(uid => !offDayUids.includes(uid));
 
         const assignedTo = effectiveIds.map(uid => {
             const user = allUsers.find(u => u.uid === uid);
-            if (!isStaff(user)) return null;
+            if (!isProjectStaff(user)) return null;
             return { uid, displayName: user?.displayName || user?.email || '' };
         }).filter((m): m is {uid: string, displayName: string} => !!m && !!m.displayName);
 
@@ -299,7 +298,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
             memberUids = assignedUids.filter(uid => !offDayUids.includes(uid));
             members = memberUids.map(uid => {
                 const user = allUsers.find(u => u.uid === uid);
-                if (!isStaff(user)) return null;
+                if (!isProjectStaff(user)) return null;
                 return { uid, displayName: user?.displayName || user?.email || '', role: 'viewer' };
             }).filter(m => m && m.displayName);
         } else {
@@ -308,14 +307,14 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
                 .filter(member => !offDayUids.includes(member.uid))
                 .filter(member => {
                     const userProfile = allUsers.find(u => u.uid === member.uid);
-                    return isStaff(userProfile);
+                    return isProjectStaff(userProfile);
                 });
             memberUids = members.map(m => m.uid);
         }
 
         const effectiveAssistanceUids = (troubleshooting.assistanceUids || []).filter(uid => {
             const user = allUsers.find(u => u.uid === uid);
-            return !offDayUids.includes(uid) && isStaff(user);
+            return !offDayUids.includes(uid) && isProjectStaff(user);
         });
 
         return { ...troubleshooting, members, memberUids, assistanceUids: effectiveAssistanceUids, timeAtSite: timeAtSite || '', note: note || '' };
@@ -345,7 +344,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
             .filter(m => m.role !== 'owner')
             .filter(m => {
                 const user = allUsers.find(u => u.uid === m.uid);
-                return isStaff(user);
+                return isProjectStaff(user);
             })
             .map(m => m.uid);
 
@@ -353,7 +352,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
 
         const assignedTo = effectiveIds.map(uid => {
             const user = allUsers.find(u => u.uid === uid);
-            if (!isStaff(user)) return null;
+            if (!isProjectStaff(user)) return null;
             return { uid, displayName: user?.displayName || user?.email || '' };
         }).filter((m): m is {uid: string, displayName: string} => !!m && !!m.displayName);
 
@@ -384,7 +383,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
                 .filter(m => m.role !== 'owner')
                 .filter(m => {
                     const user = allUsers.find(u => u.uid === m.uid);
-                    return isStaff(user);
+                    return isProjectStaff(user);
                 })
                 .map(m => m.uid);
 
@@ -392,7 +391,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
 
             const inspectors = effectiveIds.map(uid => {
                 const user = allUsers.find(u => u.uid === uid);
-                if (!isStaff(user)) return null;
+                if (!isProjectStaff(user)) return null;
                 return { uid, displayName: user?.displayName || user?.email || '' };
             }).filter((m): m is {uid: string, displayName: string} => !!m && !!m.displayName);
 
@@ -485,7 +484,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
         .filter((m: any) => m.role !== 'owner')
         .filter((m: any) => {
             const user = allUsers.find(u => u.uid === m.uid);
-            return isStaff(user);
+            return isProjectStaff(user);
         })
         .map((m: any) => m.uid);
 
@@ -493,7 +492,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
 
       const membersToShow = effectiveIds.map(uid => {
           const user = allUsers.find(u => u.uid === uid);
-          if (!isStaff(user)) return null;
+          if (!isProjectStaff(user)) return null;
           return { uid: user.uid, email: user.email, displayName: user.displayName || user.email, role: 'viewer' as const } as ProjectMember;
       }).filter((m): m is ProjectMember => m !== null);
 
@@ -540,7 +539,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
         const addUserActivity = (userId: string, userName: string | null, type: string, title: string, timeAtSite?: string, note?: string) => {
             if (!userName) return;
             const userProfile = allUsers.find(u => u.uid === userId);
-            if (!isStaff(userProfile)) return; // This filters out non-staff
+            if (!isProjectStaff(userProfile)) return; // This filters out non-staff
             if (!members[userId]) members[userId] = { userId, userName, photoURL: userProfile?.photoURL || null, activities: [] };
             if (!members[userId].activities.some(a => a.title === title && a.timeAtSite === timeAtSite && a.note === note)) {
                 members[userId].activities.push({ type, title, timeAtSite, note });

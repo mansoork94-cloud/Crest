@@ -60,7 +60,7 @@ export default function PurchaseRequestPage() {
   const requestsQuery = useMemoFirebase(() => {
     if (!firestore || !profile) return null;
     const baseQuery = collection(firestore, 'purchase-requests');
-    if (profile.role === 'staff' || profile.role === 'user') {
+    if (profile.role === 'project staff') {
       return query(baseQuery, where('requestedByUid', '==', profile.uid));
     }
     return baseQuery; // Admins and managers see all
@@ -82,7 +82,7 @@ export default function PurchaseRequestPage() {
 
   const canCreateRequest = useMemo(() => {
       if (!profile) return false;
-      return ['admin', 'manager', 'staff'].includes(profile.role);
+      return ['admin', 'manager', 'project staff'].includes(profile.role);
   }, [profile]);
 
   const handleBatchDelete = async () => {
@@ -176,7 +176,7 @@ export default function PurchaseRequestPage() {
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button variant="outline" className="ml-auto">
-                        Columns <Columns className="ml-2 h-4 w-4" />
+                        Columns <Columns className="mr-2 h-4 w-4" />
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">

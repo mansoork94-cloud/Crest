@@ -1,5 +1,3 @@
-
-
 'use client';
 
 import * as React from 'react';
@@ -54,7 +52,7 @@ export default function AppSidebar() {
   
   const isAdmin = profile?.role === 'admin';
   const isManager = profile?.role === 'manager';
-  const isStaff = profile?.role === 'staff';
+  const isProjectStaff = profile?.role === 'project staff';
   const isSales = profile?.role === 'sales';
   const isClient = profile?.role === 'client';
   const isOfficeStaff = profile?.role === 'office-staff';
@@ -107,7 +105,7 @@ export default function AppSidebar() {
             </SidebarMenu>
         </SidebarGroup>
 
-        {(isSystemManager || isStaff) && (
+        {(isSystemManager || isProjectStaff) && (
             <Collapsible defaultOpen={false} className="group/project">
                 <SidebarGroup>
                     <CollapsibleTrigger asChild>

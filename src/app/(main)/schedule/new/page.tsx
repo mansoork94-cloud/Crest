@@ -206,8 +206,7 @@ export default function CreateSchedulePage() {
 
   const staffUsers = useMemo(() => {
     if (!allUsers) return [];
-    // Strictly filter to the 'staff' role for deployment planning
-    return allUsers.filter(user => user.status === 'active' && user.role === 'staff');
+    return allUsers.filter(user => user.status === 'active' && user.role === 'project staff');
   }, [allUsers]);
 
   const vacationUids = useMemo(() => {
@@ -663,7 +662,7 @@ export default function CreateSchedulePage() {
                 <div className="flex justify-between items-center mb-4">
                     <TabsList className="bg-muted p-1">
                         <TabsTrigger value="sites" className="flex items-center gap-2 data-[state=active]:bg-background">
-                            <LayoutList className="h-4 w-4" />
+                            <LayoutGrid className="h-4 w-4" />
                             Site Assignments
                         </TabsTrigger>
                         <TabsTrigger value="timeline" className="flex items-center gap-2 data-[state=active]:bg-background">

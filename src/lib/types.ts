@@ -1,5 +1,3 @@
-
-
 export type Layout = {
   i: string;
   x: number;
@@ -134,7 +132,7 @@ export type DashboardSettings = {
 
 export type TaskStatus = 'To-do' | 'In Progress' | 'Done';
 export type TaskPriority = 'Low' | 'Medium' | 'High';
-export type UserRole = 'admin' | 'manager' | 'staff' | 'sales' | 'client' | 'office-staff';
+export type UserRole = 'admin' | 'manager' | 'project staff' | 'sales' | 'client' | 'office-staff';
 export type UserStatus = 'active' | 'disabled';
 export type UserDutyStatus = 'on-duty' | 'on-vacation';
 export type ProjectRole = 'owner' | 'editor' | 'viewer';
@@ -965,4 +963,3 @@ export type NvrConfig = {
   calculatedDays: number;
   recordingHours: number | string;
 };
-

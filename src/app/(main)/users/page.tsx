@@ -44,7 +44,7 @@ import { Separator } from '@/components/ui/separator';
 const roleIcons = {
   admin: <Shield className="h-4 w-4 text-red-500" />,
   manager: <UserCog className="h-4 w-4 text-blue-500" />,
-  staff: <Briefcase className="h-4 w-4 text-green-500" />,
+  'project staff': <Briefcase className="h-4 w-4 text-green-500" />,
   sales: <UserIcon className="h-4 w-4 text-gray-500" />,
   client: <Building className="h-4 w-4 text-purple-500" />,
   'office-staff': <Building2 className="h-4 w-4 text-cyan-600" />,
@@ -376,7 +376,8 @@ export default function UsersPage() {
   };
 
   const renderUserTable = (usersToRender: UserProfile[]) => {
-    const colSpan = 2 + (columnVisibility.phoneNumber ? 1 : 0) + (columnVisibility.role ? 1 : 0) + (columnVisibility.dutyStatus ? 1 : 0) + (columnVisibility.status ? 1 : 0) + (columnVisibility.lastLogin ? 1 : 0);
+    const visibleCols = Object.values(columnVisibility).filter(Boolean).length;
+    const colSpan = 2 + visibleCols;
     return (
     <Table>
       <TableHeader>

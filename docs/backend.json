@@ -1,4 +1,3 @@
-
 {
   "entities": {
     "Enquiry": {
@@ -439,7 +438,7 @@
         "role": {
           "type": "string",
           "description": "The user's role in the application.",
-          "enum": ["admin", "manager", "staff", "sales", "client", "office-staff"]
+          "enum": ["admin", "manager", "project staff", "sales", "client", "office-staff"]
         },
         "status": {
           "type": "string",
