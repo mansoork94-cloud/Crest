@@ -1,11 +1,10 @@
-
 'use client';
 
 import type { Project, ProjectHandover, ProjectSite } from '@/lib/types';
 import { useState, useMemo } from 'react';
 import ProjectStats from './project-stats';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { FolderKanban, ArrowLeft, PlusCircle, Edit, FileText, ChevronRight, LayoutGrid, Clock, Trash2, Loader2, Lock } from 'lucide-react';
+import { FolderKanban, ArrowLeft, PlusCircle, Edit, FileText, ChevronRight, LayoutGrid, Clock, Trash2, Loader2, Lock, Activity } from 'lucide-react';
 import { useProjects } from '@/context/projects-context';
 import WorkScopeList from '../work-scopes/work-scope-list';
 import { formatDistanceToNow } from 'date-fns';
@@ -30,7 +29,6 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 
 interface ProjectDashboardProps {
@@ -59,7 +57,7 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
 
   const currentUserProjectRole = (Array.isArray(project.members) ? project.members : []).find(m => m.uid === profile?.uid)?.role;
   
-  const isSystemManager = profile?.role === 'admin' || profile?.role === 'manager';
+  const isSystemManager = profile?.role === 'admin' || profile?.role === 'manager' || profile?.role === 'office-staff';
   const canManageProject = isSystemManager;
   const canLogDailyTasks = currentUserProjectRole === 'owner' || currentUserProjectRole === 'editor' || isSystemManager;
   
@@ -154,30 +152,37 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
                 </p>
               )}
             </div>
-            <div className="flex items-center gap-4 flex-shrink-0">
+            <div className="flex items-center gap-2 sm:gap-4 flex-wrap flex-shrink-0">
                {canManageProject && (
-                 <Button asChild variant="outline">
+                 <Button asChild variant="outline" size="sm">
                    <Link href={`/settings/projects/${project.id}/edit`}>
                      <Edit className="mr-2 h-4 w-4" /> Edit Project
                    </Link>
                  </Button>
                )}
                
+               <Button asChild variant="outline" size="sm" className="gap-2">
+                 <Link href={`/projects/${project.id}/progress-report`}>
+                   <Activity className="h-4 w-4 text-primary" />
+                   Progress Report
+                 </Link>
+               </Button>
+
                {completionPercentage >= 100 && (
-                 <Button asChild variant="secondary" className="gap-2">
+                 <Button asChild variant="secondary" size="sm" className="gap-2">
                     <Link href={`/projects/${project.id}/certificate`}>
                         <FileText className="h-4 w-4" />
-                        Project Report
+                        Completion Report
                     </Link>
                  </Button>
                )}
 
                {completionPercentage >= 100 && isSystemManager && (
-                 <Button onClick={() => setShowHandoverDialog(true)} disabled={isHandoverAccepted}>Hand over</Button>
+                 <Button size="sm" onClick={() => setShowHandoverDialog(true)} disabled={isHandoverAccepted}>Hand over</Button>
                )}
                
                {!project.allowMultipleSites && canLogDailyTasks && (
-                  <Button asChild disabled={isHandoverAccepted}>
+                  <Button asChild size="sm" disabled={isHandoverAccepted}>
                       <Link href={`/projects/${project.id}/group-tasks`}>
                           Daily Task
                       </Link>
@@ -270,7 +275,7 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
                     <FolderKanban className="text-primary h-6 w-6" /> Work Scopes
                   </h2>
                   {canManageProject && (
-                    <Button asChild size="sm">
+                    <Button asChild size="sm" variant="outline">
                       <Link href={`/projects/${project.id}/work-scopes/new`}>
                         <PlusCircle className="mr-2 h-4 w-4" /> Add Scope
                       </Link>
