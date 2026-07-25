@@ -6,7 +6,7 @@ import { notFound } from 'next/navigation';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
-import { ArrowLeft, Printer, Users, Clock, ClipboardCheck, History, UserCheck, FolderKanban, Building, Calendar } from 'lucide-react';
+import { ArrowLeft, Printer, Users, Clock, ClipboardCheck, History, UserCheck, FolderKanban, Building, Calendar, LayoutGrid } from 'lucide-react';
 import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
@@ -15,7 +15,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { useDoc, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
-import type { CompanyProfile, UserProfile, GroupWorkLog, Project } from '@/lib/types';
+import type { CompanyProfile, UserProfile, GroupWorkLog, Project, Task } from '@/lib/types';
 import { doc, collection } from 'firebase/firestore';
 import { cn } from '@/lib/utils';
 import { useMemo } from 'react';
@@ -26,6 +26,16 @@ const statusStyles: Record<string, string> = {
     'Done': 'bg-green-100 text-green-800 border-green-200',
     'In Progress': 'bg-blue-100 text-blue-800 border-blue-200',
     'To-do': 'bg-gray-100 text-gray-800 border-gray-200',
+};
+
+/**
+ * Utility to split an array into smaller chunks for the dual-column layout.
+ */
+const chunkArray = <T,>(arr: T[], size: number): T[][] => {
+  if (!arr) return [];
+  return Array.from({ length: Math.ceil(arr.length / size) }, (v, i) =>
+    arr.slice(i * size, i * size + size)
+  );
 };
 
 export default function ProjectProgressReportPage() {
@@ -66,7 +76,7 @@ export default function ProjectProgressReportPage() {
 
     return Array.from(activeStaffUids).map(uid => {
         const user = allUsers.find(u => u.uid === uid);
-        if (!user || user.role !== 'project staff') return null;
+        if (!user) return null;
 
         const memberInfo = project.members.find(m => m.uid === uid);
         return { 
@@ -104,353 +114,278 @@ export default function ProjectProgressReportPage() {
     return acc;
   }, 0);
 
+  const renderTaskTableDualColumn = (tasks: Task[]) => {
+      const taskPairs = chunkArray(tasks, 2);
+      return (
+          <Table>
+                <TableHeader className="bg-muted/10">
+                    <TableRow className="h-8 hover:bg-transparent">
+                        <TableHead className="text-[7pt] font-black uppercase px-2 w-[35%]">Deliverable Task</TableHead>
+                        <TableHead className="text-[7pt] font-black uppercase text-center w-[15%]">Qty Done / Total</TableHead>
+                        <TableHead className="text-[7pt] font-black uppercase px-2 w-[35%] border-l">Deliverable Task</TableHead>
+                        <TableHead className="text-[7pt] font-black uppercase text-center w-[15%]">Qty Done / Total</TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    {taskPairs.map((pair, idx) => (
+                        <TableRow key={idx} className="h-8 hover:bg-transparent">
+                            <TableCell className="px-2 py-0.5 min-w-0">
+                                <div className="flex items-center gap-2 truncate">
+                                    <span className="font-bold text-[8pt] text-foreground/90 truncate">{pair[0].name}</span>
+                                    <Badge variant="outline" className={cn("text-[6pt] h-3.5 px-1 uppercase leading-none border-none", statusStyles[pair[0].status])}>{pair[0].status}</Badge>
+                                </div>
+                            </TableCell>
+                            <TableCell className="px-2 py-0.5 text-center">
+                                <span className="font-black text-[8pt] text-primary">{pair[0].quantityDone || 0}</span>
+                                <span className="mx-0.5 opacity-30">/</span>
+                                <span className="text-[7pt] opacity-60 font-bold">{pair[0].quantity || '1'}</span>
+                            </TableCell>
+                            
+                            {pair[1] ? (
+                                <>
+                                    <TableCell className="px-2 py-0.5 min-w-0 border-l">
+                                        <div className="flex items-center gap-2 truncate">
+                                            <span className="font-bold text-[8pt] text-foreground/90 truncate">{pair[1].name}</span>
+                                            <Badge variant="outline" className={cn("text-[6pt] h-3.5 px-1 uppercase leading-none border-none", statusStyles[pair[1].status])}>{pair[1].status}</Badge>
+                                        </div>
+                                    </TableCell>
+                                    <TableCell className="px-2 py-0.5 text-center">
+                                        <span className="font-black text-[8pt] text-primary">{pair[1].quantityDone || 0}</span>
+                                        <span className="mx-0.5 opacity-30">/</span>
+                                        <span className="text-[7pt] opacity-60 font-bold">{pair[1].quantity || '1'}</span>
+                                    </TableCell>
+                                </>
+                            ) : (
+                                <>
+                                    <TableCell className="border-l" />
+                                    <TableCell />
+                                </>
+                            )}
+                        </TableRow>
+                    ))}
+                </TableBody>
+            </Table>
+      );
+  }
+
   return (
-    <div className="max-w-5xl mx-auto pb-20">
-      <div className="flex justify-between items-center mb-6 print:hidden">
+    <div className="max-w-5xl mx-auto pb-8 print:pb-2">
+      <div className="flex justify-between items-center mb-4 print:hidden">
         <Button variant="ghost" onClick={() => router.back()}>
             <ArrowLeft className="mr-2 h-4 w-4" /> 
-            Back to Dashboard
+            Back
         </Button>
         <Button onClick={() => window.print()} className="gap-2">
-          <Printer className="mr-2 h-4 w-4" /> Print Progress Report
+          <Printer className="mr-2 h-4 w-4" /> Print Compressed Report
         </Button>
       </div>
 
       <style type="text/css" media="print">
         {`
-            @page { size: portrait;  margin: 15mm; }
-            body { font-size: 9.5pt; -webkit-print-color-adjust: exact; background: white !important; }
+            @page { size: portrait;  margin: 8mm; }
+            body { font-size: 8pt; -webkit-print-color-adjust: exact; background: white !important; line-height: 1.15; }
             .no-print { display: none !important; }
             main { overflow: visible !important; padding: 0 !important; }
-            section { break-inside: avoid; margin-bottom: 8mm !important; }
+            section { break-inside: avoid; margin-bottom: 4mm !important; }
             .card { border: 1px solid #eee !important; box-shadow: none !important; }
-            .badge { border: 1px solid #ddd !important; }
+            .badge { border: 1px solid #ddd !important; padding: 1px 3px !important; border-radius: 3px !important; }
             .text-primary { color: hsl(var(--primary)) !important; }
+            .table-tight td, .table-tight th { padding: 2px 4px !important; }
         `}
       </style>
       
-      <div className="space-y-8">
-        {/* Branding Header */}
-        <Card className="print:shadow-none print:border-none overflow-hidden">
-          <CardHeader className="bg-primary/5 border-b py-8">
+      <div className="space-y-4 print:space-y-1">
+        {/* Compact Header */}
+        <Card className="print:shadow-none print:border shadow-sm overflow-hidden">
+          <CardContent className="p-4 print:p-2">
             <div className="flex justify-between items-start">
-                <div className="flex items-center gap-6">
+                <div className="flex items-center gap-4">
                     {companyProfile?.logoUrl && (
-                         <img src={companyProfile.logoUrl} alt="Logo" className="h-16 w-auto object-contain" />
+                         <img src={companyProfile.logoUrl} alt="Logo" className="h-12 w-auto object-contain" />
                     )}
                     <div>
-                        <h1 className="text-xl font-black font-headline uppercase tracking-tight text-primary">{companyProfile?.name}</h1>
-                        <p className="text-[9pt] text-muted-foreground font-medium">{companyProfile?.address}</p>
-                        <p className="text-[9pt] text-muted-foreground mt-1">
+                        <h1 className="text-lg font-black font-headline uppercase leading-tight text-primary">{companyProfile?.name}</h1>
+                        <p className="text-[7pt] text-muted-foreground leading-none">{companyProfile?.address}</p>
+                        <p className="text-[7pt] text-muted-foreground mt-0.5">
                             {companyProfile?.phone && <span>{companyProfile.phone} | </span>}
                             {companyProfile?.email && <span>{companyProfile.email}</span>}
                         </p>
                     </div>
                 </div>
                 <div className="text-right">
-                    <h2 className="text-lg font-black uppercase tracking-tighter text-foreground/80">Project Progress Report</h2>
-                    <p className="text-[9pt] text-muted-foreground font-bold uppercase tracking-widest mt-1">Ref: PRJ-{project.id.slice(-6).toUpperCase()}</p>
-                    <p className="text-[8pt] text-muted-foreground mt-1">Status: {completionPercentage >= 100 ? 'Final Audit' : 'In-Progress Audit'}</p>
-                    <p className="text-[8pt] text-muted-foreground">Generated: {format(new Date(), 'PPP p')}</p>
+                    <h2 className="text-base font-black uppercase tracking-tighter text-foreground/70">Technical Progress Audit</h2>
+                    <p className="text-[7pt] text-muted-foreground font-bold uppercase tracking-widest">Ref: PRJ-{project.id.slice(-6).toUpperCase()}</p>
+                    <p className="text-[7pt] text-muted-foreground">Generated: {format(new Date(), 'PP p')}</p>
                 </div>
             </div>
-          </CardHeader>
+
+            <div className="grid grid-cols-2 gap-4 mt-3 border-y py-2 border-dashed border-primary/20">
+              <div className="space-y-0.5">
+                <p className="text-[6pt] font-black uppercase text-muted-foreground tracking-widest">Project Identity</p>
+                <p className="text-[10pt] font-bold leading-tight">{project.name}</p>
+                <p className="text-[8pt] text-primary font-black uppercase">{project.clientName}</p>
+              </div>
+              <div className="text-right space-y-2">
+                <div className="flex justify-end items-center gap-4">
+                  <div className="text-right">
+                    <p className="text-[6pt] font-black uppercase text-muted-foreground tracking-widest leading-none">Completion</p>
+                    <p className="text-lg font-black leading-none mt-1">{completionPercentage.toFixed(0)}%</p>
+                  </div>
+                  <div className="w-24">
+                    <Progress value={completionPercentage} className="h-1.5" />
+                  </div>
+                </div>
+                <div className="flex justify-end gap-3 text-[7pt] font-bold text-muted-foreground">
+                    <span>Started: {formatSafeDate(project.startDate, 'MMM yyyy')}</span>
+                    <Badge variant="outline" className="h-4 text-[6pt] font-black uppercase border-primary/20 text-primary">{project.category}</Badge>
+                </div>
+              </div>
+            </div>
+          </CardContent>
         </Card>
 
-        {/* Project Context */}
-        <section>
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <Card className="lg:col-span-2">
-                    <CardHeader className="pb-3 border-b bg-muted/20">
-                        <CardTitle className="text-sm font-black uppercase tracking-widest flex items-center gap-2">
-                            <FolderKanban className="h-4 w-4 text-primary" /> Project Information
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent className="pt-6">
-                        <div className="grid grid-cols-2 gap-y-6 gap-x-12">
-                            <div>
-                                <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-tighter">Project Identity</Label>
-                                <p className="text-lg font-bold leading-tight mt-1">{project.name}</p>
-                                <Badge variant="secondary" className="mt-1.5 font-bold uppercase text-[9px] h-5">{project.category}</Badge>
-                            </div>
-                            <div>
-                                <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-tighter">Client Organization</Label>
-                                <p className="text-base font-bold text-primary mt-1">{project.clientName}</p>
-                                <p className="text-[10px] text-muted-foreground uppercase font-black tracking-widest mt-0.5">ID: {project.clientId.slice(0,8).toUpperCase()}</p>
-                            </div>
-                            <div className="col-span-2">
-                                <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-tighter">Description</Label>
-                                <p className="text-sm mt-1 leading-relaxed italic text-foreground/80">"{project.description}"</p>
-                            </div>
-                        </div>
-                    </CardContent>
-                </Card>
-
-                <Card>
-                    <CardHeader className="pb-3 border-b bg-muted/20">
-                        <CardTitle className="text-sm font-black uppercase tracking-widest flex items-center gap-2">
-                            <History className="h-4 w-4 text-primary" /> Progress Summary
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent className="pt-6 space-y-5">
-                         <div className="flex justify-between items-center">
-                            <span className="text-xs font-bold text-muted-foreground">Start Date</span>
-                            <span className="text-xs font-black">{formatSafeDate(project.startDate, 'PPP')}</span>
-                        </div>
-                        <div className="flex justify-between items-center">
-                            <span className="text-xs font-bold text-muted-foreground">Report Date</span>
-                            <span className="text-xs font-black">{format(new Date(), 'PPP')}</span>
-                        </div>
-                        <Separator />
-                        <div className="space-y-2">
-                            <div className="flex justify-between items-end">
-                                <span className="text-[10px] font-black uppercase tracking-widest text-primary">Completion %</span>
-                                <span className="text-lg font-black leading-none">{completionPercentage.toFixed(0)}%</span>
-                            </div>
-                            <Progress value={completionPercentage} className="h-1.5" />
-                        </div>
-                    </CardContent>
-                </Card>
+        {/* Deliverables Breakdown - Integrated and Dual Column */}
+        <section className="space-y-2">
+            <div className="flex items-center gap-2 mb-1 border-b border-primary/20 pb-0.5">
+                <ClipboardCheck className="h-3 w-3 text-primary" />
+                <h3 className="text-[9pt] font-black uppercase tracking-widest text-primary">Technical Deliverable Matrix</h3>
             </div>
-        </section>
-
-        {/* Technical Personnel Section */}
-        <section>
-            <div className="flex items-center gap-2 mb-3 border-b border-primary/20 pb-1">
-                <Users className="h-5 w-5 text-primary" />
-                <h3 className="text-sm font-black uppercase tracking-widest text-primary">Technical Deployment Team</h3>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                {staffMembers.map((staff) => (
-                    <Card key={staff.uid} className="bg-muted/5 border shadow-none">
-                        <CardContent className="p-4 flex items-center gap-4">
-                            <Avatar className="h-12 w-12 border shadow-sm">
-                                <AvatarImage src={staff.photoURL || undefined} className="object-cover" />
-                                <AvatarFallback className="font-bold bg-primary/10 text-primary">{staff.displayName?.charAt(0) || '?'}</AvatarFallback>
-                            </Avatar>
-                            <div className="flex-1 min-w-0">
-                                <p className="font-bold text-sm truncate">{staff.displayName}</p>
-                                <p className="text-[10px] text-muted-foreground uppercase font-black tracking-tight">{staff.jobTitle || 'Technician'}</p>
-                                <Badge variant="outline" className={cn(
-                                    "mt-1 text-[8px] h-4 uppercase font-black px-1 border-none bg-primary/10 text-primary"
-                                )}>
-                                    Verified Member
-                                </Badge>
-                            </div>
-                        </CardContent>
-                    </Card>
-                ))}
-                {staffMembers.length === 0 && (
-                    <div className="col-span-full p-8 text-center border border-dashed rounded-lg text-muted-foreground italic text-sm">
-                        No technical staff members have recorded work logs for this project yet.
-                    </div>
-                )}
-            </div>
-        </section>
-
-        {/* Executive Summary Cards */}
-        <section>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                {[
-                    { label: 'Total Deliverables', value: allTasks.length, icon: <ClipboardCheck className="text-primary" /> },
-                    { label: 'Units Delivered', value: `${totalQuantityDone} / ${totalQuantity}`, icon: <UserCheck className="text-green-600" /> },
-                    { label: 'Logged Hours', value: totalHoursLogged.toFixed(2), icon: <Clock className="text-blue-600" /> },
-                    { label: 'Est. Requirements', value: totalHoursRequired.toFixed(2), icon: <History className="text-orange-600" /> },
-                ].map((stat, i) => (
-                    <Card key={i} className="bg-muted/5 shadow-none border">
-                        <CardContent className="p-4 flex items-center gap-4">
-                            <div className="h-10 w-10 rounded-lg bg-background border flex items-center justify-center">
-                                {stat.icon}
-                            </div>
-                            <div>
-                                <p className="text-[9px] font-black uppercase text-muted-foreground tracking-widest">{stat.label}</p>
-                                <p className="text-xl font-black mt-0.5">{stat.value}</p>
-                            </div>
-                        </CardContent>
-                    </Card>
-                ))}
-            </div>
-        </section>
-
-        {/* Task Breakdown Section */}
-        <section className="space-y-6">
-            <div className="flex items-center gap-2 mb-3 border-b border-primary/20 pb-1">
-                <History className="h-5 w-5 text-primary" />
-                <h3 className="text-sm font-black uppercase tracking-widest text-primary">Technical deliverable breakdown</h3>
-            </div>
+            
             {project.allowMultipleSites ? (
                 project.projectSites?.map(site => (
-                    <div key={site.id} className="space-y-4 break-inside-avoid">
-                        <div className="flex items-center gap-3">
-                            <h4 className="font-black text-base uppercase tracking-tight text-foreground/80">{site.name}</h4>
-                            <Badge variant="outline" className="text-[9px] font-bold uppercase px-1.5 h-5 bg-background shadow-sm">Site Segment</Badge>
+                    <div key={site.id} className="space-y-1 break-inside-avoid">
+                        <div className="flex items-center gap-2 px-2 bg-muted/20 py-0.5 rounded border">
+                            <LayoutGrid className="h-3 w-3 text-foreground/40" />
+                            <h4 className="font-black text-[8pt] uppercase tracking-tight text-foreground/80">{site.name}</h4>
+                            <span className="text-[7pt] text-muted-foreground italic ml-auto">{site.workScopes?.length || 0} work scopes defined</span>
                         </div>
                         {site.workScopes?.map(scope => (
-                            <Card key={scope.id} className="shadow-none border overflow-hidden">
-                                <CardHeader className="py-2 px-4 bg-muted/20 border-b">
-                                    <CardTitle className="text-xs font-black uppercase tracking-widest">{scope.name}</CardTitle>
-                                </CardHeader>
-                                <CardContent className="p-0">
-                                    {renderTaskTable(scope.tasks)}
-                                </CardContent>
-                            </Card>
+                            <div key={scope.id} className="border-x border-b rounded-sm overflow-hidden mb-1">
+                                <div className="px-3 py-0.5 bg-muted/10 border-b flex justify-between items-center">
+                                    <span className="text-[7pt] font-black uppercase tracking-tighter text-muted-foreground">{scope.name}</span>
+                                    <span className="text-[6pt] font-bold text-muted-foreground/60">{scope.tasks.length} sub-tasks</span>
+                                </div>
+                                {renderTaskTableDualColumn(scope.tasks)}
+                            </div>
                         ))}
                     </div>
                 ))
             ) : (
-                project.workScopes?.map(scope => (
-                    <Card key={scope.id} className="shadow-none border overflow-hidden break-inside-avoid">
-                        <CardHeader className="py-3 px-6 bg-muted/20 border-b">
-                            <CardTitle className="text-sm font-black uppercase tracking-widest">{scope.name}</CardTitle>
-                        </CardHeader>
-                        <CardContent className="p-0">
-                            {renderTaskTable(scope.tasks)}
-                        </CardContent>
-                    </Card>
-                ))
-            )}
-        </section>
-
-        {/* Chronological Audit Log */}
-        <section className="break-inside-avoid">
-            <div className="flex items-center gap-2 mb-3 border-b border-primary/20 pb-1">
-                <History className="h-5 w-5 text-primary" />
-                <h3 className="text-sm font-black uppercase tracking-widest text-primary">Chronological Service Audit Log</h3>
-            </div>
-            {serviceHistory.length > 0 ? (
-                <div className="rounded-md border overflow-hidden">
-                    <Table>
-                        <TableHeader className="bg-muted/50">
-                            <TableRow>
-                                <TableHead className="w-[120px]">Service Date</TableHead>
-                                <TableHead className="w-[100px]">Site Context</TableHead>
-                                <TableHead className="w-[100px]">Total Hours</TableHead>
-                                <TableHead>Technical Staff</TableHead>
-                                <TableHead>Activity Details</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {serviceHistory.map((log) => (
-                                <TableRow key={log.id} className="hover:bg-muted/10">
-                                    <TableCell className="font-bold text-xs">{format(new Date(log.date), 'MMM dd, yyyy')}</TableCell>
-                                    <TableCell className="text-[10px] font-black uppercase text-primary">{(log as any).siteName || 'Project Main'}</TableCell>
-                                    <TableCell className="font-black text-sm">{log.hours.toFixed(2)}</TableCell>
-                                    <TableCell>
-                                        <div className="flex flex-wrap gap-1">
-                                            {log.users.map(u => (
-                                                <Badge key={u.uid} variant="outline" className="text-[8px] font-bold h-4 px-1">{u.displayName}</Badge>
-                                            ))}
-                                        </div>
-                                    </TableCell>
-                                    <TableCell className="text-[10px] italic text-muted-foreground leading-tight">
-                                        {log.loggedTasks.map((lt, i) => {
-                                            const task = allTasks.find(t => t.id === lt.taskId);
-                                            return (
-                                                <div key={i} className="py-0.5">
-                                                    • {task?.name || 'Unknown Task'} ({lt.quantityDone} units)
-                                                </div>
-                                            );
-                                        })}
-                                    </TableCell>
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                </div>
-            ) : (
-                <div className="p-8 text-center bg-muted/5 rounded-lg border border-dashed text-xs text-muted-foreground">No service sessions recorded for this project yet.</div>
-            )}
-        </section>
-
-        {/* Footer Acknowledgement Section */}
-        <section className="pt-12 mt-12 border-t-2 border-slate-100 relative break-inside-avoid">
-            <div className="grid grid-cols-2 gap-24 px-4">
-                <div className="space-y-16">
-                    <div className="border-b border-slate-300 pb-2">
-                        <p className="text-[10px] font-bold text-primary mb-1">Technical Audit Verified By:</p>
-                    </div>
-                    <div className="flex items-center gap-3">
-                        <Avatar className="h-10 w-10 opacity-30 grayscale"><AvatarFallback>?</AvatarFallback></Avatar>
-                        <div>
-                             <p className="text-[7pt] font-black uppercase tracking-[0.2em] text-slate-400">Technical Operations Manager</p>
-                             <p className="text-[6pt] text-slate-300 mt-1 italic">Crest Project Solutions</p>
+                <div className="space-y-1">
+                    {project.workScopes?.map(scope => (
+                        <div key={scope.id} className="border rounded-sm overflow-hidden break-inside-avoid">
+                            <div className="px-3 py-0.5 bg-muted/10 border-b flex justify-between items-center">
+                                <span className="text-[8pt] font-black uppercase tracking-widest text-primary">{scope.name}</span>
+                                <span className="text-[7pt] font-bold text-muted-foreground">{scope.tasks.length} items</span>
+                            </div>
+                            {renderTaskTableDualColumn(scope.tasks)}
                         </div>
+                    ))}
+                </div>
+            )}
+        </section>
+
+        {/* Audit Metrics & Log - Compacted */}
+        <section className="break-inside-avoid">
+             <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                    <div className="flex items-center gap-2 border-b border-primary/20 pb-0.5">
+                        <History className="h-3 w-3 text-primary" />
+                        <h3 className="text-[9pt] font-black uppercase tracking-widest text-primary">Chronological Audit Log</h3>
+                    </div>
+                    {serviceHistory.length > 0 ? (
+                        <div className="rounded-sm border overflow-hidden">
+                            <Table className="table-tight">
+                                <TableHeader className="bg-muted/30 h-6">
+                                    <TableRow className="hover:bg-transparent">
+                                        <TableHead className="text-[6pt] font-black uppercase h-6">Date</TableHead>
+                                        <TableHead className="text-[6pt] font-black uppercase h-6">Hours</TableHead>
+                                        <TableHead className="text-[6pt] font-black uppercase h-6">Site</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {serviceHistory.map((log) => (
+                                        <TableRow key={log.id} className="h-6 hover:bg-transparent">
+                                            <TableCell className="text-[7pt] font-bold">{format(new Date(log.date), 'MMM dd, yyyy')}</TableCell>
+                                            <TableCell className="text-[7pt] font-black text-primary">{log.hours.toFixed(2)}</TableCell>
+                                            <TableCell className="text-[6pt] uppercase truncate max-w-[100px]">{(log as any).siteName || 'Main'}</TableCell>
+                                        </TableRow>
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        </div>
+                    ) : (
+                        <div className="p-4 text-center border border-dashed rounded text-[7pt] text-muted-foreground italic">No service sessions recorded.</div>
+                    )}
+                </div>
+
+                <div className="space-y-2">
+                    <div className="flex items-center gap-2 border-b border-primary/20 pb-0.5">
+                        <Users className="h-3 w-3 text-primary" />
+                        <h3 className="text-[9pt] font-black uppercase tracking-widest text-primary">Technical Team</h3>
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                        {staffMembers.map((staff) => (
+                            <div key={staff.uid} className="flex items-center gap-2 p-1.5 border rounded bg-muted/5">
+                                <Avatar className="h-6 w-6 border-none shadow-none">
+                                    <AvatarFallback className="text-[7pt] bg-primary/10 text-primary font-bold">{staff.displayName?.charAt(0)}</AvatarFallback>
+                                </Avatar>
+                                <div className="min-w-0">
+                                    <p className="font-bold text-[7pt] truncate leading-none">{staff.displayName}</p>
+                                    <p className="text-[6pt] text-muted-foreground uppercase mt-0.5 truncate">{staff.jobTitle || 'Technician'}</p>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                    
+                    <div className="pt-2">
+                        <Card className="bg-primary/5 border-dashed shadow-none">
+                            <CardContent className="p-2 space-y-1">
+                                <div className="flex justify-between items-center">
+                                    <span className="text-[7pt] font-black uppercase text-muted-foreground">Total Cumulative Effort</span>
+                                    <span className="text-[9pt] font-black text-primary">{totalHoursLogged.toFixed(2)} <span className="text-[6pt] font-bold">Hrs</span></span>
+                                </div>
+                                <div className="flex justify-between items-center">
+                                    <span className="text-[7pt] font-black uppercase text-muted-foreground">Verified Deliverables</span>
+                                    <span className="text-[9pt] font-black">{totalQuantityDone} <span className="text-[6pt] font-bold">Units</span></span>
+                                </div>
+                            </CardContent>
+                        </Card>
                     </div>
                 </div>
-                <div className="space-y-16 text-right">
-                    <div className="border-b border-slate-300 pb-2">
-                        <p className="text-[10px] font-bold text-muted-foreground mb-1">Client Representative Acknowledgement:</p>
+             </div>
+        </section>
+
+        {/* Minimized Footer Acknowledgement */}
+        <section className="pt-6 mt-6 border-t relative break-inside-avoid">
+            <div className="grid grid-cols-2 gap-20 px-4">
+                <div className="space-y-8">
+                    <div className="border-b border-slate-300 pb-1">
+                        <p className="text-[7pt] font-bold text-primary">Audit Verified By:</p>
+                    </div>
+                    <div className="text-left">
+                         <p className="text-[6pt] font-black uppercase tracking-widest text-slate-400">Technical Operations Manager</p>
+                         <p className="text-[5pt] text-slate-300 italic">Crest Project Solutions</p>
+                    </div>
+                </div>
+                <div className="space-y-8 text-right">
+                    <div className="border-b border-slate-300 pb-1">
+                        <p className="text-[7pt] font-bold text-muted-foreground">Client Acknowledgement:</p>
                     </div>
                     <div>
-                        <p className="text-[7pt] font-black uppercase tracking-[0.2em] text-slate-400">Authorized Signatory</p>
-                        <p className="text-[6pt] text-slate-300 mt-1 italic">{project.clientName}</p>
+                        <p className="text-[6pt] font-black uppercase tracking-widest text-slate-400">Authorized Signatory</p>
+                        <p className="text-[5pt] text-slate-300 italic">{project.clientName}</p>
                     </div>
                 </div>
             </div>
             
-            <div className="text-center mt-20 opacity-30">
-                <p className="text-[7pt] text-slate-500 uppercase tracking-[0.4em] font-black italic">Generated via Crest Operational Cloud | End of Progress Audit Log</p>
+            <div className="text-center mt-10 opacity-20">
+                <p className="text-[5pt] text-slate-500 uppercase tracking-[0.4em] font-black italic">High-Fidelity Operational Audit | Crest Cloud Services</p>
             </div>
         </section>
       </div>
     </div>
   );
-
-  function renderTaskTable(tasks: any[]) {
-      return (
-          <Table>
-                <TableHeader className="bg-muted/10">
-                    <TableRow className="h-10 hover:bg-transparent">
-                        <TableHead className="text-[8px] font-black uppercase px-6">Deliverable Task</TableHead>
-                        <TableHead className="text-[8px] font-black uppercase text-center">Status</TableHead>
-                        <TableHead className="text-[8px] font-black uppercase">Qty Progress</TableHead>
-                        <TableHead className="text-[8px] font-black uppercase text-center">Hours Logged</TableHead>
-                        <TableHead className="text-[8px] font-black uppercase text-right px-6 w-[180px]">Completion Progress</TableHead>
-                    </TableRow>
-                </TableHeader>
-                <TableBody>
-                    {tasks.length > 0 ? tasks.map(task => {
-                        const hoursRequired = (task.minutesPerQty && task.quantity) ? (task.minutesPerQty * task.quantity) / 60 : 0;
-                        const progress = (task.quantity ?? 0) > 0 ? ((task.quantityDone ?? 0) / task.quantity!) * 100 : (task.status === 'Done' ? 100 : 0);
-
-                        return (
-                        <TableRow key={task.id} className="h-12 hover:bg-muted/5">
-                            <TableCell className="font-bold text-sm px-6">{task.name}</TableCell>
-                            <TableCell className="text-center">
-                                <Badge variant="outline" className={cn("h-5 text-[8px] font-black uppercase border-dashed", statusStyles[task.status])}>
-                                    {task.status}
-                                </Badge>
-                            </TableCell>
-                            <TableCell className="text-[11px] font-medium whitespace-nowrap">
-                                <span className="font-black text-primary">{task.quantityDone || 0}</span>
-                                <span className="mx-1 opacity-40">/</span>
-                                <span className="opacity-60">{task.quantity || 'N/A'}</span>
-                            </TableCell>
-                            <TableCell className="text-center">
-                                <div className="flex flex-col items-center">
-                                    <span className="text-xs font-bold">{(task.loggedHours || 0).toFixed(2)}</span>
-                                    <span className="text-[7pt] text-muted-foreground font-black uppercase tracking-tighter">Hrs</span>
-                                </div>
-                            </TableCell>
-                            <TableCell className="text-right px-6">
-                                <div className="flex items-center gap-3">
-                                    <div className="flex-1">
-                                        <Progress value={progress} className="h-1" />
-                                    </div>
-                                    <span className="text-[10px] font-black w-8 text-right text-primary">{progress.toFixed(0)}%</span>
-                                </div>
-                            </TableCell>
-                        </TableRow>
-                        )
-                    }) : (
-                        <TableRow>
-                            <TableCell colSpan={5} className="text-center h-20 text-muted-foreground italic text-xs">No technical deliverables defined.</TableCell>
-                        </TableRow>
-                    )}
-                </TableBody>
-            </Table>
-      );
-  }
 }
 
 function formatSafeDate(dateStr: string | undefined | null, formatStr: string) {
