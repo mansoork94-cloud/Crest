@@ -119,46 +119,46 @@ export default function ProjectProgressReportPage() {
       return (
           <Table>
                 <TableHeader className="bg-muted/10">
-                    <TableRow className="h-8 hover:bg-transparent">
-                        <TableHead className="text-[7pt] font-black uppercase px-2 w-[35%]">Deliverable Task</TableHead>
-                        <TableHead className="text-[7pt] font-black uppercase text-center w-[15%]">Qty Done / Total</TableHead>
-                        <TableHead className="text-[7pt] font-black uppercase px-2 w-[35%] border-l">Deliverable Task</TableHead>
-                        <TableHead className="text-[7pt] font-black uppercase text-center w-[15%]">Qty Done / Total</TableHead>
+                    <TableRow className="h-6 hover:bg-transparent border-none">
+                        <TableHead className="text-[7pt] font-black uppercase px-2 py-0 h-6 w-[35%]">Task</TableHead>
+                        <TableHead className="text-[7pt] font-black uppercase text-center py-0 h-6 w-[15%]">Qty</TableHead>
+                        <TableHead className="text-[7pt] font-black uppercase px-2 py-0 h-6 w-[35%] border-l">Task</TableHead>
+                        <TableHead className="text-[7pt] font-black uppercase text-center py-0 h-6 w-[15%]">Qty</TableHead>
                     </TableRow>
                 </TableHeader>
                 <TableBody>
                     {taskPairs.map((pair, idx) => (
-                        <TableRow key={idx} className="h-8 hover:bg-transparent">
-                            <TableCell className="px-2 py-0.5 min-w-0">
-                                <div className="flex items-center gap-2 truncate">
-                                    <span className="font-bold text-[8pt] text-foreground/90 truncate">{pair[0].name}</span>
-                                    <Badge variant="outline" className={cn("text-[6pt] h-3.5 px-1 uppercase leading-none border-none", statusStyles[pair[0].status])}>{pair[0].status}</Badge>
+                        <TableRow key={idx} className="h-6 hover:bg-transparent border-none">
+                            <TableCell className="px-2 py-0 h-6 min-w-0">
+                                <div className="flex items-center gap-1.5 truncate">
+                                    <span className="font-bold text-[7.5pt] text-foreground/90 truncate">{pair[0].name}</span>
+                                    {pair[0].status === 'Done' && <CheckCircle2 className="h-2.5 w-2.5 text-green-600 shrink-0" />}
                                 </div>
                             </TableCell>
-                            <TableCell className="px-2 py-0.5 text-center">
-                                <span className="font-black text-[8pt] text-primary">{pair[0].quantityDone || 0}</span>
-                                <span className="mx-0.5 opacity-30">/</span>
+                            <TableCell className="px-2 py-0 h-6 text-center">
+                                <span className="font-black text-[7.5pt] text-primary">{pair[0].quantityDone || 0}</span>
+                                <span className="text-[7pt] opacity-30 mx-0.5">/</span>
                                 <span className="text-[7pt] opacity-60 font-bold">{pair[0].quantity || '1'}</span>
                             </TableCell>
                             
                             {pair[1] ? (
                                 <>
-                                    <TableCell className="px-2 py-0.5 min-w-0 border-l">
-                                        <div className="flex items-center gap-2 truncate">
-                                            <span className="font-bold text-[8pt] text-foreground/90 truncate">{pair[1].name}</span>
-                                            <Badge variant="outline" className={cn("text-[6pt] h-3.5 px-1 uppercase leading-none border-none", statusStyles[pair[1].status])}>{pair[1].status}</Badge>
+                                    <TableCell className="px-2 py-0 h-6 min-w-0 border-l">
+                                        <div className="flex items-center gap-1.5 truncate">
+                                            <span className="font-bold text-[7.5pt] text-foreground/90 truncate">{pair[1].name}</span>
+                                            {pair[1].status === 'Done' && <CheckCircle2 className="h-2.5 w-2.5 text-green-600 shrink-0" />}
                                         </div>
                                     </TableCell>
-                                    <TableCell className="px-2 py-0.5 text-center">
-                                        <span className="font-black text-[8pt] text-primary">{pair[1].quantityDone || 0}</span>
-                                        <span className="mx-0.5 opacity-30">/</span>
+                                    <TableCell className="px-2 py-0 h-6 text-center">
+                                        <span className="font-black text-[7.5pt] text-primary">{pair[1].quantityDone || 0}</span>
+                                        <span className="text-[7pt] opacity-30 mx-0.5">/</span>
                                         <span className="text-[7pt] opacity-60 font-bold">{pair[1].quantity || '1'}</span>
                                     </TableCell>
                                 </>
                             ) : (
                                 <>
-                                    <TableCell className="border-l" />
-                                    <TableCell />
+                                    <TableCell className="border-l py-0 h-6" />
+                                    <TableCell className="py-0 h-6" />
                                 </>
                             )}
                         </TableRow>
@@ -169,101 +169,87 @@ export default function ProjectProgressReportPage() {
   }
 
   return (
-    <div className="max-w-5xl mx-auto pb-8 print:pb-2">
+    <div className="max-w-5xl mx-auto pb-4 print:pb-0">
       <div className="flex justify-between items-center mb-4 print:hidden">
-        <Button variant="ghost" onClick={() => router.back()}>
+        <Button variant="ghost" size="sm" onClick={() => router.back()}>
             <ArrowLeft className="mr-2 h-4 w-4" /> 
             Back
         </Button>
-        <Button onClick={() => window.print()} className="gap-2">
-          <Printer className="mr-2 h-4 w-4" /> Print Compressed Report
+        <Button size="sm" onClick={() => window.print()} className="gap-2">
+          <Printer className="mr-2 h-4 w-4" /> Print Compressed Audit
         </Button>
       </div>
 
       <style type="text/css" media="print">
         {`
-            @page { size: portrait;  margin: 8mm; }
-            body { font-size: 8pt; -webkit-print-color-adjust: exact; background: white !important; line-height: 1.15; }
+            @page { size: portrait;  margin: 6mm; }
+            body { font-size: 8.5pt; -webkit-print-color-adjust: exact; background: white !important; line-height: 1.1; }
             .no-print { display: none !important; }
             main { overflow: visible !important; padding: 0 !important; }
-            section { break-inside: avoid; margin-bottom: 4mm !important; }
-            .card { border: 1px solid #eee !important; box-shadow: none !important; }
-            .badge { border: 1px solid #ddd !important; padding: 1px 3px !important; border-radius: 3px !important; }
+            section { break-inside: avoid; margin-bottom: 2mm !important; }
+            .card { border: 1px solid #e2e8f0 !important; box-shadow: none !important; border-radius: 4px !important; }
             .text-primary { color: hsl(var(--primary)) !important; }
-            .table-tight td, .table-tight th { padding: 2px 4px !important; }
+            table { width: 100% !important; border-collapse: collapse !important; }
+            th, td { border: 1px solid #f1f5f9 !important; padding: 2px 4px !important; }
         `}
       </style>
       
-      <div className="space-y-4 print:space-y-1">
-        {/* Compact Header */}
-        <Card className="print:shadow-none print:border shadow-sm overflow-hidden">
-          <CardContent className="p-4 print:p-2">
+      <div className="space-y-2 print:space-y-1">
+        {/* Extreme Compact Header */}
+        <Card className="print:shadow-none print:border shadow-sm overflow-hidden border-primary/20">
+          <CardContent className="p-3 print:p-1.5 bg-muted/5">
             <div className="flex justify-between items-start">
-                <div className="flex items-center gap-4">
+                <div className="flex items-center gap-3">
                     {companyProfile?.logoUrl && (
-                         <img src={companyProfile.logoUrl} alt="Logo" className="h-12 w-auto object-contain" />
+                         <img src={companyProfile.logoUrl} alt="Logo" className="h-10 w-auto object-contain" />
                     )}
                     <div>
-                        <h1 className="text-lg font-black font-headline uppercase leading-tight text-primary">{companyProfile?.name}</h1>
-                        <p className="text-[7pt] text-muted-foreground leading-none">{companyProfile?.address}</p>
-                        <p className="text-[7pt] text-muted-foreground mt-0.5">
-                            {companyProfile?.phone && <span>{companyProfile.phone} | </span>}
-                            {companyProfile?.email && <span>{companyProfile.email}</span>}
-                        </p>
+                        <h1 className="text-base font-black font-headline uppercase leading-none text-primary">{companyProfile?.name}</h1>
+                        <p className="text-[7.5pt] text-muted-foreground mt-0.5">{companyProfile?.address}</p>
                     </div>
                 </div>
                 <div className="text-right">
-                    <h2 className="text-base font-black uppercase tracking-tighter text-foreground/70">Technical Progress Audit</h2>
-                    <p className="text-[7pt] text-muted-foreground font-bold uppercase tracking-widest">Ref: PRJ-{project.id.slice(-6).toUpperCase()}</p>
-                    <p className="text-[7pt] text-muted-foreground">Generated: {format(new Date(), 'PP p')}</p>
+                    <h2 className="text-sm font-black uppercase tracking-tighter text-foreground/60">Progress Audit Log</h2>
+                    <p className="text-[7pt] text-muted-foreground">ID: PRJ-{project.id.slice(-6).toUpperCase()} | {format(new Date(), 'PP p')}</p>
                 </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4 mt-3 border-y py-2 border-dashed border-primary/20">
+            <div className="grid grid-cols-2 gap-4 mt-2 border-t pt-1.5">
               <div className="space-y-0.5">
-                <p className="text-[6pt] font-black uppercase text-muted-foreground tracking-widest">Project Identity</p>
-                <p className="text-[10pt] font-bold leading-tight">{project.name}</p>
-                <p className="text-[8pt] text-primary font-black uppercase">{project.clientName}</p>
+                <p className="text-[10pt] font-black leading-none">{project.name}</p>
+                <p className="text-[8pt] text-primary font-black uppercase tracking-wide">{project.clientName}</p>
               </div>
-              <div className="text-right space-y-2">
-                <div className="flex justify-end items-center gap-4">
-                  <div className="text-right">
-                    <p className="text-[6pt] font-black uppercase text-muted-foreground tracking-widest leading-none">Completion</p>
-                    <p className="text-lg font-black leading-none mt-1">{completionPercentage.toFixed(0)}%</p>
-                  </div>
-                  <div className="w-24">
-                    <Progress value={completionPercentage} className="h-1.5" />
-                  </div>
+              <div className="text-right space-y-1">
+                <div className="flex justify-end items-center gap-3">
+                    <span className="text-[7pt] font-black uppercase text-muted-foreground tracking-widest">Completion</span>
+                    <span className="text-base font-black leading-none text-primary">{completionPercentage.toFixed(0)}%</span>
+                    <Progress value={completionPercentage} className="h-1 w-16" />
                 </div>
-                <div className="flex justify-end gap-3 text-[7pt] font-bold text-muted-foreground">
-                    <span>Started: {formatSafeDate(project.startDate, 'MMM yyyy')}</span>
-                    <Badge variant="outline" className="h-4 text-[6pt] font-black uppercase border-primary/20 text-primary">{project.category}</Badge>
-                </div>
+                <p className="text-[7pt] font-bold text-muted-foreground uppercase">{project.category} • Launched {formatSafeDate(project.startDate, 'MMM yyyy')}</p>
               </div>
             </div>
           </CardContent>
         </Card>
 
-        {/* Deliverables Breakdown - Integrated and Dual Column */}
-        <section className="space-y-2">
-            <div className="flex items-center gap-2 mb-1 border-b border-primary/20 pb-0.5">
-                <ClipboardCheck className="h-3 w-3 text-primary" />
-                <h3 className="text-[9pt] font-black uppercase tracking-widest text-primary">Technical Deliverable Matrix</h3>
+        {/* Deliverables Section - Optimized Dual Column */}
+        <section className="space-y-1">
+            <div className="flex items-center gap-2 px-1 border-b border-primary/10 pb-0.5">
+                <ClipboardCheck className="h-3 w-3 text-primary shrink-0" />
+                <h3 className="text-[8.5pt] font-black uppercase tracking-widest text-primary">Technical Deliverable Matrix</h3>
             </div>
             
             {project.allowMultipleSites ? (
                 project.projectSites?.map(site => (
-                    <div key={site.id} className="space-y-1 break-inside-avoid">
-                        <div className="flex items-center gap-2 px-2 bg-muted/20 py-0.5 rounded border">
-                            <LayoutGrid className="h-3 w-3 text-foreground/40" />
-                            <h4 className="font-black text-[8pt] uppercase tracking-tight text-foreground/80">{site.name}</h4>
-                            <span className="text-[7pt] text-muted-foreground italic ml-auto">{site.workScopes?.length || 0} work scopes defined</span>
+                    <div key={site.id} className="break-inside-avoid">
+                        <div className="flex items-center gap-2 px-2 bg-muted/40 py-1 rounded-t border-x border-t">
+                            <LayoutGrid className="h-2.5 w-2.5 text-foreground/40" />
+                            <h4 className="font-black text-[7.5pt] uppercase tracking-tight text-foreground/80">{site.name}</h4>
                         </div>
                         {site.workScopes?.map(scope => (
-                            <div key={scope.id} className="border-x border-b rounded-sm overflow-hidden mb-1">
-                                <div className="px-3 py-0.5 bg-muted/10 border-b flex justify-between items-center">
-                                    <span className="text-[7pt] font-black uppercase tracking-tighter text-muted-foreground">{scope.name}</span>
-                                    <span className="text-[6pt] font-bold text-muted-foreground/60">{scope.tasks.length} sub-tasks</span>
+                            <div key={scope.id} className="border rounded-sm overflow-hidden mb-1">
+                                <div className="px-2 py-0.5 bg-muted/10 border-b flex justify-between items-center">
+                                    <span className="text-[7pt] font-black uppercase tracking-tighter text-muted-foreground/80">{scope.name}</span>
+                                    <span className="text-[6.5pt] font-bold text-muted-foreground/50">{scope.tasks.length} items</span>
                                 </div>
                                 {renderTaskTableDualColumn(scope.tasks)}
                             </div>
@@ -271,12 +257,12 @@ export default function ProjectProgressReportPage() {
                     </div>
                 ))
             ) : (
-                <div className="space-y-1">
+                <div className="grid grid-cols-1 gap-1">
                     {project.workScopes?.map(scope => (
                         <div key={scope.id} className="border rounded-sm overflow-hidden break-inside-avoid">
-                            <div className="px-3 py-0.5 bg-muted/10 border-b flex justify-between items-center">
-                                <span className="text-[8pt] font-black uppercase tracking-widest text-primary">{scope.name}</span>
-                                <span className="text-[7pt] font-bold text-muted-foreground">{scope.tasks.length} items</span>
+                            <div className="px-2 py-0.5 bg-muted/10 border-b flex justify-between items-center">
+                                <span className="text-[7.5pt] font-black uppercase tracking-widest text-primary/80">{scope.name}</span>
+                                <span className="text-[6.5pt] font-bold text-muted-foreground/60">{scope.tasks.length} items</span>
                             </div>
                             {renderTaskTableDualColumn(scope.tasks)}
                         </div>
@@ -285,102 +271,100 @@ export default function ProjectProgressReportPage() {
             )}
         </section>
 
-        {/* Audit Metrics & Log - Compacted */}
-        <section className="break-inside-avoid">
-             <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                    <div className="flex items-center gap-2 border-b border-primary/20 pb-0.5">
-                        <History className="h-3 w-3 text-primary" />
-                        <h3 className="text-[9pt] font-black uppercase tracking-widest text-primary">Chronological Audit Log</h3>
+        {/* Audit Metrics & Log - Compact Side-by-Side */}
+        <section className="break-inside-avoid pt-1">
+             <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                    <div className="flex items-center gap-2 border-b border-primary/10 pb-0.5">
+                        <History className="h-2.5 w-2.5 text-primary" />
+                        <h3 className="text-[8pt] font-black uppercase tracking-widest text-primary">Service Audit Log</h3>
                     </div>
                     {serviceHistory.length > 0 ? (
                         <div className="rounded-sm border overflow-hidden">
-                            <Table className="table-tight">
-                                <TableHeader className="bg-muted/30 h-6">
-                                    <TableRow className="hover:bg-transparent">
-                                        <TableHead className="text-[6pt] font-black uppercase h-6">Date</TableHead>
-                                        <TableHead className="text-[6pt] font-black uppercase h-6">Hours</TableHead>
-                                        <TableHead className="text-[6pt] font-black uppercase h-6">Site</TableHead>
+                            <Table>
+                                <TableHeader className="bg-muted/20 h-5">
+                                    <TableRow className="hover:bg-transparent border-none">
+                                        <TableHead className="text-[6pt] font-black uppercase h-5 py-0 px-2">Date</TableHead>
+                                        <TableHead className="text-[6pt] font-black uppercase h-5 py-0 text-center">Hrs</TableHead>
+                                        <TableHead className="text-[6pt] font-black uppercase h-5 py-0 px-2 border-l">Location</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
-                                    {serviceHistory.map((log) => (
-                                        <TableRow key={log.id} className="h-6 hover:bg-transparent">
-                                            <TableCell className="text-[7pt] font-bold">{format(new Date(log.date), 'MMM dd, yyyy')}</TableCell>
-                                            <TableCell className="text-[7pt] font-black text-primary">{log.hours.toFixed(2)}</TableCell>
-                                            <TableCell className="text-[6pt] uppercase truncate max-w-[100px]">{(log as any).siteName || 'Main'}</TableCell>
+                                    {serviceHistory.slice(0, 15).map((log) => (
+                                        <TableRow key={log.id} className="h-5 hover:bg-transparent border-none">
+                                            <TableCell className="text-[7pt] font-bold py-0 h-5">{format(new Date(log.date), 'MMM dd, yy')}</TableCell>
+                                            <TableCell className="text-[7pt] font-black text-primary text-center py-0 h-5">{log.hours.toFixed(1)}</TableCell>
+                                            <TableCell className="text-[6.5pt] uppercase truncate max-w-[80px] py-0 h-5 border-l">{(log as any).siteName || 'Main'}</TableCell>
                                         </TableRow>
                                     ))}
                                 </TableBody>
                             </Table>
                         </div>
                     ) : (
-                        <div className="p-4 text-center border border-dashed rounded text-[7pt] text-muted-foreground italic">No service sessions recorded.</div>
+                        <div className="py-2 text-center border border-dashed rounded text-[7pt] text-muted-foreground italic">No service sessions recorded.</div>
                     )}
                 </div>
 
-                <div className="space-y-2">
-                    <div className="flex items-center gap-2 border-b border-primary/20 pb-0.5">
-                        <Users className="h-3 w-3 text-primary" />
-                        <h3 className="text-[9pt] font-black uppercase tracking-widest text-primary">Technical Team</h3>
+                <div className="space-y-1">
+                    <div className="flex items-center gap-2 border-b border-primary/10 pb-0.5">
+                        <Users className="h-2.5 w-2.5 text-primary" />
+                        <h3 className="text-[8pt] font-black uppercase tracking-widest text-primary">Technical Team</h3>
                     </div>
-                    <div className="grid grid-cols-2 gap-1.5">
+                    <div className="grid grid-cols-2 gap-1">
                         {staffMembers.map((staff) => (
-                            <div key={staff.uid} className="flex items-center gap-2 p-1.5 border rounded bg-muted/5">
-                                <Avatar className="h-6 w-6 border-none shadow-none">
-                                    <AvatarFallback className="text-[7pt] bg-primary/10 text-primary font-bold">{staff.displayName?.charAt(0)}</AvatarFallback>
-                                </Avatar>
-                                <div className="min-w-0">
+                            <div key={staff.uid} className="flex items-center gap-1.5 p-1 border rounded bg-muted/5 min-w-0">
+                                <div className="h-5 w-5 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+                                    <span className="text-[6pt] text-primary font-black uppercase leading-none">{staff.displayName?.charAt(0)}</span>
+                                </div>
+                                <div className="min-w-0 flex-1">
                                     <p className="font-bold text-[7pt] truncate leading-none">{staff.displayName}</p>
-                                    <p className="text-[6pt] text-muted-foreground uppercase mt-0.5 truncate">{staff.jobTitle || 'Technician'}</p>
+                                    <p className="text-[5.5pt] text-muted-foreground uppercase mt-0.5 truncate leading-none">{staff.jobTitle || 'Technician'}</p>
                                 </div>
                             </div>
                         ))}
                     </div>
                     
-                    <div className="pt-2">
-                        <Card className="bg-primary/5 border-dashed shadow-none">
-                            <CardContent className="p-2 space-y-1">
-                                <div className="flex justify-between items-center">
-                                    <span className="text-[7pt] font-black uppercase text-muted-foreground">Total Cumulative Effort</span>
-                                    <span className="text-[9pt] font-black text-primary">{totalHoursLogged.toFixed(2)} <span className="text-[6pt] font-bold">Hrs</span></span>
-                                </div>
-                                <div className="flex justify-between items-center">
-                                    <span className="text-[7pt] font-black uppercase text-muted-foreground">Verified Deliverables</span>
-                                    <span className="text-[9pt] font-black">{totalQuantityDone} <span className="text-[6pt] font-bold">Units</span></span>
-                                </div>
-                            </CardContent>
-                        </Card>
+                    <div className="pt-1.5">
+                        <div className="p-2 border border-dashed rounded bg-primary/5 space-y-1">
+                            <div className="flex justify-between items-center">
+                                <span className="text-[6.5pt] font-black uppercase text-muted-foreground">Cumulative Effort</span>
+                                <span className="text-[8pt] font-black text-primary">{totalHoursLogged.toFixed(1)} <span className="text-[6pt] font-bold">Hrs</span></span>
+                            </div>
+                            <div className="flex justify-between items-center">
+                                <span className="text-[6.5pt] font-black uppercase text-muted-foreground">Verified Units</span>
+                                <span className="text-[8pt] font-black">{totalQuantityDone} <span className="text-[6pt] font-bold">Units</span></span>
+                            </div>
+                        </div>
                     </div>
                 </div>
              </div>
         </section>
 
-        {/* Minimized Footer Acknowledgement */}
-        <section className="pt-6 mt-6 border-t relative break-inside-avoid">
-            <div className="grid grid-cols-2 gap-20 px-4">
-                <div className="space-y-8">
-                    <div className="border-b border-slate-300 pb-1">
-                        <p className="text-[7pt] font-bold text-primary">Audit Verified By:</p>
+        {/* Minimized Bottom Acknowledgement */}
+        <section className="pt-3 mt-4 border-t relative break-inside-avoid opacity-80">
+            <div className="grid grid-cols-2 gap-12 px-2">
+                <div className="space-y-4">
+                    <div className="border-b border-slate-200 pb-1">
+                        <p className="text-[7pt] font-black uppercase text-primary leading-none">Audit Verified By:</p>
                     </div>
                     <div className="text-left">
-                         <p className="text-[6pt] font-black uppercase tracking-widest text-slate-400">Technical Operations Manager</p>
-                         <p className="text-[5pt] text-slate-300 italic">Crest Project Solutions</p>
+                         <p className="text-[6.5pt] font-black uppercase tracking-widest text-slate-400">Technical Ops Manager</p>
+                         <p className="text-[5pt] text-slate-300 italic leading-none mt-1">Crest Project Solutions</p>
                     </div>
                 </div>
-                <div className="space-y-8 text-right">
-                    <div className="border-b border-slate-300 pb-1">
-                        <p className="text-[7pt] font-bold text-muted-foreground">Client Acknowledgement:</p>
+                <div className="space-y-4 text-right">
+                    <div className="border-b border-slate-200 pb-1">
+                        <p className="text-[7pt] font-black uppercase text-muted-foreground leading-none">Client Acceptance:</p>
                     </div>
                     <div>
-                        <p className="text-[6pt] font-black uppercase tracking-widest text-slate-400">Authorized Signatory</p>
-                        <p className="text-[5pt] text-slate-300 italic">{project.clientName}</p>
+                        <p className="text-[6.5pt] font-black uppercase tracking-widest text-slate-400">Authorized Signatory</p>
+                        <p className="text-[5pt] text-slate-300 italic leading-none mt-1">{project.clientName}</p>
                     </div>
                 </div>
             </div>
             
-            <div className="text-center mt-10 opacity-20">
-                <p className="text-[5pt] text-slate-500 uppercase tracking-[0.4em] font-black italic">High-Fidelity Operational Audit | Crest Cloud Services</p>
+            <div className="text-center mt-6 opacity-30">
+                <p className="text-[5.5pt] text-slate-500 uppercase tracking-[0.4em] font-black italic">High-Fidelity Technical Audit Log • Page 1 of 1</p>
             </div>
         </section>
       </div>

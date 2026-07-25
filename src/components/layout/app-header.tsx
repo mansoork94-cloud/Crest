@@ -43,29 +43,28 @@ export default function AppHeader() {
   }
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b bg-background px-4 sm:px-6 print:hidden">
+    <header className="sticky top-0 z-30 flex h-12 items-center justify-between border-b bg-background px-4 sm:px-6 print:hidden">
         <div className="flex items-center gap-4">
             <SidebarTrigger className="md:hidden" />
             {!open && (
                 <div className="hidden md:flex items-center gap-4">
                     <Link href="/" className="flex items-center gap-3">
-                        <div className="bg-primary p-2 rounded-lg flex items-center justify-center">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-primary-foreground"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"></path></svg>
+                        <div className="bg-primary p-1.5 rounded-lg flex items-center justify-center">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-primary-foreground"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"></path></svg>
                         </div>
                         <div>
-                          <span className="font-headline text-[2.7rem] font-bold leading-none">Crest</span>
-                          <p className="text-xs text-muted-foreground tracking-widest">PROJECT MANAGMENT SOLUTIONS</p>
+                          <span className="font-headline text-2xl font-bold leading-none">Crest</span>
                         </div>
                     </Link>
                 </div>
             )}
         </div>
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3">
             {!open && (
-                <div className="hidden md:flex items-center gap-4">
-                    <div>
-                        <p className="font-headline text-3xl font-bold text-right">{format(now, 'p')}</p>
-                        <p className="text-muted-foreground text-right">{format(now, 'PPP')}</p>
+                <div className="hidden md:flex items-center gap-3">
+                    <div className="text-right">
+                        <p className="font-headline text-lg font-bold leading-none">{format(now, 'p')}</p>
+                        <p className="text-[10px] text-muted-foreground leading-none mt-1">{format(now, 'EEE, MMM dd')}</p>
                     </div>
                 </div>
             )}
@@ -74,10 +73,10 @@ export default function AppHeader() {
             <NotificationBell />
             <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" className="relative h-8 w-8 rounded-full">
-                        <Avatar className="h-8 w-8">
+                    <Button variant="ghost" className="relative h-7 w-7 rounded-full">
+                        <Avatar className="h-7 w-7">
                             <AvatarImage src={profile?.photoURL || ''} alt={profile?.displayName || 'User'} />
-                            <AvatarFallback>
+                            <AvatarFallback className="text-xs">
                                 {profile?.displayName?.charAt(0).toUpperCase() || profile?.email?.charAt(0).toUpperCase()}
                             </AvatarFallback>
                         </Avatar>

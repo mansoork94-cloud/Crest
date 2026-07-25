@@ -44,7 +44,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
             <AppSidebar />
             <div className="flex flex-1 flex-col overflow-hidden">
               <AppHeader />
-              <main className="flex-1 overflow-y-auto print:overflow-visible p-4 sm:p-6 print:p-0 bg-muted/5">
+              <main className="flex-1 overflow-y-auto print:overflow-visible p-3 sm:p-4 print:p-0 bg-muted/5">
                 {children}
               </main>
             </div>
