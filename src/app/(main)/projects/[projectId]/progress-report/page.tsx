@@ -6,7 +6,7 @@ import { notFound } from 'next/navigation';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
-import { ArrowLeft, Printer, Users, Clock, ClipboardCheck, History, UserCheck, FolderKanban, Building, Calendar, LayoutGrid } from 'lucide-react';
+import { ArrowLeft, Printer, Users, Clock, ClipboardCheck, History, UserCheck, FolderKanban, Building, Calendar, LayoutGrid, CheckCircle2 } from 'lucide-react';
 import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
