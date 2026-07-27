@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm, useFieldArray } from 'react-hook-form';
@@ -34,6 +33,7 @@ import { differenceInMinutes } from 'date-fns';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { useState, useMemo, useEffect } from 'react';
 
 const troubleshootingSchema = z.object({
   title: z.string().min(1, { message: 'Please enter a title.' }),
@@ -266,7 +266,7 @@ export default function NewTroubleshootingPage() {
 
   const isLoading = isClientsLoading || isAuthLoading || isUsersLoading || isProjectsLoading;
 
-  if (isLoading) {
+  if (isLoading || !canCreate) {
     return (
       <div className="p-8 space-y-6">
         <Button variant="ghost" onClick={() => router.back()} className="mb-6">
@@ -754,4 +754,3 @@ export default function NewTroubleshootingPage() {
     </div>
   );
 }
-
