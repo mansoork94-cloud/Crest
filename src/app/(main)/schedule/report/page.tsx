@@ -34,7 +34,7 @@ function ScheduleReportContent() {
         scheduledInspectionsForDate,
         scheduleForDate,
         allUsers
-    } = useScheduleReportData(date, true);
+    } = useScheduleReportData(date, true, true);
 
     // Logic to group members by identical schedules
     const memberGroups = useMemo(() => {

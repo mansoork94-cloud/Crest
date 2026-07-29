@@ -120,6 +120,7 @@ export default function CreateSchedulePage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [projectSearch, setProjectSearch] = useState('');
   const [activeView, setActiveView] = useState<'sites' | 'timeline'>('sites');
+  const [includeAllRoles, setIncludeAllRoles] = useState(false);
 
   const schedulesCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'schedules') : null), [firestore]);
   const { data: existingSchedules, isLoading: isSchedulesLoading } = useCollection<Schedule>(schedulesCollection);
@@ -142,7 +143,7 @@ export default function CreateSchedulePage() {
     scheduleForDate,
     scheduledTasksByProject,
     activitiesByMember,
-  } = useScheduleReportData(date);
+  } = useScheduleReportData(date, includeAllRoles);
 
   const filteredVisits = useMemo(() => 
     scheduledVisitsForDate.filter(v => 
@@ -206,8 +207,15 @@ export default function CreateSchedulePage() {
 
   const staffUsers = useMemo(() => {
     if (!allUsers) return [];
-    return allUsers.filter(user => user.status === 'active' && user.role === 'project staff');
-  }, [allUsers]);
+    return allUsers.filter(user => {
+        const isActive = user.status === 'active';
+        const isNotClient = user.role !== 'client';
+        if (!includeAllRoles) {
+            return isActive && user.role === 'project staff';
+        }
+        return isActive && isNotClient;
+    });
+  }, [allUsers, includeAllRoles]);
 
   const vacationUids = useMemo(() => {
     return new Set(staffUsers.filter(u => u.dutyStatus === 'on-vacation').map(u => u.uid));
@@ -257,7 +265,7 @@ export default function CreateSchedulePage() {
         return { userId: u.uid, userName: u.displayName || u.email || 'Unknown', photoURL: u.photoURL, status };
     });
     const available = staffUsers
-        .filter(u => !['manager', 'admin'].includes(u.role))
+        .filter(u => !['admin'].includes(u.role))
         .filter(u => !assignedUids.has(u.uid) && !allOffDutyUids.has(u.uid))
         .map(u => ({ userId: u.uid, userName: u.displayName || u.email || 'Unknown', photoURL: u.photoURL }));
     return { assigned, offDuty, available };
@@ -441,7 +449,7 @@ export default function CreateSchedulePage() {
 
   const handleGeneralTaskDateChange = (taskId: string, newDate: string) => {
     if (!firestore) return;
-    const taskRef = doc(firestore, 'generalTasks', taskId);
+    const taskRef = doc(firestore, 'generalTasks', task.id);
     updateDocumentNonBlocking(taskRef, { dueDate: newDate, updatedAt: new Date().toISOString() });
     toast({ title: "Task Rescheduled", description: `Moved to ${newDate}.` });
   };
@@ -574,9 +582,15 @@ export default function CreateSchedulePage() {
             
             {/* MANAGEMENT TOOLBAR */}
             <div className="flex flex-wrap items-center justify-between gap-4 p-4 border rounded-xl bg-muted/20 border-primary/10 shadow-inner mb-6">
-                <div className="flex items-center gap-2">
-                    <ShieldAlert className="h-4 w-4 text-primary opacity-50" />
-                    <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Operational Actions</span>
+                <div className="flex flex-col gap-2">
+                    <div className="flex items-center gap-2">
+                        <ShieldAlert className="h-4 w-4 text-primary opacity-50" />
+                        <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Operational Configuration</span>
+                    </div>
+                    <div className="flex items-center space-x-2 mt-1">
+                        <Switch id="include-all-roles" checked={includeAllRoles} onCheckedChange={setIncludeAllRoles} />
+                        <Label htmlFor="include-all-roles" className="text-xs font-bold cursor-pointer">Include All Internal Roles</Label>
+                    </div>
                 </div>
                 
                 <div className="flex flex-wrap items-center gap-2">
@@ -731,7 +745,7 @@ export default function CreateSchedulePage() {
                                 </div>
                                 <div className="flex flex-wrap gap-3">
                                     {Array.from(new Set([...offDayUids, ...dayInLieuUids, ...restDaySwapUids])).map(uid => {
-                                        const user = staffUsers.find(u => u.uid === uid);
+                                        const user = allUsers?.find(u => u.uid === uid);
                                         if (!user) return null;
                                         const count = monthlyOffDayCounts[uid] || 0;
                                         return (
