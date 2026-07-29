@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, createElement } from 'react';
 import { useAuth } from '@/firebase';
 import { collection, onSnapshot, query, orderBy, limit } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 import type { AppNotification } from '@/lib/types';
 import { useRouter } from 'next/navigation';
+import { Button } from '@/components/ui/button';
 
 /**
  * Listens for new notifications in Firestore and triggers UI toasts and browser notifications.
@@ -56,15 +57,11 @@ export function useNotificationListener() {
             toast({
               title: notification.title,
               description: notification.body,
-              action: notification.url ? (
-                <Button 
-                  size="sm" 
-                  variant="outline" 
-                  onClick={() => router.push(notification.url!)}
-                >
-                  View
-                </Button>
-              ) : undefined,
+              action: notification.url ? createElement(Button, {
+                size: "sm",
+                variant: "outline",
+                onClick: () => router.push(notification.url!)
+              }, "View") : undefined,
             });
 
             // 2. Trigger browser-level notification
