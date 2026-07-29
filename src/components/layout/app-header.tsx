@@ -59,24 +59,29 @@ export default function AppHeader() {
                 </div>
             )}
         </div>
-        <div className="flex items-center gap-3">
-            {!open && (
-                <div className="hidden md:flex items-center gap-3">
-                    <div className="text-right">
-                        <p className="font-headline text-lg font-bold leading-none">{format(now, 'p')}</p>
-                        <p className="text-[10px] text-muted-foreground leading-none mt-1">{format(now, 'EEE, MMM dd')}</p>
-                    </div>
+        
+        <div className="flex items-center gap-1 sm:gap-3">
+            <div className="hidden sm:flex items-center gap-4 mr-2 border-r pr-4 border-dashed h-8">
+                <div className="text-right">
+                    <p className="font-headline text-base font-black leading-none">{format(now, 'p')}</p>
+                    <p className="text-[9px] font-black uppercase text-muted-foreground leading-none mt-1 tracking-tighter">{format(now, 'EEE, MMM dd')}</p>
                 </div>
-            )}
-            <InstallAppButton />
-            <ThemeToggle />
-            <NotificationBell />
+            </div>
+
+            <div className="flex items-center gap-1 sm:gap-2">
+                <InstallAppButton />
+                <ThemeToggle />
+                <NotificationBell />
+            </div>
+
+            <Separator orientation="vertical" className="h-6 mx-1 opacity-50" />
+
             <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" className="relative h-7 w-7 rounded-full">
-                        <Avatar className="h-7 w-7">
-                            <AvatarImage src={profile?.photoURL || ''} alt={profile?.displayName || 'User'} />
-                            <AvatarFallback className="text-xs">
+                    <Button variant="ghost" className="relative h-8 w-8 rounded-full p-0 overflow-hidden border-2 border-transparent hover:border-primary/20 transition-all">
+                        <Avatar className="h-full w-full">
+                            <AvatarImage src={profile?.photoURL || ''} alt={profile?.displayName || 'User'} className="object-cover" />
+                            <AvatarFallback className="text-xs font-black bg-primary/10 text-primary">
                                 {profile?.displayName?.charAt(0).toUpperCase() || profile?.email?.charAt(0).toUpperCase()}
                             </AvatarFallback>
                         </Avatar>
@@ -85,23 +90,23 @@ export default function AppHeader() {
                 <DropdownMenuContent className="w-56" align="end" forceMount>
                     <DropdownMenuLabel className="font-normal">
                         <div className="flex flex-col space-y-1">
-                            <p className="text-sm font-medium leading-none">{profile?.displayName}</p>
-                            <p className="text-xs leading-none text-muted-foreground">
+                            <p className="text-sm font-bold leading-none">{profile?.displayName}</p>
+                            <p className="text-xs leading-none text-muted-foreground truncate">
                                 {profile?.email}
                             </p>
                         </div>
                     </DropdownMenuLabel>
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem asChild>
+                    <DropdownMenuItem asChild className="cursor-pointer">
                       <Link href="/profile">
                         <User className="mr-2 h-4 w-4" />
-                        <span>My Profile</span>
+                        <span className="font-medium">My Profile</span>
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem onClick={handleSignOut}>
+                    <DropdownMenuItem onClick={handleSignOut} className="text-destructive focus:text-destructive cursor-pointer">
                         <LogOut className="mr-2 h-4 w-4" />
-                        <span>Log out</span>
+                        <span className="font-medium">Log out</span>
                     </DropdownMenuItem>
                 </DropdownMenuContent>
             </DropdownMenu>

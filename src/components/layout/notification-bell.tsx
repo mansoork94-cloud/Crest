@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useEffect } from 'react';
 import { useAuth } from '@/firebase/auth/auth-provider';
-import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { useCollection, useValue, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, query, where } from 'firebase/firestore';
 import type { Ticket, Appointment, SiteVisit, LeaveRequest } from '@/lib/types';
 import { Bell } from 'lucide-react';
@@ -33,7 +33,7 @@ export default function NotificationBell() {
   
   const ticketsQuery = useMemoFirebase(() => {
     if (!firestore || !profile || profile.role === 'client') return null;
-    return query(collection(firestore, 'tickets'), where('assignedToUid', '==', profile.uid));
+    return query(collection(firestore, 'tickets'), where('assignedToUids', 'array-contains', profile.uid));
   }, [firestore, profile]);
   const { data: assignedTickets } = useCollection<Ticket>(ticketsQuery);
 
@@ -66,7 +66,7 @@ export default function NotificationBell() {
             type: 'Ticket Assigned',
             title: ticket.title,
             description: `Assigned to you`,
-            createdAt: ticket.updatedAt,
+            createdAt: ticket.updatedAt || ticket.createdAt,
             url: `/tickets/${ticket.id}`
         });
     });
@@ -125,39 +125,48 @@ export default function NotificationBell() {
     }
   };
 
-  if (!profile || (profile.role !== 'staff' && profile.role !== 'manager')) {
+  // Only hide for clients
+  if (!profile || profile.role === 'client') {
       return null;
   }
   
   return (
     <DropdownMenu onOpenChange={handleOpenChange}>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="relative">
-          <Bell className="h-5 w-5" />
+        <Button variant="ghost" size="icon" className="relative h-8 w-8 hover:bg-primary/10 transition-colors">
+          <Bell className="h-5 w-5 text-foreground/70" />
           {unreadCount > 0 && (
-            <Badge variant="destructive" className="absolute -top-1 -right-1 h-5 w-5 p-0 flex items-center justify-center text-xs">
+            <Badge variant="destructive" className="absolute -top-1 -right-1 h-4 min-w-[1rem] p-0 flex items-center justify-center text-[10px] font-black border-2 border-background">
               {unreadCount}
             </Badge>
           )}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent className="w-80" align="end">
-        <DropdownMenuLabel>Notifications</DropdownMenuLabel>
+        <DropdownMenuLabel className="font-headline font-bold text-xs uppercase tracking-widest text-primary">Notifications</DropdownMenuLabel>
         <DropdownMenuSeparator />
-        {notifications.length > 0 ? (
-          notifications.map(notification => (
-            <DropdownMenuItem key={notification.id} asChild>
-              <Link href={notification.url} className="flex flex-col items-start gap-1">
-                <p className="font-medium">{notification.type}: <span className="font-normal">{notification.title}</span></p>
-                <p className="text-xs text-muted-foreground">{formatDistanceToNow(new Date(notification.createdAt), { addSuffix: true })}</p>
-              </Link>
-            </DropdownMenuItem>
-          ))
-        ) : (
-          <div className="p-4 text-center text-sm text-muted-foreground">
-            No notifications yet.
-          </div>
-        )}
+        <div className="max-h-[400px] overflow-y-auto">
+            {notifications.length > 0 ? (
+            notifications.map(notification => (
+                <DropdownMenuItem key={notification.id} asChild className="p-3 cursor-pointer">
+                <Link href={notification.url} className="flex flex-col items-start gap-1">
+                    <div className="flex justify-between items-center w-full">
+                        <span className="text-[10px] font-black uppercase text-primary/70">{notification.type}</span>
+                        <span className="text-[9px] text-muted-foreground">{formatDistanceToNow(new Date(notification.createdAt), { addSuffix: true })}</span>
+                    </div>
+                    <p className="font-bold text-sm leading-tight line-clamp-1">{notification.title}</p>
+                    <p className="text-xs text-muted-foreground line-clamp-1">{notification.description}</p>
+                </Link>
+                </DropdownMenuItem>
+            ))
+            ) : (
+            <div className="p-8 text-center">
+                <Bell className="h-8 w-8 text-muted-foreground/20 mx-auto mb-2" />
+                <p className="text-sm font-bold text-muted-foreground uppercase tracking-widest">Inbox Clear</p>
+                <p className="text-[10px] text-muted-foreground/60 mt-1">No new activity detected.</p>
+            </div>
+            )}
+        </div>
       </DropdownMenuContent>
     </DropdownMenu>
   );
