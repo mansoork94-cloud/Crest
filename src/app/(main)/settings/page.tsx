@@ -3,7 +3,7 @@
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { ChevronRight, Wifi, UserCheck, Database, ClipboardList, Building, FolderKanban, Wrench } from 'lucide-react';
+import { ChevronRight, Wifi, UserCheck, Database, ClipboardList, Building, FolderKanban, Wrench, ShieldCheck, HardDrive } from 'lucide-react';
 import { useAuth } from '@/firebase';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
@@ -30,6 +30,7 @@ export default function SettingsPage() {
   };
 
   const isAllowed = profile?.role === 'admin' || profile?.role === 'manager';
+  const isAdmin = profile?.role === 'admin';
 
   if (isAuthLoading || !isAllowed) {
       return (
@@ -132,6 +133,23 @@ export default function SettingsPage() {
                     </Button>
                 </CardFooter>
             </Card>
+            {isAdmin && (
+                <Card className="flex flex-col shadow-md border-primary/40">
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2"><HardDrive className="h-5 w-5 text-primary" /> Application Database</CardTitle>
+                        <CardDescription>
+                            Generate and download a complete backup of all system data.
+                        </CardDescription>
+                    </CardHeader>
+                    <CardFooter className="mt-auto">
+                        <Button asChild variant="default" className="w-full">
+                            <Link href="/settings/database">
+                                Database Backup <ChevronRight className="ml-2 h-4 w-4" />
+                            </Link>
+                        </Button>
+                    </CardFooter>
+                </Card>
+            )}
           </div>
         </div>
         
