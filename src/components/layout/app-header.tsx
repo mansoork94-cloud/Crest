@@ -28,9 +28,11 @@ export default function AppHeader() {
   const { profile } = useAuth();
   const router = useRouter();
   const { open } = useSidebar();
-  const [now, setNow] = useState(new Date());
+  const [now, setNow] = useState<Date | null>(null);
 
   useEffect(() => {
+    // Set initial date on mount to avoid hydration mismatch
+    setNow(new Date());
     const timer = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(timer);
   }, []);
@@ -62,9 +64,9 @@ export default function AppHeader() {
         
         <div className="flex items-center gap-1 sm:gap-3">
             <div className="hidden sm:flex items-center gap-4 mr-2 border-r pr-4 border-dashed h-8">
-                <div className="text-right">
-                    <p className="font-headline text-base font-black leading-none">{format(now, 'p')}</p>
-                    <p className="text-[9px] font-black uppercase text-muted-foreground leading-none mt-1 tracking-tighter">{format(now, 'EEE, MMM dd')}</p>
+                <div className="text-right min-w-[100px]">
+                    <p className="font-headline text-base font-black leading-none">{now ? format(now, 'p') : '--:-- --'}</p>
+                    <p className="text-[9px] font-black uppercase text-muted-foreground leading-none mt-1 tracking-tighter">{now ? format(now, 'EEE, MMM dd') : '---, --- --'}</p>
                 </div>
             </div>
 
