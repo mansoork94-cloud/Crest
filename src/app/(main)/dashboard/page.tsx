@@ -109,16 +109,9 @@ export default function DashboardPage() {
   const router = useRouter();
   const { toast } = useToast();
   
-  const [now, setNow] = useState<Date | null>(null);
   const [isEditMode, setIsEditMode] = useState(false);
   const [uiScale, setUiScale] = useState(profile?.dashboardSettings?.uiScale || 1);
   const dashboardRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    setNow(new Date());
-    const timer = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(timer);
-  }, []);
 
   const isAdmin = profile?.role === 'admin';
   const isManager = profile?.role === 'manager';
@@ -229,7 +222,8 @@ export default function DashboardPage() {
   }, [projects]);
 
   const overdueTasks = useMemo(() => {
-    if (!now || !projects) return [];
+    const now = new Date();
+    if (!projects) return [];
     const allTasks = projects.flatMap(p => {
         const scopes = p.allowMultipleSites 
           ? (p.projectSites || []).flatMap(s => s.workScopes || [])
@@ -237,7 +231,7 @@ export default function DashboardPage() {
         return scopes.flatMap(ws => ws.tasks || []);
     });
     return allTasks.filter(t => t.dueDate && new Date(t.dueDate) < now && t.status !== 'Done');
-  }, [projects, now]);
+  }, [projects]);
 
   const unifiedPortfolioData = useMemo(() => {
     if (!projects || !troubleshootings || !generalTasks || !inspections) return [];
@@ -263,7 +257,8 @@ export default function DashboardPage() {
   }, [projects, activeProjectsList, troubleshootings, generalTasks, inspections]);
 
   const upcomingMaintenance = useMemo(() => {
-    if (!amcs || !now) return [];
+    const now = new Date();
+    if (!amcs) return [];
     const next7Days = addDays(now, 7);
     const list: any[] = [];
     amcs.forEach(amc => {
@@ -275,7 +270,7 @@ export default function DashboardPage() {
         });
     });
     return list;
-  }, [amcs, now]);
+  }, [amcs]);
 
   // Global Inflow Stream
   const inflowStream = useMemo(() => {
@@ -467,10 +462,6 @@ export default function DashboardPage() {
                 </div>
                 
                 <div className="hidden sm:flex items-center gap-4 pl-4">
-                    <div className="text-right">
-                        <p className="text-base font-black leading-none">{now ? format(now, 'p') : ''}</p>
-                        <p className="text-[8px] uppercase font-bold text-muted-foreground mt-0.5">{now ? format(now, 'EEE, MMM dd') : ''}</p>
-                    </div>
                     <Button asChild size="sm" className="h-8 text-[10px] font-black px-4 uppercase shadow-sm">
                         <Link href="/schedule/new"><CalendarPlus className="mr-2 h-3.5 w-3.5" /> Deployment</Link>
                     </Button>
@@ -767,7 +758,6 @@ export default function DashboardPage() {
             )}
             <div>
                 <h1 className="text-2xl font-black uppercase tracking-tighter text-foreground/80">{companyProfile?.name || 'Customer Portal'}</h1>
-                <p className="text-xs text-muted-foreground font-bold uppercase tracking-widest">{now ? format(now, 'PPP') : ''}</p>
             </div>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
