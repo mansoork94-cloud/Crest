@@ -296,7 +296,7 @@ export default function TroubleshootingPage() {
         <TableBody>
           {sessions && sessions.length > 0 ? (
             sessions.map(troubleshooting => {
-              const currentUserTroubleshootingRole = troubleshooting.members.find(m => m.uid === profile?.uid)?.role;
+              const currentUserTroubleshootingRole = (troubleshooting.members || []).find(m => m.uid === profile?.uid)?.role;
               const isAssignedAssistant = troubleshooting.assistanceUids?.includes(profile?.uid || '');
               const canAccessTroubleshooting = canManageGlobal || currentUserTroubleshootingRole === 'owner' || currentUserTroubleshootingRole === 'editor' || isAssignedAssistant;
               return (
