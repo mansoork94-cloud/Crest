@@ -129,7 +129,7 @@ export default function EditTroubleshootingPage() {
   }, [staffUsers]);
 
   const currentUserTroubleshootingRole = useMemo(() => {
-    if (!troubleshooting || !profile) return null;
+    if (!troubleshooting || !profile || !troubleshooting.members) return null;
     return troubleshooting.members.find(m => m.uid === profile.uid)?.role;
   }, [troubleshooting, profile]);
 
