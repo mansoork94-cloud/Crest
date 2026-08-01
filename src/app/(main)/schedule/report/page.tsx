@@ -3,7 +3,7 @@
 import { useSearchParams, useRouter } from 'next/navigation';
 import React, { Suspense, useState, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Printer, Wrench, Video, MapPin, FolderKanban, LifeBuoy, ShieldQuestion, ClipboardList, ClipboardCheck, Moon, Clock } from 'lucide-react';
+import { ArrowLeft, Printer, Wrench, Video, MapPin, FolderKanban, LifeBuoy, ShieldQuestion, ClipboardList, ClipboardCheck, Moon, Clock, FileJson } from 'lucide-react';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useScheduleReportData } from '@/hooks/use-schedule-report-data';
@@ -215,6 +215,23 @@ function ScheduleReportContent() {
         return 'print-scale-normal';
     }, [totalActivities]);
 
+    const handleExportJSON = () => {
+        if (!date) return;
+        const data = {
+            date,
+            memberSchedules: activitiesByMember,
+            categorySummary: activitiesByCategory,
+            auditTimestamp: new Date().toISOString()
+        };
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `schedule-export-${date}.json`;
+        link.click();
+        URL.revokeObjectURL(url);
+    };
+
     if (isLoading) {
         return <Skeleton className="h-[500px] w-full" />;
     }
@@ -247,10 +264,15 @@ function ScheduleReportContent() {
                         </TabsList>
                     </Tabs>
                 </div>
-                <Button onClick={() => window.print()} className="gap-2">
-                    <Printer className="mr-2 h-4 w-4" />
-                    Print Report
-                </Button>
+                <div className="flex items-center gap-2">
+                    <Button variant="outline" onClick={handleExportJSON} className="gap-2">
+                        <FileJson className="h-4 w-4" /> Export JSON
+                    </Button>
+                    <Button onClick={() => window.print()} className="gap-2">
+                        <Printer className="mr-2 h-4 w-4" />
+                        Print Report
+                    </Button>
+                </div>
             </div>
             <div className="bg-background text-foreground max-w-4xl mx-auto print:p-0">
                 <style type="text/css" media="print">
@@ -418,7 +440,7 @@ function ScheduleReportContent() {
                                                         </div>
                                                     ) : (
                                                         <>
-                                                            <div className="flex items-center justify-between">
+                                                            <div className="flex justify-between items-center">
                                                                 <p className="font-bold text-lg print:text-[9pt]">{item.title}</p>
                                                                 {item.timeAtSite && <p className="text-destructive text-xs print:text-[7pt] font-bold">Time: {formatTime12h(item.timeAtSite)}</p>}
                                                             </div>

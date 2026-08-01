@@ -6,7 +6,7 @@ import { notFound } from 'next/navigation';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
-import { ArrowLeft, Printer, Users, Clock, ClipboardCheck, History, UserCheck, FolderKanban, Building, Calendar, LayoutGrid, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, Printer, Users, Clock, ClipboardCheck, History, UserCheck, FolderKanban, Building, Calendar, LayoutGrid, CheckCircle2, FileJson } from 'lucide-react';
 import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
@@ -21,12 +21,6 @@ import { cn } from '@/lib/utils';
 import { useMemo } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import React from 'react';
-
-const statusStyles: Record<string, string> = {
-    'Done': 'bg-green-100 text-green-800 border-green-200',
-    'In Progress': 'bg-blue-100 text-blue-800 border-blue-200',
-    'To-do': 'bg-gray-100 text-gray-800 border-gray-200',
-};
 
 /**
  * Utility to split an array into smaller chunks for the dual-column layout.
@@ -114,6 +108,33 @@ export default function ProjectProgressReportPage() {
     return acc;
   }, 0);
 
+  const handleExportJSON = () => {
+    const data = {
+        project: {
+            id: project.id,
+            name: project.name,
+            client: project.clientName,
+            category: project.category,
+            completion: completionPercentage.toFixed(2) + '%',
+            totalQuantity,
+            totalQuantityDone,
+            totalHoursLogged,
+        },
+        workScopes: project.workScopes,
+        projectSites: project.projectSites || [],
+        serviceHistory,
+        staff: staffMembers.map(s => ({ uid: s.uid, name: s.displayName, role: s.projectRole })),
+        auditDate: new Date().toISOString()
+    };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `project-audit-${project.id}-${new Date().toISOString().split('T')[0]}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
   const renderTaskTableDualColumn = (tasks: Task[]) => {
       const taskPairs = chunkArray(tasks, 2);
       return (
@@ -175,9 +196,14 @@ export default function ProjectProgressReportPage() {
             <ArrowLeft className="mr-2 h-4 w-4" /> 
             Back
         </Button>
-        <Button size="sm" onClick={() => window.print()} className="gap-2">
-          <Printer className="mr-2 h-4 w-4" /> Print Compressed Audit
-        </Button>
+        <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={handleExportJSON} className="gap-2">
+                <FileJson className="h-4 w-4" /> Export JSON Audit
+            </Button>
+            <Button size="sm" onClick={() => window.print()} className="gap-2">
+              <Printer className="mr-2 h-4 w-4" /> Print Compressed Audit
+            </Button>
+        </div>
       </div>
 
       <style type="text/css" media="print">
