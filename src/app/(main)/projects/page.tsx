@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -203,15 +202,14 @@ export default function ProjectsPage() {
   }
 
   const renderProjectTable = (projectList: Project[]) => {
-    // Recalculate colSpan inside the helper function to ensure it is correctly defined and up-to-date
     let colSpan = 2; // Always includes Name and Progress
     if (isSystemManager && columnVisibility.members) colSpan++;
     if (columnVisibility.category) colSpan++;
     if (isSystemManager && columnVisibility.client) colSpan++;
-    if (columnVisibility.createdAt) colSpan++;
-    if (columnVisibility.startDate) colSpan++;
-    if (columnVisibility.workScopes) colSpan++;
-    if (columnVisibility.tasks) colSpan++;
+    if (isSystemManager && columnVisibility.createdAt) colSpan++;
+    if (isSystemManager && columnVisibility.startDate) colSpan++;
+    if (isSystemManager && columnVisibility.workScopes) colSpan++;
+    if (isSystemManager && columnVisibility.tasks) colSpan++;
 
     return (
     <Table>
@@ -240,7 +238,7 @@ export default function ProjectsPage() {
                     </Button>
                 </TableHead>
             )}
-            {columnVisibility.createdAt && (
+            {isSystemManager && columnVisibility.createdAt && (
                 <TableHead className="hidden md:table-cell font-bold">
                     <Button variant="ghost" onClick={() => requestSort('createdAt')} className="-ml-4 hover:bg-transparent font-bold">
                         Created At
@@ -248,7 +246,7 @@ export default function ProjectsPage() {
                     </Button>
                 </TableHead>
             )}
-            {columnVisibility.startDate && (
+            {isSystemManager && columnVisibility.startDate && (
                 <TableHead className="hidden md:table-cell font-bold">
                     <Button variant="ghost" onClick={() => requestSort('startDate')} className="-ml-4 hover:bg-transparent font-bold">
                         Start Date
@@ -256,8 +254,8 @@ export default function ProjectsPage() {
                     </Button>
                 </TableHead>
             )}
-            {columnVisibility.workScopes && <TableHead className="hidden lg:table-cell font-bold">Work Scopes</TableHead>}
-            {columnVisibility.tasks && <TableHead className="hidden lg:table-cell font-bold">Tasks</TableHead>}
+            {isSystemManager && columnVisibility.workScopes && <TableHead className="hidden lg:table-cell font-bold">Work Scopes</TableHead>}
+            {isSystemManager && columnVisibility.tasks && <TableHead className="hidden lg:table-cell font-bold">Tasks</TableHead>}
             <TableHead className="font-bold">Progress</TableHead>
             </TableRow>
         </TableHeader>
@@ -316,14 +314,14 @@ export default function ProjectsPage() {
                         )}
                         {columnVisibility.category && <TableCell className="hidden md:table-cell">{project.category}</TableCell>}
                         {isSystemManager && columnVisibility.client && <TableCell>{project.clientName || 'N/A'}</TableCell>}
-                        {columnVisibility.createdAt && <TableCell className="hidden md:table-cell">{project.createdAt ? format(new Date(project.createdAt), 'MMM dd, yyyy') : 'N/A'}</TableCell>}
-                        {columnVisibility.startDate && <TableCell className="hidden md:table-cell">{project.startDate ? format(new Date(project.startDate), 'MMM dd, yyyy') : 'N/A'}</TableCell>}
-                        {columnVisibility.workScopes && 
+                        {isSystemManager && columnVisibility.createdAt && <TableCell className="hidden md:table-cell">{project.createdAt ? format(new Date(project.createdAt), 'MMM dd, yyyy') : 'N/A'}</TableCell>}
+                        {isSystemManager && columnVisibility.startDate && <TableCell className="hidden md:table-cell">{project.startDate ? format(new Date(project.startDate), 'MMM dd, yyyy') : 'N/A'}</TableCell>}
+                        {isSystemManager && columnVisibility.workScopes && 
                           <TableCell className="text-sm text-muted-foreground max-w-xs truncate hidden lg:table-cell">
                               {totalScopesCount > 0 ? `${totalScopesCount} scopes` : 'No scopes'}
                           </TableCell>
                         }
-                        {columnVisibility.tasks && 
+                        {isSystemManager && columnVisibility.tasks && 
                           <TableCell className="hidden lg:table-cell">
                               {totalTasksCount}
                           </TableCell>
@@ -351,7 +349,7 @@ export default function ProjectsPage() {
     <div>
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-headline font-bold">Projects</h1>
-        {(isAdmin || isManager || isOfficeStaff) && (
+        {isSystemManager && (
           <Button asChild>
             <Link href="/projects/new">
               <PlusCircle />
@@ -365,9 +363,34 @@ export default function ProjectsPage() {
         <CardHeader>
           <div className="flex justify-between items-center">
             <div>
-              <CardTitle>Project Management</CardTitle>
-              <CardDescription>View, search, and manage projects.</CardDescription>
+              <CardTitle>Project Matrix</CardTitle>
+              <CardDescription>{isClient ? 'Overview of your registered projects and their real-time progress.' : 'Manage and monitor technical project delivery.'}</CardDescription>
             </div>
+            {isSystemManager && (
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="outline">
+                            <Columns className="mr-2 h-4 w-4" /> Columns
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                        <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
+                        <DropdownMenuSeparator />
+                        {Object.keys(columnVisibility).map((key) => (
+                            <DropdownMenuCheckboxItem
+                                key={key}
+                                className="capitalize"
+                                checked={columnVisibility[key as keyof typeof columnVisibility]}
+                                onCheckedChange={(value) =>
+                                    handleColumnVisibilityChange(key as keyof typeof columnVisibility, !!value)
+                                }
+                            >
+                                {key.replace(/([A-Z])/g, ' $1')}
+                            </DropdownMenuCheckboxItem>
+                        ))}
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            )}
           </div>
         </CardHeader>
         <CardContent>
@@ -375,7 +398,7 @@ export default function ProjectsPage() {
             <div className="relative w-full max-w-sm">
               <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Search by name, client, or category..."
+                placeholder="Search projects..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="pl-8"
@@ -406,33 +429,10 @@ export default function ProjectsPage() {
                         className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
                     >
                         <FileCheck className="h-4 w-4" />
-                        Handover
+                        {isClient ? 'Delivered' : 'Handover'}
                         <Badge variant="secondary" className="ml-1 h-5 px-1.5 bg-background/20 text-inherit border-none">{handoverProjects.length}</Badge>
                     </TabsTrigger>
                 </TabsList>
-                <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        <Button variant="outline">
-                            <Columns className="mr-2 h-4 w-4" /> Columns
-                        </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                        <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
-                        <DropdownMenuSeparator />
-                        {Object.keys(columnVisibility).map((key) => (
-                            <DropdownMenuCheckboxItem
-                                key={key}
-                                className="capitalize"
-                                checked={columnVisibility[key as keyof typeof columnVisibility]}
-                                onCheckedChange={(value) =>
-                                    handleColumnVisibilityChange(key as keyof typeof columnVisibility, !!value)
-                                }
-                            >
-                                {key.replace(/([A-Z])/g, ' $1')}
-                            </DropdownMenuCheckboxItem>
-                        ))}
-                    </DropdownMenuContent>
-                </DropdownMenu>
             </div>
             <TabsContent value="active">
               <div className="mt-4 rounded-md border overflow-hidden">
