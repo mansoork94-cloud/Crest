@@ -164,6 +164,18 @@ export default function AppSidebar() {
                                 </SidebarMenuButton>
                             </SidebarMenuItem>
 
+                            <SidebarMenuItem>
+                                <SidebarMenuButton asChild isActive={pathname.startsWith('/tickets')} tooltip="Tickets">
+                                    <SafeLink href="/tickets">
+                                        <LifeBuoy className="h-4 w-4" />
+                                        <span className={cn(
+                                          "transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap",
+                                          isCollapsed ? "max-w-0 opacity-0" : "max-w-[200px] opacity-100"
+                                        )}>Tickets</span>
+                                    </SafeLink>
+                                </SidebarMenuButton>
+                            </SidebarMenuItem>
+
                             {!isClient && (
                                 <>
                                     <SidebarMenuItem>
@@ -198,18 +210,6 @@ export default function AppSidebar() {
                                                   "transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap",
                                                   isCollapsed ? "max-w-0 opacity-0" : "max-w-[200px] opacity-100"
                                                 )}>General Task</span>
-                                            </SafeLink>
-                                        </SidebarMenuButton>
-                                    </SidebarMenuItem>
-
-                                    <SidebarMenuItem>
-                                        <SidebarMenuButton asChild isActive={pathname.startsWith('/tickets')} tooltip="Tickets">
-                                            <SafeLink href="/tickets">
-                                                <LifeBuoy className="h-4 w-4" />
-                                                <span className={cn(
-                                                  "transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap",
-                                                  isCollapsed ? "max-w-0 opacity-0" : "max-w-[200px] opacity-100"
-                                                )}>Tickets</span>
                                             </SafeLink>
                                         </SidebarMenuButton>
                                     </SidebarMenuItem>
