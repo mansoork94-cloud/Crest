@@ -1,10 +1,11 @@
+
 'use client';
 
 import { useProjects } from '@/context/projects-context';
-import { useCollection, useValue, useFirestore, useMemoFirebase, useAuth, useDoc, updateDocumentNonBlocking } from '@/firebase';
+import { useCollection, useFirestore, useMemoFirebase, useAuth, useDoc, updateDocumentNonBlocking } from '@/firebase';
 import { collection, query, where, doc } from 'firebase/firestore';
 import type { Ticket, ProjectHandover, CompanyProfile, AMC, UserProfile, Troubleshooting, GeneralTask, Inspection, Layout, Project } from '@/lib/types';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { 
   FolderKanban, 
@@ -23,10 +24,13 @@ import {
   CheckCircle2,
   RefreshCw,
   ClipboardList,
+  Building,
+  BellRing,
+  ArrowRight,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useState, useEffect, useMemo, useRef } from 'react';
-import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format, formatDistanceToNow, addDays, startOfDay } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -163,6 +167,14 @@ export default function DashboardPage() {
 
   const companyProfileRef = useMemoFirebase(() => (firestore ? doc(firestore, 'companyProfile', 'main') : null), [firestore]);
   const { data: companyProfile } = useDoc<CompanyProfile>(companyProfileRef);
+
+  const clientSitesCollection = useMemoFirebase(() => {
+    if (!firestore || !profile || !isClient) return null;
+    const ids = profile.clientIds || (profile.clientId ? [profile.clientId] : []);
+    if (ids.length === 0) return null;
+    return query(collection(firestore, 'siteDetails'), where('clientId', 'in', ids));
+  }, [firestore, profile, isClient]);
+  const { data: clientSites } = useCollection<any>(clientSitesCollection);
 
   // Derived Analytics
   const staffList = useMemo(() => {
@@ -416,6 +428,13 @@ export default function DashboardPage() {
             description: `Dashboard scaled to ${(calculatedFitScale * 100).toFixed(0)}%`
         });
     }
+  };
+
+  const handleAcceptHandover = (handoverId: string) => {
+    if (!firestore) return;
+    const handoverRef = doc(firestore, 'handovers', handoverId);
+    updateDocumentNonBlocking(handoverRef, { status: 'accepted' });
+    toast({ title: 'Handover Accepted', description: 'Thank you for verifying the project completion.' });
   };
 
   if (isAuthLoading || isProjectsLoading) {
@@ -748,38 +767,163 @@ export default function DashboardPage() {
   }
 
   // Client-Facing Portal
+  const pendingHandovers = (handovers || []).filter(h => h.status === 'pending');
+  const openTickets = (tickets || []).filter(t => t.status !== 'Closed');
+
   return (
-    <div className="p-6 max-w-4xl mx-auto space-y-6">
-        <div className="flex items-center gap-4 mb-8">
-            {companyProfile?.logoUrl && (
-                <div className="bg-white p-2 rounded-lg border shadow-sm">
-                    <img src={companyProfile.logoUrl} alt="Logo" className="h-12 w-auto object-contain" />
+    <div className="max-w-6xl mx-auto space-y-8 pb-20">
+        {/* Branding & Welcome */}
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b pb-8 border-dashed">
+            <div className="flex items-center gap-5">
+                {companyProfile?.logoUrl && (
+                    <div className="bg-white p-3 rounded-xl border shadow-sm shrink-0">
+                        <img src={companyProfile.logoUrl} alt="Logo" className="h-12 w-auto object-contain" />
+                    </div>
+                )}
+                <div>
+                    <h1 className="text-3xl font-black uppercase tracking-tight text-foreground/80">{companyProfile?.name || 'Customer Portal'}</h1>
+                    <p className="text-muted-foreground text-sm font-medium mt-1 italic">Welcome back, <span className="text-primary font-bold">{profile?.displayName || profile?.email}</span></p>
                 </div>
-            )}
-            <div>
-                <h1 className="text-2xl font-black uppercase tracking-tighter text-foreground/80">{companyProfile?.name || 'Customer Portal'}</h1>
+            </div>
+            <div className="flex items-center gap-4">
+                <div className="text-right">
+                    <p className="text-[9px] font-black uppercase text-muted-foreground tracking-widest leading-none">Registered Sites</p>
+                    <p className="text-2xl font-black mt-1 leading-none">{clientSites?.length || 0}</p>
+                </div>
+                <Separator orientation="vertical" className="h-10 mx-2" />
+                <div className="text-right">
+                    <p className="text-[9px] font-black uppercase text-muted-foreground tracking-widest leading-none">Active Projects</p>
+                    <p className="text-2xl font-black text-primary mt-1 leading-none">{activeProjectsList.length}</p>
+                </div>
             </div>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <Card className="bg-primary/5 border-primary/20">
-                <CardContent className="p-8">
-                    <p className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">My Active Projects</p>
-                    <p className="text-4xl font-black text-primary mt-2">{activeProjectsList.length}</p>
-                    <Button variant="link" asChild className="p-0 h-auto mt-4 text-xs font-bold uppercase">
-                        <Link href="/projects">Manage Inventory <ChevronRight className="h-3 w-3 ml-1" /></Link>
+
+        {/* Priority Actions */}
+        {pendingHandovers.length > 0 && (
+            <section className="animate-in fade-in slide-in-from-top-4 duration-500">
+                <Card className="border-primary/40 bg-primary/5 shadow-md">
+                    <CardHeader className="py-4">
+                        <CardTitle className="text-sm font-black uppercase tracking-[0.2em] flex items-center gap-2 text-primary">
+                            <BellRing className="h-4 w-4 animate-bounce" /> Action Required: Handover Verification
+                        </CardTitle>
+                        <CardDescription className="text-xs">Technical delivery is complete for these projects. Please verify and accept.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="px-4 pb-4 space-y-3">
+                        {pendingHandovers.map(h => (
+                            <div key={h.id} className="flex items-center justify-between p-4 bg-background border rounded-lg shadow-sm group hover:border-primary/50 transition-colors">
+                                <div className="flex items-center gap-4">
+                                    <div className="h-10 w-10 rounded bg-primary/10 flex items-center justify-center text-primary">
+                                        <FolderKanban className="h-5 w-5" />
+                                    </div>
+                                    <div>
+                                        <p className="font-bold text-sm leading-tight">{h.projectName}</p>
+                                        <p className="text-[10px] text-muted-foreground uppercase font-black tracking-tighter mt-0.5">Completion Certified</p>
+                                    </div>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <Button variant="ghost" size="sm" asChild className="text-[10px] font-black uppercase">
+                                        <Link href={`/projects/${h.projectId}/certificate`}>View Report</Link>
+                                    </Button>
+                                    <Button size="sm" onClick={() => handleAcceptHandover(h.id)} className="h-8 px-6 text-[10px] font-black uppercase tracking-widest">
+                                        Accept & Close
+                                    </Button>
+                                </div>
+                            </div>
+                        ))}
+                    </CardContent>
+                </Card>
+            </section>
+        )}
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            {/* Project Portfolio */}
+            <div className="lg:col-span-2 space-y-4">
+                <div className="flex items-center justify-between">
+                    <h2 className="text-xl font-black uppercase tracking-widest flex items-center gap-2">
+                        <FolderKanban className="h-5 w-5 text-primary" /> Active Project Matrix
+                    </h2>
+                    <Button variant="ghost" size="sm" asChild className="text-xs font-bold uppercase">
+                        <Link href="/projects">View Full List <ArrowRight className="ml-1.5 h-3 w-3" /></Link>
                     </Button>
-                </CardContent>
-            </Card>
-            <Card className="bg-blue-500/5 border-blue-500/20">
-                <CardContent className="p-8">
-                    <p className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Open Support Tickets</p>
-                    <p className="text-4xl font-black text-blue-600 mt-2">{(tickets || []).filter(t => t.status !== 'Closed').length}</p>
-                    <Button variant="link" asChild className="p-0 h-auto mt-4 text-xs font-bold uppercase text-blue-600">
-                        <Link href="/tickets">Get Support <ChevronRight className="h-3 w-3 ml-1" /></Link>
+                </div>
+                
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {activeProjectsList.slice(0, 4).map(project => (
+                        <Card key={project.id} className="hover:border-primary/40 transition-all cursor-pointer group shadow-sm" onClick={() => router.push(`/projects/${project.id}`)}>
+                            <CardHeader className="p-4 pb-2">
+                                <div className="flex justify-between items-start">
+                                    <CardTitle className="text-base font-bold truncate group-hover:text-primary transition-colors">{project.name}</CardTitle>
+                                    <ChevronRight className="h-4 w-4 opacity-20 group-hover:opacity-100 transition-all transform group-hover:translate-x-1" />
+                                </div>
+                            </CardHeader>
+                            <CardContent className="p-4 pt-0">
+                                <div className="flex items-center justify-between mb-2">
+                                    <span className="text-[9px] uppercase font-black tracking-tighter text-muted-foreground">{project.category}</span>
+                                    <span className="text-[10px] font-black text-primary">{project.progress}%</span>
+                                </div>
+                                <Progress value={project.progress} className="h-1.5" />
+                                <p className="text-[9px] text-muted-foreground mt-4 italic font-medium">Last active {formatDistanceToNow(new Date(project.updatedAt), { addSuffix: true })}</p>
+                            </CardContent>
+                        </Card>
+                    ))}
+                    {activeProjectsList.length === 0 && (
+                        <div className="col-span-2 py-20 text-center border border-dashed rounded-xl bg-muted/5">
+                            <CheckCircle2 className="h-10 w-10 text-primary/20 mx-auto mb-3" />
+                            <p className="text-sm font-bold uppercase tracking-widest text-muted-foreground">Portfolio Stabilized</p>
+                            <p className="text-xs text-muted-foreground mt-1">No active projects require immediate attention.</p>
+                        </div>
+                    )}
+                </div>
+            </div>
+
+            {/* Support Queue */}
+            <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                    <h2 className="text-xl font-black uppercase tracking-widest flex items-center gap-2">
+                        <LifeBuoy className="h-5 w-5 text-blue-600" /> Support Desk
+                    </h2>
+                    <Button variant="ghost" size="sm" asChild className="text-xs font-bold uppercase text-blue-600">
+                        <Link href="/tickets">History <ArrowRight className="ml-1.5 h-3 w-3" /></Link>
                     </Button>
-                </CardContent>
-            </Card>
+                </div>
+
+                <Card className="shadow-sm border-blue-600/10">
+                    <CardHeader className="p-4 border-b bg-blue-600/5">
+                        <CardTitle className="text-xs font-black uppercase tracking-widest text-blue-800">Recent Traffic</CardTitle>
+                    </CardHeader>
+                    <CardContent className="p-0">
+                        <div className="divide-y">
+                            {openTickets.slice(0, 5).map(t => (
+                                <div key={t.id} className="p-4 hover:bg-muted/30 cursor-pointer flex items-center justify-between group" onClick={() => router.push(`/tickets/${t.id}`)}>
+                                    <div className="min-w-0 flex-1">
+                                        <p className="font-bold text-xs truncate group-hover:text-blue-600 transition-colors">{t.title}</p>
+                                        <div className="flex items-center gap-2 mt-1">
+                                            <Badge variant="outline" className={cn("text-[8px] h-3.5 px-1 font-black uppercase border-none", statusStyles[t.status])}>{t.status}</Badge>
+                                            <span className="text-[9px] text-muted-foreground font-medium italic">{formatDistanceToNow(new Date(t.createdAt), { addSuffix: true })}</span>
+                                        </div>
+                                    </div>
+                                    <Badge variant="outline" className={cn("text-[7px] h-4 font-black uppercase border-dashed", t.priority === 'Urgent' ? "bg-red-50 text-red-600 border-red-200" : "bg-white")}>{t.priority}</Badge>
+                                </div>
+                            ))}
+                            {openTickets.length === 0 && (
+                                <div className="py-12 text-center text-xs text-muted-foreground italic px-6">
+                                    Queue clear. No pending support requests.
+                                </div>
+                            )}
+                        </div>
+                    </CardContent>
+                    <CardFooter className="p-4 border-t bg-muted/10">
+                        <Button asChild className="w-full h-9 text-[10px] font-black uppercase bg-blue-600 hover:bg-blue-700">
+                            <Link href="/tickets/new"><PlusCircle className="mr-2 h-3.5 w-3.5" /> Submit Support Request</Link>
+                        </Button>
+                    </CardFooter>
+                </Card>
+            </div>
         </div>
+
+        <footer className="text-center py-6 border-t border-dashed opacity-30 mt-12">
+            <p className="text-[10px] uppercase font-black tracking-[0.5em] text-muted-foreground">Crest Client Hub | Operational Transparency Protocol V4.2</p>
+        </footer>
     </div>
   );
 }
