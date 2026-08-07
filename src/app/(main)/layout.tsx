@@ -2,7 +2,7 @@
 
 import { useAuth } from '@/firebase/auth/auth-provider';
 import { useRouter } from 'next/navigation';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import AppSidebar from '@/components/layout/app-sidebar';
 import { ProjectsProvider } from '@/context/projects-context';
@@ -14,20 +14,25 @@ import { useNotificationListener } from '@/hooks/use-notification-listener';
 export default function MainLayout({ children }: { children: React.ReactNode }) {
   const { user, isLoading } = useAuth();
   const router = useRouter();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   // Active real-time notification monitoring
   useNotificationListener();
 
   useEffect(() => {
     // If loading is finished and there's no user, redirect to login
-    if (!isLoading && !user) {
+    if (mounted && !isLoading && !user) {
       router.push('/login');
     }
-  }, [user, isLoading, router]);
+  }, [user, isLoading, router, mounted]);
 
-  if (isLoading) {
+  if (!mounted || isLoading) {
     return (
-      <div className="flex h-screen w-screen items-center justify-center">
+      <div className="flex h-screen w-screen items-center justify-center" suppressHydrationWarning>
         <div className="flex flex-col items-center gap-4">
           <Skeleton className="h-12 w-12 rounded-full" />
           <div className="space-y-2">
@@ -59,7 +64,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
   }
 
   return (
-    <div className="flex h-screen w-screen items-center justify-center">
+    <div className="flex h-screen w-screen items-center justify-center" suppressHydrationWarning>
       <p>Loading...</p>
     </div>
   );
