@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useProjects } from '@/context/projects-context';
@@ -59,6 +58,7 @@ import { Responsive, WidthProvider } from 'react-grid-layout';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
+import { Separator } from '@/components/ui/separator';
 
 const ResponsiveGridLayout = WidthProvider(Responsive);
 
@@ -581,12 +581,12 @@ export default function DashboardPage() {
                             <CardContent className="flex-1 p-2 space-y-2 overflow-y-auto custom-scrollbar">
                                 <AdminHandoverNotification handovers={(handovers || []).filter(h => h.status === 'accepted')} />
                                 {overdueTasks.length > 0 && (
-                                    <div className="flex items-start gap-2 bg-destructive/5 p-2 rounded border border-destructive/10">
+                                    <div className="flex items-start gap-2 bg-destructive/5 p-2 rounded border border-destructive/10 text-destructive">
                                         <AlertCircleIcon className="h-3 w-3 text-destructive mt-0.5" />
                                         <p className="text-[10px] text-muted-foreground font-bold leading-tight"><span className="text-destructive font-black uppercase text-[8px] mr-1">Urgent:</span> {overdueTasks.length} task(s) past deadline.</p>
                                     </div>
                                 )}
-                                <div className="flex items-start gap-2 bg-primary/10 p-2 rounded border border-primary/20">
+                                <div className="flex items-start gap-2 bg-primary/10 p-2 rounded border border-primary/20 text-primary">
                                     <Wrench className="h-3 w-3 text-primary mt-0.5" />
                                     <p className="text-[10px] text-muted-foreground font-bold leading-tight"><span className="text-primary font-black uppercase text-[8px] mr-1">Maintenance:</span> {upcomingMaintenance.length} PPM due this week.</p>
                                 </div>
