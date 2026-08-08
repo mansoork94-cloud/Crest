@@ -74,6 +74,13 @@ const chartConfig = {
   },
 } satisfies ChartConfig;
 
+const clientChartConfig = {
+  progress: {
+    label: "Completion %",
+    color: "hsl(var(--primary))",
+  },
+} satisfies ChartConfig;
+
 const statusStyles: Record<string, string> = {
   'Pending': 'bg-red-100 text-red-800 border-red-200',
   'In Progress': 'bg-orange-100 text-orange-800 border-orange-200',
@@ -438,6 +445,13 @@ export default function DashboardPage() {
     toast({ title: 'Handover Accepted', description: 'Thank you for verifying the project completion.' });
   };
 
+  const clientChartData = useMemo(() => {
+    return activeProjectsList.map(p => ({
+        name: p.name.length > 20 ? p.name.substring(0, 17) + '...' : p.name,
+        progress: p.progress,
+    }));
+  }, [activeProjectsList]);
+
   if (isAuthLoading || isProjectsLoading) {
     return <div className="p-8"><Skeleton className="h-screen w-full" /></div>;
   }
@@ -614,7 +628,7 @@ export default function DashboardPage() {
                                                 <p className="text-[8px] text-muted-foreground font-bold uppercase truncate">{p.clientName}</p>
                                             </div>
                                             <div className="w-16 shrink-0 flex items-center gap-2">
-                                                <Progress value={p.progress} className="h-1 flex-1" />
+                                                <Progress value={p.progress} className="h-1" />
                                                 <span className="text-[9px] font-black">{p.progress}%</span>
                                             </div>
                                         </div>
@@ -835,6 +849,94 @@ export default function DashboardPage() {
                 </Card>
             </section>
         )}
+
+        {/* Portfolio Pulse Chart */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div className="lg:col-span-2 space-y-4">
+                <Card className="shadow-sm border-primary/10">
+                    <CardHeader className="pb-2 border-b bg-muted/20">
+                        <div className="flex items-center justify-between">
+                            <div>
+                                <CardTitle className="text-[10px] font-black uppercase tracking-[0.2em] flex items-center gap-2">
+                                    <Activity className="h-4 w-4 text-primary" /> Running Projects Pulse
+                                </CardTitle>
+                                <CardDescription className="text-[10px] font-bold mt-0.5">Completion status across your active portfolio.</CardDescription>
+                            </div>
+                            <Badge variant="outline" className="text-[8px] h-4 font-black bg-background border-primary/20">Telemetry V2</Badge>
+                        </div>
+                    </CardHeader>
+                    <CardContent className="pt-8 h-[240px]">
+                        {clientChartData.length > 0 ? (
+                            <ChartContainer config={clientChartConfig} className="h-full w-full">
+                                <ResponsiveContainer width="100%" height="100%">
+                                    <BarChart data={clientChartData} layout="vertical" margin={{ left: 0, right: 40 }}>
+                                        <CartesianGrid horizontal={false} strokeDasharray="3 3" opacity={0.1} />
+                                        <XAxis type="number" hide domain={[0, 100]} />
+                                        <YAxis 
+                                            dataKey="name" 
+                                            type="category" 
+                                            width={140} 
+                                            axisLine={false} 
+                                            tickLine={false} 
+                                            tick={{ fontSize: 10, fontWeight: 700, fill: 'currentColor' }} 
+                                        />
+                                        <ChartTooltip content={<ChartTooltipContent hideLabel />} />
+                                        <Bar dataKey="progress" fill="hsl(var(--primary))" radius={[0, 4, 4, 0]} barSize={24}>
+                                            <LabelList 
+                                                dataKey="progress" 
+                                                position="right" 
+                                                formatter={(val: number) => `${val}%`}
+                                                style={{ fontSize: '10px', fontWeight: 900, fill: 'hsl(var(--primary))' }} 
+                                            />
+                                        </Bar>
+                                    </BarChart>
+                                </ResponsiveContainer>
+                            </ChartContainer>
+                        ) : (
+                            <div className="flex flex-col items-center justify-center h-full text-muted-foreground opacity-40 italic text-sm">
+                                <Activity className="h-8 w-8 mb-2" />
+                                <p>No running projects to display.</p>
+                            </div>
+                        )}
+                    </CardContent>
+                </Card>
+            </div>
+
+            <div className="space-y-4">
+                <Card className="shadow-sm border-primary/10 h-full">
+                    <CardHeader className="pb-3 border-b bg-muted/20">
+                        <CardTitle className="text-[10px] font-black uppercase tracking-[0.2em] flex items-center gap-2">
+                            <Info className="h-4 w-4 text-primary" /> Portfolio Context
+                        </CardTitle>
+                    </CardHeader>
+                    <CardContent className="pt-6 space-y-6">
+                        <div className="space-y-1">
+                            <p className="text-[9px] font-black uppercase text-muted-foreground tracking-widest">Total Managed Assets</p>
+                            <div className="flex items-baseline gap-2">
+                                <span className="text-3xl font-black">{clientSites?.length || 0}</span>
+                                <span className="text-[10px] font-bold text-muted-foreground">Functional Sites</span>
+                            </div>
+                        </div>
+                        <Separator className="border-dashed" />
+                        <div className="space-y-1">
+                            <p className="text-[9px] font-black uppercase text-muted-foreground tracking-widest">Active Engagements</p>
+                            <div className="flex items-baseline gap-2">
+                                <span className="text-3xl font-black text-primary">{activeProjectsList.length}</span>
+                                <span className="text-[10px] font-bold text-primary">Technical Projects</span>
+                            </div>
+                        </div>
+                        <Separator className="border-dashed" />
+                        <div className="space-y-1">
+                            <p className="text-[9px] font-black uppercase text-muted-foreground tracking-widest">Support Overhead</p>
+                            <div className="flex items-baseline gap-2">
+                                <span className="text-3xl font-black text-blue-600">{openTickets.length}</span>
+                                <span className="text-[10px] font-bold text-blue-600">Pending Tickets</span>
+                            </div>
+                        </div>
+                    </CardContent>
+                </Card>
+            </div>
+        </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
             {/* Project Portfolio */}
