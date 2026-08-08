@@ -41,7 +41,7 @@ import {
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
   useSortable,
-} from '@dnd-kit/sortable';
+} from '@nd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 
 interface WorkScopeDashboardProps {
@@ -118,10 +118,11 @@ function SortableTaskRow({
 
     const isRowDisabled = !canEditStructure && isExistingTask;
     const canDeleteThisRow = canEditStructure || (!isExistingTask && canManage);
+    const quantityDone = form.watch(`tasks.${index}.quantityDone`) || 0;
 
     return (
         <TableRow ref={setNodeRef} style={style} className={cn(isDragging && "bg-muted shadow-lg", isRowDisabled && "bg-muted/30 opacity-80")}>
-            <TableCell className="w-[40px] px-2">
+            <TableCell className="w-[40px] px-2 text-center">
                 {canEditStructure && (
                     <Button variant="ghost" size="icon" className="h-8 w-8 cursor-grab active:cursor-grabbing" {...attributes} {...listeners}>
                         <GripVertical className="h-4 w-4 text-muted-foreground" />
@@ -193,7 +194,18 @@ function SortableTaskRow({
                 <FormField control={form.control} name={`tasks.${index}.minutesPerQty`} render={({ field }) => (<FormItem><FormControl><Input type="number" {...field} className="w-full lg:w-24 h-9" disabled={isRowDisabled} /></FormControl><FormMessage /></FormItem>)} />
             </TableCell>
             <TableCell>
-                <FormField control={form.control} name={`tasks.${index}.quantity`} render={({ field }) => (<FormItem><FormControl><Input type="number" {...field} value={field.value ?? ''} className="w-full lg:w-24 h-9" disabled={isRowDisabled} /></FormControl><FormMessage /></FormItem>)} />
+                <div className="flex items-center gap-2">
+                    <div className="grid gap-1 flex-1">
+                         <Label className="text-[8px] uppercase font-black opacity-40 leading-none">Target</Label>
+                         <FormField control={form.control} name={`tasks.${index}.quantity`} render={({ field }) => (
+                            <Input type="number" {...field} value={field.value ?? ''} className="w-full lg:w-24 h-9 font-bold" disabled={isRowDisabled} />
+                         )} />
+                    </div>
+                    <div className="grid gap-1 w-16">
+                         <Label className="text-[8px] uppercase font-black text-primary leading-none">Done</Label>
+                         <Input value={quantityDone} disabled className="h-9 font-black text-primary bg-primary/5 text-center" />
+                    </div>
+                </div>
             </TableCell>
             <TableCell className="w-[50px] text-right">
                 {canDeleteThisRow && (
@@ -257,7 +269,7 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
   useLeavePrompt(form.formState.isDirty);
   
   const isSystemManager = profile?.role === 'admin' || profile?.role === 'manager';
-  const currentUserProjectRole = project.members?.find(m => m.uid === profile?.uid)?.role;
+  const currentUserProjectRole = (Array.isArray(project.members) ? project.members : []).find(m => m.uid === profile?.uid)?.role;
   const isProjectStaff = currentUserProjectRole === 'owner' || currentUserProjectRole === 'editor';
 
   const canEditStructure = isSystemManager;
@@ -425,7 +437,7 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
                                             <TableHead>Priority</TableHead>
                                             <TableHead>Due Date</TableHead>
                                             <TableHead>Minutes/Qty</TableHead>
-                                            <TableHead>Quantity</TableHead>
+                                            <TableHead>Quantity (Target / Done)</TableHead>
                                             <TableHead className="w-[50px]"></TableHead>
                                         </TableRow>
                                     </TableHeader>

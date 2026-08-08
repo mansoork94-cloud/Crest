@@ -1,11 +1,10 @@
-
 'use client';
 
 import * as React from 'react';
 import type { SiteDetail, WorkScope } from '@/lib/types';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Trash2, ChevronDown, ChevronRight, ArrowUp, ArrowDown } from 'lucide-react';
+import { Trash2, ChevronDown, ChevronRight, ArrowUp, ArrowDown, CheckCircle2 } from 'lucide-react';
 import { Progress } from '../ui/progress';
 import {
   AlertDialog,
@@ -227,7 +226,7 @@ export default function SiteWorkScopeList({ siteDetail, onDeleteWorkScopes, canM
                                 <TableHeader className="bg-background">
                                   <TableRow>
                                     <TableHead>Task Deliverable</TableHead>
-                                    <TableHead className="text-center">Target Qty</TableHead>
+                                    <TableHead className="text-center">Done / Target</TableHead>
                                     <TableHead>Due Date</TableHead>
                                     <TableHead>Status</TableHead>
                                     <TableHead>Progress</TableHead>
@@ -239,7 +238,11 @@ export default function SiteWorkScopeList({ siteDetail, onDeleteWorkScopes, canM
                                     return (
                                         <TableRow key={task.id} className="hover:bg-primary/5 transition-colors">
                                             <TableCell className="font-medium">{task.name}</TableCell>
-                                            <TableCell className="text-center font-bold">{task.quantity ?? '---'}</TableCell>
+                                            <TableCell className="text-center">
+                                                <span className="font-black text-primary">{task.quantityDone || 0}</span>
+                                                <span className="mx-1 opacity-40">/</span>
+                                                <span className="font-bold text-muted-foreground">{task.quantity ?? '---'}</span>
+                                            </TableCell>
                                             <TableCell className="text-xs text-muted-foreground">{task.dueDate ? format(new Date(task.dueDate), 'MMM dd, yyyy') : 'N/A'}</TableCell>
                                             <TableCell>
                                                 <Badge variant={task.status === 'Done' ? 'default' : 'secondary'} className="h-5 text-[9px] uppercase font-black">
