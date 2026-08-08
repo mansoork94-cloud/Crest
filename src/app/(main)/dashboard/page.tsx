@@ -27,6 +27,7 @@ import {
   BellRing,
   ArrowRight,
   PlusCircle,
+  Info,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useState, useEffect, useMemo, useRef } from 'react';
