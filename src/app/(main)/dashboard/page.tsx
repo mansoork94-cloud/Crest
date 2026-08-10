@@ -130,7 +130,7 @@ export default function DashboardPage() {
   const isManager = profile?.role === 'manager';
   const isClient = profile?.role === 'client';
   const isOfficeStaff = profile?.role === 'office-staff';
-  const isSystemManager = isAdmin || isManager || isOfficeStaff;
+  const isSystemManager = isAdmin || isManager || isOfficeStaff || profile?.role === 'project staff' || profile?.role === 'sales';
 
   // Data Fetching
   const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
@@ -139,27 +139,27 @@ export default function DashboardPage() {
   const ticketsQuery = useMemoFirebase(() => {
       if (!firestore || !profile) return null;
       const baseQuery = collection(firestore, 'tickets');
-      if (isSystemManager) return baseQuery;
+      if (isAdmin || isManager || isOfficeStaff) return baseQuery;
       if (isClient) {
           const ids = profile.clientIds || (profile.clientId ? [profile.clientId] : []);
           if (ids.length === 0) return null;
           return query(baseQuery, where('clientId', 'in', ids));
       }
       return query(baseQuery, where('assignedToUids', 'array-contains', profile.uid));
-  }, [firestore, profile, isSystemManager, isClient]);
+  }, [firestore, profile, isSystemManager, isClient, isAdmin, isManager, isOfficeStaff]);
   const { data: tickets } = useCollection<Ticket>(ticketsQuery);
 
   const troubleshootingsQuery = useMemoFirebase(() => {
     if (!firestore || !profile) return null;
     const baseQuery = collection(firestore, 'troubleshooting');
-    if (isSystemManager) return baseQuery;
+    if (isAdmin || isManager || isOfficeStaff) return baseQuery;
     if (isClient) {
         const ids = profile.clientIds || (profile.clientId ? [profile.clientId] : []);
         if (ids.length === 0) return null;
         return query(baseQuery, where('clientId', 'in', ids));
     }
     return query(baseQuery, where('memberUids', 'array-contains', profile.uid));
-  }, [firestore, profile, isSystemManager, isClient]);
+  }, [firestore, profile, isSystemManager, isClient, isAdmin, isManager, isOfficeStaff]);
   const { data: troubleshootings } = useCollection<Troubleshooting>(troubleshootingsQuery);
 
   const generalTasksCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'generalTasks') : null), [firestore]);
@@ -171,7 +171,13 @@ export default function DashboardPage() {
   const amcsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'amcs') : null), [firestore]);
   const { data: amcs } = useCollection<AMC>(amcsCollection);
 
-  const handoversQuery = useMemoFirebase(() => (firestore ? collection(firestore, 'handovers') : null), [firestore]);
+  const handoversQuery = useMemoFirebase(() => {
+    if (!firestore || !profile) return null;
+    const colRef = collection(firestore, 'handovers');
+    if (isAdmin || isManager || isOfficeStaff) return colRef;
+    if (isClient) return query(colRef, where('representativeUid', '==', profile.uid));
+    return null;
+  }, [firestore, profile, isAdmin, isManager, isOfficeStaff, isClient]);
   const { data: handovers } = useCollection<ProjectHandover>(handoversQuery);
 
   const companyProfileRef = useMemoFirebase(() => (firestore ? doc(firestore, 'companyProfile', 'main') : null), [firestore]);
@@ -595,7 +601,9 @@ export default function DashboardPage() {
                                 </CardTitle>
                             </CardHeader>
                             <CardContent className="flex-1 p-2 space-y-2 overflow-y-auto custom-scrollbar">
-                                <AdminHandoverNotification handovers={(handovers || []).filter(h => h.status === 'accepted')} />
+                                {(isAdmin || isManager) && (
+                                    <AdminHandoverNotification handovers={(handovers || []).filter(h => h.status === 'accepted')} />
+                                )}
                                 {overdueTasks.length > 0 && (
                                     <div className="flex items-start gap-2 bg-destructive/5 p-2 rounded border border-destructive/10 text-destructive">
                                         <AlertCircleIcon className="h-3 w-3 text-destructive mt-0.5" />
@@ -783,7 +791,7 @@ export default function DashboardPage() {
   }
 
   // Client-Facing Portal
-  const pendingHandovers = (handovers || []).filter(h => h.status === 'pending');
+  const pendingHandovers = (handovers || []).filter(h => h.status === 'pending' && h.representativeUid === profile?.uid);
   const openTickets = (tickets || []).filter(t => t.status !== 'Closed');
 
   return (
