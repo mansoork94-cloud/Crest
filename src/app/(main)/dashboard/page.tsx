@@ -175,7 +175,8 @@ export default function DashboardPage() {
     if (!firestore || !profile) return null;
     const colRef = collection(firestore, 'handovers');
     if (isAdmin || isManager || isOfficeStaff) return colRef;
-    if (isClient) return query(colRef, where('representativeUid', '==', profile.uid));
+    // Clients only see handovers for projects they are assigned to
+    if (isClient) return query(colRef, where('clientId', 'in', profile.clientIds || (profile.clientId ? [profile.clientId] : [])));
     return null;
   }, [firestore, profile, isAdmin, isManager, isOfficeStaff, isClient]);
   const { data: handovers } = useCollection<ProjectHandover>(handoversQuery);
@@ -459,13 +460,41 @@ export default function DashboardPage() {
     }));
   }, [activeProjectsList]);
 
+  // Client-Facing Portal Filter: User is a member of the project assigned to the handover
+  const pendingHandoversForClient = useMemo(() => {
+      if (!handovers || !profile) return [];
+      if (profile.role !== 'client') return [];
+      
+      const myProjectIds = new Set(projects?.filter(p => p.memberUids?.includes(profile.uid)).map(p => p.id) || []);
+      
+      return (handovers || []).filter(h => 
+          h.status === 'pending' && 
+          myProjectIds.has(h.projectId)
+      );
+  }, [handovers, profile, projects]);
+
+  const openTicketsForClient = useMemo(() => {
+    if (!tickets || !profile || profile.role !== 'client') return [];
+    return tickets.filter(t => t.status !== 'Closed');
+  }, [tickets, profile]);
+
   if (isAuthLoading || isProjectsLoading) {
-    return <div className="p-8"><Skeleton className="h-screen w-full" /></div>;
+    return (
+        <div className="flex h-screen w-screen items-center justify-center" suppressHydrationWarning>
+            <div className="flex flex-col items-center gap-4">
+                <Skeleton className="h-12 w-12 rounded-full" />
+                <div className="space-y-2">
+                    <Skeleton className="h-4 w-[250px]" />
+                    <Skeleton className="h-4 w-[200px]" />
+                </div>
+            </div>
+        </div>
+    );
   }
 
   if (isSystemManager) {
     return (
-      <div className="flex flex-col gap-2 pb-2 px-2 overflow-x-hidden min-h-screen">
+      <div className="flex flex-col gap-2 pb-2 px-2 overflow-x-hidden min-h-screen" suppressHydrationWarning>
         {/* COMMAND BAR */}
         <div className="flex items-center justify-between bg-card border px-4 py-2 rounded-lg shadow-sm sticky top-0 z-[100] h-14">
             <div className="flex items-center gap-3">
@@ -790,12 +819,8 @@ export default function DashboardPage() {
     );
   }
 
-  // Client-Facing Portal
-  const pendingHandovers = (handovers || []).filter(h => h.status === 'pending' && h.representativeUid === profile?.uid);
-  const openTickets = (tickets || []).filter(t => t.status !== 'Closed');
-
   return (
-    <div className="max-w-6xl mx-auto space-y-8 pb-20">
+    <div className="max-w-6xl mx-auto space-y-8 pb-20" suppressHydrationWarning>
         {/* Branding & Welcome */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b pb-8 border-dashed">
             <div className="flex items-center gap-5">
@@ -823,7 +848,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Priority Actions */}
-        {pendingHandovers.length > 0 && (
+        {pendingHandoversForClient.length > 0 && (
             <section className="animate-in fade-in slide-in-from-top-4 duration-500">
                 <Card className="border-primary/40 bg-primary/5 shadow-md">
                     <CardHeader className="py-4">
@@ -833,7 +858,7 @@ export default function DashboardPage() {
                         <CardDescription className="text-xs">Technical delivery is complete for these projects. Please verify and accept.</CardDescription>
                     </CardHeader>
                     <CardContent className="px-4 pb-4 space-y-3">
-                        {pendingHandovers.map(h => (
+                        {pendingHandoversForClient.map(h => (
                             <div key={h.id} className="flex items-center justify-between p-4 bg-background border rounded-lg shadow-sm group hover:border-primary/50 transition-colors">
                                 <div className="flex items-center gap-4">
                                     <div className="h-10 w-10 rounded bg-primary/10 flex items-center justify-center text-primary">
@@ -938,7 +963,7 @@ export default function DashboardPage() {
                         <div className="space-y-1">
                             <p className="text-[9px] font-black uppercase text-muted-foreground tracking-widest">Support Overhead</p>
                             <div className="flex items-baseline gap-2">
-                                <span className="text-3xl font-black text-blue-600">{openTickets.length}</span>
+                                <span className="text-3xl font-black text-blue-600">{openTicketsForClient.length}</span>
                                 <span className="text-[10px] font-bold text-blue-600">Pending Tickets</span>
                             </div>
                         </div>
@@ -1005,7 +1030,7 @@ export default function DashboardPage() {
                     </CardHeader>
                     <CardContent className="p-0">
                         <div className="divide-y">
-                            {openTickets.slice(0, 5).map(t => (
+                            {openTicketsForClient.slice(0, 5).map(t => (
                                 <div key={t.id} className="p-4 hover:bg-muted/30 cursor-pointer flex items-center justify-between group" onClick={() => router.push(`/tickets/${t.id}`)}>
                                     <div className="min-w-0 flex-1">
                                         <p className="font-bold text-xs truncate group-hover:text-blue-600 transition-colors">{t.title}</p>
@@ -1017,7 +1042,7 @@ export default function DashboardPage() {
                                     <Badge variant="outline" className={cn("text-[7px] h-4 font-black uppercase border-dashed", t.priority === 'Urgent' ? "bg-red-50 text-red-600 border-red-200" : "bg-white")}>{t.priority}</Badge>
                                 </div>
                             ))}
-                            {openTickets.length === 0 && (
+                            {openTicketsForClient.length === 0 && (
                                 <div className="py-12 text-center text-xs text-muted-foreground italic px-6">
                                     Queue clear. No pending support requests.
                                 </div>

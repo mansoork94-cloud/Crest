@@ -19,6 +19,7 @@ import { useCollection, useFirestore, useMemoFirebase, addDocumentNonBlocking } 
 import { collection, query, where, doc } from 'firebase/firestore';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAuth } from '@/firebase/auth/auth-provider';
+import Link from 'next/link';
 
 interface HandoverDialogProps {
   project: Project;
@@ -35,6 +36,7 @@ export default function HandoverDialog({ project, open, onOpenChange }: Handover
   const firestore = useFirestore();
   const { profile } = useAuth();
 
+  // Fetch all client users for the client organization
   const clientUsersQuery = useMemoFirebase(() => {
     if (!firestore || !project.clientId) return null;
     return query(
@@ -46,6 +48,13 @@ export default function HandoverDialog({ project, open, onOpenChange }: Handover
 
   const { data: clientUsers, isLoading: isLoadingClientUsers } = useCollection<UserProfile>(clientUsersQuery);
 
+  // Filter client users to only those who are members of this specific project
+  const eligibleRepresentatives = useMemo(() => {
+    if (!clientUsers || !project.memberUids) return [];
+    const memberUidsSet = new Set(project.memberUids);
+    return clientUsers.filter(u => memberUidsSet.has(u.uid));
+  }, [clientUsers, project.memberUids]);
+
   const handleHandover = () => {
     if (!firestore || !profile || !project.clientId) {
       toast({
@@ -56,12 +65,13 @@ export default function HandoverDialog({ project, open, onOpenChange }: Handover
       return;
     }
     const handoversCollectionRef = collection(firestore, 'handovers');
-    const representative = clientUsers?.find(u => u.uid === projectRepresentative);
+    const representative = eligibleRepresentatives.find(u => u.uid === projectRepresentative);
 
     if (!projectRepresentative || !representative) {
         toast({
           variant: "destructive",
-          title: "Please select a representative",
+          title: "Representative required",
+          description: "Please select an authorized client member assigned to this project.",
         });
         return;
     }
@@ -90,67 +100,70 @@ export default function HandoverDialog({ project, open, onOpenChange }: Handover
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Project Handover: {project.name}</DialogTitle>
+          <DialogTitle className="font-headline text-2xl">Project Handover</DialogTitle>
           <DialogDescription>
-            Select the options for handing over this project.
+            Certify completion and transfer project control to {project.clientName}.
           </DialogDescription>
         </DialogHeader>
-        <div className="space-y-4 py-4">
-          <div className="flex items-center space-x-2">
-            <Checkbox
-              id="archiveProject"
-              checked={archiveProject}
-              onCheckedChange={(checked) => setArchiveProject(!!checked)}
-            />
-            <Label htmlFor="archiveProject">Archive Project</Label>
+        <div className="space-y-6 py-4">
+          <div className="space-y-4">
+            <div className="flex items-center space-x-2">
+              <Checkbox
+                id="archiveProject"
+                checked={archiveProject}
+                onCheckedChange={(checked) => setArchiveProject(!!checked)}
+              />
+              <Label htmlFor="archiveProject" className="text-sm font-medium">Archive Project (Recommended)</Label>
+            </div>
+            <div className="flex items-center space-x-2">
+              <Checkbox
+                id="notifyClient"
+                checked={notifyClient}
+                onCheckedChange={(checked) => setNotifyClient(!!checked)}
+              />
+              <Label htmlFor="notifyClient" className="text-sm font-medium">Trigger In-App Alert to Client Team</Label>
+            </div>
           </div>
-          <div className="flex items-center space-x-2">
-            <Checkbox
-              id="notifyClient"
-              checked={notifyClient}
-              onCheckedChange={(checked) => setNotifyClient(!!checked)}
-            />
-            <Label htmlFor="notifyClient">Notify Client ({project.clientName})</Label>
-          </div>
-          <div className="flex items-center space-x-2">
-            <Checkbox
-              id="generateReport"
-              checked={generateReport}
-              onCheckedChange={(checked) => setGenerateReport(!!checked)}
-            />
-            <Label htmlFor="generateReport">Generate Final Report</Label>
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="projectRepresentative">Project Representative</Label>
-            <Select
-              value={projectRepresentative}
-              onValueChange={setProjectRepresentative}
-              disabled={isLoadingClientUsers}
-            >
-              <SelectTrigger id="projectRepresentative">
-                <SelectValue placeholder="Select a representative" />
-              </SelectTrigger>
-              <SelectContent>
-                {isLoadingClientUsers ? (
-                    <SelectItem value="loading" disabled>Loading...</SelectItem>
-                ) : clientUsers && clientUsers.length > 0 ? (
-                    clientUsers.map(user => (
-                        <SelectItem key={user.uid} value={user.uid}>
-                            {user.displayName || user.email}
-                        </SelectItem>
-                    ))
-                ) : (
-                    <SelectItem value="none" disabled>No client users found for this project</SelectItem>
-                )}
-              </SelectContent>
-            </Select>
+
+          <Separator />
+
+          <div className="grid gap-3">
+            <Label htmlFor="projectRepresentative" className="text-xs font-black uppercase tracking-widest text-muted-foreground">Authorized Client Representative</Label>
+            {eligibleRepresentatives.length > 0 ? (
+              <Select
+                value={projectRepresentative}
+                onValueChange={setProjectRepresentative}
+              >
+                <SelectTrigger id="projectRepresentative" className="h-10">
+                  <SelectValue placeholder="Select member from project team..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {eligibleRepresentatives.map(user => (
+                      <SelectItem key={user.uid} value={user.uid}>
+                          {user.displayName || user.email}
+                      </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <div className="p-4 border border-dashed rounded-lg bg-muted/50 text-center">
+                  <p className="text-sm text-destructive font-bold">No client users assigned.</p>
+                  <p className="text-[10px] text-muted-foreground uppercase mt-1">Handover requires at least one client-role member in the project team.</p>
+                  <Button variant="link" asChild className="mt-2 text-[10px] font-black">
+                      <Link href={`/projects/${project.id}`}>Manage Project Team</Link>
+                  </Button>
+              </div>
+            )}
+            <p className="text-[10px] text-muted-foreground italic">Note: Only client-role users currently assigned to this project can sign off on technical completion.</p>
           </div>
         </div>
-        <DialogFooter>
+        <DialogFooter className="gap-2">
           <DialogClose asChild>
             <Button variant="outline">Cancel</Button>
           </DialogClose>
-          <Button onClick={handleHandover}>Confirm Handover</Button>
+          <Button onClick={handleHandover} disabled={eligibleRepresentatives.length === 0}>
+            Initiate Verification
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
