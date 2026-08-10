@@ -20,6 +20,7 @@ import { collection, query, where, doc } from 'firebase/firestore';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAuth } from '@/firebase/auth/auth-provider';
 import Link from 'next/link';
+import { Separator } from '@/components/ui/separator';
 
 interface HandoverDialogProps {
   project: Project;
@@ -131,8 +132,8 @@ export default function HandoverDialog({ project, open, onOpenChange }: Handover
             <Label htmlFor="projectRepresentative" className="text-xs font-black uppercase tracking-widest text-muted-foreground">Authorized Client Representative</Label>
             {eligibleRepresentatives.length > 0 ? (
               <Select
-                value={projectRepresentative}
                 onValueChange={setProjectRepresentative}
+                value={projectRepresentative}
               >
                 <SelectTrigger id="projectRepresentative" className="h-10">
                   <SelectValue placeholder="Select member from project team..." />
