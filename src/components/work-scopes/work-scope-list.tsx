@@ -193,7 +193,9 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
                       data-state={selectedWorkScopeIds.includes(ws.id) ? "selected" : ""}
                       onClick={() => {
                         if (isClient) return;
-                        router.push(`/projects/${project.id}/work-scopes/${ws.id}`)
+                        const pId = (project as any).parentProjectId || project.id;
+                        const nested = (project as any).parentProjectId ? `/sites/${project.id}` : '';
+                        router.push(`/projects/${pId}${nested}/work-scopes/${ws.id}`)
                       }}
                       className={cn(!isClient && "cursor-pointer")}
                     >
@@ -250,7 +252,9 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
                                           onClick={(e) => { 
                                             e.stopPropagation(); 
                                             if (isClient) return;
-                                            router.push(`/projects/${project.id}/work-scopes/${ws.id}/tasks/${task.id}`)
+                                            const pId = (project as any).parentProjectId || project.id;
+                                            const nested = (project as any).parentProjectId ? `/sites/${project.id}` : '';
+                                            router.push(`/projects/${pId}${nested}/work-scopes/${ws.id}/tasks/${task.id}`)
                                           }}
                                           className={cn(!isClient && "cursor-pointer hover:bg-primary/5 transition-colors")}
                                         >

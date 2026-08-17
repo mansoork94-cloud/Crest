@@ -47,6 +47,7 @@ import { CSS } from '@dnd-kit/utilities';
 interface WorkScopeDashboardProps {
   project: Project;
   workScope: WorkScope;
+  onUpdate?: (updatedProject: Project) => void;
 }
 
 const priorities: TaskPriority[] = ['Low', 'Medium', 'High'];
@@ -218,7 +219,7 @@ function SortableTaskRow({
     );
 }
 
-export default function WorkScopeDashboard({ project, workScope }: WorkScopeDashboardProps) {
+export default function WorkScopeDashboard({ project, workScope, onUpdate }: WorkScopeDashboardProps) {
   const router = useRouter();
   const { updateProject } = useProjects();
   const { toast } = useToast();
@@ -373,7 +374,9 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
       }));
     }
 
-    updateProject({ 
+    const handleUpdate = onUpdate || updateProject;
+
+    handleUpdate({ 
       ...project, 
       workScopes: updatedWorkScopes, 
       groupWorkLogs: updatedGroupWorkLogs,
