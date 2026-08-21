@@ -34,6 +34,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
@@ -170,8 +171,6 @@ export default function CreateSchedulePage() {
     if (!activeProjects) return [];
     const combinedSearch = (projectSearch || searchTerm).toLowerCase();
     
-    // If showOnlyAssigned is true, useScheduleReportData already filtered the tasks
-    // We just need to make sure we only show projects/sites that have assignments
     const list = activeProjects.filter(p => {
         const matchesSearch = p.name.toLowerCase().includes(combinedSearch) || 
                               p.clientName.toLowerCase().includes(combinedSearch);
@@ -309,7 +308,7 @@ export default function CreateSchedulePage() {
     if (!isLoading && activeAssignedKeys.length > 0 && accordionValue.length === 0) {
         setAccordionValue(activeAssignedKeys);
     }
-  }, [isLoading, activeAssignedKeys]);
+  }, [isLoading, activeAssignedKeys, accordionValue]);
 
   const getBaseScheduleData = useCallback(() => {
     if (!profile) return null;
