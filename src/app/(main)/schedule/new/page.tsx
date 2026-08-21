@@ -10,7 +10,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, setDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc, deleteDoc } from 'firebase/firestore';
 import type { Schedule, UserProfile, WorkLogUser, ProjectMember, PPMVisitMember, Project, UserDutyStatus } from '@/lib/types';
-import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList, ShieldQuestion, FolderKanban, Video, ClipboardCheck, Moon, RefreshCw, Replace, Info, Users, UserCheck, UserMinus, Search, Trash2, LayoutList, Clock, RotateCcw, ShieldAlert, Eraser, Building, Check, ChevronsUpDown, PlusCircle, X, LayoutGrid, Maximize2, Minimize2 } from 'lucide-react';
+import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList, ShieldQuestion, FolderKanban, Video, ClipboardCheck, Moon, RefreshCw, Replace, Info, Users, UserCheck, UserMinus, Search, Trash2, LayoutList, Clock, RotateCcw, ShieldAlert, Eraser, Building, Check, ChevronsUpDown, PlusCircle, X, LayoutGrid, Maximize2, Minimize2, Filter } from 'lucide-react';
 import Link from 'next/link';
 import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
 import { useProjects } from '@/context/projects-context';
@@ -121,6 +121,7 @@ export default function CreateSchedulePage() {
   const [projectSearch, setProjectSearch] = useState('');
   const [activeView, setActiveView] = useState<'sites' | 'timeline'>('sites');
   const [includeAllRoles, setIncludeAllRoles] = useState(false);
+  const [showOnlyAssigned, setShowOnlyAssigned] = useState(false);
   
   // Accordion state
   const [accordionValue, setAccordionValue] = useState<string[]>([]);
@@ -146,7 +147,7 @@ export default function CreateSchedulePage() {
     scheduleForDate,
     scheduledTasksByProject,
     activitiesByMember,
-  } = useScheduleReportData(date, includeAllRoles);
+  } = useScheduleReportData(date, includeAllRoles, showOnlyAssigned);
 
   const filteredVisits = useMemo(() => 
     scheduledVisitsForDate.filter(v => 
@@ -169,13 +170,25 @@ export default function CreateSchedulePage() {
   const projectsForSchedule = useMemo(() => {
     if (!activeProjects) return [];
     const combinedSearch = (projectSearch || searchTerm).toLowerCase();
-    return activeProjects.filter(p => {
+    
+    // If showOnlyAssigned is true, useScheduleReportData already filtered the tasks
+    // We just need to make sure we only show projects/sites that have assignments
+    const list = activeProjects.filter(p => {
         const matchesSearch = p.name.toLowerCase().includes(combinedSearch) || 
                               p.clientName.toLowerCase().includes(combinedSearch);
         const siteMatches = p.allowMultipleSites && p.projectSites?.some(s => s.name.toLowerCase().includes(combinedSearch));
+        
+        if (showOnlyAssigned) {
+           const hasProjectAssignment = scheduledTasksByProject[p.id]?.projectMembers?.length > 0;
+           const hasSiteAssignment = p.projectSites?.some(s => scheduledTasksByProject[s.id]?.projectMembers?.length > 0);
+           return (matchesSearch || siteMatches) && (hasProjectAssignment || hasSiteAssignment);
+        }
+        
         return matchesSearch || siteMatches;
-    }).sort((a, b) => a.name.localeCompare(b.name));
-  }, [activeProjects, searchTerm, projectSearch]);
+    });
+
+    return list.sort((a, b) => a.name.localeCompare(b.name));
+  }, [activeProjects, searchTerm, projectSearch, showOnlyAssigned, scheduledTasksByProject]);
 
   const filteredTickets = useMemo(() => 
     scheduledTicketsForDate.filter(t => 
@@ -286,7 +299,6 @@ export default function CreateSchedulePage() {
     if (filteredGeneralTasks.some(t => t.assignedTo && t.assignedTo.length > 0)) keys.push('general-tasks');
     if (filteredInspections.some(i => i.inspectors && i.inspectors.length > 0)) keys.push('inspections');
     
-    // Always include off-day if there is any data
     if (scheduleForDate?.offDayUids?.length || scheduleForDate?.dayInLieuUids?.length || scheduleForDate?.restDaySwapUids?.length || scheduleForDate?.offDayNote) {
         keys.push('off-day');
     }
@@ -490,8 +502,7 @@ export default function CreateSchedulePage() {
 
   const handleResetStaffToDefaults = () => {
     if (!firestore || !date) return;
-    const scheduleId = date;
-    const scheduleRef = doc(firestore, 'schedules', scheduleId);
+    const scheduleRef = doc(firestore, 'schedules', date);
     setDocumentNonBlocking(scheduleRef, { 
         ...getBaseScheduleData(),
         assignments: {} 
@@ -501,8 +512,7 @@ export default function CreateSchedulePage() {
 
   const handleWipeAllStaffAssignments = () => {
     if (!firestore || !profile || !date) return;
-    const scheduleId = date;
-    const scheduleRef = doc(firestore, 'schedules', scheduleId);
+    const scheduleRef = doc(firestore, 'schedules', date);
     const baseData = getBaseScheduleData();
     if (!baseData) return;
 
@@ -540,8 +550,7 @@ export default function CreateSchedulePage() {
 
   const handleClearAllAssignments = async () => {
     if (!firestore || !date) return;
-    const scheduleId = date;
-    const scheduleRef = doc(firestore, 'schedules', scheduleId);
+    const scheduleRef = doc(firestore, 'schedules', date);
     try {
         await deleteDoc(scheduleRef);
         toast({ title: 'Assignments Cleared', description: `All planning for ${date} has been reset.` });
@@ -604,9 +613,17 @@ export default function CreateSchedulePage() {
                         <ShieldAlert className="h-4 w-4 text-primary opacity-50" />
                         <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Operational Configuration</span>
                     </div>
-                    <div className="flex items-center space-x-2 mt-1">
-                        <Switch id="include-all-roles" checked={includeAllRoles} onCheckedChange={setIncludeAllRoles} />
-                        <Label htmlFor="include-all-roles" className="text-xs font-bold cursor-pointer">Include All Internal Roles</Label>
+                    <div className="flex flex-wrap items-center gap-6 mt-1">
+                        <div className="flex items-center space-x-2">
+                            <Switch id="include-all-roles" checked={includeAllRoles} onCheckedChange={setIncludeAllRoles} />
+                            <Label htmlFor="include-all-roles" className="text-xs font-bold cursor-pointer">Include All Roles</Label>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                            <Switch id="show-only-assigned" checked={showOnlyAssigned} onCheckedChange={setShowOnlyAssigned} />
+                            <Label htmlFor="show-only-assigned" className="text-xs font-bold cursor-pointer flex items-center gap-1.5">
+                                <Filter className="h-3 w-3" /> Show Only Assigned
+                            </Label>
+                        </div>
                     </div>
                 </div>
                 
@@ -1060,6 +1077,7 @@ export default function CreateSchedulePage() {
                                                             placeholder="Select active sites..."
                                                             className="w-48"
                                                             badgeClassName="bg-primary text-primary-foreground"
+                                                            disabled={showOnlyAssigned}
                                                         />
                                                     </div>
                                                 )}
@@ -1136,6 +1154,7 @@ export default function CreateSchedulePage() {
                                                                                 delete assignments[sid];
                                                                                 updateDocumentNonBlocking(scheduleRef, { 'assignments.projectSites': assignments });
                                                                             }}
+                                                                            disabled={showOnlyAssigned}
                                                                         >
                                                                             <X className="h-3 w-3" />
                                                                         </Button>
