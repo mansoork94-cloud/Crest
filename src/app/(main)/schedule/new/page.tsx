@@ -10,7 +10,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, setDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc, deleteDoc } from 'firebase/firestore';
 import type { Schedule, UserProfile, WorkLogUser, ProjectMember, PPMVisitMember, Project, UserDutyStatus } from '@/lib/types';
-import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList, ShieldQuestion, FolderKanban, Video, ClipboardCheck, Moon, RefreshCw, Replace, Info, Users, UserCheck, UserMinus, Search, Trash2, LayoutList, Clock, RotateCcw, ShieldAlert, Eraser, Building, Check, ChevronsUpDown, PlusCircle, X, LayoutGrid, Maximize2, Minimize2, Filter } from 'lucide-react';
+import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList, ShieldQuestion, FolderKanban, Video, ClipboardCheck, Moon, RefreshCw, Replace, Info, Users, UserCheck, UserMinus, Search, Trash2, Clock, RotateCcw, ShieldAlert, Eraser, Building, Check, ChevronsUpDown, PlusCircle, X, LayoutGrid, Filter } from 'lucide-react';
 import Link from 'next/link';
 import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
 import { useProjects } from '@/context/projects-context';
@@ -34,7 +34,6 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
@@ -711,29 +710,6 @@ export default function CreateSchedulePage() {
                             Staff Timelines
                         </TabsTrigger>
                     </TabsList>
-                    
-                    {activeView === 'sites' && (
-                        <div className="flex items-center gap-2">
-                             <Button 
-                                variant="outline" 
-                                size="sm" 
-                                title="Expand categories where staff have been assigned"
-                                className="h-8 text-[10px] font-black uppercase tracking-widest bg-primary/5 text-primary border-primary/20 hover:bg-primary/10"
-                                onClick={() => setAccordionValue(activeAssignedKeys)}
-                                disabled={activeAssignedKeys.length === 0}
-                             >
-                                <Maximize2 className="h-3 w-3 mr-1.5" /> Expand Assigned
-                             </Button>
-                             <Button 
-                                variant="outline" 
-                                size="sm" 
-                                className="h-8 text-[10px] font-black uppercase tracking-widest"
-                                onClick={() => setAccordionValue([])}
-                             >
-                                <Minimize2 className="h-3 w-3 mr-1.5" /> Collapse All
-                             </Button>
-                        </div>
-                    )}
                 </div>
 
                 <TabsContent value="sites">
