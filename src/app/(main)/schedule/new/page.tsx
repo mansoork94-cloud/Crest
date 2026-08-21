@@ -10,7 +10,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, setDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc, deleteDoc } from 'firebase/firestore';
 import type { Schedule, UserProfile, WorkLogUser, ProjectMember, PPMVisitMember, Project, UserDutyStatus } from '@/lib/types';
-import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList, ShieldQuestion, FolderKanban, Video, ClipboardCheck, Moon, RefreshCw, Replace, Info, Users, UserCheck, UserMinus, Search, Trash2, LayoutList, Clock, RotateCcw, ShieldAlert, Eraser, Building, Check, ChevronsUpDown, PlusCircle, X, LayoutGrid } from 'lucide-react';
+import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList, ShieldQuestion, FolderKanban, Video, ClipboardCheck, Moon, RefreshCw, Replace, Info, Users, UserCheck, UserMinus, Search, Trash2, LayoutList, Clock, RotateCcw, ShieldAlert, Eraser, Building, Check, ChevronsUpDown, PlusCircle, X, LayoutGrid, Maximize2, Minimize2 } from 'lucide-react';
 import Link from 'next/link';
 import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
 import { useProjects } from '@/context/projects-context';
@@ -121,6 +121,9 @@ export default function CreateSchedulePage() {
   const [projectSearch, setProjectSearch] = useState('');
   const [activeView, setActiveView] = useState<'sites' | 'timeline'>('sites');
   const [includeAllRoles, setIncludeAllRoles] = useState(false);
+  
+  // Accordion state
+  const [accordionValue, setAccordionValue] = useState<string[]>([]);
 
   const schedulesCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'schedules') : null), [firestore]);
   const { data: existingSchedules, isLoading: isSchedulesLoading } = useCollection<Schedule>(schedulesCollection);
@@ -271,7 +274,7 @@ export default function CreateSchedulePage() {
     return { assigned, offDuty, available };
   }, [staffUsers, activitiesByMember, inactiveUids, vacationUids, offDayUids, dayInLieuUids, restDaySwapUids]);
 
-  const defaultOpen = useMemo(() => [
+  const activeKeys = useMemo(() => [
     (filteredVisits.length > 0 ? 'ppm-visits' : undefined),
     (filteredMeetings.length > 0 ? 'meetings' : undefined),
     (filteredSiteVisits.length > 0 ? 'site-visits' : undefined),
@@ -282,6 +285,12 @@ export default function CreateSchedulePage() {
     (filteredInspections.length > 0 ? 'inspections' : undefined),
     (scheduleForDate?.offDayUids?.length || scheduleForDate?.dayInLieuUids?.length || scheduleForDate?.restDaySwapUids?.length || scheduleForDate?.offDayNote ? 'off-day' : undefined),
   ].filter(Boolean) as string[], [filteredVisits, filteredMeetings, filteredSiteVisits, projectsForSchedule, filteredTickets, filteredTroubleshootings, filteredGeneralTasks, filteredInspections, scheduleForDate]);
+
+  useEffect(() => {
+    if (!isLoading && activeKeys.length > 0 && accordionValue.length === 0) {
+        setAccordionValue(activeKeys);
+    }
+  }, [isLoading, activeKeys]);
 
   const getBaseScheduleData = useCallback(() => {
     if (!profile) return null;
@@ -449,7 +458,7 @@ export default function CreateSchedulePage() {
 
   const handleGeneralTaskDateChange = (taskId: string, newDate: string) => {
     if (!firestore) return;
-    const taskRef = doc(firestore, 'generalTasks', task.id);
+    const taskRef = doc(firestore, 'generalTasks', taskId);
     updateDocumentNonBlocking(taskRef, { dueDate: newDate, updatedAt: new Date().toISOString() });
     toast({ title: "Task Rescheduled", description: `Moved to ${newDate}.` });
   };
@@ -677,10 +686,32 @@ export default function CreateSchedulePage() {
                             Staff Timelines
                         </TabsTrigger>
                     </TabsList>
+                    
+                    {activeView === 'sites' && (
+                        <div className="flex items-center gap-2">
+                             <Button 
+                                variant="outline" 
+                                size="sm" 
+                                className="h-8 text-[10px] font-black uppercase tracking-widest bg-primary/5 text-primary border-primary/20 hover:bg-primary/10"
+                                onClick={() => setAccordionValue(activeKeys)}
+                                disabled={activeKeys.length === 0}
+                             >
+                                <Maximize2 className="h-3 w-3 mr-1.5" /> Expand Active
+                             </Button>
+                             <Button 
+                                variant="outline" 
+                                size="sm" 
+                                className="h-8 text-[10px] font-black uppercase tracking-widest"
+                                onClick={() => setAccordionValue([])}
+                             >
+                                <Minimize2 className="h-3 w-3 mr-1.5" /> Collapse All
+                             </Button>
+                        </div>
+                    )}
                 </div>
 
                 <TabsContent value="sites">
-                    <Accordion type="multiple" defaultValue={defaultOpen} className="w-full space-y-4">
+                    <Accordion type="multiple" value={accordionValue} onValueChange={setAccordionValue} className="w-full space-y-4">
                     {/* Off Day Section */}
                     <AccordionItem value="off-day" className="border rounded-lg overflow-hidden bg-card">
                         <AccordionTrigger className="px-4 py-3 text-sm font-bold hover:no-underline bg-muted/30 text-primary">
