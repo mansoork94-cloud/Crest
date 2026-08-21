@@ -274,23 +274,31 @@ export default function CreateSchedulePage() {
     return { assigned, offDuty, available };
   }, [staffUsers, activitiesByMember, inactiveUids, vacationUids, offDayUids, dayInLieuUids, restDaySwapUids]);
 
-  const activeKeys = useMemo(() => [
-    (filteredVisits.length > 0 ? 'ppm-visits' : undefined),
-    (filteredMeetings.length > 0 ? 'meetings' : undefined),
-    (filteredSiteVisits.length > 0 ? 'site-visits' : undefined),
-    (projectsForSchedule.length > 0 ? 'projects' : undefined),
-    (filteredTickets.length > 0 ? 'tickets' : undefined),
-    (filteredTroubleshootings.length > 0 ? 'troubleshooting' : undefined),
-    (filteredGeneralTasks.length > 0 ? 'general-tasks' : undefined),
-    (filteredInspections.length > 0 ? 'inspections' : undefined),
-    (scheduleForDate?.offDayUids?.length || scheduleForDate?.dayInLieuUids?.length || scheduleForDate?.restDaySwapUids?.length || scheduleForDate?.offDayNote ? 'off-day' : undefined),
-  ].filter(Boolean) as string[], [filteredVisits, filteredMeetings, filteredSiteVisits, projectsForSchedule, filteredTickets, filteredTroubleshootings, filteredGeneralTasks, filteredInspections, scheduleForDate]);
+  const activeAssignedKeys = useMemo(() => {
+    const keys: string[] = [];
+    
+    if (filteredVisits.some(v => v.members && v.members.length > 0)) keys.push('ppm-visits');
+    if (filteredMeetings.some(m => m.members && m.members.length > 0)) keys.push('meetings');
+    if (filteredSiteVisits.some(v => v.members && v.members.length > 0)) keys.push('site-visits');
+    if (Object.values(scheduledTasksByProject).some(p => p.projectMembers.length > 0)) keys.push('projects');
+    if (filteredTickets.some(t => t.assignedTo && t.assignedTo.length > 0)) keys.push('tickets');
+    if (filteredTroubleshootings.some(s => s.members && s.members.length > 0)) keys.push('troubleshooting');
+    if (filteredGeneralTasks.some(t => t.assignedTo && t.assignedTo.length > 0)) keys.push('general-tasks');
+    if (filteredInspections.some(i => i.inspectors && i.inspectors.length > 0)) keys.push('inspections');
+    
+    // Always include off-day if there is any data
+    if (scheduleForDate?.offDayUids?.length || scheduleForDate?.dayInLieuUids?.length || scheduleForDate?.restDaySwapUids?.length || scheduleForDate?.offDayNote) {
+        keys.push('off-day');
+    }
+
+    return keys;
+  }, [filteredVisits, filteredMeetings, filteredSiteVisits, scheduledTasksByProject, filteredTickets, filteredTroubleshootings, filteredGeneralTasks, filteredInspections, scheduleForDate]);
 
   useEffect(() => {
-    if (!isLoading && activeKeys.length > 0 && accordionValue.length === 0) {
-        setAccordionValue(activeKeys);
+    if (!isLoading && activeAssignedKeys.length > 0 && accordionValue.length === 0) {
+        setAccordionValue(activeAssignedKeys);
     }
-  }, [isLoading, activeKeys]);
+  }, [isLoading, activeAssignedKeys]);
 
   const getBaseScheduleData = useCallback(() => {
     if (!profile) return null;
@@ -692,11 +700,12 @@ export default function CreateSchedulePage() {
                              <Button 
                                 variant="outline" 
                                 size="sm" 
+                                title="Expand categories where staff have been assigned"
                                 className="h-8 text-[10px] font-black uppercase tracking-widest bg-primary/5 text-primary border-primary/20 hover:bg-primary/10"
-                                onClick={() => setAccordionValue(activeKeys)}
-                                disabled={activeKeys.length === 0}
+                                onClick={() => setAccordionValue(activeAssignedKeys)}
+                                disabled={activeAssignedKeys.length === 0}
                              >
-                                <Maximize2 className="h-3 w-3 mr-1.5" /> Expand Active
+                                <Maximize2 className="h-3 w-3 mr-1.5" /> Expand Assigned
                              </Button>
                              <Button 
                                 variant="outline" 
