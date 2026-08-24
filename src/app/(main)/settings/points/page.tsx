@@ -14,6 +14,7 @@ import type { PointWeights } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
+import { useRouter } from 'next/navigation';
 
 const DEFAULT_WEIGHTS: Omit<PointWeights, 'id' | 'updatedAt'> = {
     projectWork: 10,
@@ -25,6 +26,7 @@ const DEFAULT_WEIGHTS: Omit<PointWeights, 'id' | 'updatedAt'> = {
 
 export default function PointConfigurationPage() {
     const firestore = useFirestore();
+    const router = useRouter();
     const { toast } = useToast();
     const [isSaving, setIsSaving] = useState(false);
 
@@ -60,6 +62,9 @@ export default function PointConfigurationPage() {
                 title: 'Configuration Updated',
                 description: 'Point weights have been successfully amended.',
             });
+            
+            // Redirect back to settings after successful save
+            router.push('/settings');
         } catch (error: any) {
             toast({
                 variant: 'destructive',
