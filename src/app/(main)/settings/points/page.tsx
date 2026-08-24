@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -14,6 +13,7 @@ import { Label } from '@/components/ui/label';
 import type { PointWeights } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
+import { Badge } from '@/components/ui/badge';
 
 const DEFAULT_WEIGHTS: Omit<PointWeights, 'id' | 'updatedAt'> = {
     projectWork: 10,
