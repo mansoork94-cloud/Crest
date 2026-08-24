@@ -132,8 +132,9 @@ export default function StaffMemberReportPage() {
             });
         });
 
-        // 3. Troubleshooting
+        // 3. Troubleshooting - ONLY IF RESOLVED
         (troubleshootings || []).forEach(ts => {
+            if (ts.status !== 'Resolved') return;
             const tsDate = new Date(ts.date);
             const isMember = ts.memberUids?.includes(staffId);
             const isAssistant = ts.assistanceUids?.includes(staffId);
@@ -420,3 +421,4 @@ export default function StaffMemberReportPage() {
         </div>
     );
 }
+

@@ -152,9 +152,9 @@ export default function EditUserPage() {
         });
     });
 
-    // 2. Troubleshooting
+    // 2. Troubleshooting - ONLY IF RESOLVED
     troubleshootings.forEach(ts => {
-        if (isWithinInterval(new Date(ts.date), range) && (ts.memberUids?.includes(targetUserId) || ts.assistanceUids?.includes(targetUserId))) {
+        if (ts.status === 'Resolved' && isWithinInterval(new Date(ts.date), range) && (ts.memberUids?.includes(targetUserId) || ts.assistanceUids?.includes(targetUserId))) {
             points += w.troubleshooting;
         }
     });
@@ -779,7 +779,7 @@ export default function EditUserPage() {
                             <>
                                 <Separator className="my-8" />
                                 <div className="space-y-6">
-                                    <h3 className="text-lg font-medium">Client Access</h3>
+                                    h3 className="text-lg font-medium">Client Access</h3>
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                         <div className="grid gap-2">
                                             <Label htmlFor="clients">Client Organizations</Label>
@@ -964,13 +964,3 @@ export default function EditUserPage() {
   );
 }
 
-function formatSafeDate(dateStr: string | undefined | null) {
-    if (!dateStr) return 'Never';
-    try {
-        const d = new Date(dateStr);
-        if (isNaN(d.getTime())) return 'Never';
-        return format(d, 'MMM dd, yyyy, p');
-    } catch (e) {
-        return 'Never';
-    }
-}

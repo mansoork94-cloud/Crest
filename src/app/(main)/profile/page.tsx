@@ -119,9 +119,9 @@ export default function ProfilePage() {
         });
     });
 
-    // 2. Troubleshooting
+    // 2. Troubleshooting - ONLY IF RESOLVED
     troubleshootings.forEach(ts => {
-        if (isWithinInterval(new Date(ts.date), range) && (ts.memberUids?.includes(staffId) || ts.assistanceUids?.includes(staffId))) {
+        if (ts.status === 'Resolved' && isWithinInterval(new Date(ts.date), range) && (ts.memberUids?.includes(staffId) || ts.assistanceUids?.includes(staffId))) {
             points += w.troubleshooting;
         }
     });
@@ -633,3 +633,4 @@ export default function ProfilePage() {
     </div>
   );
 }
+

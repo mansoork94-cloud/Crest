@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -88,6 +89,9 @@ export default function ReportByStaffPage() {
 
     const companyProfileRef = useMemoFirebase(() => (firestore ? doc(firestore, 'companyProfile', 'main') : null), [firestore]);
     const { data: companyProfile, isLoading: isCompanyLoading } = useDoc<CompanyProfile>(companyProfileRef);
+
+    const weightsRef = useMemoFirebase(() => (firestore ? doc(firestore, 'pointWeights', 'main') : null), [firestore]);
+    const { data: weights } = useDoc<PointWeights>(weightsRef);
     
     const isLoading = isUsersLoading || isProjectsLoading || isAmcsLoading || isAppointmentsLoading || isSiteVisitsLoading || isTicketsLoading || isAttendanceLoading || isTroubleshootingsLoading || isMeetingsLoading || isGeneralTasksLoading || isInspectionsLoading || isCompanyLoading;
 
@@ -146,13 +150,21 @@ export default function ReportByStaffPage() {
 
         const staffToConsider = selectedStaffId ? staffUsers.filter(s => s.uid === selectedStaffId) : staffUsers;
 
+        const w = weights || {
+            projectWork: 10,
+            troubleshooting: 15,
+            ppmVisit: 12,
+            inspection: 20,
+            generalTask: 5
+        };
+
         const report = staffToConsider.map(staff => {
             const userProjects = projects.filter(p => p.memberUids?.includes(staff.uid));
 
             const appointmentsCount = appointments.filter(appt => appt.memberUids?.includes(staff.uid) && appt.date && isWithinInterval(new Date(appt.date), dateRange)).length;
             const siteVisitsCount = siteVisits.filter(visit => visit.memberUids?.includes(staff.uid) && visit.date && isWithinInterval(new Date(visit.date), dateRange)).length;
             const ticketsAssignedCount = tickets.filter(ticket => ticket.assignedToUid === staff.uid && ticket.createdAt && isWithinInterval(new Date(ticket.createdAt), dateRange)).length;
-            const troubleshootingCount = troubleshootings.filter(ts => ts.memberUids?.includes(staff.uid) && isWithinInterval(new Date(ts.date), dateRange)).length;
+            const troubleshootingCount = troubleshootings.filter(ts => ts.status === 'Resolved' && ts.memberUids?.includes(staff.uid) && isWithinInterval(new Date(ts.date), dateRange)).length;
             
             const ppmVisitsCount = amcs.reduce((acc, amc) => {
                 const visitsInRange = (amc.ppmVisits || []).filter(v => 
@@ -180,11 +192,11 @@ export default function ReportByStaffPage() {
             });
 
             // Involvement Point Calculation
-            const points = (hoursLogged * 10) + 
-                           (ppmVisitsCount * 12) + 
-                           (troubleshootingCount * 15) + 
-                           (generalTasksCount * 5) + 
-                           (inspectionsCount * 20);
+            const points = (hoursLogged * w.projectWork) + 
+                           (ppmVisitsCount * w.ppmVisit) + 
+                           (troubleshootingCount * w.troubleshooting) + 
+                           (generalTasksCount * w.generalTask) + 
+                           (inspectionsCount * w.inspection);
 
             return {
                 staffId: staff.uid,
@@ -209,7 +221,7 @@ export default function ReportByStaffPage() {
 
         return report;
 
-    }, [staffUsers, projects, appointments, siteVisits, tickets, troubleshootings, amcs, meetings, generalTasks, inspections, isLoading, dateRange, selectedStaffId, searchTerm]);
+    }, [staffUsers, projects, appointments, siteVisits, tickets, troubleshootings, amcs, meetings, generalTasks, inspections, isLoading, dateRange, selectedStaffId, searchTerm, weights]);
     
     const attendanceReportData = useMemo(() => {
         if (isLoading || !allAttendances || !dateRange || !staffUsers) return [];
@@ -237,17 +249,6 @@ export default function ReportByStaffPage() {
                 };
             });
     }, [allAttendances, isLoading, dateRange, selectedStaffId, staffUsers]);
-
-    const projectsReportData = useMemo(() => {
-        if (isLoading || !projects || !staffUsers) return [];
-    
-        const staffIdsToConsider = selectedStaffId 
-            ? new Set([selectedStaffId])
-            : new Set(staffUsers.map(u => u.uid));
-        
-        return projects.filter(p => p.memberUids?.some(uid => staffIdsToConsider.has(uid)));
-    
-    }, [projects, isLoading, selectedStaffId, staffUsers]);
 
     const renderTable = () => {
         switch(reportType) {

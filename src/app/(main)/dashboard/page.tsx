@@ -2,7 +2,7 @@
 'use client';
 
 import { useProjects } from '@/context/projects-context';
-import { useCollection, useFirestore, useMemoFirebase, useAuth, useDoc, updateDocumentNonBlocking } from '@/firebase';
+import { useCollection, useValue, useFirestore, useMemoFirebase, useAuth, useDoc, updateDocumentNonBlocking } from '@/firebase';
 import { collection, query, where, doc } from 'firebase/firestore';
 import type { Ticket, ProjectHandover, CompanyProfile, AMC, UserProfile, Troubleshooting, GeneralTask, Inspection, Layout, Project, PointWeights } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
@@ -35,7 +35,7 @@ import {
 import Link from 'next/link';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { format, formatDistanceToNow, addDays, startOfDay, subDays } from 'date-fns';
+import { format, formatDistanceToNow, addDays, startOfDay, subDays, isWithinInterval } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -239,9 +239,9 @@ export default function DashboardPage() {
             });
         });
 
-        // 2. Troubleshooting
+        // 2. Troubleshooting - ONLY IF RESOLVED
         troubleshootings.forEach(ts => {
-            if (isWithinInterval(new Date(ts.date), dateRange) && (ts.memberUids?.includes(staff.uid) || ts.assistanceUids?.includes(staff.uid))) {
+            if (ts.status === 'Resolved' && isWithinInterval(new Date(ts.date), dateRange) && (ts.memberUids?.includes(staff.uid) || ts.assistanceUids?.includes(staff.uid))) {
                 points += w.troubleshooting;
             }
         });
@@ -1186,11 +1186,4 @@ export default function DashboardPage() {
         </footer>
     </div>
   );
-}
-
-/**
- * Utility to check if a date string is within a range safely
- */
-function isWithinInterval(date: Date, interval: { start: Date, end: Date }) {
-    return date >= interval.start && date <= interval.end;
 }
