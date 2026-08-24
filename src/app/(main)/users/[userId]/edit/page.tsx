@@ -779,7 +779,7 @@ export default function EditUserPage() {
                             <>
                                 <Separator className="my-8" />
                                 <div className="space-y-6">
-                                    h3 className="text-lg font-medium">Client Access</h3>
+                                    <h3 className="text-lg font-medium">Client Access</h3>
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                         <div className="grid gap-2">
                                             <Label htmlFor="clients">Client Organizations</Label>
@@ -963,4 +963,3 @@ export default function EditUserPage() {
     </div>
   );
 }
-
