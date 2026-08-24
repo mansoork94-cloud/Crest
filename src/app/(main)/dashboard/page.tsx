@@ -4,7 +4,7 @@
 import { useProjects } from '@/context/projects-context';
 import { useCollection, useFirestore, useMemoFirebase, useAuth, useDoc, updateDocumentNonBlocking } from '@/firebase';
 import { collection, query, where, doc } from 'firebase/firestore';
-import type { Ticket, ProjectHandover, CompanyProfile, AMC, UserProfile, Troubleshooting, GeneralTask, Inspection, Layout, Project } from '@/lib/types';
+import type { Ticket, ProjectHandover, CompanyProfile, AMC, UserProfile, Troubleshooting, GeneralTask, Inspection, Layout, Project, PointWeights } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { 
@@ -176,6 +176,9 @@ export default function DashboardPage() {
   const amcsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'amcs') : null), [firestore]);
   const { data: amcs } = useCollection<AMC>(amcsCollection);
 
+  const weightsRef = useMemoFirebase(() => (firestore ? doc(firestore, 'pointWeights', 'main') : null), [firestore]);
+  const { data: weights } = useDoc<PointWeights>(weightsRef);
+
   const handoversQuery = useMemoFirebase(() => {
     if (!firestore || !profile) return null;
     const colRef = collection(firestore, 'handovers');
@@ -206,6 +209,15 @@ export default function DashboardPage() {
       end: new Date()
     };
 
+    // Point weight config (dynamic or fallback to defaults)
+    const w = weights || {
+      projectWork: 10,
+      troubleshooting: 15,
+      ppmVisit: 12,
+      inspection: 20,
+      generalTask: 5
+    };
+
     const eligibleStaff = allUsers.filter(u => 
         ['manager', 'project staff'].includes(u.role) && 
         u.status === 'active' &&
@@ -215,45 +227,45 @@ export default function DashboardPage() {
     return eligibleStaff.map(staff => {
         let points = 0;
         
-        // 1. Project Work (10 pts per hour)
+        // 1. Project Work
         projects.forEach(p => {
             (p.groupWorkLogs || []).forEach(log => {
                 if (isWithinInterval(new Date(log.date), dateRange)) {
                     if (log.users.some(u => u.uid === staff.uid)) {
                         const userWeight = log.users.length || 1;
-                        points += (log.hours / userWeight) * 10;
+                        points += (log.hours / userWeight) * w.projectWork;
                     }
                 }
             });
         });
 
-        // 2. Troubleshooting (15 pts per session)
+        // 2. Troubleshooting
         troubleshootings.forEach(ts => {
             if (isWithinInterval(new Date(ts.date), dateRange) && (ts.memberUids?.includes(staff.uid) || ts.assistanceUids?.includes(staff.uid))) {
-                points += 15;
+                points += w.troubleshooting;
             }
         });
 
-        // 3. PPM Visits (12 pts per visit)
+        // 3. PPM Visits
         amcs.forEach(amc => {
             (amc.ppmVisits || []).forEach(v => {
                 if (v.status === 'Completed' && v.members?.some(m => m.uid === staff.uid) && isWithinInterval(new Date(v.scheduledDate), dateRange)) {
-                    points += 12;
+                    points += w.ppmVisit;
                 }
             });
         });
 
-        // 4. General Tasks (5 pts per task)
+        // 4. General Tasks
         generalTasks.forEach(gt => {
             if (gt.status === 'Done' && gt.memberUids?.includes(staff.uid) && isWithinInterval(new Date(gt.dueDate), dateRange)) {
-                points += 5;
+                points += w.generalTask;
             }
         });
 
-        // 5. Inspections (20 pts per audit)
+        // 5. Inspections
         inspections.forEach(i => {
             if (i.status === 'Completed' && i.inspectorUids?.includes(staff.uid) && isWithinInterval(new Date(i.date), dateRange)) {
-                points += 20;
+                points += w.inspection;
             }
         });
 
@@ -266,7 +278,7 @@ export default function DashboardPage() {
         };
     }).sort((a, b) => b.points - a.points).slice(0, 10);
 
-  }, [allUsers, projects, troubleshootings, amcs, generalTasks, inspections]);
+  }, [allUsers, projects, troubleshootings, amcs, generalTasks, inspections, weights]);
 
   const staffList = useMemo(() => {
     return (allUsers || [])
@@ -644,9 +656,8 @@ export default function DashboardPage() {
                         <Card className={cn("h-full shadow-sm flex flex-col overflow-hidden transition-all", isEditMode && "border-primary border-dashed border-2")}>
                             <CardHeader className={cn("py-2 px-4 border-b bg-muted/10 flex flex-row items-center justify-between shrink-0", isEditMode && "drag-handle cursor-move hover:bg-primary/5")}>
                                 <div className="flex items-center gap-2">
-                                    <CardTitle className="text-[10px] font-black uppercase tracking-widest flex items-center gap-2">
-                                        <Activity className="h-3.5 w-3.5 text-primary" /> Service Lifecycle
-                                    </CardTitle>
+                                    <Activity className="h-3.5 w-3.5 text-primary" />
+                                    <CardTitle className="text-[10px] font-black uppercase tracking-widest">Service Lifecycle</CardTitle>
                                 </div>
                                 <Badge variant="outline" className="text-[8px] h-4 font-black bg-white">Global Portfolio</Badge>
                             </CardHeader>
@@ -720,9 +731,10 @@ export default function DashboardPage() {
                     <div key="leaderboard">
                         <Card className={cn("h-full shadow-sm flex flex-col overflow-hidden transition-all", isEditMode && "border-primary border-dashed border-2")}>
                             <CardHeader className={cn("py-2 px-4 border-b bg-muted/10 flex flex-row items-center justify-between shrink-0", isEditMode && "drag-handle cursor-move")}>
-                                <CardTitle className="text-[10px] font-black uppercase tracking-widest flex items-center gap-2">
-                                    <Trophy className="h-3.5 w-3.5 text-yellow-500" /> Performance Matrix
-                                </CardTitle>
+                                <div className="flex items-center gap-2">
+                                    <Trophy className="h-3.5 w-3.5 text-yellow-500" />
+                                    <CardTitle className="text-[10px] font-black uppercase tracking-widest">Performance Matrix</CardTitle>
+                                </div>
                                 <Badge variant="outline" className="text-[7px] h-4 font-black uppercase bg-white">L30D Engagement</Badge>
                             </CardHeader>
                             <CardContent className="p-0 flex-1 overflow-y-auto custom-scrollbar">
@@ -755,9 +767,10 @@ export default function DashboardPage() {
                     <div key="projects">
                         <Card className={cn("h-full shadow-sm flex flex-col overflow-hidden transition-all", isEditMode && "border-primary border-dashed border-2")}>
                             <CardHeader className={cn("py-2 px-4 border-b bg-muted/10 flex flex-row items-center justify-between shrink-0", isEditMode && "drag-handle cursor-move")}>
-                                <CardTitle className="text-[10px] font-black uppercase tracking-widest flex items-center gap-2">
-                                    <FolderKanban className="h-3.5 w-3.5 text-primary" /> Active Projects
-                                </CardTitle>
+                                <div className="flex items-center gap-2">
+                                    <FolderKanban className="h-3.5 w-3.5 text-primary" />
+                                    <CardTitle className="text-[10px] font-black uppercase tracking-widest">Active Projects</CardTitle>
+                                </div>
                                 <Button variant="ghost" size="sm" asChild className="h-5 text-[8px] font-black uppercase tracking-tight px-1">
                                     <Link href="/projects">List <ChevronRight className="h-2 w-2 ml-1" /></Link>
                                 </Button>
@@ -784,9 +797,10 @@ export default function DashboardPage() {
                     <div key="tickets">
                         <Card className={cn("h-full shadow-sm flex flex-col overflow-hidden transition-all", isEditMode && "border-primary border-dashed border-2")}>
                             <CardHeader className={cn("py-2 px-4 border-b bg-muted/10 flex flex-row items-center justify-between shrink-0", isEditMode && "drag-handle cursor-move")}>
-                                <CardTitle className="text-[10px] font-black uppercase tracking-widest flex items-center gap-2">
-                                    <LifeBuoy className="h-3.5 w-3.5 text-primary" /> Support Traffic
-                                </CardTitle>
+                                <div className="flex items-center gap-2">
+                                    <LifeBuoy className="h-3.5 w-3.5 text-primary" />
+                                    <CardTitle className="text-[10px] font-black uppercase tracking-widest">Support Traffic</CardTitle>
+                                </div>
                                 <Button variant="ghost" size="sm" asChild className="h-5 text-[8px] font-black uppercase tracking-tight px-1">
                                     <Link href="/tickets">Queue <ChevronRight className="h-2 w-2 ml-1" /></Link>
                                 </Button>
@@ -813,9 +827,10 @@ export default function DashboardPage() {
                     <div key="staff">
                         <Card className={cn("h-full shadow-sm flex flex-col overflow-hidden transition-all", isEditMode && "border-primary border-dashed border-2")}>
                             <CardHeader className={cn("py-2 px-4 border-b bg-muted/10 flex flex-row items-center justify-between shrink-0", isEditMode && "drag-handle cursor-move")}>
-                                <CardTitle className="text-[10px] font-black uppercase tracking-widest flex items-center gap-2">
-                                    <Users className="h-3.5 w-3.5 text-primary" /> Personnel Hub
-                                </CardTitle>
+                                <div className="flex items-center gap-2">
+                                    <Users className="h-3.5 w-3.5 text-primary" />
+                                    <CardTitle className="text-[10px] font-black uppercase tracking-widest">Personnel Hub</CardTitle>
+                                </div>
                                 <Badge variant="outline" className="text-[7px] h-4 font-black">Team Context</Badge>
                             </CardHeader>
                             <CardContent className="p-0 flex-1 overflow-y-auto custom-scrollbar">
@@ -846,9 +861,10 @@ export default function DashboardPage() {
                     <div key="inflow">
                         <Card className={cn("h-full shadow-sm flex flex-col overflow-hidden transition-all", isEditMode && "border-primary border-dashed border-2")}>
                             <CardHeader className={cn("py-2 px-4 border-b bg-muted/10 flex flex-row items-center justify-between shrink-0", isEditMode && "drag-handle cursor-move")}>
-                                <CardTitle className="text-[10px] font-black uppercase tracking-widest flex items-center gap-2">
-                                    <History className="h-3.5 w-3.5 text-primary" /> Global Inflow Stream
-                                </CardTitle>
+                                <div className="flex items-center gap-2">
+                                    <History className="h-3.5 w-3.5 text-primary" />
+                                    <CardTitle className="text-[10px] font-black uppercase tracking-widest">Global Inflow Stream</CardTitle>
+                                </div>
                                 <Button variant="ghost" size="sm" asChild className="h-5 text-[8px] font-black uppercase tracking-tight px-1">
                                     <Link href="/reports">Full Audit <ChevronRight className="h-2 w-2 ml-1" /></Link>
                                 </Button>
@@ -880,9 +896,10 @@ export default function DashboardPage() {
                     <div key="statusChanges">
                         <Card className={cn("h-full shadow-sm flex flex-col overflow-hidden transition-all", isEditMode && "border-primary border-dashed border-2")}>
                             <CardHeader className={cn("py-2 px-4 border-b bg-muted/10 flex flex-row items-center justify-between shrink-0", isEditMode && "drag-handle cursor-move")}>
-                                <CardTitle className="text-[10px] font-black uppercase tracking-widest flex items-center gap-2">
-                                    <RefreshCw className="h-3.5 w-3.5 text-primary" /> State Transitions
-                                </CardTitle>
+                                <div className="flex items-center gap-2">
+                                    <RefreshCw className="h-3.5 w-3.5 text-primary" />
+                                    <CardTitle className="text-[10px] font-black uppercase tracking-widest">State Transitions</CardTitle>
+                                </div>
                             </CardHeader>
                             <CardContent className="p-0 flex-1 overflow-y-auto custom-scrollbar">
                                 <div className="divide-y">
@@ -1044,9 +1061,10 @@ export default function DashboardPage() {
             <div className="space-y-4">
                 <Card className="shadow-sm border-primary/10 h-full">
                     <CardHeader className="pb-3 border-b bg-muted/20">
-                        <CardTitle className="text-[10px] font-black uppercase tracking-[0.2em] flex items-center gap-2">
-                            <Info className="h-4 w-4 text-primary" /> Portfolio Context
-                        </CardTitle>
+                        <div className="flex items-center gap-2">
+                            <Info className="h-4 w-4 text-primary" />
+                            <CardTitle className="text-[10px] font-black uppercase tracking-[0.2em]">Portfolio Context</CardTitle>
+                        </div>
                     </CardHeader>
                     <CardContent className="pt-6 space-y-6">
                         <div className="space-y-1">

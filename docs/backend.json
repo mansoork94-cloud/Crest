@@ -1,3 +1,4 @@
+
 {
   "entities": {
     "Enquiry": {
@@ -504,6 +505,21 @@
         "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp of when the user account was created." }
       },
       "required": ["uid", "email", "role", "status"]
+    },
+    "PointWeights": {
+      "title": "Point Weights",
+      "description": "Defines the weight for the involvement point system.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "projectWork": { "type": "number", "description": "Points per hour" },
+        "troubleshooting": { "type": "number", "description": "Points per session" },
+        "ppmVisit": { "type": "number", "description": "Points per visit" },
+        "inspection": { "type": "number", "description": "Points per audit" },
+        "generalTask": { "type": "number", "description": "Points per completion" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["projectWork", "troubleshooting", "ppmVisit", "inspection", "generalTask"]
     },
     "AppNotification": {
       "title": "App Notification",
@@ -1612,6 +1628,10 @@
     "/companyProfile/{profileId}": {
         "schema": { "$ref": "#/backend/entities/CompanyProfile" },
         "description": "Stores the company profile. Should only contain a single document."
+    },
+    "/pointWeights/{id}": {
+      "schema": { "$ref": "#/backend/entities/PointWeights" },
+      "description": "Global involvement point system weights."
     },
     "/timeAttendance/{timeAttendanceId}": {
       "schema": { "$ref": "#/backend/entities/TimeAttendance" },

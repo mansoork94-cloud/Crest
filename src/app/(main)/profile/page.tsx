@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useState, ChangeEvent, useMemo, useRef, FormEvent } from 'react';
@@ -15,7 +16,7 @@ import { useRouter } from 'next/navigation';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { getAuth, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth';
 import { Separator } from '@/components/ui/separator';
-import { UserGender, type Client, type Project, type AMC, type Troubleshooting, type GeneralTask, type Inspection } from '@/lib/types';
+import { UserGender, type Client, type Project, type AMC, type Troubleshooting, type GeneralTask, type Inspection, PointWeights } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import { format, startOfMonth, endOfDay, isWithinInterval } from 'date-fns';
@@ -76,6 +77,9 @@ export default function ProfilePage() {
   const inspectionsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'inspections') : null), [firestore]);
   const { data: inspections } = useCollection<Inspection>(inspectionsCollection);
 
+  const weightsRef = useMemoFirebase(() => (firestore ? doc(firestore, 'pointWeights', 'main') : null), [firestore]);
+  const { data: weights } = useDoc<PointWeights>(weightsRef);
+
   const representedClients = useMemo(() => {
     if (!profile || !allClients) return [];
     const ids = new Set(profile.clientIds || (profile.clientId ? [profile.clientId] : []));
@@ -91,53 +95,62 @@ export default function ProfilePage() {
       end: endOfDay(new Date())
     };
 
+    // Point weight config (dynamic or fallback to defaults)
+    const w = weights || {
+      projectWork: 10,
+      troubleshooting: 15,
+      ppmVisit: 12,
+      inspection: 20,
+      generalTask: 5
+    };
+
     let points = 0;
     const staffId = profile.uid;
 
-    // 1. Project Work (10 pts per hour)
+    // 1. Project Work
     projects.forEach(p => {
         (p.groupWorkLogs || []).forEach(log => {
             if (isWithinInterval(new Date(log.date), range)) {
                 if (log.users.some(u => u.uid === staffId)) {
                     const userWeight = log.users.length || 1;
-                    points += (log.hours / userWeight) * 10;
+                    points += (log.hours / userWeight) * w.projectWork;
                 }
             }
         });
     });
 
-    // 2. Troubleshooting (15 pts per session)
+    // 2. Troubleshooting
     troubleshootings.forEach(ts => {
         if (isWithinInterval(new Date(ts.date), range) && (ts.memberUids?.includes(staffId) || ts.assistanceUids?.includes(staffId))) {
-            points += 15;
+            points += w.troubleshooting;
         }
     });
 
-    // 3. PPM Visits (12 pts per visit)
+    // 3. PPM Visits
     amcs.forEach(amc => {
         (amc.ppmVisits || []).forEach(v => {
             if (v.status === 'Completed' && v.members?.some(m => m.uid === staffId) && isWithinInterval(new Date(v.scheduledDate), range)) {
-                points += 12;
+                points += w.ppmVisit;
             }
         });
     });
 
-    // 4. General Tasks (5 pts per task)
+    // 4. General Tasks
     generalTasks.forEach(gt => {
         if (gt.status === 'Done' && gt.memberUids?.includes(staffId) && isWithinInterval(new Date(gt.dueDate), range)) {
-            points += 5;
+            points += w.generalTask;
         }
     });
 
-    // 5. Inspections (20 pts per audit)
+    // 5. Inspections
     inspections.forEach(i => {
         if (i.status === 'Completed' && i.inspectorUids?.includes(staffId) && isWithinInterval(new Date(i.date), range)) {
-            points += 20;
+            points += w.inspection;
         }
     });
 
     return Math.round(points);
-  }, [profile, projects, troubleshootings, amcs, generalTasks, inspections]);
+  }, [profile, projects, troubleshootings, amcs, generalTasks, inspections, weights]);
 
   const isDirty = useMemo(() => {
     if (!profile) return false;

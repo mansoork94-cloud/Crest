@@ -1,9 +1,10 @@
+
 'use client';
 
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { ChevronRight, Wifi, UserCheck, Database, ClipboardList, Building, FolderKanban, Wrench, ShieldCheck, HardDrive } from 'lucide-react';
+import { ChevronRight, Wifi, UserCheck, Database, ClipboardList, Building, FolderKanban, Wrench, ShieldCheck, HardDrive, Zap } from 'lucide-react';
 import { useAuth } from '@/firebase';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
@@ -91,6 +92,29 @@ export default function SettingsPage() {
                     <Button asChild variant="outline" className="w-full">
                         <Link href="/settings/task-templates">
                             Manage Templates <ChevronRight className="ml-2 h-4 w-4" />
+                        </Link>
+                    </Button>
+                </CardFooter>
+            </Card>
+          </div>
+        </div>
+
+        <Separator className="my-8" />
+
+        <div>
+          <h2 className="text-2xl font-headline font-semibold mb-4">Involvement & Points</h2>
+          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+            <Card className="flex flex-col border-primary/40 shadow-md">
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2"><Zap className="h-5 w-5 text-primary" /> Point Configuration</CardTitle>
+                    <CardDescription>
+                        Amend weighting for project involvement points.
+                    </CardDescription>
+                </CardHeader>
+                <CardFooter className="mt-auto">
+                    <Button asChild variant="default" className="w-full">
+                        <Link href="/settings/points">
+                            Amend Points <ChevronRight className="ml-2 h-4 w-4" />
                         </Link>
                     </Button>
                 </CardFooter>

@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useState, ChangeEvent, useMemo, useRef } from 'react';
@@ -5,7 +6,7 @@ import { useRouter, useParams } from 'next/navigation';
 import { useAuth } from '@/firebase/auth/auth-provider';
 import { useFirestore, useDoc, useMemoFirebase, useCollection } from '@/firebase';
 import { doc, updateDoc, collection } from 'firebase/firestore';
-import type { UserProfile, UserRole, UserStatus, UserGender, UserJobType, UserJobTitle, Client, Project, ProjectMember, UserDutyStatus, AMC, Troubleshooting, GeneralTask, Inspection } from '@/lib/types';
+import type { UserProfile, UserRole, UserStatus, UserGender, UserJobType, UserJobTitle, Client, Project, ProjectMember, UserDutyStatus, AMC, Troubleshooting, GeneralTask, Inspection, PointWeights } from '@/lib/types';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -87,6 +88,9 @@ export default function EditUserPage() {
   const inspectionsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'inspections') : null), [firestore]);
   const { data: inspections } = useCollection<Inspection>(inspectionsCollection);
 
+  const weightsRef = useMemoFirebase(() => (firestore ? doc(firestore, 'pointWeights', 'main') : null), [firestore]);
+  const { data: weights } = useDoc<PointWeights>(weightsRef);
+
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [photoURL, setPhotoURL] = useState('');
@@ -124,53 +128,62 @@ export default function EditUserPage() {
       end: endOfDay(new Date())
     };
 
+    // Point weight config (dynamic or fallback to defaults)
+    const w = weights || {
+      projectWork: 10,
+      troubleshooting: 15,
+      ppmVisit: 12,
+      inspection: 20,
+      generalTask: 5
+    };
+
     let points = 0;
     const targetUserId = userToEdit.uid;
 
-    // 1. Project Work (10 pts per hour)
+    // 1. Project Work
     projects.forEach(p => {
         (p.groupWorkLogs || []).forEach(log => {
             if (isWithinInterval(new Date(log.date), range)) {
                 if (log.users.some(u => u.uid === targetUserId)) {
                     const userWeight = log.users.length || 1;
-                    points += (log.hours / userWeight) * 10;
+                    points += (log.hours / userWeight) * w.projectWork;
                 }
             }
         });
     });
 
-    // 2. Troubleshooting (15 pts per session)
+    // 2. Troubleshooting
     troubleshootings.forEach(ts => {
         if (isWithinInterval(new Date(ts.date), range) && (ts.memberUids?.includes(targetUserId) || ts.assistanceUids?.includes(targetUserId))) {
-            points += 15;
+            points += w.troubleshooting;
         }
     });
 
-    // 3. PPM Visits (12 pts per visit)
+    // 3. PPM Visits
     amcs.forEach(amc => {
         (amc.ppmVisits || []).forEach(v => {
             if (v.status === 'Completed' && v.members?.some(m => m.uid === targetUserId) && isWithinInterval(new Date(v.scheduledDate), range)) {
-                points += 12;
+                points += w.ppmVisit;
             }
         });
     });
 
-    // 4. General Tasks (5 pts per task)
+    // 4. General Tasks
     generalTasks.forEach(gt => {
         if (gt.status === 'Done' && gt.memberUids?.includes(targetUserId) && isWithinInterval(new Date(gt.dueDate), range)) {
-            points += 5;
+            points += w.generalTask;
         }
     });
 
-    // 5. Inspections (20 pts per audit)
+    // 5. Inspections
     inspections.forEach(i => {
         if (i.status === 'Completed' && i.inspectorUids?.includes(targetUserId) && isWithinInterval(new Date(i.date), range)) {
-            points += 20;
+            points += w.inspection;
         }
     });
 
     return Math.round(points);
-  }, [userToEdit, projects, troubleshootings, amcs, generalTasks, inspections]);
+  }, [userToEdit, projects, troubleshootings, amcs, generalTasks, inspections, weights]);
 
   const isDirty = useMemo(() => {
     if (!userToEdit) return false;
@@ -949,4 +962,15 @@ export default function EditUserPage() {
         </AlertDialog>
     </div>
   );
+}
+
+function formatSafeDate(dateStr: string | undefined | null) {
+    if (!dateStr) return 'Never';
+    try {
+        const d = new Date(dateStr);
+        if (isNaN(d.getTime())) return 'Never';
+        return format(d, 'MMM dd, yyyy, p');
+    } catch (e) {
+        return 'Never';
+    }
 }

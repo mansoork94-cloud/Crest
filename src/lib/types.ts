@@ -1,3 +1,4 @@
+
 export type Layout = {
   i: string;
   x: number;
@@ -365,6 +366,16 @@ export type UserProfile = {
     loginHistory?: string[];
     createdAt?: string;
     updatedAt?: string;
+};
+
+export type PointWeights = {
+    id: string;
+    projectWork: number;
+    troubleshooting: number;
+    ppmVisit: number;
+    inspection: number;
+    generalTask: number;
+    updatedAt: string;
 };
 
 export type AppNotification = {
