@@ -10,15 +10,16 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Clock, Camera, FileImage, Trash2, Building } from 'lucide-react';
+import { ArrowLeft, Clock, Camera, FileImage, Trash2, Building, Trophy, Zap } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { getAuth, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth';
 import { Separator } from '@/components/ui/separator';
-import { UserGender, type Client } from '@/lib/types';
+import { UserGender, type Client, type Project, type AMC, type Troubleshooting, type GeneralTask, type Inspection } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
-import { format } from 'date-fns';
+import { format, startOfMonth, endOfDay, isWithinInterval } from 'date-fns';
+import { Badge } from '@/components/ui/badge';
 import {
   Dialog,
   DialogContent,
@@ -59,11 +60,84 @@ export default function ProfilePage() {
   const clientsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'clients') : null), [firestore]);
   const { data: allClients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
 
+  // COLLECTIONS FOR POINT CALCULATION
+  const projectsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'projects') : null), [firestore]);
+  const { data: projects } = useCollection<Project>(projectsCollection);
+
+  const amcsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'amcs') : null), [firestore]);
+  const { data: amcs } = useCollection<AMC>(amcsCollection);
+
+  const troubleshootingsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'troubleshooting') : null), [firestore]);
+  const { data: troubleshootings } = useCollection<Troubleshooting>(troubleshootingsCollection);
+
+  const generalTasksCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'generalTasks') : null), [firestore]);
+  const { data: generalTasks } = useCollection<GeneralTask>(generalTasksCollection);
+
+  const inspectionsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'inspections') : null), [firestore]);
+  const { data: inspections } = useCollection<Inspection>(inspectionsCollection);
+
   const representedClients = useMemo(() => {
     if (!profile || !allClients) return [];
     const ids = new Set(profile.clientIds || (profile.clientId ? [profile.clientId] : []));
     return allClients.filter(c => ids.has(c.id));
   }, [profile, allClients]);
+
+  // MONTHLY POINT CALCULATION
+  const monthlyPoints = useMemo(() => {
+    if (!profile || !projects || !troubleshootings || !amcs || !generalTasks || !inspections) return 0;
+
+    const range = {
+      start: startOfMonth(new Date()),
+      end: endOfDay(new Date())
+    };
+
+    let points = 0;
+    const staffId = profile.uid;
+
+    // 1. Project Work (10 pts per hour)
+    projects.forEach(p => {
+        (p.groupWorkLogs || []).forEach(log => {
+            if (isWithinInterval(new Date(log.date), range)) {
+                if (log.users.some(u => u.uid === staffId)) {
+                    const userWeight = log.users.length || 1;
+                    points += (log.hours / userWeight) * 10;
+                }
+            }
+        });
+    });
+
+    // 2. Troubleshooting (15 pts per session)
+    troubleshootings.forEach(ts => {
+        if (isWithinInterval(new Date(ts.date), range) && (ts.memberUids?.includes(staffId) || ts.assistanceUids?.includes(staffId))) {
+            points += 15;
+        }
+    });
+
+    // 3. PPM Visits (12 pts per visit)
+    amcs.forEach(amc => {
+        (amc.ppmVisits || []).forEach(v => {
+            if (v.status === 'Completed' && v.members?.some(m => m.uid === staffId) && isWithinInterval(new Date(v.scheduledDate), range)) {
+                points += 12;
+            }
+        });
+    });
+
+    // 4. General Tasks (5 pts per task)
+    generalTasks.forEach(gt => {
+        if (gt.status === 'Done' && gt.memberUids?.includes(staffId) && isWithinInterval(new Date(gt.dueDate), range)) {
+            points += 5;
+        }
+    });
+
+    // 5. Inspections (20 pts per audit)
+    inspections.forEach(i => {
+        if (i.status === 'Completed' && i.inspectorUids?.includes(staffId) && isWithinInterval(new Date(i.date), range)) {
+            points += 20;
+        }
+    });
+
+    return Math.round(points);
+  }, [profile, projects, troubleshootings, amcs, generalTasks, inspections]);
 
   const isDirty = useMemo(() => {
     if (!profile) return false;
@@ -308,7 +382,14 @@ export default function ProfilePage() {
                     <CardHeader>
                         <div className="flex justify-between items-start">
                             <div>
-                                <CardTitle className="font-headline text-2xl">My Profile</CardTitle>
+                                <div className="flex items-center gap-4">
+                                  <CardTitle className="font-headline text-2xl">My Profile</CardTitle>
+                                  {profile.role !== 'client' && (
+                                    <Badge variant="secondary" className="bg-primary/10 text-primary border-primary/20 h-7 px-3 font-black text-xs uppercase gap-1.5 shadow-sm">
+                                        <Trophy className="h-3.5 w-3.5" /> {monthlyPoints} Monthly Points
+                                    </Badge>
+                                  )}
+                                </div>
                                 {profile.lastLoginAt && (
                                     <div className="mt-2 flex items-center gap-2 px-3 py-1.5 bg-muted rounded-full text-xs font-medium w-fit">
                                         <Clock className="h-3.5 w-3.5 text-primary" />

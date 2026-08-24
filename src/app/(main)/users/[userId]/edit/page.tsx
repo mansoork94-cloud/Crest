@@ -5,7 +5,7 @@ import { useRouter, useParams } from 'next/navigation';
 import { useAuth } from '@/firebase/auth/auth-provider';
 import { useFirestore, useDoc, useMemoFirebase, useCollection } from '@/firebase';
 import { doc, updateDoc, collection } from 'firebase/firestore';
-import type { UserProfile, UserRole, UserStatus, UserGender, UserJobType, UserJobTitle, Client, Project, ProjectMember, UserDutyStatus } from '@/lib/types';
+import type { UserProfile, UserRole, UserStatus, UserGender, UserJobType, UserJobTitle, Client, Project, ProjectMember, UserDutyStatus, AMC, Troubleshooting, GeneralTask, Inspection } from '@/lib/types';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -13,7 +13,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Check, ChevronsUpDown, Clock, Calendar, FileImage, Trash2, Camera, Loader2, UserX, UserMinus } from 'lucide-react';
+import { ArrowLeft, Check, ChevronsUpDown, Clock, Calendar, FileImage, Trash2, Camera, Loader2, UserX, UserMinus, Trophy, Zap } from 'lucide-react';
 import Link from 'next/link';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { getAuth, sendPasswordResetEmail } from 'firebase/auth';
@@ -26,7 +26,7 @@ import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
-import { format } from 'date-fns';
+import { format, startOfMonth, endOfDay, isWithinInterval } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import {
   Dialog,
@@ -74,6 +74,19 @@ export default function EditUserPage() {
   }, [firestore, userId]);
   const { data: userToEdit, isLoading: isUserLoading } = useDoc<UserProfile>(userDocRef);
 
+  // COLLECTIONS FOR POINT CALCULATION
+  const amcsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'amcs') : null), [firestore]);
+  const { data: amcs } = useCollection<AMC>(amcsCollection);
+
+  const troubleshootingsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'troubleshooting') : null), [firestore]);
+  const { data: troubleshootings } = useCollection<Troubleshooting>(troubleshootingsCollection);
+
+  const generalTasksCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'generalTasks') : null), [firestore]);
+  const { data: generalTasks } = useCollection<GeneralTask>(generalTasksCollection);
+
+  const inspectionsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'inspections') : null), [firestore]);
+  const { data: inspections } = useCollection<Inspection>(inspectionsCollection);
+
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [photoURL, setPhotoURL] = useState('');
@@ -101,6 +114,63 @@ export default function EditUserPage() {
   const [showCamera, setShowCamera] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  // MONTHLY POINT CALCULATION
+  const monthlyPoints = useMemo(() => {
+    if (!userToEdit || !projects || !troubleshootings || !amcs || !generalTasks || !inspections) return 0;
+
+    const range = {
+      start: startOfMonth(new Date()),
+      end: endOfDay(new Date())
+    };
+
+    let points = 0;
+    const targetUserId = userToEdit.uid;
+
+    // 1. Project Work (10 pts per hour)
+    projects.forEach(p => {
+        (p.groupWorkLogs || []).forEach(log => {
+            if (isWithinInterval(new Date(log.date), range)) {
+                if (log.users.some(u => u.uid === targetUserId)) {
+                    const userWeight = log.users.length || 1;
+                    points += (log.hours / userWeight) * 10;
+                }
+            }
+        });
+    });
+
+    // 2. Troubleshooting (15 pts per session)
+    troubleshootings.forEach(ts => {
+        if (isWithinInterval(new Date(ts.date), range) && (ts.memberUids?.includes(targetUserId) || ts.assistanceUids?.includes(targetUserId))) {
+            points += 15;
+        }
+    });
+
+    // 3. PPM Visits (12 pts per visit)
+    amcs.forEach(amc => {
+        (amc.ppmVisits || []).forEach(v => {
+            if (v.status === 'Completed' && v.members?.some(m => m.uid === targetUserId) && isWithinInterval(new Date(v.scheduledDate), range)) {
+                points += 12;
+            }
+        });
+    });
+
+    // 4. General Tasks (5 pts per task)
+    generalTasks.forEach(gt => {
+        if (gt.status === 'Done' && gt.memberUids?.includes(targetUserId) && isWithinInterval(new Date(gt.dueDate), range)) {
+            points += 5;
+        }
+    });
+
+    // 5. Inspections (20 pts per audit)
+    inspections.forEach(i => {
+        if (i.status === 'Completed' && i.inspectorUids?.includes(targetUserId) && isWithinInterval(new Date(i.date), range)) {
+            points += 20;
+        }
+    });
+
+    return Math.round(points);
+  }, [userToEdit, projects, troubleshootings, amcs, generalTasks, inspections]);
 
   const isDirty = useMemo(() => {
     if (!userToEdit) return false;
@@ -503,7 +573,14 @@ export default function EditUserPage() {
                     <CardHeader>
                         <div className="flex justify-between items-center">
                             <div>
-                                <CardTitle className="font-headline text-2xl">Edit User</CardTitle>
+                                <div className="flex items-center gap-4">
+                                  <CardTitle className="font-headline text-2xl">Edit User</CardTitle>
+                                  {role !== 'client' && (
+                                    <Badge variant="secondary" className="bg-primary/10 text-primary border-primary/20 h-7 px-3 font-black text-xs uppercase gap-1.5 shadow-sm">
+                                        <Trophy className="h-3.5 w-3.5" /> {monthlyPoints} Monthly Points
+                                    </Badge>
+                                  )}
+                                </div>
                                 <CardDescription>
                                     Update details for {userToEdit.email}.
                                 </CardDescription>
