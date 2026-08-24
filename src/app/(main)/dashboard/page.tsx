@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useProjects } from '@/context/projects-context';
@@ -28,11 +29,13 @@ import {
   ArrowRight,
   PlusCircle,
   Info,
+  Trophy,
+  TrendingUp,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { format, formatDistanceToNow, addDays, startOfDay } from 'date-fns';
+import { format, formatDistanceToNow, addDays, startOfDay, subDays } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -97,21 +100,23 @@ const DEFAULT_LAYOUTS = {
     { i: 'chart', x: 0, y: 0, w: 8, h: 9 },
     { i: 'kpis', x: 8, y: 0, w: 4, h: 3 },
     { i: 'intel', x: 8, y: 3, w: 4, h: 6 },
-    { i: 'projects', x: 0, y: 9, w: 4, h: 7 },
-    { i: 'tickets', x: 4, y: 9, w: 4, h: 7 },
-    { i: 'staff', x: 8, y: 9, w: 4, h: 7 },
-    { i: 'inflow', x: 0, y: 16, w: 6, h: 6 },
-    { i: 'statusChanges', x: 6, y: 16, w: 6, h: 6 },
+    { i: 'leaderboard', x: 0, y: 9, w: 4, h: 7 },
+    { i: 'projects', x: 4, y: 9, w: 4, h: 7 },
+    { i: 'tickets', x: 8, y: 9, w: 4, h: 7 },
+    { i: 'staff', x: 0, y: 16, w: 4, h: 7 },
+    { i: 'inflow', x: 4, y: 16, w: 4, h: 7 },
+    { i: 'statusChanges', x: 8, y: 16, w: 4, h: 7 },
   ],
   md: [
     { i: 'chart', x: 0, y: 0, w: 6, h: 9 },
     { i: 'kpis', x: 6, y: 0, w: 4, h: 3 },
     { i: 'intel', x: 6, y: 3, w: 4, h: 6 },
-    { i: 'projects', x: 0, y: 9, w: 5, h: 7 },
-    { i: 'tickets', x: 5, y: 9, w: 5, h: 7 },
-    { i: 'staff', x: 0, y: 16, w: 10, h: 6 },
-    { i: 'inflow', x: 0, y: 22, w: 5, h: 6 },
-    { i: 'statusChanges', x: 5, y: 22, w: 5, h: 6 },
+    { i: 'leaderboard', x: 0, y: 9, w: 5, h: 7 },
+    { i: 'projects', x: 5, y: 9, w: 5, h: 7 },
+    { i: 'tickets', x: 0, y: 16, w: 5, h: 7 },
+    { i: 'staff', x: 5, y: 16, w: 5, h: 7 },
+    { i: 'inflow', x: 0, y: 23, w: 5, h: 6 },
+    { i: 'statusChanges', x: 5, y: 23, w: 5, h: 6 },
   ]
 };
 
@@ -192,13 +197,84 @@ export default function DashboardPage() {
   }, [firestore, profile, isClient]);
   const { data: clientSites } = useCollection<any>(clientSitesCollection);
 
-  // Derived Analytics
+  // Involvement Points Leaderboard Logic
+  const leaderboard = useMemo(() => {
+    if (!allUsers || !projects || !troubleshootings || !amcs || !generalTasks || !inspections) return [];
+
+    const dateRange = {
+      start: subDays(new Date(), 30),
+      end: new Date()
+    };
+
+    const eligibleStaff = allUsers.filter(u => 
+        ['manager', 'project staff'].includes(u.role) && 
+        u.status === 'active' &&
+        u.jobType !== 'Resigned' && u.jobType !== 'Terminated'
+    );
+
+    return eligibleStaff.map(staff => {
+        let points = 0;
+        
+        // 1. Project Work (10 pts per hour)
+        projects.forEach(p => {
+            (p.groupWorkLogs || []).forEach(log => {
+                if (isWithinInterval(new Date(log.date), dateRange)) {
+                    if (log.users.some(u => u.uid === staff.uid)) {
+                        const userWeight = log.users.length || 1;
+                        points += (log.hours / userWeight) * 10;
+                    }
+                }
+            });
+        });
+
+        // 2. Troubleshooting (15 pts per session)
+        troubleshootings.forEach(ts => {
+            if (isWithinInterval(new Date(ts.date), dateRange) && (ts.memberUids?.includes(staff.uid) || ts.assistanceUids?.includes(staff.uid))) {
+                points += 15;
+            }
+        });
+
+        // 3. PPM Visits (12 pts per visit)
+        amcs.forEach(amc => {
+            (amc.ppmVisits || []).forEach(v => {
+                if (v.status === 'Completed' && v.members?.some(m => m.uid === staff.uid) && isWithinInterval(new Date(v.scheduledDate), dateRange)) {
+                    points += 12;
+                }
+            });
+        });
+
+        // 4. General Tasks (5 pts per task)
+        generalTasks.forEach(gt => {
+            if (gt.status === 'Done' && gt.memberUids?.includes(staff.uid) && isWithinInterval(new Date(gt.dueDate), dateRange)) {
+                points += 5;
+            }
+        });
+
+        // 5. Inspections (20 pts per audit)
+        inspections.forEach(i => {
+            if (i.status === 'Completed' && i.inspectorUids?.includes(staff.uid) && isWithinInterval(new Date(i.date), dateRange)) {
+                points += 20;
+            }
+        });
+
+        return {
+            uid: staff.uid,
+            displayName: staff.displayName || staff.email,
+            photoURL: staff.photoURL,
+            role: staff.jobTitle || staff.role,
+            points: Math.round(points)
+        };
+    }).sort((a, b) => b.points - a.points).slice(0, 10);
+
+  }, [allUsers, projects, troubleshootings, amcs, generalTasks, inspections]);
+
   const staffList = useMemo(() => {
     return (allUsers || [])
       .filter(u => 
         u.role !== 'client' && 
         u.role !== 'admin' && 
         u.jobType !== 'Terminated' && 
+        u.role !== 'office-staff' &&
         u.jobType !== 'Resigned'
       )
       .sort((a, b) => (a.displayName || '').localeCompare(b.displayName || ''));
@@ -460,17 +536,11 @@ export default function DashboardPage() {
     }));
   }, [activeProjectsList]);
 
-  // Client-Facing Portal Filter: User is a member of the project assigned to the handover
   const pendingHandoversForClient = useMemo(() => {
       if (!handovers || !profile) return [];
       if (profile.role !== 'client') return [];
-      
       const myProjectIds = new Set(projects?.filter(p => p.memberUids?.includes(profile.uid)).map(p => p.id) || []);
-      
-      return (handovers || []).filter(h => 
-          h.status === 'pending' && 
-          myProjectIds.has(h.projectId)
-      );
+      return (handovers || []).filter(h => h.status === 'pending' && myProjectIds.has(h.projectId));
   }, [handovers, profile, projects]);
 
   const openTicketsForClient = useMemo(() => {
@@ -642,6 +712,41 @@ export default function DashboardPage() {
                                 <div className="flex items-start gap-2 bg-primary/10 p-2 rounded border border-primary/20 text-primary">
                                     <Wrench className="h-3 w-3 text-primary mt-0.5" />
                                     <p className="text-[10px] text-muted-foreground font-bold leading-tight"><span className="text-primary font-black uppercase text-[8px] mr-1">Maintenance:</span> {upcomingMaintenance.length} PPM due this week.</p>
+                                </div>
+                            </CardContent>
+                        </Card>
+                    </div>
+
+                    <div key="leaderboard">
+                        <Card className={cn("h-full shadow-sm flex flex-col overflow-hidden transition-all", isEditMode && "border-primary border-dashed border-2")}>
+                            <CardHeader className={cn("py-2 px-4 border-b bg-muted/10 flex flex-row items-center justify-between shrink-0", isEditMode && "drag-handle cursor-move")}>
+                                <CardTitle className="text-[10px] font-black uppercase tracking-widest flex items-center gap-2">
+                                    <Trophy className="h-3.5 w-3.5 text-yellow-500" /> Performance Matrix
+                                </CardTitle>
+                                <Badge variant="outline" className="text-[7px] h-4 font-black uppercase bg-white">L30D Engagement</Badge>
+                            </CardHeader>
+                            <CardContent className="p-0 flex-1 overflow-y-auto custom-scrollbar">
+                                <div className="divide-y">
+                                    {leaderboard.map((staff, idx) => (
+                                        <div key={staff.uid} className="h-10 px-4 flex items-center gap-3 hover:bg-muted/30 cursor-pointer" onClick={() => router.push(`/reports/by-staff/${staff.uid}`)}>
+                                            <span className="text-[9px] font-black text-muted-foreground w-3 text-center">{idx + 1}</span>
+                                            <Avatar className="h-6 w-6 border-2 border-background">
+                                                <AvatarImage src={staff.photoURL || undefined} />
+                                                <AvatarFallback className="text-[8px] font-bold">{staff.displayName?.charAt(0)}</AvatarFallback>
+                                            </Avatar>
+                                            <div className="flex-1 min-w-0">
+                                                <p className="font-bold text-[9px] leading-tight text-foreground/90 truncate">{staff.displayName}</p>
+                                                <p className="text-[7px] text-muted-foreground uppercase font-black truncate">{staff.role}</p>
+                                            </div>
+                                            <div className="flex items-center gap-1 bg-primary/10 px-2 py-0.5 rounded border border-primary/10">
+                                                <TrendingUp className="h-2.5 w-2.5 text-primary" />
+                                                <span className="text-[10px] font-black text-primary">{staff.points}</span>
+                                            </div>
+                                        </div>
+                                    ))}
+                                    {leaderboard.length === 0 && (
+                                        <div className="text-center py-12 text-[9px] text-muted-foreground italic">Calibrating data...</div>
+                                    )}
                                 </div>
                             </CardContent>
                         </Card>
@@ -1013,7 +1118,7 @@ export default function DashboardPage() {
                 </div>
             </div>
 
-            {/* Support Queue */}
+            {/* Support Desk */}
             <div className="space-y-4">
                 <div className="flex items-center justify-between">
                     <h2 className="text-xl font-black uppercase tracking-widest flex items-center gap-2">
@@ -1063,4 +1168,11 @@ export default function DashboardPage() {
         </footer>
     </div>
   );
+}
+
+/**
+ * Utility to check if a date string is within a range safely
+ */
+function isWithinInterval(date: Date, interval: { start: Date, end: Date }) {
+    return date >= interval.start && date <= interval.end;
 }

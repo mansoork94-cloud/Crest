@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
@@ -5,7 +6,7 @@ import { useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { ArrowLeft, Printer, Clock, FileText, CheckCircle2, Wrench, ShieldQuestion, LifeBuoy, MapPin, Video, ClipboardList, ClipboardCheck, FolderKanban, CalendarPlus } from 'lucide-react';
+import { ArrowLeft, Printer, Clock, FileText, CheckCircle2, Wrench, ShieldQuestion, LifeBuoy, MapPin, Video, ClipboardList, ClipboardCheck, FolderKanban, CalendarPlus, Trophy, Zap } from 'lucide-react';
 import { useFirestore, useCollection, useDoc, useMemoFirebase } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
 import type { UserProfile, Project, Appointment, SiteVisit, Ticket, PurchaseRequest, CompanyProfile, Troubleshooting, Meeting, GeneralTask, Inspection, AMC } from '@/lib/types';
@@ -85,6 +86,11 @@ export default function StaffMemberReportPage() {
             icon?: React.ReactNode;
         }[] = [];
 
+        let troubleshootingCount = 0;
+        let ppmVisitsCount = 0;
+        let generalTasksCount = 0;
+        let inspectionsCount = 0;
+
         // 1. Project Work Logs
         let hoursLogged = 0;
         (projects || []).forEach(p => {
@@ -113,6 +119,7 @@ export default function StaffMemberReportPage() {
             (amc.ppmVisits || []).forEach(visit => {
                 const visitDate = new Date(visit.scheduledDate);
                 if (isWithinInterval(visitDate, range) && visit.members?.some(m => m.uid === staffId)) {
+                    if (visit.status === 'Completed') ppmVisitsCount++;
                     activities.push({
                         date: visitDate,
                         type: 'PPM Visit',
@@ -131,6 +138,7 @@ export default function StaffMemberReportPage() {
             const isMember = ts.memberUids?.includes(staffId);
             const isAssistant = ts.assistanceUids?.includes(staffId);
             if (isWithinInterval(tsDate, range) && (isMember || isAssistant)) {
+                troubleshootingCount++;
                 activities.push({
                     date: tsDate,
                     type: 'Troubleshooting',
@@ -194,6 +202,7 @@ export default function StaffMemberReportPage() {
             const isMember = gt.memberUids?.includes(staffId);
             const isAssistant = gt.assistanceUids?.includes(staffId);
             if (isWithinInterval(taskDate, range) && (isMember || isAssistant)) {
+                if (gt.status === 'Done') generalTasksCount++;
                 activities.push({
                     date: taskDate,
                     type: 'General Task',
@@ -209,6 +218,7 @@ export default function StaffMemberReportPage() {
         (inspections || []).forEach(i => {
             const iDate = new Date(i.date);
             if (isWithinInterval(iDate, range) && i.inspectorUids?.includes(staffId)) {
+                if (i.status === 'Completed') inspectionsCount++;
                 activities.push({
                     date: iDate,
                     type: 'Inspection',
@@ -220,9 +230,16 @@ export default function StaffMemberReportPage() {
             }
         });
 
+        const points = (hoursLogged * 10) + 
+                       (ppmVisitsCount * 12) + 
+                       (troubleshootingCount * 15) + 
+                       (generalTasksCount * 5) + 
+                       (inspectionsCount * 20);
+
         return {
             activities: activities.sort((a, b) => b.date.getTime() - a.date.getTime()),
             hoursLogged,
+            points: Math.round(points),
         };
 
     }, [isLoading, startDate, endDate, staffId, staffUser, projects, amcs, troubleshootings, appointments, meetings, siteVisits, tickets, generalTasks, inspections]);
@@ -249,7 +266,8 @@ export default function StaffMemberReportPage() {
                 table { width: 100% !important; border-collapse: collapse !important; border: 1px solid #e2e8f0 !important; }
                 th, td { border: 1px solid #e2e8f0 !important; padding: 6px !important; }
                 th { background-color: #f8fafc !important; color: #475569 !important; font-weight: 800 !important; text-transform: uppercase !important; font-size: 7pt !important; }
-                .badge { border: 1px solid #e2e8f0 !important; padding: 1px 4px !important; border-radius: 4px !important; }
+                .badge { border: 1px solid #e2e8f0 !important; padding: 1px 4px !important; border-radius: 4px !important; font-size: 7pt !important; }
+                .text-primary { color: hsl(var(--primary)) !important; }
             `}
             </style>
 
@@ -288,8 +306,13 @@ export default function StaffMemberReportPage() {
                             <AvatarImage src={staffUser.photoURL || undefined} alt={staffUser.displayName || ''} className="object-cover" />
                             <AvatarFallback className="text-2xl font-bold bg-primary/10 text-primary">{staffUser.displayName?.charAt(0) || '?'}</AvatarFallback>
                         </Avatar>
-                        <div>
-                            <CardTitle className="text-2xl font-black tracking-tight">{staffUser.displayName}</CardTitle>
+                        <div className="flex-1">
+                            <div className="flex items-center gap-3">
+                                <CardTitle className="text-2xl font-black tracking-tight">{staffUser.displayName}</CardTitle>
+                                <Badge variant="secondary" className="bg-primary/10 text-primary border-primary/20 h-7 px-3 font-black text-xs uppercase gap-1.5">
+                                    <Trophy className="h-3.5 w-3.5" /> {reportData?.points} Points
+                                </Badge>
+                            </div>
                             <p className="text-sm font-bold text-primary uppercase tracking-widest">{staffUser.jobTitle || staffUser.role}</p>
                             <CardDescription className="mt-1 font-medium italic">Performance Period: {reportRange}</CardDescription>
                         </div>
@@ -298,16 +321,19 @@ export default function StaffMemberReportPage() {
                 <CardContent className="pt-0 -mt-4">
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                         <div className="p-4 bg-background border rounded-lg shadow-sm space-y-1">
-                            <p className="text-[9px] uppercase font-black text-muted-foreground tracking-widest">Hours Logged</p>
-                            <p className="text-2xl font-black text-primary">{reportData?.hoursLogged.toFixed(2) || '0.00'}</p>
+                            <p className="text-[9px] uppercase font-black text-muted-foreground tracking-widest">Involvement Points</p>
+                            <div className="flex items-center gap-2">
+                                <Zap className="h-4 w-4 text-primary" />
+                                <p className="text-2xl font-black text-primary">{reportData?.points || 0}</p>
+                            </div>
                         </div>
                         <div className="p-4 bg-background border rounded-lg shadow-sm space-y-1">
-                            <p className="text-[9px] uppercase font-black text-muted-foreground tracking-widest">Total Activities</p>
+                            <p className="text-[9px] uppercase font-black text-muted-foreground tracking-widest">Project Hours</p>
+                            <p className="text-2xl font-black">{reportData?.hoursLogged.toFixed(2) || '0.00'}</p>
+                        </div>
+                        <div className="p-4 bg-background border rounded-lg shadow-sm space-y-1">
+                            <p className="text-[9px] uppercase font-black text-muted-foreground tracking-widest">Total Deliverables</p>
                             <p className="text-2xl font-black">{reportData?.activities.length || 0}</p>
-                        </div>
-                        <div className="p-4 bg-background border rounded-lg shadow-sm space-y-1">
-                            <p className="text-[9px] uppercase font-black text-muted-foreground tracking-widest">Staff ID</p>
-                            <p className="text-2xl font-black">{staffUser.staffId || 'N/A'}</p>
                         </div>
                         <div className="p-4 bg-background border rounded-lg shadow-sm space-y-1">
                             <p className="text-[9px] uppercase font-black text-muted-foreground tracking-widest">Account Status</p>
@@ -325,7 +351,7 @@ export default function StaffMemberReportPage() {
                         <FileText className="h-5 w-5 text-primary" />
                         Consolidated Activity Log
                     </CardTitle>
-                    <CardDescription>Comprehensive chronologial list of all tracked activities.</CardDescription>
+                    <CardDescription>Detailed record of every involvement contributing to the performance score.</CardDescription>
                 </CardHeader>
                 <CardContent>
                     {reportData?.activities && reportData.activities.length > 0 ? (
