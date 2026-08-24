@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -514,6 +513,3 @@ export default function ReportByStaffPage() {
     );
 }
 
-function isWithinInterval(date: Date, interval: { start: Date, end: Date }) {
-    return date >= interval.start && date <= interval.end;
-}
