@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useParams, useRouter } from 'next/navigation';
@@ -49,13 +50,16 @@ export default function TechnicalCompletionReportPage() {
   const allAvailableSignatories = useMemo(() => {
     if (!project || !allUsers) return [];
     return project.members
-      .filter(m => m.role === 'owner' || m.role === 'editor')
+      .filter(m => m.role === 'owner' || m.role === 'editor' || m.role === 'lead')
       .map(m => {
         const user = allUsers.find(u => u.uid === m.uid);
         return user ? { ...user, projectRole: m.role } : null;
       })
       .filter((u): u is (UserProfile & { projectRole: string }) => !!u)
-      .sort((a, b) => (a.projectRole === 'owner' ? -1 : 1)); // Owner first
+      .sort((a, b) => {
+          const order = { owner: 0, lead: 1, editor: 2, viewer: 3 };
+          return (order[a.projectRole as keyof typeof order] || 4) - (order[b.projectRole as keyof typeof order] || 4);
+      });
   }, [project, allUsers]);
 
   useEffect(() => {
@@ -132,7 +136,10 @@ export default function TechnicalCompletionReportPage() {
                   }}
                 />
                 <Label htmlFor={`sig-${sig.uid}`} className="text-xs cursor-pointer font-medium">
-                  {sig.displayName || sig.email} ({sig.projectRole === 'owner' ? 'PM' : 'Editor'})
+                  {sig.displayName || sig.email} ({
+                    sig.projectRole === 'owner' ? 'PM' : 
+                    sig.projectRole === 'lead' ? 'Lead' : 'Staff'
+                  })
                 </Label>
               </div>
             ))}
@@ -242,7 +249,10 @@ export default function TechnicalCompletionReportPage() {
                   <div className="flex-1">
                     <p className="text-[10px] font-bold text-foreground leading-tight">{sig.displayName || sig.email}</p>
                     <p className="text-[8px] text-muted-foreground uppercase font-medium">
-                      {sig.projectRole === 'owner' ? 'Project Manager' : 'Project Editor'}
+                      {
+                        sig.projectRole === 'owner' ? 'Project Manager' : 
+                        sig.projectRole === 'lead' ? 'Project Lead' : 'Field Lead'
+                      }
                     </p>
                   </div>
                   <div className="h-12 min-w-[140px] flex items-center justify-center bg-muted/5 border border-dashed rounded p-1 relative">

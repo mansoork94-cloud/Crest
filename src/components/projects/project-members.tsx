@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -9,7 +10,7 @@ import { collection } from 'firebase/firestore';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Trash2, UserPlus, Check, ChevronsUpDown, Crown, Eye, Users, Building, ShieldCheck, MoreHorizontal } from 'lucide-react';
+import { Trash2, UserPlus, Check, ChevronsUpDown, Crown, Eye, Users, Building, ShieldCheck, MoreHorizontal, UserCheck } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import {
   DropdownMenu,
@@ -29,10 +30,11 @@ interface ProjectMembersProps {
   project: Project;
 }
 
-const projectRoles: ProjectRole[] = ['owner', 'editor', 'viewer'];
+const projectRoles: ProjectRole[] = ['owner', 'lead', 'editor', 'viewer'];
 
 const roleMeta: Record<ProjectRole, { label: string; icon: React.ReactNode; color: string }> = {
   owner: { label: 'Project Manager', icon: <Crown className="h-3 w-3" />, color: 'bg-primary/10 text-primary border-primary/20' },
+  lead: { label: 'Project Lead', icon: <UserCheck className="h-3 w-3" />, color: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
   editor: { label: 'Field Lead', icon: <ShieldCheck className="h-3 w-3" />, color: 'bg-blue-50 text-blue-700 border-blue-200' },
   viewer: { label: 'Field Staff', icon: <Eye className="h-3 w-3" />, color: 'bg-muted text-muted-foreground border-muted' },
 };
@@ -88,7 +90,10 @@ export default function ProjectMembers({ project }: ProjectMembersProps) {
     });
 
     return { 
-        technicalTeam: tech.sort((a, b) => (a.role === 'owner' ? -1 : 1)), 
+        technicalTeam: tech.sort((a, b) => {
+            const roleOrder: Record<ProjectRole, number> = { owner: 0, lead: 1, editor: 2, viewer: 3 };
+            return roleOrder[a.role] - roleOrder[b.role];
+        }), 
         stakeholders: clients 
     };
   }, [members, allUsers]);

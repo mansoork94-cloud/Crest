@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useParams, useRouter } from 'next/navigation';
@@ -215,7 +216,7 @@ export default function ProjectProgressReportPage() {
             section { break-inside: avoid; margin-bottom: 2mm !important; }
             .card { border: 1px solid #e2e8f0 !important; box-shadow: none !important; border-radius: 4px !important; }
             .text-primary { color: hsl(var(--primary)) !important; }
-            table { width: 100% !important; border-collapse: collapse !important; }
+            table { width: 100% !important; border-collapse: collapse !important; border: 1px solid #f1f5f9 !important; }
             th, td { border: 1px solid #f1f5f9 !important; padding: 2px 4px !important; }
         `}
       </style>
@@ -344,7 +345,12 @@ export default function ProjectProgressReportPage() {
                                 </div>
                                 <div className="min-w-0 flex-1">
                                     <p className="font-bold text-[7pt] truncate leading-none">{staff.displayName}</p>
-                                    <p className="text-[5.5pt] text-muted-foreground uppercase mt-0.5 truncate leading-none">{staff.jobTitle || 'Technician'}</p>
+                                    <p className="text-[5.5pt] text-muted-foreground uppercase mt-0.5 truncate leading-none">
+                                        {
+                                          staff.projectRole === 'owner' ? 'PM' : 
+                                          staff.projectRole === 'lead' ? 'Lead' : 'Staff'
+                                        }
+                                    </p>
                                 </div>
                             </div>
                         ))}
