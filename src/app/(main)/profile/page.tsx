@@ -96,9 +96,12 @@ export default function ProfilePage() {
     return allClients.filter(c => ids.has(c.id));
   }, [profile, allClients]);
 
-  // OVERALL POINT CALCULATION
-  const overallPoints = useMemo(() => {
+  // MONTHLY POINT CALCULATION
+  const monthlyPoints = useMemo(() => {
     if (!mounted || !profile || !projects || !troubleshootings || !amcs || !generalTasks || !inspections || !ppmReports || !siteVisits) return 0;
+
+    const now = new Date();
+    const range = { start: startOfMonth(now), end: endOfDay(now) };
 
     const w = {
       projectWork: weights?.projectWork ?? 10,
@@ -119,11 +122,13 @@ export default function ProfilePage() {
         const isLead = p.members?.find(m => m.uid === staffId)?.role === 'lead';
         
         (p.groupWorkLogs || []).forEach(log => {
-            if (log.users.some(u => u.uid === staffId)) {
-                uniqueDates.add(log.date);
-            }
-            if (log.createdByUid === staffId) {
-                points += (w.appUpdate || 0);
+            if (isWithinInterval(new Date(log.date), range)) {
+                if (log.users.some(u => u.uid === staffId)) {
+                    uniqueDates.add(log.date);
+                }
+                if (log.createdByUid === staffId) {
+                    points += (w.appUpdate || 0);
+                }
             }
         });
         const dailyRate = (w.projectWork || 0) + (isLead ? (w.projectLead || 0) : 0);
@@ -131,48 +136,54 @@ export default function ProfilePage() {
     });
 
     troubleshootings.forEach(ts => {
-        if (ts.status === 'Resolved' && (ts.memberUids?.includes(staffId) || ts.assistanceUids?.includes(staffId))) {
-            points += (w.troubleshooting || 0);
-        }
-        if (ts.updatedByUid === staffId) {
-            points += (w.appUpdate || 0);
+        if (ts.status === 'Resolved' && isWithinInterval(new Date(ts.date), range)) {
+            if (ts.memberUids?.includes(staffId) || ts.assistanceUids?.includes(staffId)) {
+                points += (w.troubleshooting || 0);
+            }
+            if (ts.updatedByUid === staffId) {
+                points += (w.appUpdate || 0);
+            }
         }
     });
 
     amcs.forEach(amc => {
         (amc.ppmVisits || []).forEach(v => {
-            if (v.status === 'Completed' && v.members?.some(m => m.uid === staffId)) {
+            if (v.status === 'Completed' && isWithinInterval(new Date(v.scheduledDate), range) && v.members?.some(m => m.uid === staffId)) {
                 points += (w.ppmVisit || 0);
             }
         });
     });
 
     ppmReports.forEach(r => {
-        if (r.createdByUid === staffId) {
+        if (r.createdByUid === staffId && isWithinInterval(new Date(r.createdAt), range)) {
             points += (w.appUpdate || 0);
         }
     });
 
     generalTasks.forEach(gt => {
-        if (gt.status === 'Done' && (gt.memberUids?.includes(staffId) || gt.assistanceUids?.includes(staffId))) {
-            points += (w.generalTask || 0);
-        }
-        if (gt.updatedByUid === staffId) {
-            points += (w.appUpdate || 0);
+        if (isWithinInterval(new Date(gt.dueDate), range)) {
+            if (gt.status === 'Done' && (gt.memberUids?.includes(staffId) || gt.assistanceUids?.includes(staffId))) {
+                points += (w.generalTask || 0);
+            }
+            if (gt.updatedByUid === staffId) {
+                points += (w.appUpdate || 0);
+            }
         }
     });
 
     inspections.forEach(i => {
-        if (i.status === 'Completed' && i.inspectorUids?.includes(staffId)) {
-            points += (w.inspection || 0);
-        }
-        if (i.updatedByUid === staffId) {
-            points += (w.appUpdate || 0);
+        if (isWithinInterval(new Date(i.date), range)) {
+            if (i.status === 'Completed' && i.inspectorUids?.includes(staffId)) {
+                points += (w.inspection || 0);
+            }
+            if (i.updatedByUid === staffId) {
+                points += (w.appUpdate || 0);
+            }
         }
     });
     
     siteVisits.forEach(v => {
-        if (v.status === 'completed' && v.memberUids?.includes(staffId)) {
+        if (v.status === 'completed' && isWithinInterval(new Date(v.date), range) && v.memberUids?.includes(staffId)) {
             points += (w.siteVisit || 0);
         }
     });
@@ -347,7 +358,7 @@ export default function ProfilePage() {
                                   <CardTitle className="font-headline text-2xl">My Profile</CardTitle>
                                   {profile.role !== 'client' && (
                                     <Badge variant="secondary" className="bg-primary/10 text-primary border-primary/20 h-7 px-3 font-black text-xs uppercase gap-1.5 shadow-sm">
-                                        <Trophy className="h-3.5 w-3.5" /> {overallPoints} Overall Points
+                                        <Trophy className="h-3.5 w-3.5" /> {monthlyPoints} Points this Month
                                     </Badge>
                                   )}
                                 </div>
