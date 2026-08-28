@@ -533,7 +533,7 @@ export default function DashboardPage() {
   if (isSystemManager) {
     return (
       <div className="flex flex-col gap-2 pb-2 px-2 overflow-x-hidden min-h-screen" suppressHydrationWarning>
-        <div className="flex items-center justify-between bg-card border px-4 py-2 rounded-lg shadow-sm sticky top-0 z-[100] h-14">
+        <div className="flex items-center justify-between bg-card/80 backdrop-blur-md border px-4 py-2 rounded-lg shadow-sm sticky top-0 z-20 h-14">
             <div className="flex items-center gap-3">
                 <div className="h-9 w-9 bg-primary rounded flex items-center justify-center text-primary-foreground shadow-inner">
                     <Zap className="h-5 w-5" />

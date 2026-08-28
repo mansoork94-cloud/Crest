@@ -45,7 +45,7 @@ export default function AppHeader() {
   }
 
   return (
-    <header className="sticky top-0 z-30 flex h-12 items-center justify-between border-b bg-background px-4 sm:px-6 print:hidden">
+    <header className="sticky top-0 z-50 flex h-12 items-center justify-between border-b bg-background px-4 sm:px-6 print:hidden">
         <div className="flex items-center gap-4">
             <SidebarTrigger className="md:hidden" />
             {!open && (
