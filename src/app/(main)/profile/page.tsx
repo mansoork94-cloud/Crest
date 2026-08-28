@@ -111,14 +111,15 @@ export default function ProfilePage() {
     const staffId = profile.uid;
 
     projects.forEach(p => {
+        const uniqueDates = new Set<string>();
         (p.groupWorkLogs || []).forEach(log => {
             if (isWithinInterval(new Date(log.date), range)) {
                 if (log.users.some(u => u.uid === staffId)) {
-                    const userWeight = log.users.length || 1;
-                    points += (log.hours / userWeight) * w.projectWork;
+                    uniqueDates.add(log.date);
                 }
             }
         });
+        points += uniqueDates.size * w.projectWork;
     });
 
     troubleshootings.forEach(ts => {
@@ -363,7 +364,7 @@ export default function ProfilePage() {
             </div>
             <div className="space-y-8"><Card><CardHeader><CardTitle className="text-lg">Account Security</CardTitle></CardHeader><CardContent className="space-y-6"><form onSubmit={handlePasswordChange} className="space-y-4"><Label className="text-sm font-semibold">Change Password</Label><div className="grid gap-2"><Label htmlFor="currentPassword">Current Password</Label><Input id="currentPassword" type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required /></div><div className="grid gap-2"><Label htmlFor="newPassword">New Password</Label><Input id="newPassword" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required /></div><div className="grid gap-2"><Label htmlFor="confirmPassword">Confirm New Password</Label><Input id="confirmPassword" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required /></div><Button type="submit" className="w-full" disabled={isChangingPassword}>{isChangingPassword ? 'Updating...' : 'Update Password'}</Button></form></CardContent></Card>{profile.loginHistory && profile.loginHistory.length > 0 && (<Card><CardHeader><CardTitle className="text-lg">Recent Sessions</CardTitle></CardHeader><CardContent><div className="space-y-3 max-h-64 overflow-y-auto pr-2">{profile.loginHistory.slice(-10).reverse().map((timestamp, i) => (<div key={i} className="flex items-center justify-between text-xs p-2 border rounded-md"><div className="flex items-center gap-2"><div className="h-1.5 w-1.5 rounded-full bg-primary" /><span className="font-medium">{format(new Date(timestamp), 'MMM dd, yyyy')}</span></div><span className="text-muted-foreground">{format(new Date(timestamp), 'p')}</span></div>))}</div></CardContent></Card>)}</div>
         </div>
-        <Dialog open={showCamera} onOpenChange={(open) => { if(!open) stopCamera(); setShowCamera(open); }}><DialogContent className="sm:max-w-md"><DialogHeader><DialogTitle>Take Profile Photo</DialogTitle><DialogDescription>Position yourself in the center of the frame.</DialogDescription></DialogHeader><div className="relative aspect-square overflow-hidden rounded-lg bg-muted border"><video ref={videoRef} className="h-full w-full object-cover -scale-x-100" autoPlay muted playsInline /><canvas ref={canvasRef} className="hidden" width={512} height={512} /></div><DialogFooter className="flex-row justify-center gap-2"><Button variant="outline" onClick={() => { stopCamera(); setShowCamera(false); }}>Cancel</Button><Button onClick={capturePhoto}>Capture</Button></DialogFooter></DialogContent></Dialog>
+        <Dialog open={showCamera} onOpenChange={(open) => { if(!open) stopCamera(); setShowCamera(open); }}><DialogContent className="sm:max-w-md"><DialogHeader> <DialogTitle>Take Profile Photo</DialogTitle><DialogDescription>Position yourself in the center of the frame.</DialogDescription></DialogHeader><div className="relative aspect-square overflow-hidden rounded-lg bg-muted border"><video ref={videoRef} className="h-full w-full object-cover -scale-x-100" autoPlay muted playsInline /><canvas ref={canvasRef} className="hidden" width={512} height={512} /></div><DialogFooter className="flex-row justify-center gap-2"><Button variant="outline" onClick={() => { stopCamera(); setShowCamera(false); }}>Cancel</Button><Button onClick={capturePhoto}>Capture</Button></DialogFooter></DialogContent></Dialog>
     </div>
   );
 }

@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
@@ -9,7 +8,7 @@ import Link from 'next/link';
 import { ArrowLeft, Printer, Clock, FileText, CheckCircle2, Wrench, ShieldQuestion, LifeBuoy, MapPin, Video, ClipboardList, ClipboardCheck, FolderKanban, CalendarPlus, Trophy, Zap } from 'lucide-react';
 import { useFirestore, useCollection, useDoc, useMemoFirebase } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
-import type { UserProfile, Project, Appointment, SiteVisit, Ticket, PurchaseRequest, CompanyProfile, Troubleshooting, Meeting, GeneralTask, Inspection, AMC } from '@/lib/types';
+import type { UserProfile, Project, Appointment, SiteVisit, Ticket, PurchaseRequest, CompanyProfile, Troubleshooting, Meeting, GeneralTask, Inspection, AMC, PointWeights } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format, isWithinInterval } from 'date-fns';
@@ -60,6 +59,9 @@ export default function StaffMemberReportPage() {
     const companyProfileRef = useMemoFirebase(() => (firestore ? doc(firestore, 'companyProfile', 'main') : null), [firestore]);
     const { data: companyProfile, isLoading: isCompanyLoading } = useDoc<CompanyProfile>(companyProfileRef);
 
+    const weightsRef = useMemoFirebase(() => (firestore ? doc(firestore, 'pointWeights', 'main') : null), [firestore]);
+    const { data: weights } = useDoc<PointWeights>(weightsRef);
+
     const isLoading = isStaffUserLoading || isProjectsLoading || isAmcsLoading || isAppointmentsLoading || isMeetingsLoading || isSiteVisitsLoading || isTicketsLoading || isTroubleshootingsLoading || areGeneralTasksLoading || areInspectionsLoading || isCompanyLoading;
 
     const reportData = useMemo(() => {
@@ -90,10 +92,12 @@ export default function StaffMemberReportPage() {
         let ppmVisitsCount = 0;
         let generalTasksCount = 0;
         let inspectionsCount = 0;
+        let projectDaysCount = 0;
 
         // 1. Project Work Logs
         let hoursLogged = 0;
         (projects || []).forEach(p => {
+            const uniqueDates = new Set<string>();
             (p.groupWorkLogs || []).forEach(log => {
                 const logDate = new Date(log.date);
                 if (isWithinInterval(logDate, range)) {
@@ -101,6 +105,7 @@ export default function StaffMemberReportPage() {
                         const userWeight = log.users.length || 1;
                         const weightedHours = log.hours / userWeight;
                         hoursLogged += weightedHours;
+                        uniqueDates.add(log.date);
                         activities.push({
                             date: logDate,
                             type: 'Project Work',
@@ -112,6 +117,7 @@ export default function StaffMemberReportPage() {
                     }
                 }
             });
+            projectDaysCount += uniqueDates.size;
         });
 
         // 2. AMC / PPM Visits
@@ -231,11 +237,19 @@ export default function StaffMemberReportPage() {
             }
         });
 
-        const points = (hoursLogged * 10) + 
-                       (ppmVisitsCount * 12) + 
-                       (troubleshootingCount * 15) + 
-                       (generalTasksCount * 5) + 
-                       (inspectionsCount * 20);
+        const w = weights || {
+            projectWork: 10,
+            troubleshooting: 15,
+            ppmVisit: 12,
+            inspection: 20,
+            generalTask: 5
+        };
+
+        const points = (projectDaysCount * w.projectWork) + 
+                       (ppmVisitsCount * w.ppmVisit) + 
+                       (troubleshootingCount * w.troubleshooting) + 
+                       (generalTasksCount * w.generalTask) + 
+                       (inspectionsCount * w.inspection);
 
         return {
             activities: activities.sort((a, b) => b.date.getTime() - a.date.getTime()),
@@ -243,7 +257,7 @@ export default function StaffMemberReportPage() {
             points: Math.round(points),
         };
 
-    }, [isLoading, startDate, endDate, staffId, staffUser, projects, amcs, troubleshootings, appointments, meetings, siteVisits, tickets, generalTasks, inspections]);
+    }, [isLoading, startDate, endDate, staffId, staffUser, projects, amcs, troubleshootings, appointments, meetings, siteVisits, tickets, generalTasks, inspections, weights]);
 
     if (isLoading) {
         return <Skeleton className="h-screen w-full" />;
@@ -421,4 +435,3 @@ export default function StaffMemberReportPage() {
         </div>
     );
 }
-

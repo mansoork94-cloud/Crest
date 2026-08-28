@@ -12,7 +12,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { PointWeights } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
 import { useRouter } from 'next/navigation';
 
@@ -120,7 +119,7 @@ export default function PointConfigurationPage() {
                         <div className="space-y-4 p-4 border rounded-lg bg-muted/5">
                             <div className="flex items-center justify-between">
                                 <Label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Project Work</Label>
-                                <Badge variant="outline" className="bg-blue-50 text-blue-700 h-5 text-[9px]">Weighted by Hour</Badge>
+                                <Badge variant="outline" className="bg-blue-50 text-blue-700 h-5 text-[9px]">Daily Reward</Badge>
                             </div>
                             <div className="flex items-center gap-4">
                                 <Input 
@@ -129,7 +128,7 @@ export default function PointConfigurationPage() {
                                     onChange={e => setFormData(prev => ({...prev, projectWork: Number(e.target.value)}))}
                                     className="text-lg font-black text-primary w-24 h-11"
                                 />
-                                <span className="text-sm font-bold text-muted-foreground">Points per logged hour</span>
+                                <span className="text-sm font-bold text-muted-foreground">Points per day of involvement (per project)</span>
                             </div>
                         </div>
 

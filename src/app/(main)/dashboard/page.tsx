@@ -230,14 +230,15 @@ export default function DashboardPage() {
     return eligibleStaff.map(staff => {
         let points = 0;
         projects.forEach(p => {
+            const uniqueDates = new Set<string>();
             (p.groupWorkLogs || []).forEach(log => {
                 if (isWithinInterval(new Date(log.date), dateRange)) {
                     if (log.users.some(u => u.uid === staff.uid)) {
-                        const userWeight = log.users.length || 1;
-                        points += (log.hours / userWeight) * w.projectWork;
+                        uniqueDates.add(log.date);
                     }
                 }
             });
+            points += uniqueDates.size * w.projectWork;
         });
         troubleshootings.forEach(ts => {
             if (ts.status === 'Resolved' && isWithinInterval(new Date(ts.date), dateRange) && (ts.memberUids?.includes(staff.uid) || ts.assistanceUids?.includes(staff.uid))) {

@@ -170,19 +170,23 @@ export default function ReportByStaffPage() {
             const inspectionsCount = inspections.filter(i => i.inspectorUids?.includes(staff.uid) && isWithinInterval(new Date(i.date), dateRange)).length;
 
             let hoursLogged = 0;
+            let projectDaysCount = 0;
             userProjects.forEach(p => {
+                const uniqueDates = new Set<string>();
                 (p.groupWorkLogs || []).forEach(log => {
                     if (isWithinInterval(new Date(log.date), dateRange)) {
                         const isUserInLog = log.users.some(u => u.uid === staff.uid);
                         if (isUserInLog) {
                             const userCount = log.users.length || 1;
                             hoursLogged += (log.hours / userCount);
+                            uniqueDates.add(log.date);
                         }
                     }
                 });
+                projectDaysCount += uniqueDates.size;
             });
 
-            const points = (hoursLogged * w.projectWork) + 
+            const points = (projectDaysCount * w.projectWork) + 
                            (ppmVisitsCount * w.ppmVisit) + 
                            (troubleshootingCount * w.troubleshooting) + 
                            (generalTasksCount * w.generalTask) + 
