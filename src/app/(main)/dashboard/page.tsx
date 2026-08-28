@@ -230,7 +230,7 @@ export default function DashboardPage() {
     };
 
     const eligibleStaff = allUsers.filter(u => 
-        ['manager', 'project staff'].includes(u.role) && 
+        ['manager', 'project staff', 'sales', 'office-staff'].includes(u.role) && 
         u.status === 'active' &&
         u.jobType !== 'Resigned' && u.jobType !== 'Terminated'
     );
@@ -629,7 +629,49 @@ export default function DashboardPage() {
                     {isAdmin ? (
                       <div key="leaderboard"><Card className={cn("h-full shadow-sm flex flex-col overflow-hidden transition-all", isEditMode && "border-primary border-dashed border-2")}><CardHeader className={cn("py-2 px-4 border-b bg-muted/10 flex flex-row items-center justify-between shrink-0", isEditMode && "drag-handle cursor-move")}><div className="flex items-center gap-2"><Trophy className="h-3.5 w-3.5 text-yellow-500" /><CardTitle className="text-[10px] font-black uppercase tracking-widest">Performance Matrix</CardTitle></div><Badge variant="outline" className="text-[7px] h-4 font-black uppercase bg-white">Cumulative Performance</Badge></CardHeader><CardContent className="p-0 flex-1 overflow-y-auto custom-scrollbar custom-scrollbar"><div className="divide-y">{staffPerformance.map((staff, idx) => (<div key={staff.uid} className="h-10 px-4 flex items-center gap-3 hover:bg-muted/30 cursor-pointer" onClick={() => router.push(`/reports/by-staff/${staff.uid}`)}><span className="text-[9px] font-black text-muted-foreground w-3 text-center">{idx + 1}</span><Avatar className="h-6 w-6 border-2 border-background"><AvatarImage src={staff.photoURL || undefined} /><AvatarFallback className="text-[8px] font-bold">{staff.displayName?.charAt(0)}</AvatarFallback></Avatar><div className="flex-1 min-w-0"><p className="font-bold text-[9px] leading-tight text-foreground/90 truncate">{staff.displayName}</p><p className="text-[7px] text-muted-foreground uppercase font-black truncate">{staff.role}</p></div><div className="flex items-center gap-1 bg-primary/10 px-2 py-0.5 rounded border border-primary/10"><TrendingUp className="h-2.5 w-2.5 text-primary" /><span className="text-[10px] font-black text-primary">{staff.overallPoints}</span></div></div>))}{staffPerformance.length === 0 && (<div className="text-center py-12 text-[9px] text-muted-foreground italic">Calibrating data...</div>)}</div></CardContent></Card></div>
                     ) : (
-                      <div key="teamPoints"><Card className={cn("h-full shadow-sm flex flex-col overflow-hidden transition-all", isEditMode && "border-primary border-dashed border-2")}><CardHeader className={cn("py-2 px-4 border-b bg-muted/10 flex flex-row items-center justify-between shrink-0", isEditMode && "drag-handle cursor-move")}><div className="flex items-center gap-2"><Target className="h-3.5 w-3.5 text-primary" /><CardTitle className="text-[10px] font-black uppercase tracking-widest">Team Performance</CardTitle></div><Badge variant="outline" className="text-[7px] h-4 font-black uppercase bg-white">Operational KPIs</Badge></CardHeader><CardContent className="p-0 flex-1 overflow-y-auto custom-scrollbar"><Table><TableHeader className="bg-muted/5 sticky top-0 z-10"><TableRow className="h-7"><TableHead className="text-[8px] uppercase font-black px-4 py-0 h-7">Member</TableHead><TableHead className="text-[8px] uppercase font-black text-center py-0 h-7">Monthly</TableHead><TableHead className="text-[8px] uppercase font-black text-right px-4 py-0 h-7">Overall</TableHead></TableRow></TableHeader><TableBody>{staffPerformance.map((staff) => (<TableRow key={staff.uid} className="h-10 hover:bg-muted/30 cursor-pointer border-none" onClick={() => router.push(`/reports/by-staff/${staff.uid}`)}><TableCell className="px-4 py-0 h-10"><div className="flex items-center gap-2 min-w-0"><Avatar className="h-6 w-6"><AvatarImage src={staff.photoURL || undefined} /><AvatarFallback className="text-[8px]">{staff.displayName?.charAt(0)}</AvatarFallback></Avatar><div className="min-w-0"><p className="font-bold text-[9px] leading-none truncate">{staff.displayName}</p><p className="text-[7px] text-muted-foreground uppercase font-black truncate mt-0.5">{staff.role}</p></div></div></TableCell><TableCell className="text-center py-0 h-10"><Badge variant="outline" className="bg-primary/5 text-primary border-primary/20 text-[9px] font-black h-5 px-1.5">{staff.monthlyPoints}</Badge></TableCell><TableCell className="text-right px-4 py-0 h-10 font-black text-[10px] text-foreground/70">{staff.overallPoints}</TableCell></TableRow>))}{staffPerformance.length === 0 && (<TableRow><TableCell colSpan={3} className="text-center py-12 text-[9px] text-muted-foreground italic">No team data found</TableCell></TableRow>)}</TableBody></Table></CardContent></Card></div>
+                      <div key="teamPoints">
+                        <Card className={cn("h-full shadow-sm flex flex-col overflow-hidden transition-all", isEditMode && "border-primary border-dashed border-2")}>
+                          <CardHeader className={cn("py-2 px-4 border-b bg-muted/10 flex flex-row items-center justify-between shrink-0", isEditMode && "drag-handle cursor-move")}>
+                            <div className="flex items-center gap-2">
+                              <Target className="h-3.5 w-3.5 text-primary" />
+                              <CardTitle className="text-[10px] font-black uppercase tracking-widest">My Performance Metrics</CardTitle>
+                            </div>
+                            <Badge variant="outline" className="text-[7px] h-4 font-black uppercase bg-white">Personal KPIs</Badge>
+                          </CardHeader>
+                          <CardContent className="p-0 flex-1 flex flex-col justify-center items-center">
+                            {(() => {
+                              const myData = staffPerformance.find(s => s.uid === profile?.uid);
+                              if (!myData) return <div className="text-center py-12 text-[9px] text-muted-foreground italic">Calibrating your data...</div>;
+                              return (
+                                <div className="w-full px-6 space-y-6">
+                                  <div className="flex flex-col items-center gap-2">
+                                      <Avatar className="h-16 w-16 border-4 border-muted">
+                                          <AvatarImage src={myData.photoURL || undefined} />
+                                          <AvatarFallback className="text-xl font-bold">{myData.displayName?.charAt(0)}</AvatarFallback>
+                                      </Avatar>
+                                      <div className="text-center">
+                                          <p className="font-black text-xs">{myData.displayName}</p>
+                                          <p className="text-[8px] text-muted-foreground uppercase font-black">{myData.role}</p>
+                                      </div>
+                                  </div>
+                                  <div className="grid grid-cols-2 gap-4">
+                                      <div className="bg-primary/5 border border-primary/20 rounded-xl p-4 text-center">
+                                          <p className="text-[8px] font-black uppercase text-primary tracking-widest leading-none mb-2">Monthly Growth</p>
+                                          <p className="text-2xl font-black text-primary">{myData.monthlyPoints}</p>
+                                          <p className="text-[7px] font-bold text-muted-foreground mt-1 italic">Points in {format(new Date(), 'MMMM')}</p>
+                                      </div>
+                                      <div className="bg-muted/30 border rounded-xl p-4 text-center">
+                                          <p className="text-[8px] font-black uppercase text-muted-foreground tracking-widest leading-none mb-2">Overall Stature</p>
+                                          <p className="text-2xl font-black text-foreground/80">{myData.overallPoints}</p>
+                                          <p className="text-[7px] font-bold text-muted-foreground mt-1 italic">Total Points</p>
+                                      </div>
+                                  </div>
+                                </div>
+                              );
+                            })()}
+                          </CardContent>
+                        </Card>
+                      </div>
                     )}
 
                     <div key="projects"><Card className={cn("h-full shadow-sm flex flex-col overflow-hidden transition-all", isEditMode && "border-primary border-dashed border-2")}><CardHeader className={cn("py-2 px-4 border-b bg-muted/10 flex flex-row items-center justify-between shrink-0", isEditMode && "drag-handle cursor-move")}><div className="flex items-center gap-2"><FolderKanban className="h-3.5 w-3.5 text-primary" /><CardTitle className="text-[10px] font-black uppercase tracking-widest">Active Projects</CardTitle></div><Button variant="ghost" size="sm" asChild className="h-5 text-[8px] font-black uppercase tracking-tight px-1"><Link href="/projects">List <ChevronRight className="h-2 w-2 ml-1" /></Link></Button></CardHeader><CardContent className="p-0 flex-1 overflow-hidden"><div className="divide-y">{activeProjectsList.slice(0, 5).map(p => (<div key={p.id} className="h-10 cursor-pointer hover:bg-muted/30 flex items-center px-4 gap-4" onClick={() => router.push(`/projects/${p.id}`)}><div className="flex-1 min-w-0"><p className="font-black text-[10px] leading-tight text-foreground/80 truncate">{p.name}</p><p className="text-[8px] text-muted-foreground font-bold uppercase truncate">{p.clientName}</p></div><div className="w-16 shrink-0 flex items-center gap-2"><Progress value={p.progress} className="h-1" /><span className="text-[9px] font-black">{p.progress}%</span></div></div>))}</div></CardContent></Card></div>
@@ -762,4 +804,3 @@ export default function DashboardPage() {
     </div>
   );
 }
-
