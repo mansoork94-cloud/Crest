@@ -102,6 +102,7 @@ export default function StaffMemberReportPage() {
             ppmVisit: weights?.ppmVisit ?? 12,
             inspection: weights?.inspection ?? 20,
             generalTask: weights?.generalTask ?? 5,
+            siteVisit: weights?.siteVisit ?? 10,
             appUpdate: weights?.appUpdate ?? 2,
             projectLead: weights?.projectLead ?? 5,
         };
@@ -242,16 +243,20 @@ export default function StaffMemberReportPage() {
             }
         });
 
-        // 5. Site Visits (0 points, just tracking)
+        // 5. Site Visits (Base reward logic added)
         (siteVisits || []).forEach(item => {
             const itemDate = new Date(item.date);
-            if (isWithinInterval(itemDate, range) && item.memberUids?.includes(staffId)) {
+            if (item.memberUids?.includes(staffId) && isWithinInterval(itemDate, range)) {
+                const isComplete = item.status === 'completed';
+                const pts = isComplete ? (w.siteVisit || 0) : 0;
+                totalPoints += pts;
+
                 activities.push({
                     date: itemDate,
                     type: 'Site Visit',
                     title: item.title,
-                    details: `Location: ${item.clientName || 'N/A'}`,
-                    points: 0,
+                    details: `Location: ${item.clientName || 'N/A'}${isComplete ? '' : ' (Planned)'}`,
+                    points: pts,
                     link: `/site-visit/${item.id}/edit`,
                     icon: <MapPin className="h-4 w-4 text-teal-500" />
                 });

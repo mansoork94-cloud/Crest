@@ -5,7 +5,7 @@ import { useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { doc, setDoc } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
-import { ArrowLeft, Zap, Loader2, Save, RotateCcw, Info, UserCheck } from 'lucide-react';
+import { ArrowLeft, Zap, Loader2, Save, RotateCcw, Info, UserCheck, MapPin } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
@@ -21,6 +21,7 @@ const DEFAULT_WEIGHTS: Omit<PointWeights, 'id' | 'updatedAt'> = {
     ppmVisit: 12,
     inspection: 20,
     generalTask: 5,
+    siteVisit: 10,
     appUpdate: 2,
     projectLead: 5,
 };
@@ -44,6 +45,7 @@ export default function PointConfigurationPage() {
                 ppmVisit: weights.ppmVisit ?? DEFAULT_WEIGHTS.ppmVisit,
                 inspection: weights.inspection ?? DEFAULT_WEIGHTS.inspection,
                 generalTask: weights.generalTask ?? DEFAULT_WEIGHTS.generalTask,
+                siteVisit: weights.siteVisit ?? DEFAULT_WEIGHTS.siteVisit,
                 appUpdate: weights.appUpdate ?? DEFAULT_WEIGHTS.appUpdate,
                 projectLead: weights.projectLead ?? DEFAULT_WEIGHTS.projectLead,
             });
@@ -63,6 +65,7 @@ export default function PointConfigurationPage() {
                 ppmVisit: formData.ppmVisit,
                 inspection: formData.inspection,
                 generalTask: formData.generalTask,
+                siteVisit: formData.siteVisit,
                 appUpdate: formData.appUpdate,
                 projectLead: formData.projectLead,
                 updatedAt: new Date().toISOString(),
@@ -203,6 +206,22 @@ export default function PointConfigurationPage() {
                                     className="text-lg font-black text-primary w-24 h-11"
                                 />
                                 <span className="text-sm font-bold text-muted-foreground">Points per inspection report submitted</span>
+                            </div>
+                        </div>
+
+                        <div className="space-y-4 p-4 border rounded-lg bg-muted/5">
+                            <div className="flex items-center justify-between">
+                                <Label className="text-xs font-black uppercase tracking-widest text-muted-foreground text-teal-700">Site Visits</Label>
+                                <Badge variant="outline" className="bg-teal-50 text-teal-700 h-5 text-[9px]">Visit Complete</Badge>
+                            </div>
+                            <div className="flex items-center gap-4">
+                                <Input 
+                                    type="number" 
+                                    value={formData.siteVisit} 
+                                    onChange={e => setFormData(prev => ({...prev, siteVisit: Number(e.target.value)}))}
+                                    className="text-lg font-black text-teal-700 w-24 h-11 border-teal-200"
+                                />
+                                <span className="text-sm font-bold text-muted-foreground">Points per site visit marked as Completed</span>
                             </div>
                         </div>
 

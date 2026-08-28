@@ -10,12 +10,12 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Clock, Camera, FileImage, Trash2, Building, Trophy, Zap } from 'lucide-react';
+import { ArrowLeft, Clock, Camera, FileImage, Trash2, Building, Trophy, Zap, MapPin } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { getAuth, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth';
 import { Separator } from '@/components/ui/separator';
-import { UserGender, type Client, type Project, type AMC, type Troubleshooting, type GeneralTask, type Inspection, PointWeights, type PPMReport } from '@/lib/types';
+import { UserGender, type Client, type Project, type AMC, type Troubleshooting, type GeneralTask, type Inspection, PointWeights, type PPMReport, type SiteVisit } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import { format, startOfMonth, endOfDay, isWithinInterval } from 'date-fns';
@@ -83,6 +83,9 @@ export default function ProfilePage() {
 
   const inspectionsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'inspections') : null), [firestore]);
   const { data: inspections } = useCollection<Inspection>(inspectionsCollection);
+  
+  const siteVisitsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'site-visits') : null), [firestore]);
+  const { data: siteVisits } = useCollection<SiteVisit>(siteVisitsCollection);
 
   const weightsRef = useMemoFirebase(() => (firestore ? doc(firestore, 'pointWeights', 'main') : null), [firestore]);
   const { data: weights } = useDoc<PointWeights>(weightsRef);
@@ -95,7 +98,7 @@ export default function ProfilePage() {
 
   // MONTHLY POINT CALCULATION
   const monthlyPoints = useMemo(() => {
-    if (!mounted || !profile || !projects || !troubleshootings || !amcs || !generalTasks || !inspections || !ppmReports) return 0;
+    if (!mounted || !profile || !projects || !troubleshootings || !amcs || !generalTasks || !inspections || !ppmReports || !siteVisits) return 0;
 
     const range = {
       start: startOfMonth(new Date()),
@@ -108,6 +111,7 @@ export default function ProfilePage() {
       ppmVisit: weights?.ppmVisit ?? 12,
       inspection: weights?.inspection ?? 20,
       generalTask: weights?.generalTask ?? 5,
+      siteVisit: weights?.siteVisit ?? 10,
       appUpdate: weights?.appUpdate ?? 2,
       projectLead: weights?.projectLead ?? 5,
     };
@@ -125,59 +129,63 @@ export default function ProfilePage() {
                     uniqueDates.add(log.date);
                 }
                 if (log.createdByUid === staffId) {
-                    points += w.appUpdate;
+                    points += (w.appUpdate || 0);
                 }
             }
         });
-        const dailyRate = w.projectWork + (isLead ? (w.projectLead) : 0);
+        const dailyRate = (w.projectWork || 0) + (isLead ? (w.projectLead || 0) : 0);
         points += uniqueDates.size * dailyRate;
     });
 
     troubleshootings.forEach(ts => {
-        if (ts.status === 'Resolved' && isWithinInterval(new Date(ts.date), range)) {
-            if (ts.memberUids?.includes(staffId) || ts.assistanceUids?.includes(staffId)) {
-                points += w.troubleshooting;
-            }
-            if (ts.updatedByUid === staffId) {
-                points += w.appUpdate;
-            }
+        if (ts.status === 'Resolved' && isWithinInterval(new Date(ts.date), range) && (ts.memberUids?.includes(staffId) || ts.assistanceUids?.includes(staffId))) {
+            points += (w.troubleshooting || 0);
+        }
+        if (ts.updatedByUid === staffId && ts.updatedAt && isWithinInterval(new Date(ts.updatedAt), range)) {
+            points += (w.appUpdate || 0);
         }
     });
 
     amcs.forEach(amc => {
         (amc.ppmVisits || []).forEach(v => {
             if (v.status === 'Completed' && v.members?.some(m => m.uid === staffId) && isWithinInterval(new Date(v.scheduledDate), range)) {
-                points += w.ppmVisit;
+                points += (w.ppmVisit || 0);
             }
         });
     });
 
     ppmReports.forEach(r => {
         if (r.createdByUid === staffId && isWithinInterval(new Date(r.createdAt), range)) {
-            points += w.appUpdate;
+            points += (w.appUpdate || 0);
         }
     });
 
     generalTasks.forEach(gt => {
         if (gt.status === 'Done' && (gt.memberUids?.includes(staffId) || gt.assistanceUids?.includes(staffId)) && isWithinInterval(new Date(gt.dueDate), range)) {
-            points += w.generalTask;
+            points += (w.generalTask || 0);
         }
         if (gt.updatedByUid === staffId && gt.updatedAt && isWithinInterval(new Date(gt.updatedAt), range)) {
-            points += w.appUpdate;
+            points += (w.appUpdate || 0);
         }
     });
 
     inspections.forEach(i => {
         if (i.status === 'Completed' && i.inspectorUids?.includes(staffId) && isWithinInterval(new Date(i.date), range)) {
-            points += w.inspection;
+            points += (w.inspection || 0);
         }
         if (i.updatedByUid === staffId && i.updatedAt && isWithinInterval(new Date(i.updatedAt), range)) {
-            points += w.appUpdate;
+            points += (w.appUpdate || 0);
+        }
+    });
+    
+    siteVisits.forEach(v => {
+        if (v.status === 'completed' && v.memberUids?.includes(staffId) && isWithinInterval(new Date(v.date), range)) {
+            points += (w.siteVisit || 0);
         }
     });
 
     return Math.round(points);
-  }, [mounted, profile, projects, troubleshootings, amcs, generalTasks, inspections, ppmReports, weights]);
+  }, [mounted, profile, projects, troubleshootings, amcs, generalTasks, inspections, siteVisits, ppmReports, weights]);
 
   const isDirty = useMemo(() => {
     if (!profile) return false;

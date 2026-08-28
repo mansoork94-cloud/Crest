@@ -1,4 +1,3 @@
-
 export type Layout = {
   i: string;
   x: number;
@@ -376,6 +375,7 @@ export type PointWeights = {
     ppmVisit: number;
     inspection: number;
     generalTask: number;
+    siteVisit: number;
     appUpdate: number;
     projectLead: number;
     updatedAt: string;

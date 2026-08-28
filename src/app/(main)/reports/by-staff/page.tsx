@@ -152,6 +152,7 @@ export default function ReportByStaffPage() {
             ppmVisit: weights?.ppmVisit ?? 12,
             inspection: weights?.inspection ?? 20,
             generalTask: weights?.generalTask ?? 5,
+            siteVisit: weights?.siteVisit ?? 10,
             appUpdate: weights?.appUpdate ?? 2,
             projectLead: weights?.projectLead ?? 5,
         };
@@ -160,7 +161,7 @@ export default function ReportByStaffPage() {
             const userProjects = projects.filter(p => p.memberUids?.includes(staff.uid));
 
             const appointmentsCount = appointments.filter(appt => appt.memberUids?.includes(staff.uid) && appt.date && isWithinInterval(new Date(appt.date), dateRange)).length;
-            const siteVisitsCount = siteVisits.filter(visit => visit.memberUids?.includes(staff.uid) && visit.date && isWithinInterval(new Date(visit.date), dateRange)).length;
+            const siteVisitsCount = siteVisits.filter(visit => visit.memberUids?.includes(staff.uid) && visit.date && isWithinInterval(new Date(visit.date), dateRange) && visit.status === 'completed').length;
             const ticketsAssignedCount = tickets.filter(ticket => ticket.assignedToUid === staff.uid && ticket.createdAt && isWithinInterval(new Date(ticket.createdAt), dateRange)).length;
             
             let troubleshootingCount = 0;
@@ -229,17 +230,18 @@ export default function ReportByStaffPage() {
                         if (log.createdByUid === staff.uid) projectAppUpdates++;
                     }
                 });
-                const dailyRate = w.projectWork + (isLead ? (w.projectLead) : 0);
+                const dailyRate = (w.projectWork || 0) + (isLead ? (w.projectLead || 0) : 0);
                 finalProjectPoints += uniqueDates.size * dailyRate;
             });
 
             const totalAppUpdates = projectAppUpdates + tsAppUpdates + gtAppUpdates + iAppUpdates + ppmAppUpdates;
 
-            const modulePoints = (ppmVisitsCount * w.ppmVisit) + 
-                                (troubleshootingCount * w.troubleshooting) + 
-                                (generalTasksCount * w.generalTask) + 
-                                (inspectionsCount * w.inspection) +
-                                (totalAppUpdates * w.appUpdate);
+            const modulePoints = (ppmVisitsCount * (w.ppmVisit || 0)) + 
+                                (troubleshootingCount * (w.troubleshooting || 0)) + 
+                                (generalTasksCount * (w.generalTask || 0)) + 
+                                (inspectionsCount * (w.inspection || 0)) +
+                                (siteVisitsCount * (w.siteVisit || 0)) +
+                                (totalAppUpdates * (w.appUpdate || 0));
 
             return {
                 staffId: staff.uid,
@@ -335,7 +337,6 @@ export default function ReportByStaffPage() {
                                 <TableHead className="text-center"><Button variant="ghost" className="p-0 font-bold" onClick={() => requestSort('hoursLogged')}>Hours {getSortIndicator('hoursLogged')}</Button></TableHead>
                                 <TableHead className="text-center"><Button variant="ghost" className="p-0 font-bold" onClick={() => requestSort('totalAppUpdates')}>App Updates {getSortIndicator('totalAppUpdates')}</Button></TableHead>
                                 <TableHead className="text-center"><Button variant="ghost" className="p-0 font-bold" onClick={() => requestSort('ppmVisitsCount')}>PPM {getSortIndicator('ppmVisitsCount')}</Button></TableHead>
-                                <TableHead className="text-center"><Button variant="ghost" className="p-0 font-bold" onClick={() => requestSort('appointmentsCount')}>Appt {getSortIndicator('appointmentsCount')}</Button></TableHead>
                                 <TableHead className="text-center"><Button variant="ghost" className="p-0 font-bold" onClick={() => requestSort('siteVisitsCount')}>Site Visits {getSortIndicator('siteVisitsCount')}</Button></TableHead>
                                 <TableHead className="text-center"><Button variant="ghost" className="p-0 font-bold" onClick={() => requestSort('ticketsAssignedCount')}>Tickets {getSortIndicator('ticketsAssignedCount')}</Button></TableHead>
                                 <TableHead className="text-center"><Button variant="ghost" className="p-0 font-bold" onClick={() => requestSort('troubleshootingCount')}>Repair {getSortIndicator('troubleshootingCount')}</Button></TableHead>
@@ -358,7 +359,6 @@ export default function ReportByStaffPage() {
                                     <TableCell className="text-center">{data.hoursLogged > 0 ? data.hoursLogged.toFixed(2) : '-'}</TableCell>
                                     <TableCell className="text-center font-bold text-primary">{data.totalAppUpdates > 0 ? data.totalAppUpdates : '-'}</TableCell>
                                     <TableCell className="text-center">{data.ppmVisitsCount > 0 ? data.ppmVisitsCount : '-'}</TableCell>
-                                    <TableCell className="text-center">{data.appointmentsCount > 0 ? data.appointmentsCount : '-'}</TableCell>
                                     <TableCell className="text-center">{data.siteVisitsCount > 0 ? data.siteVisitsCount : '-'}</TableCell>
                                     <TableCell className="text-center">{data.ticketsAssignedCount > 0 ? data.ticketsAssignedCount : '-'}</TableCell>
                                     <TableCell className="text-center">{data.troubleshootingCount > 0 ? data.troubleshootingCount : '-'}</TableCell>
@@ -377,7 +377,7 @@ export default function ReportByStaffPage() {
                                 </TableRow>
                             )) : (
                                 <TableRow>
-                                    <TableCell colSpan={12} className="text-center h-24">No activity found for the selected criteria.</TableCell>
+                                    <TableCell colSpan={11} className="text-center h-24">No activity found for the selected criteria.</TableCell>
                                 </TableRow>
                             )}
                         </TableBody>
