@@ -31,11 +31,12 @@ import {
   Trophy,
   TrendingUp,
   MapPin,
+  Target,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { format, formatDistanceToNow, addDays, startOfDay, subDays, isWithinInterval } from 'date-fns';
+import { format, formatDistanceToNow, addDays, startOfDay, subDays, isWithinInterval, startOfMonth, endOfDay } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -101,6 +102,7 @@ const DEFAULT_LAYOUTS = {
     { i: 'kpis', x: 8, y: 0, w: 4, h: 3 },
     { i: 'intel', x: 8, y: 3, w: 4, h: 6 },
     { i: 'leaderboard', x: 0, y: 9, w: 4, h: 7 },
+    { i: 'teamPoints', x: 0, y: 9, w: 4, h: 7 },
     { i: 'projects', x: 4, y: 9, w: 4, h: 7 },
     { i: 'tickets', x: 8, y: 9, w: 4, h: 7 },
     { i: 'staff', x: 0, y: 16, w: 4, h: 7 },
@@ -112,6 +114,7 @@ const DEFAULT_LAYOUTS = {
     { i: 'kpis', x: 6, y: 0, w: 4, h: 3 },
     { i: 'intel', x: 6, y: 3, w: 4, h: 6 },
     { i: 'leaderboard', x: 0, y: 9, w: 5, h: 7 },
+    { i: 'teamPoints', x: 0, y: 9, w: 5, h: 7 },
     { i: 'projects', x: 5, y: 9, w: 5, h: 7 },
     { i: 'tickets', x: 0, y: 16, w: 5, h: 7 },
     { i: 'staff', x: 5, y: 16, w: 5, h: 7 },
@@ -209,8 +212,11 @@ export default function DashboardPage() {
   }, [firestore, profile, isClient]);
   const { data: clientSites } = useCollection<any>(clientSitesCollection);
 
-  const leaderboard = useMemo(() => {
-    if (!mounted || !allUsers || !projects || !troubleshootings || !amcs || !generalTasks || !inspections || !siteVisits) return [];
+  const staffPerformance = useMemo(() => {
+    if (!mounted || !allUsers || !projects || !troubleshootings || !amcs || !generalTasks || !inspections || !siteVisits || !ppmReports || !weights) return [];
+
+    const now = new Date();
+    const monthRange = { start: startOfMonth(now), end: endOfDay(now) };
 
     const w = {
       projectWork: weights?.projectWork ?? 10,
@@ -230,81 +236,130 @@ export default function DashboardPage() {
     );
 
     return eligibleStaff.map(staff => {
-        let points = 0;
+        let overallPoints = 0;
+        let monthlyPoints = 0;
         const staffId = staff.uid;
+
+        // Projects
         projects.forEach(p => {
-            const uniqueDates = new Set<string>();
+            const overallUniqueDates = new Set<string>();
+            const monthlyUniqueDates = new Set<string>();
             const isLead = p.members?.find(m => m.uid === staffId)?.role === 'lead';
-            
+            const dailyRate = (w.projectWork || 0) + (isLead ? (w.projectLead || 0) : 0);
+
             (p.groupWorkLogs || []).forEach(log => {
                 if (log.users.some(u => u.uid === staffId)) {
-                    uniqueDates.add(log.date);
+                    overallUniqueDates.add(log.date);
+                    if (isWithinInterval(new Date(log.date), monthRange)) {
+                        monthlyUniqueDates.add(log.date);
+                    }
                 }
                 if (log.createdByUid === staffId) {
-                    points += (w.appUpdate || 0);
+                    overallPoints += (w.appUpdate || 0);
+                    if (isWithinInterval(new Date(log.date), monthRange)) {
+                        monthlyPoints += (w.appUpdate || 0);
+                    }
                 }
             });
-            const dailyRate = (w.projectWork || 0) + (isLead ? (w.projectLead || 0) : 0);
-            points += uniqueDates.size * dailyRate;
+            overallPoints += overallUniqueDates.size * dailyRate;
+            monthlyPoints += monthlyUniqueDates.size * dailyRate;
         });
+
+        // TS
         troubleshootings.forEach(ts => {
             if (ts.status === 'Resolved') {
                 if (ts.memberUids?.includes(staffId) || ts.assistanceUids?.includes(staffId)) {
-                    points += (w.troubleshooting || 0);
+                    overallPoints += (w.troubleshooting || 0);
+                    if (ts.date && isWithinInterval(new Date(ts.date), monthRange)) {
+                        monthlyPoints += (w.troubleshooting || 0);
+                    }
                 }
                 if (ts.updatedByUid === staffId) {
-                    points += (w.appUpdate || 0);
+                    overallPoints += (w.appUpdate || 0);
+                    if (ts.updatedAt && isWithinInterval(new Date(ts.updatedAt), monthRange)) {
+                        monthlyPoints += (w.appUpdate || 0);
+                    }
                 }
             }
         });
+
+        // AMC / PPM
         amcs.forEach(amc => {
             (amc.ppmVisits || []).forEach(v => {
                 if (v.status === 'Completed' && v.members?.some(m => m.uid === staffId)) {
-                    points += (w.ppmVisit || 0);
+                    overallPoints += (w.ppmVisit || 0);
+                    if (v.scheduledDate && isWithinInterval(new Date(v.scheduledDate), monthRange)) {
+                        monthlyPoints += (w.ppmVisit || 0);
+                    }
                 }
             });
         });
         (ppmReports || []).forEach(r => {
             if (r.createdByUid === staffId) {
-                points += (w.appUpdate || 0);
+                overallPoints += (w.appUpdate || 0);
+                if (r.createdAt && isWithinInterval(new Date(r.createdAt), monthRange)) {
+                    monthlyPoints += (w.appUpdate || 0);
+                }
             }
         });
+
+        // GT
         generalTasks.forEach(gt => {
             if (gt.status === 'Done') {
                 if (gt.memberUids?.includes(staffId)) {
-                    points += (w.generalTask || 0);
+                    overallPoints += (w.generalTask || 0);
+                    if (gt.dueDate && isWithinInterval(new Date(gt.dueDate), monthRange)) {
+                        monthlyPoints += (w.generalTask || 0);
+                    }
                 }
                 if (gt.updatedByUid === staffId) {
-                    points += (w.appUpdate || 0);
+                    overallPoints += (w.appUpdate || 0);
+                    if (gt.updatedAt && isWithinInterval(new Date(gt.updatedAt), monthRange)) {
+                        monthlyPoints += (w.appUpdate || 0);
+                    }
                 }
             }
         });
+
+        // Inspect
         inspections.forEach(i => {
             if (i.status === 'Completed') {
                 if (i.inspectorUids?.includes(staffId)) {
-                    points += (w.inspection || 0);
+                    overallPoints += (w.inspection || 0);
+                    if (i.date && isWithinInterval(new Date(i.date), monthRange)) {
+                        monthlyPoints += (w.inspection || 0);
+                    }
                 }
                 if (i.updatedByUid === staffId) {
-                    points += (w.appUpdate || 0);
+                    overallPoints += (w.appUpdate || 0);
+                    if (i.updatedAt && isWithinInterval(new Date(i.updatedAt), monthRange)) {
+                        monthlyPoints += (w.appUpdate || 0);
+                    }
                 }
             }
         });
+
+        // SV
         siteVisits.forEach(v => {
             if (v.status === 'completed') {
                 if (v.memberUids?.includes(staffId)) {
-                    points += (w.siteVisit || 0);
+                    overallPoints += (w.siteVisit || 0);
+                    if (v.date && isWithinInterval(new Date(v.date), monthRange)) {
+                        monthlyPoints += (w.siteVisit || 0);
+                    }
                 }
             }
         });
+
         return {
             uid: staffId,
             displayName: staff.displayName || staff.email,
             photoURL: staff.photoURL,
             role: staff.jobTitle || staff.role,
-            points: Math.round(points)
+            overallPoints: Math.round(overallPoints),
+            monthlyPoints: Math.round(monthlyPoints)
         };
-    }).sort((a, b) => b.points - a.points).slice(0, 10);
-
+    }).sort((a, b) => b.overallPoints - a.overallPoints).slice(0, 10);
   }, [mounted, allUsers, projects, troubleshootings, amcs, generalTasks, inspections, siteVisits, ppmReports, weights]);
 
   const staffList = useMemo(() => {
@@ -570,9 +625,13 @@ export default function DashboardPage() {
                     <div key="chart"><Card className={cn("h-full shadow-sm flex flex-col overflow-hidden transition-all", isEditMode && "border-primary border-dashed border-2")}><CardHeader className={cn("py-2 px-4 border-b bg-muted/10 flex flex-row items-center justify-between shrink-0", isEditMode && "drag-handle cursor-move hover:bg-primary/5")}><div className="flex items-center gap-2"><Activity className="h-3.5 w-3.5 text-primary" /><CardTitle className="text-[10px] font-black uppercase tracking-widest">Service Lifecycle</CardTitle></div><Badge variant="outline" className="text-[8px] h-4 font-black bg-white">Global Portfolio</Badge></CardHeader><CardContent className="flex-1 p-2 pt-6 overflow-hidden"><ChartContainer config={chartConfig} className="h-full w-full"><ResponsiveContainer width="100%" height="100%"><BarChart data={unifiedPortfolioData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}><CartesianGrid vertical={false} strokeDasharray="3 3" opacity={0.2} /><XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 9, fontWeight: 700 }} /><YAxis axisLine={false} tickLine={false} tick={{ fontSize: 8 }} /><ChartTooltip content={<ChartTooltipContent />} /><Bar dataKey="active" fill="hsl(var(--primary))" radius={[2, 2, 0, 0]} barSize={35}><LabelList dataKey="active" position="top" style={{ fontSize: '9px', fontWeight: 900 }} /></Bar><Bar dataKey="completed" fill="hsl(var(--chart-3))" radius={[2, 2, 0, 0]} barSize={35}><LabelList dataKey="completed" position="top" style={{ fontSize: '9px', fontWeight: 900 }} /></Bar></BarChart></ResponsiveContainer></ChartContainer></CardContent></Card></div>
                     <div key="kpis"><Card className={cn("h-full shadow-sm flex flex-col overflow-hidden transition-all", isEditMode && "border-primary border-dashed border-2")}><CardHeader className={cn("py-2 px-4 border-b bg-muted/10 shrink-0", isEditMode && "drag-handle cursor-move")}><CardTitle className="text-[10px] font-black uppercase tracking-widest">Core KPIs</CardTitle></CardHeader><CardContent className="flex-1 p-2 grid grid-cols-2 gap-2 overflow-hidden">{[{ label: 'Projects', val: activeProjectsList.length, color: 'text-primary' }, { label: 'Pending TS', val: (troubleshootings || []).filter(t => t.status !== 'Resolved').length, color: 'text-orange-600' }, { label: 'SLA Breach', val: overdueTasks.length, color: 'text-destructive' }, { label: 'PPM Due', val: upcomingMaintenance.length, color: 'text-blue-600' }].map((kpi, i) => (<div key={i} className="bg-card border rounded p-2 text-center flex flex-col justify-center shadow-sm"><p className="text-[8px] font-black uppercase text-muted-foreground leading-none">{kpi.label}</p><p className={cn("text-base font-black mt-1", kpi.color)}>{kpi.val}</p></div>))}</CardContent></Card></div>
                     <div key="intel"><Card className={cn("h-full shadow-sm flex flex-col overflow-hidden transition-all", isEditMode && "border-primary border-dashed border-2")}><CardHeader className={cn("py-2 px-4 border-b bg-muted/10 shrink-0", isEditMode && "drag-handle cursor-move")}><CardTitle className="text-[10px] font-black uppercase tracking-widest text-primary flex items-center gap-2"><Zap className="h-3.5 w-3.5 fill-primary" /> Dispatch Intel</CardTitle></CardHeader><CardContent className="flex-1 p-2 space-y-2 overflow-y-auto custom-scrollbarcustom-scrollbar">{(isAdmin || isManager) && (<AdminHandoverNotification handovers={(handovers || []).filter(h => h.status === 'accepted')} />)}{overdueTasks.length > 0 && (<div className="flex items-start gap-2 bg-destructive/5 p-2 rounded border border-destructive/10 text-destructive"><AlertCircleIcon className="h-3 w-3 text-destructive mt-0.5" /><p className="text-[10px] text-muted-foreground font-bold leading-tight"><span className="text-destructive font-black uppercase text-[8px] mr-1">Urgent:</span> {overdueTasks.length} task(s) past deadline.</p></div>)}<div className="flex items-start gap-2 bg-primary/10 p-2 rounded border border-primary/20 text-primary"><Wrench className="h-3 w-3 text-primary mt-0.5" /><p className="text-[10px] text-muted-foreground font-bold leading-tight"><span className="text-primary font-black uppercase text-[8px] mr-1">Maintenance:</span> {upcomingMaintenance.length} PPM due this week.</p></div></CardContent></Card></div>
-                    {isAdmin && (
-                      <div key="leaderboard"><Card className={cn("h-full shadow-sm flex flex-col overflow-hidden transition-all", isEditMode && "border-primary border-dashed border-2")}><CardHeader className={cn("py-2 px-4 border-b bg-muted/10 flex flex-row items-center justify-between shrink-0", isEditMode && "drag-handle cursor-move")}><div className="flex items-center gap-2"><Trophy className="h-3.5 w-3.5 text-yellow-500" /><CardTitle className="text-[10px] font-black uppercase tracking-widest">Performance Matrix</CardTitle></div><Badge variant="outline" className="text-[7px] h-4 font-black uppercase bg-white">Cumulative Performance</Badge></CardHeader><CardContent className="p-0 flex-1 overflow-y-auto custom-scrollbar custom-scrollbar"><div className="divide-y">{leaderboard.map((staff, idx) => (<div key={staff.uid} className="h-10 px-4 flex items-center gap-3 hover:bg-muted/30 cursor-pointer" onClick={() => router.push(`/reports/by-staff/${staff.uid}`)}><span className="text-[9px] font-black text-muted-foreground w-3 text-center">{idx + 1}</span><Avatar className="h-6 w-6 border-2 border-background"><AvatarImage src={staff.photoURL || undefined} /><AvatarFallback className="text-[8px] font-bold">{staff.displayName?.charAt(0)}</AvatarFallback></Avatar><div className="flex-1 min-w-0"><p className="font-bold text-[9px] leading-tight text-foreground/90 truncate">{staff.displayName}</p><p className="text-[7px] text-muted-foreground uppercase font-black truncate">{staff.role}</p></div><div className="flex items-center gap-1 bg-primary/10 px-2 py-0.5 rounded border border-primary/10"><TrendingUp className="h-2.5 w-2.5 text-primary" /><span className="text-[10px] font-black text-primary">{staff.points}</span></div></div>))}{leaderboard.length === 0 && (<div className="text-center py-12 text-[9px] text-muted-foreground italic">Calibrating data...</div>)}</div></CardContent></Card></div>
+                    
+                    {isAdmin ? (
+                      <div key="leaderboard"><Card className={cn("h-full shadow-sm flex flex-col overflow-hidden transition-all", isEditMode && "border-primary border-dashed border-2")}><CardHeader className={cn("py-2 px-4 border-b bg-muted/10 flex flex-row items-center justify-between shrink-0", isEditMode && "drag-handle cursor-move")}><div className="flex items-center gap-2"><Trophy className="h-3.5 w-3.5 text-yellow-500" /><CardTitle className="text-[10px] font-black uppercase tracking-widest">Performance Matrix</CardTitle></div><Badge variant="outline" className="text-[7px] h-4 font-black uppercase bg-white">Cumulative Performance</Badge></CardHeader><CardContent className="p-0 flex-1 overflow-y-auto custom-scrollbar custom-scrollbar"><div className="divide-y">{staffPerformance.map((staff, idx) => (<div key={staff.uid} className="h-10 px-4 flex items-center gap-3 hover:bg-muted/30 cursor-pointer" onClick={() => router.push(`/reports/by-staff/${staff.uid}`)}><span className="text-[9px] font-black text-muted-foreground w-3 text-center">{idx + 1}</span><Avatar className="h-6 w-6 border-2 border-background"><AvatarImage src={staff.photoURL || undefined} /><AvatarFallback className="text-[8px] font-bold">{staff.displayName?.charAt(0)}</AvatarFallback></Avatar><div className="flex-1 min-w-0"><p className="font-bold text-[9px] leading-tight text-foreground/90 truncate">{staff.displayName}</p><p className="text-[7px] text-muted-foreground uppercase font-black truncate">{staff.role}</p></div><div className="flex items-center gap-1 bg-primary/10 px-2 py-0.5 rounded border border-primary/10"><TrendingUp className="h-2.5 w-2.5 text-primary" /><span className="text-[10px] font-black text-primary">{staff.overallPoints}</span></div></div>))}{staffPerformance.length === 0 && (<div className="text-center py-12 text-[9px] text-muted-foreground italic">Calibrating data...</div>)}</div></CardContent></Card></div>
+                    ) : (
+                      <div key="teamPoints"><Card className={cn("h-full shadow-sm flex flex-col overflow-hidden transition-all", isEditMode && "border-primary border-dashed border-2")}><CardHeader className={cn("py-2 px-4 border-b bg-muted/10 flex flex-row items-center justify-between shrink-0", isEditMode && "drag-handle cursor-move")}><div className="flex items-center gap-2"><Target className="h-3.5 w-3.5 text-primary" /><CardTitle className="text-[10px] font-black uppercase tracking-widest">Team Performance</CardTitle></div><Badge variant="outline" className="text-[7px] h-4 font-black uppercase bg-white">Operational KPIs</Badge></CardHeader><CardContent className="p-0 flex-1 overflow-y-auto custom-scrollbar"><Table><TableHeader className="bg-muted/5 sticky top-0 z-10"><TableRow className="h-7"><TableHead className="text-[8px] uppercase font-black px-4 py-0 h-7">Member</TableHead><TableHead className="text-[8px] uppercase font-black text-center py-0 h-7">Monthly</TableHead><TableHead className="text-[8px] uppercase font-black text-right px-4 py-0 h-7">Overall</TableHead></TableRow></TableHeader><TableBody>{staffPerformance.map((staff) => (<TableRow key={staff.uid} className="h-10 hover:bg-muted/30 cursor-pointer border-none" onClick={() => router.push(`/reports/by-staff/${staff.uid}`)}><TableCell className="px-4 py-0 h-10"><div className="flex items-center gap-2 min-w-0"><Avatar className="h-6 w-6"><AvatarImage src={staff.photoURL || undefined} /><AvatarFallback className="text-[8px]">{staff.displayName?.charAt(0)}</AvatarFallback></Avatar><div className="min-w-0"><p className="font-bold text-[9px] leading-none truncate">{staff.displayName}</p><p className="text-[7px] text-muted-foreground uppercase font-black truncate mt-0.5">{staff.role}</p></div></div></TableCell><TableCell className="text-center py-0 h-10"><Badge variant="outline" className="bg-primary/5 text-primary border-primary/20 text-[9px] font-black h-5 px-1.5">{staff.monthlyPoints}</Badge></TableCell><TableCell className="text-right px-4 py-0 h-10 font-black text-[10px] text-foreground/70">{staff.overallPoints}</TableCell></TableRow>))}{staffPerformance.length === 0 && (<TableRow><TableCell colSpan={3} className="text-center py-12 text-[9px] text-muted-foreground italic">No team data found</TableCell></TableRow>)}</TableBody></Table></CardContent></Card></div>
                     )}
+
                     <div key="projects"><Card className={cn("h-full shadow-sm flex flex-col overflow-hidden transition-all", isEditMode && "border-primary border-dashed border-2")}><CardHeader className={cn("py-2 px-4 border-b bg-muted/10 flex flex-row items-center justify-between shrink-0", isEditMode && "drag-handle cursor-move")}><div className="flex items-center gap-2"><FolderKanban className="h-3.5 w-3.5 text-primary" /><CardTitle className="text-[10px] font-black uppercase tracking-widest">Active Projects</CardTitle></div><Button variant="ghost" size="sm" asChild className="h-5 text-[8px] font-black uppercase tracking-tight px-1"><Link href="/projects">List <ChevronRight className="h-2 w-2 ml-1" /></Link></Button></CardHeader><CardContent className="p-0 flex-1 overflow-hidden"><div className="divide-y">{activeProjectsList.slice(0, 5).map(p => (<div key={p.id} className="h-10 cursor-pointer hover:bg-muted/30 flex items-center px-4 gap-4" onClick={() => router.push(`/projects/${p.id}`)}><div className="flex-1 min-w-0"><p className="font-black text-[10px] leading-tight text-foreground/80 truncate">{p.name}</p><p className="text-[8px] text-muted-foreground font-bold uppercase truncate">{p.clientName}</p></div><div className="w-16 shrink-0 flex items-center gap-2"><Progress value={p.progress} className="h-1" /><span className="text-[9px] font-black">{p.progress}%</span></div></div>))}</div></CardContent></Card></div>
                     <div key="tickets"><Card className={cn("h-full shadow-sm flex flex-col overflow-hidden transition-all", isEditMode && "border-primary border-dashed border-2")}><CardHeader className={cn("py-2 px-4 border-b bg-muted/10 flex flex-row items-center justify-between shrink-0", isEditMode && "drag-handle cursor-move")}><div className="flex items-center gap-2"><LifeBuoy className="h-3.5 w-3.5 text-primary" /><CardTitle className="text-[10px] font-black uppercase tracking-widest">Support Traffic</CardTitle></div><Button variant="ghost" size="sm" asChild className="h-5 text-[8px] font-black uppercase tracking-tight px-1"><Link href="/tickets">Queue <ChevronRight className="h-2 w-2 ml-1" /></Link></Button></CardHeader><CardContent className="p-0 flex-1 overflow-hidden"><div className="divide-y">{(tickets || []).filter(t => t.status !== 'Closed').slice(0, 5).map(t => (<div key={t.id} className="p-4 hover:bg-muted/30 cursor-pointer flex items-center justify-between group" onClick={() => router.push(`/tickets/${t.id}`)}><div className="min-w-0 flex-1"><p className="font-bold text-xs truncate group-hover:text-blue-600 transition-colors">{t.title}</p><div className="flex items-center gap-2 mt-1"><Badge variant="outline" className={cn("text-[8px] h-3.5 px-1 font-black uppercase border-none", statusStyles[t.status])}>{t.status}</Badge><span className="text-[9px] text-muted-foreground font-medium italic">{formatDistanceToNow(new Date(t.createdAt), { addSuffix: true })}</span></div></div><Badge variant="outline" className={cn("text-[7px] h-4 font-black uppercase border-dashed", t.priority === 'Urgent' ? "bg-red-50 text-red-600 border-red-200" : "bg-white")}>{t.priority}</Badge></div>))}{(!tickets || tickets.filter(t => t.status !== 'Closed').length === 0) && (<div className="text-center py-12 text-[9px] text-muted-foreground italic">Queue Clear</div>)}</div></CardContent></Card></div>
                     <div key="staff"><Card className={cn("h-full shadow-sm flex flex-col overflow-hidden transition-all", isEditMode && "border-primary border-dashed border-2")}><CardHeader className={cn("py-2 px-4 border-b bg-muted/10 flex flex-row items-center justify-between shrink-0", isEditMode && "drag-handle cursor-move")}><div className="flex items-center gap-3"><Users className="h-3.5 w-3.5 text-primary" /><CardTitle className="text-[10px] font-black uppercase tracking-widest">Personnel Hub</CardTitle></div><Badge variant="outline" className="text-[7px] h-4 font-black">Team Context</Badge></CardHeader><CardContent className="p-0 flex-1 overflow-y-auto custom-scrollbar custom-scrollbar"><div className="divide-y">{staffList.map(staff => (<div key={staff.uid} className="h-10 px-4 flex items-center gap-3 hover:bg-muted/30 cursor-pointer" onClick={() => router.push(`/users/${staff.uid}/edit`)}><Avatar className="h-6 w-6"><AvatarImage src={staff.photoURL || undefined} /><AvatarFallback className="text-[8px]">{staff.displayName?.charAt(0)}</AvatarFallback></Avatar><div className="flex-1 min-w-0"><p className="font-bold text-[9px] leading-tight text-foreground/90 truncate">{staff.displayName || staff.email}</p><p className="text-[7px] text-muted-foreground uppercase font-black">{staff.jobTitle || staff.role}</p></div><Badge variant="outline" className={cn("text-[7px] h-3.5 font-black uppercase", staff.dutyStatus === 'on-vacation' ? "bg-amber-50 text-amber-600 border-amber-200" : "bg-green-50 text-green-600 border-green-200")}>{staff.dutyStatus === 'on-vacation' ? 'Vacation' : 'Duty'}</Badge></div>))}</div></CardContent></Card></div>
@@ -703,3 +762,4 @@ export default function DashboardPage() {
     </div>
   );
 }
+
