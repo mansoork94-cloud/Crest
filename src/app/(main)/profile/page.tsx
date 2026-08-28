@@ -90,6 +90,8 @@ export default function ProfilePage() {
   const weightsRef = useMemoFirebase(() => (firestore ? doc(firestore, 'pointWeights', 'main') : null), [firestore]);
   const { data: weights } = useDoc<PointWeights>(weightsRef);
 
+  const isPointsEnabled = weights?.isEnabled ?? true;
+
   const representedClients = useMemo(() => {
     if (!profile || !allClients) return [];
     const ids = new Set(profile.clientIds || (profile.clientId ? [profile.clientId] : []));
@@ -98,7 +100,7 @@ export default function ProfilePage() {
 
   // MONTHLY POINT CALCULATION
   const monthlyPoints = useMemo(() => {
-    if (!mounted || !profile || !projects || !troubleshootings || !amcs || !generalTasks || !inspections || !ppmReports || !siteVisits) return 0;
+    if (!mounted || !profile || !projects || !troubleshootings || !amcs || !generalTasks || !inspections || !ppmReports || !siteVisits || !isPointsEnabled) return 0;
 
     const now = new Date();
     const range = { start: startOfMonth(now), end: endOfDay(now) };
@@ -189,7 +191,7 @@ export default function ProfilePage() {
     });
 
     return Math.round(points);
-  }, [mounted, profile, projects, troubleshootings, amcs, generalTasks, inspections, siteVisits, ppmReports, weights]);
+  }, [mounted, profile, projects, troubleshootings, amcs, generalTasks, inspections, siteVisits, ppmReports, weights, isPointsEnabled]);
 
   const isDirty = useMemo(() => {
     if (!profile) return false;
@@ -246,7 +248,9 @@ export default function ProfilePage() {
         return;
       }
       const reader = new FileReader();
-      reader.onloadend = () => { if (typeof reader.result === 'string') setSignatureURL(reader.result); };
+      reader.onloadend = () => {
+        if (typeof reader.result === 'string') setSignatureURL(reader.result);
+      };
       reader.readAsDataURL(file);
     }
   };
@@ -356,7 +360,7 @@ export default function ProfilePage() {
                             <div>
                                 <div className="flex items-center gap-4">
                                   <CardTitle className="font-headline text-2xl">My Profile</CardTitle>
-                                  {profile.role !== 'client' && (
+                                  {profile.role !== 'client' && isPointsEnabled && (
                                     <Badge variant="secondary" className="bg-primary/10 text-primary border-primary/20 h-7 px-3 font-black text-xs uppercase gap-1.5 shadow-sm">
                                         <Trophy className="h-3.5 w-3.5" /> {monthlyPoints} Points this Month
                                     </Badge>

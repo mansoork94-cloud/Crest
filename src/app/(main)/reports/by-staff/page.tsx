@@ -85,6 +85,8 @@ export default function ReportByStaffPage() {
 
     const weightsRef = useMemoFirebase(() => (firestore ? doc(firestore, 'pointWeights', 'main') : null), [firestore]);
     const { data: weights } = useDoc<PointWeights>(weightsRef);
+
+    const isPointsEnabled = weights?.isEnabled ?? true;
     
     const isLoading = isUsersLoading || isProjectsLoading || isAmcsLoading || isAppointmentsLoading || isSiteVisitsLoading || isTicketsLoading || isAttendanceLoading || isTroubleshootingsLoading || isMeetingsLoading || areGeneralTasksLoading || areInspectionsLoading || isCompanyLoading;
 
@@ -116,11 +118,11 @@ export default function ReportByStaffPage() {
         setSearchTerm('');
         setCategoryFilter('all');
         setReportType('summary');
-        setSortConfig({ key: isAdmin ? 'points' : 'hoursLogged', direction: 'descending' });
+        setSortConfig({ key: (isAdmin && isPointsEnabled) ? 'points' : 'hoursLogged', direction: 'descending' });
     };
 
     const requestSort = (key: string) => {
-        if (!isAdmin && key === 'points') return;
+        if (!(isAdmin && isPointsEnabled) && key === 'points') return;
         let direction: 'ascending' | 'descending' = 'ascending';
         if (sortConfig && sortConfig.key === key && sortConfig.direction === 'ascending') {
           direction = 'descending';
@@ -190,7 +192,7 @@ export default function ReportByStaffPage() {
             }, 0);
 
             ppmReports.forEach(r => {
-                if (r.createdByUid === staff.uid && isWithinInterval(new Date(r.createdAt), dateRange)) {
+                if (r.createdByUid === staff.uid && isWithinInterval(new Date(r.createdAt), range)) {
                     ppmAppUpdates++;
                 }
             });
@@ -299,7 +301,7 @@ export default function ReportByStaffPage() {
     }, [mounted, allAttendances, isLoading, dateRange, selectedStaffId, staffUsers]);
 
     const renderTable = () => {
-        const colSpan = isAdmin ? 11 : 10;
+        const colSpan = (isAdmin && isPointsEnabled) ? 11 : 10;
         switch(reportType) {
             case 'attendance':
                 return (
@@ -337,7 +339,7 @@ export default function ReportByStaffPage() {
                         <TableHeader>
                             <TableRow>
                                 <TableHead><Button variant="ghost" className="p-0 font-bold" onClick={() => requestSort('staffName')}>Staff Name {getSortIndicator('staffName')}</Button></TableHead>
-                                {isAdmin && <TableHead className="text-center"><Button variant="ghost" className="p-0 font-bold" onClick={() => requestSort('points')}>Points {getSortIndicator('points')}</Button></TableHead>}
+                                {isAdmin && isPointsEnabled && <TableHead className="text-center"><Button variant="ghost" className="p-0 font-bold" onClick={() => requestSort('points')}>Points {getSortIndicator('points')}</Button></TableHead>}
                                 <TableHead className="text-center"><Button variant="ghost" className="p-0 font-bold" onClick={() => requestSort('hoursLogged')}>Hours {getSortIndicator('hoursLogged')}</Button></TableHead>
                                 <TableHead className="text-center"><Button variant="ghost" className="p-0 font-bold" onClick={() => requestSort('totalAppUpdates')}>App Updates {getSortIndicator('totalAppUpdates')}</Button></TableHead>
                                 <TableHead className="text-center"><Button variant="ghost" className="p-0 font-bold" onClick={() => requestSort('ppmVisitsCount')}>PPM {getSortIndicator('ppmVisitsCount')}</Button></TableHead>
@@ -355,7 +357,7 @@ export default function ReportByStaffPage() {
                                     <TableCell className="font-bold">
                                         {data.staffName}
                                     </TableCell>
-                                    {isAdmin && (
+                                    {isAdmin && isPointsEnabled && (
                                         <TableCell className="text-center">
                                             <Badge variant="secondary" className="bg-primary/10 text-primary font-black px-2 py-0.5 border-primary/20">
                                                 {data.points}
@@ -397,8 +399,6 @@ export default function ReportByStaffPage() {
     }
 
     if (isPreviewMode && reportData) {
-        const hasActiveFilters = companyFilter !== 'all' || clientFilter !== 'all' || statusFilter !== 'all';
-
         return (
             <div className="max-w-6xl mx-auto space-y-6">
                 <div className="flex justify-between items-center mb-6 print:hidden">
@@ -549,7 +549,7 @@ export default function ReportByStaffPage() {
                     <div className="flex justify-between items-center">
                         <div>
                             <CardTitle className="capitalize">{reportType.replace('-', ' ')} Matrix</CardTitle>
-                            {reportType === 'summary' && isAdmin && (
+                            {reportType === 'summary' && isAdmin && isPointsEnabled && (
                                 <CardDescription className="text-[10px] font-bold uppercase tracking-widest text-primary mt-1">Weighted by Involvement Points</CardDescription>
                             )}
                         </div>

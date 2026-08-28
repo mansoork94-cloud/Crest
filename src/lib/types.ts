@@ -370,6 +370,7 @@ export type UserProfile = {
 
 export type PointWeights = {
     id: string;
+    isEnabled: boolean;
     projectWork: number;
     troubleshooting: number;
     ppmVisit: number;

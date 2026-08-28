@@ -2,7 +2,7 @@
 
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
 import { useMemo, useState, useEffect } from 'react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { ArrowLeft, Printer, Clock, FileText, CheckCircle2, Wrench, ShieldQuestion, LifeBuoy, MapPin, Video, ClipboardList, ClipboardCheck, Moon, CalendarPlus, Trophy, Zap, MousePointer2, TrendingUp, FolderKanban } from 'lucide-react';
@@ -65,6 +65,8 @@ export default function StaffMemberReportPage() {
 
     const weightsRef = useMemoFirebase(() => (firestore ? doc(firestore, 'pointWeights', 'main') : null), [firestore]);
     const { data: weights } = useDoc<PointWeights>(weightsRef);
+
+    const isPointsEnabled = weights?.isEnabled ?? true;
 
     const [mounted, setMounted] = useState(false);
     useEffect(() => {
@@ -421,7 +423,7 @@ export default function StaffMemberReportPage() {
                         <div className="flex-1">
                             <div className="flex items-center gap-3">
                                 <CardTitle className="text-2xl font-black tracking-tight">{staffUser.displayName}</CardTitle>
-                                {isAdmin && (
+                                {isAdmin && isPointsEnabled && (
                                     <Badge variant="secondary" className="bg-primary/10 text-primary border-primary/20 h-7 px-3 font-black text-xs uppercase gap-1.5 shadow-sm">
                                         <Trophy className="h-3.5 w-3.5" /> {reportData?.points || 0} Points
                                     </Badge>
@@ -433,8 +435,8 @@ export default function StaffMemberReportPage() {
                     </div>
                 </CardHeader>
                 <CardContent className="pt-0 -mt-4">
-                    <div className={cn("grid gap-4", isAdmin ? "grid-cols-2 md:grid-cols-4" : "grid-cols-1 md:grid-cols-3")}>
-                        {isAdmin && (
+                    <div className={cn("grid gap-4", (isAdmin && isPointsEnabled) ? "grid-cols-2 md:grid-cols-4" : "grid-cols-1 md:grid-cols-3")}>
+                        {isAdmin && isPointsEnabled && (
                             <div className="p-4 bg-background border rounded-lg shadow-sm space-y-1 border-primary/20">
                                 <p className="text-[9px] uppercase font-black text-muted-foreground tracking-widest">Involvement Points</p>
                                 <div className="flex items-center gap-2">
@@ -478,7 +480,7 @@ export default function StaffMemberReportPage() {
                                         <TableHead className="w-[120px]">Date</TableHead>
                                         <TableHead className="w-[120px]">Category</TableHead>
                                         <TableHead>Activity Title</TableHead>
-                                        {isAdmin && <TableHead className="text-center w-[80px]">Pts</TableHead>}
+                                        {isAdmin && isPointsEnabled && <TableHead className="text-center w-[80px]">Pts</TableHead>}
                                         <TableHead>Context / Metadata</TableHead>
                                     </TableRow>
                                 </TableHeader>
@@ -505,7 +507,7 @@ export default function StaffMemberReportPage() {
                                                 <span className="text-sm font-bold text-foreground print:text-black">{item.title}</span>
                                             )}
                                         </TableCell>
-                                        {isAdmin && (
+                                        {isAdmin && isPointsEnabled && (
                                             <TableCell className="text-center">
                                                 <Badge variant="secondary" className="bg-primary/5 text-primary border-primary/10 font-bold">
                                                     +{item.points}

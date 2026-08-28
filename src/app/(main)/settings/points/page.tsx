@@ -5,7 +5,7 @@ import { useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { doc, setDoc } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
-import { ArrowLeft, Zap, Loader2, Save, RotateCcw, Info, UserCheck, MapPin } from 'lucide-react';
+import { ArrowLeft, Zap, Loader2, Save, RotateCcw, Info, UserCheck, MapPin, Power } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
@@ -14,8 +14,11 @@ import type { PointWeights } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import { useRouter } from 'next/navigation';
+import { Switch } from '@/components/ui/switch';
+import { cn } from '@/lib/utils';
 
 const DEFAULT_WEIGHTS: Omit<PointWeights, 'id' | 'updatedAt'> = {
+    isEnabled: true,
     projectWork: 10,
     troubleshooting: 15,
     ppmVisit: 12,
@@ -40,6 +43,7 @@ export default function PointConfigurationPage() {
     useEffect(() => {
         if (weights) {
             setFormData({
+                isEnabled: weights.isEnabled ?? DEFAULT_WEIGHTS.isEnabled,
                 projectWork: weights.projectWork ?? DEFAULT_WEIGHTS.projectWork,
                 troubleshooting: weights.troubleshooting ?? DEFAULT_WEIGHTS.troubleshooting,
                 ppmVisit: weights.ppmVisit ?? DEFAULT_WEIGHTS.ppmVisit,
@@ -58,8 +62,8 @@ export default function PointConfigurationPage() {
 
         try {
             await new Promise(resolve => setTimeout(resolve, 800));
-            // Ensure all fields are explicitly written to avoid missing properties in other calculations
             await setDoc(weightsRef, {
+                isEnabled: formData.isEnabled,
                 projectWork: formData.projectWork,
                 troubleshooting: formData.troubleshooting,
                 ppmVisit: formData.ppmVisit,
@@ -122,12 +126,21 @@ export default function PointConfigurationPage() {
                                 <CardDescription>Amend the involvement weighting for the staff point system.</CardDescription>
                             </div>
                         </div>
-                        <Button variant="outline" size="sm" onClick={resetToDefaults} className="h-8 text-[10px] font-black uppercase tracking-widest">
-                            <RotateCcw className="h-3 w-3 mr-1.5" /> Reset Defaults
-                        </Button>
+                        <div className="flex items-center gap-4">
+                            <div className="flex flex-col items-end gap-1 px-3 py-1 border rounded-lg bg-background shadow-sm">
+                                <Label className="text-[9px] font-black uppercase text-muted-foreground leading-none">System Active</Label>
+                                <Switch 
+                                    checked={formData.isEnabled} 
+                                    onCheckedChange={(checked) => setFormData(prev => ({...prev, isEnabled: checked}))}
+                                />
+                            </div>
+                            <Button variant="outline" size="sm" onClick={resetToDefaults} className="h-8 text-[10px] font-black uppercase tracking-widest">
+                                <RotateCcw className="h-3 w-3 mr-1.5" /> Reset Defaults
+                            </Button>
+                        </div>
                     </div>
                 </CardHeader>
-                <CardContent className="pt-8 space-y-8">
+                <CardContent className={cn("pt-8 space-y-8 transition-opacity duration-300", !formData.isEnabled && "opacity-40 grayscale pointer-events-none")}>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-8">
                         <div className="space-y-4 p-4 border rounded-lg bg-muted/5">
                             <div className="flex items-center justify-between">
@@ -265,7 +278,7 @@ export default function PointConfigurationPage() {
                                 <strong>System Logic:</strong> Points are automatically recalculated across the leaderboard and reports based on these weights.
                             </p>
                             <p className="text-xs text-muted-foreground leading-relaxed">
-                                <strong>Project Lead Bonus:</strong> Extra daily reward for users specifically designated as "Lead" in a project team.
+                                <strong>System Toggle:</strong> Disabling the system will hide point-related data for all users, including the leaderboard.
                             </p>
                         </div>
                     </div>
