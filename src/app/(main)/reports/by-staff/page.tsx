@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -7,7 +8,7 @@ import Link from 'next/link';
 import { ArrowLeft, ArrowUp, ArrowDown, Printer, FileText, ChevronLeft, Eye, FolderKanban, Wrench, ShieldQuestion, LifeBuoy, MapPin, Video, ClipboardList, ClipboardCheck, Moon, CalendarPlus, Search, FilterX, Trophy } from 'lucide-react';
 import { useFirestore, useCollection, useDoc, useMemoFirebase, useAuth, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
-import type { UserProfile, Project, Appointment, Ticket, SiteVisit, TimeAttendance, Troubleshooting, TicketStatus, Meeting, GeneralTask, Inspection, CompanyProfile, AMC, PointWeights } from '@/lib/types';
+import type { UserProfile, Project, Appointment, Ticket, SiteVisit, TimeAttendance, Troubleshooting, TicketStatus, Meeting, GeneralTask, Inspection, CompanyProfile, AMC, PointWeights, PPMReport } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format, subDays, isWithinInterval, startOfDay, endOfDay } from 'date-fns';
@@ -52,6 +53,9 @@ export default function ReportByStaffPage() {
 
     const amcsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'amcs') : null), [firestore]);
     const { data: amcs, isLoading: isAmcsLoading } = useCollection<AMC>(amcsCollection);
+    
+    const reportsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'ppm-reports') : null), [firestore]);
+    const { data: ppmReports } = useCollection<PPMReport>(reportsCollection);
 
     const appointmentsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'appointments') : null), [firestore]);
     const { data: appointments, isLoading: isAppointmentsLoading } = useCollection<Appointment>(appointmentsCollection);
@@ -137,7 +141,7 @@ export default function ReportByStaffPage() {
     };
 
     const staffReportData = useMemo(() => {
-        if (!mounted || isLoading || !dateRange || !staffUsers || !projects || !appointments || !tickets || !siteVisits || !troubleshootings || !amcs || !meetings || !generalTasks || !inspections) return [];
+        if (!mounted || isLoading || !dateRange || !staffUsers || !projects || !appointments || !tickets || !siteVisits || !troubleshootings || !amcs || !meetings || !generalTasks || !inspections || !ppmReports) return [];
 
         const staffToConsider = selectedStaffId ? staffUsers.filter(s => s.uid === selectedStaffId) : staffUsers;
 
@@ -146,7 +150,8 @@ export default function ReportByStaffPage() {
             troubleshooting: 15,
             ppmVisit: 12,
             inspection: 20,
-            generalTask: 5
+            generalTask: 5,
+            appUpdate: 2
         };
 
         const report = staffToConsider.map(staff => {
@@ -155,7 +160,20 @@ export default function ReportByStaffPage() {
             const appointmentsCount = appointments.filter(appt => appt.memberUids?.includes(staff.uid) && appt.date && isWithinInterval(new Date(appt.date), dateRange)).length;
             const siteVisitsCount = siteVisits.filter(visit => visit.memberUids?.includes(staff.uid) && visit.date && isWithinInterval(new Date(visit.date), dateRange)).length;
             const ticketsAssignedCount = tickets.filter(ticket => ticket.assignedToUid === staff.uid && ticket.createdAt && isWithinInterval(new Date(ticket.createdAt), dateRange)).length;
-            const troubleshootingCount = troubleshootings.filter(ts => ts.status === 'Resolved' && ts.memberUids?.includes(staff.uid) && isWithinInterval(new Date(ts.date), dateRange)).length;
+            
+            let troubleshootingCount = 0;
+            let projectAppUpdates = 0;
+            let tsAppUpdates = 0;
+            let gtAppUpdates = 0;
+            let iAppUpdates = 0;
+            let ppmAppUpdates = 0;
+
+            troubleshootings.forEach(ts => {
+                if (ts.status === 'Resolved' && isWithinInterval(new Date(ts.date), dateRange)) {
+                    if (ts.memberUids?.includes(staff.uid)) troubleshootingCount++;
+                    if (ts.updatedByUid === staff.uid) tsAppUpdates++;
+                }
+            });
             
             const ppmVisitsCount = amcs.reduce((acc, amc) => {
                 const visitsInRange = (amc.ppmVisits || []).filter(v => 
@@ -165,9 +183,33 @@ export default function ReportByStaffPage() {
                 return acc + visitsInRange;
             }, 0);
 
+            ppmReports.forEach(r => {
+                if (r.createdByUid === staff.uid && isWithinInterval(new Date(r.createdAt), dateRange)) {
+                    ppmAppUpdates++;
+                }
+            });
+
             const meetingsCount = meetings.filter(m => m.memberUids?.includes(staff.uid) && isWithinInterval(new Date(m.date), dateRange)).length;
-            const generalTasksCount = generalTasks.filter(gt => (gt.memberUids?.includes(staff.uid) || gt.assistanceUids?.includes(staff.uid)) && isWithinInterval(new Date(gt.dueDate), dateRange)).length;
-            const inspectionsCount = inspections.filter(i => i.inspectorUids?.includes(staff.uid) && isWithinInterval(new Date(i.date), dateRange)).length;
+            
+            let generalTasksCount = 0;
+            generalTasks.forEach(gt => {
+                if (isWithinInterval(new Date(gt.dueDate), dateRange)) {
+                    if (gt.status === 'Done' && (gt.memberUids?.includes(staff.uid) || gt.assistanceUids?.includes(staff.uid))) {
+                        generalTasksCount++;
+                    }
+                    if (gt.updatedByUid === staff.uid) gtAppUpdates++;
+                }
+            });
+
+            let inspectionsCount = 0;
+            inspections.forEach(i => {
+                if (isWithinInterval(new Date(i.date), dateRange)) {
+                    if (i.status === 'Completed' && i.inspectorUids?.includes(staff.uid)) {
+                        inspectionsCount++;
+                    }
+                    if (i.updatedByUid === staff.uid) iAppUpdates++;
+                }
+            });
 
             let hoursLogged = 0;
             let projectDaysCount = 0;
@@ -181,16 +223,20 @@ export default function ReportByStaffPage() {
                             hoursLogged += (log.hours / userCount);
                             uniqueDates.add(log.date);
                         }
+                        if (log.createdByUid === staff.uid) projectAppUpdates++;
                     }
                 });
                 projectDaysCount += uniqueDates.size;
             });
 
+            const totalAppUpdates = projectAppUpdates + tsAppUpdates + gtAppUpdates + iAppUpdates + ppmAppUpdates;
+
             const points = (projectDaysCount * w.projectWork) + 
                            (ppmVisitsCount * w.ppmVisit) + 
                            (troubleshootingCount * w.troubleshooting) + 
                            (generalTasksCount * w.generalTask) + 
-                           (inspectionsCount * w.inspection);
+                           (inspectionsCount * w.inspection) +
+                           (totalAppUpdates * w.appUpdate);
 
             return {
                 staffId: staff.uid,
@@ -204,6 +250,7 @@ export default function ReportByStaffPage() {
                 meetingsCount,
                 generalTasksCount,
                 inspectionsCount,
+                totalAppUpdates,
                 points: Math.round(points)
             };
         });
@@ -215,7 +262,7 @@ export default function ReportByStaffPage() {
 
         return report;
 
-    }, [mounted, staffUsers, projects, appointments, siteVisits, tickets, troubleshootings, amcs, meetings, generalTasks, inspections, isLoading, dateRange, selectedStaffId, searchTerm, weights]);
+    }, [mounted, staffUsers, projects, appointments, siteVisits, tickets, troubleshootings, amcs, meetings, generalTasks, inspections, ppmReports, isLoading, dateRange, selectedStaffId, searchTerm, weights]);
     
     const attendanceReportData = useMemo(() => {
         if (!mounted || isLoading || !allAttendances || !dateRange || !staffUsers) return [];
@@ -284,6 +331,7 @@ export default function ReportByStaffPage() {
                                 <TableHead><Button variant="ghost" className="p-0 font-bold" onClick={() => requestSort('staffName')}>Staff Name {getSortIndicator('staffName')}</Button></TableHead>
                                 <TableHead className="text-center"><Button variant="ghost" className="p-0 font-bold" onClick={() => requestSort('points')}>Points {getSortIndicator('points')}</Button></TableHead>
                                 <TableHead className="text-center"><Button variant="ghost" className="p-0 font-bold" onClick={() => requestSort('hoursLogged')}>Hours {getSortIndicator('hoursLogged')}</Button></TableHead>
+                                <TableHead className="text-center"><Button variant="ghost" className="p-0 font-bold" onClick={() => requestSort('totalAppUpdates')}>App Updates {getSortIndicator('totalAppUpdates')}</Button></TableHead>
                                 <TableHead className="text-center"><Button variant="ghost" className="p-0 font-bold" onClick={() => requestSort('ppmVisitsCount')}>PPM {getSortIndicator('ppmVisitsCount')}</Button></TableHead>
                                 <TableHead className="text-center"><Button variant="ghost" className="p-0 font-bold" onClick={() => requestSort('meetingsCount')}>Meetings {getSortIndicator('meetingsCount')}</Button></TableHead>
                                 <TableHead className="text-center"><Button variant="ghost" className="p-0 font-bold" onClick={() => requestSort('appointmentsCount')}>Appt {getSortIndicator('appointmentsCount')}</Button></TableHead>
@@ -307,6 +355,7 @@ export default function ReportByStaffPage() {
                                         </Badge>
                                     </TableCell>
                                     <TableCell className="text-center">{data.hoursLogged > 0 ? data.hoursLogged.toFixed(2) : '-'}</TableCell>
+                                    <TableCell className="text-center font-bold text-primary">{data.totalAppUpdates > 0 ? data.totalAppUpdates : '-'}</TableCell>
                                     <TableCell className="text-center">{data.ppmVisitsCount > 0 ? data.ppmVisitsCount : '-'}</TableCell>
                                     <TableCell className="text-center">{data.meetingsCount > 0 ? data.meetingsCount : '-'}</TableCell>
                                     <TableCell className="text-center">{data.appointmentsCount > 0 ? data.appointmentsCount : '-'}</TableCell>
@@ -328,7 +377,7 @@ export default function ReportByStaffPage() {
                                 </TableRow>
                             )) : (
                                 <TableRow>
-                                    <TableCell colSpan={12} className="text-center h-24">No activity found for the selected criteria.</TableCell>
+                                    <TableCell colSpan={13} className="text-center h-24">No activity found for the selected criteria.</TableCell>
                                 </TableRow>
                             )}
                         </TableBody>

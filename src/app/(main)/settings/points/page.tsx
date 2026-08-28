@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -5,7 +6,7 @@ import { useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { doc, setDoc } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
-import { ArrowLeft, Zap, Loader2, Save, RotateCcw, Info } from 'lucide-react';
+import { ArrowLeft, Zap, Loader2, Save, RotateCcw, Info, MousePointer2 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
@@ -20,7 +21,8 @@ const DEFAULT_WEIGHTS: Omit<PointWeights, 'id' | 'updatedAt'> = {
     troubleshooting: 15,
     ppmVisit: 12,
     inspection: 20,
-    generalTask: 5
+    generalTask: 5,
+    appUpdate: 2
 };
 
 export default function PointConfigurationPage() {
@@ -42,6 +44,7 @@ export default function PointConfigurationPage() {
                 ppmVisit: weights.ppmVisit,
                 inspection: weights.inspection,
                 generalTask: weights.generalTask,
+                appUpdate: weights.appUpdate || 2,
             });
         }
     }, [weights]);
@@ -62,7 +65,6 @@ export default function PointConfigurationPage() {
                 description: 'Point weights have been successfully amended.',
             });
             
-            // Redirect back to settings after successful save
             router.push('/settings');
         } catch (error: any) {
             toast({
@@ -135,7 +137,7 @@ export default function PointConfigurationPage() {
                         <div className="space-y-4 p-4 border rounded-lg bg-muted/5">
                             <div className="flex items-center justify-between">
                                 <Label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Troubleshooting</Label>
-                                <Badge variant="outline" className="bg-orange-50 text-orange-700 h-5 text-[9px]">Fixed per Session</Badge>
+                                <Badge variant="outline" className="bg-orange-50 text-orange-700 h-5 text-[9px]">Resolved Session</Badge>
                             </div>
                             <div className="flex items-center gap-4">
                                 <Input 
@@ -144,14 +146,14 @@ export default function PointConfigurationPage() {
                                     onChange={e => setFormData(prev => ({...prev, troubleshooting: Number(e.target.value)}))}
                                     className="text-lg font-black text-primary w-24 h-11"
                                 />
-                                <span className="text-sm font-bold text-muted-foreground">Points per resolved session</span>
+                                <span className="text-sm font-bold text-muted-foreground">Points per resolved session (Lead Tech)</span>
                             </div>
                         </div>
 
                         <div className="space-y-4 p-4 border rounded-lg bg-muted/5">
                             <div className="flex items-center justify-between">
                                 <Label className="text-xs font-black uppercase tracking-widest text-muted-foreground">PPM Maintenance</Label>
-                                <Badge variant="outline" className="bg-green-50 text-green-700 h-5 text-[9px]">Fixed per Visit</Badge>
+                                <Badge variant="outline" className="bg-green-50 text-green-700 h-5 text-[9px]">Completed Visit</Badge>
                             </div>
                             <div className="flex items-center gap-4">
                                 <Input 
@@ -160,14 +162,14 @@ export default function PointConfigurationPage() {
                                     onChange={e => setFormData(prev => ({...prev, ppmVisit: Number(e.target.value)}))}
                                     className="text-lg font-black text-primary w-24 h-11"
                                 />
-                                <span className="text-sm font-bold text-muted-foreground">Points per completed visit</span>
+                                <span className="text-sm font-bold text-muted-foreground">Points per completed visit (Team)</span>
                             </div>
                         </div>
 
                         <div className="space-y-4 p-4 border rounded-lg bg-muted/5">
                             <div className="flex items-center justify-between">
                                 <Label className="text-xs font-black uppercase tracking-widest text-muted-foreground">Technical Audits</Label>
-                                <Badge variant="outline" className="bg-purple-50 text-purple-700 h-5 text-[9px]">Fixed per Audit</Badge>
+                                <Badge variant="outline" className="bg-purple-50 text-purple-700 h-5 text-[9px]">Inspection Report</Badge>
                             </div>
                             <div className="flex items-center gap-4">
                                 <Input 
@@ -176,14 +178,14 @@ export default function PointConfigurationPage() {
                                     onChange={e => setFormData(prev => ({...prev, inspection: Number(e.target.value)}))}
                                     className="text-lg font-black text-primary w-24 h-11"
                                 />
-                                <span className="text-sm font-bold text-muted-foreground">Points per inspection report</span>
+                                <span className="text-sm font-bold text-muted-foreground">Points per inspection report (Audit Team)</span>
                             </div>
                         </div>
 
-                        <div className="space-y-4 p-4 border rounded-lg bg-muted/5 md:col-span-2">
+                        <div className="space-y-4 p-4 border rounded-lg bg-muted/5">
                             <div className="flex items-center justify-between">
                                 <Label className="text-xs font-black uppercase tracking-widest text-muted-foreground">General Service Tasks</Label>
-                                <Badge variant="outline" className="bg-indigo-50 text-indigo-700 h-5 text-[9px]">Fixed per Task</Badge>
+                                <Badge variant="outline" className="bg-indigo-50 text-indigo-700 h-5 text-[9px]">Task Complete</Badge>
                             </div>
                             <div className="flex items-center gap-4">
                                 <Input 
@@ -195,13 +197,34 @@ export default function PointConfigurationPage() {
                                 <span className="text-sm font-bold text-muted-foreground">Points per task marked as Done</span>
                             </div>
                         </div>
+
+                        <div className="space-y-4 p-4 border rounded-lg border-primary/40 bg-primary/5">
+                            <div className="flex items-center justify-between">
+                                <Label className="text-xs font-black uppercase tracking-widest text-primary">Application Update</Label>
+                                <Badge variant="default" className="h-5 text-[9px] font-black uppercase">Operation Reward</Badge>
+                            </div>
+                            <div className="flex items-center gap-4">
+                                <Input 
+                                    type="number" 
+                                    value={formData.appUpdate} 
+                                    onChange={e => setFormData(prev => ({...prev, appUpdate: Number(e.target.value)}))}
+                                    className="text-lg font-black text-primary w-24 h-11 border-primary/30"
+                                />
+                                <span className="text-sm font-bold text-muted-foreground">Points per app update (Logs, TS, GT, Inspections)</span>
+                            </div>
+                        </div>
                     </div>
 
                     <div className="p-4 bg-primary/5 border border-dashed border-primary/20 rounded-lg flex gap-3">
                         <Info className="h-5 w-5 text-primary shrink-0" />
-                        <p className="text-xs text-muted-foreground leading-relaxed">
-                            <strong>Calculation Impact:</strong> These weights directly influence the real-time leaderboard in the Operational Matrix and the Monthly Performance scores on staff profiles. High weight items incentivize focus on those specific operational areas.
-                        </p>
+                        <div className="space-y-2">
+                            <p className="text-xs text-muted-foreground leading-relaxed">
+                                <strong>System Logic:</strong> Points are automatically recalculated across the leaderboard, staff profiles, and audit reports based on these weights.
+                            </p>
+                            <p className="text-xs text-muted-foreground leading-relaxed">
+                                <strong>Application Update:</strong> Rewards the user performing the actual data entry (Scribe/Operator) for daily logs, repair resolutions, task completions, and technical audit submissions.
+                            </p>
+                        </div>
                     </div>
                 </CardContent>
                 <CardFooter className="bg-muted/10 border-t py-4 justify-end">

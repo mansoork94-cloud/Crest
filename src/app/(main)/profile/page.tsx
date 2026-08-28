@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useState, ChangeEvent, useMemo, useRef, FormEvent } from 'react';
@@ -15,7 +16,7 @@ import { useRouter } from 'next/navigation';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { getAuth, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth';
 import { Separator } from '@/components/ui/separator';
-import { UserGender, type Client, type Project, type AMC, type Troubleshooting, type GeneralTask, type Inspection, PointWeights } from '@/lib/types';
+import { UserGender, type Client, type Project, type AMC, type Troubleshooting, type GeneralTask, type Inspection, PointWeights, type PPMReport } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import { format, startOfMonth, endOfDay, isWithinInterval } from 'date-fns';
@@ -72,6 +73,9 @@ export default function ProfilePage() {
   const amcsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'amcs') : null), [firestore]);
   const { data: amcs } = useCollection<AMC>(amcsCollection);
 
+  const reportsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'ppm-reports') : null), [firestore]);
+  const { data: ppmReports } = useCollection<PPMReport>(reportsCollection);
+
   const troubleshootingsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'troubleshooting') : null), [firestore]);
   const { data: troubleshootings } = useCollection<Troubleshooting>(troubleshootingsCollection);
 
@@ -92,7 +96,7 @@ export default function ProfilePage() {
 
   // MONTHLY POINT CALCULATION
   const monthlyPoints = useMemo(() => {
-    if (!mounted || !profile || !projects || !troubleshootings || !amcs || !generalTasks || !inspections) return 0;
+    if (!mounted || !profile || !projects || !troubleshootings || !amcs || !generalTasks || !inspections || !ppmReports) return 0;
 
     const range = {
       start: startOfMonth(new Date()),
@@ -104,7 +108,8 @@ export default function ProfilePage() {
       troubleshooting: 15,
       ppmVisit: 12,
       inspection: 20,
-      generalTask: 5
+      generalTask: 5,
+      appUpdate: 2
     };
 
     let points = 0;
@@ -117,14 +122,22 @@ export default function ProfilePage() {
                 if (log.users.some(u => u.uid === staffId)) {
                     uniqueDates.add(log.date);
                 }
+                if (log.createdByUid === staffId) {
+                    points += w.appUpdate;
+                }
             }
         });
         points += uniqueDates.size * w.projectWork;
     });
 
     troubleshootings.forEach(ts => {
-        if (ts.status === 'Resolved' && isWithinInterval(new Date(ts.date), range) && (ts.memberUids?.includes(staffId) || ts.assistanceUids?.includes(staffId))) {
-            points += w.troubleshooting;
+        if (ts.status === 'Resolved' && isWithinInterval(new Date(ts.date), range)) {
+            if (ts.memberUids?.includes(staffId) || ts.assistanceUids?.includes(staffId)) {
+                points += w.troubleshooting;
+            }
+            if (ts.updatedByUid === staffId) {
+                points += w.appUpdate;
+            }
         }
     });
 
@@ -136,20 +149,36 @@ export default function ProfilePage() {
         });
     });
 
+    ppmReports.forEach(r => {
+        if (r.createdByUid === staffId && isWithinInterval(new Date(r.createdAt), range)) {
+            points += w.appUpdate;
+        }
+    });
+
     generalTasks.forEach(gt => {
-        if (gt.status === 'Done' && gt.memberUids?.includes(staffId) && isWithinInterval(new Date(gt.dueDate), range)) {
-            points += w.generalTask;
+        if (gt.status === 'Done' && isWithinInterval(new Date(gt.dueDate), range)) {
+            if (gt.memberUids?.includes(staffId)) {
+                points += w.generalTask;
+            }
+            if (gt.updatedByUid === staffId) {
+                points += w.appUpdate;
+            }
         }
     });
 
     inspections.forEach(i => {
-        if (i.status === 'Completed' && i.inspectorUids?.includes(staffId) && isWithinInterval(new Date(i.date), range)) {
-            points += w.inspection;
+        if (i.status === 'Completed' && isWithinInterval(new Date(i.date), range)) {
+            if (i.inspectorUids?.includes(staffId)) {
+                points += w.inspection;
+            }
+            if (i.updatedByUid === staffId) {
+                points += w.appUpdate;
+            }
         }
     });
 
     return Math.round(points);
-  }, [mounted, profile, projects, troubleshootings, amcs, generalTasks, inspections, weights]);
+  }, [mounted, profile, projects, troubleshootings, amcs, generalTasks, inspections, ppmReports, weights]);
 
   const isDirty = useMemo(() => {
     if (!profile) return false;

@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -187,7 +188,7 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
   };
 
   const handleSubmit = async () => {
-    if (isSaving) return;
+    if (isSaving || !profile) return;
 
     if (loggedTasks.some(lt => !lt.taskId || !lt.workScopeId || lt.quantityDone == null)) {
       toast({ variant: 'destructive', title: 'Error', description: 'Please fill all fields for each task.' });
@@ -294,7 +295,8 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
       timeOut, 
       hours, 
       users, 
-      loggedTasks: finalLoggedTasks 
+      loggedTasks: finalLoggedTasks,
+      createdByUid: profile.uid
     };
 
     if (groupWorkLog) {

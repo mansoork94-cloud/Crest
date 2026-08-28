@@ -179,6 +179,7 @@ export type GroupWorkLog = {
     hours: number;
     users: WorkLogUser[];
     loggedTasks: LoggedTask[];
+    createdByUid?: string;
 };
 
 export type Task = {
@@ -375,6 +376,7 @@ export type PointWeights = {
     ppmVisit: number;
     inspection: number;
     generalTask: number;
+    appUpdate: number;
     updatedAt: string;
 };
 
@@ -429,6 +431,7 @@ export type AMC = {
   ppmFrequency: number;
   ppmVisits?: PPMVisit[];
   memberUids?: string[];
+  updatedByUid?: string;
 };
 
 export type InspectionItemStatus = 'OK' | 'Needs Repair' | 'Needs Replacement' | 'N/A';
@@ -810,6 +813,8 @@ export type SiteDetail = {
   operationalStatus?: SiteOperationalStatus;
   createdAt: string;
   attachments?: SiteAttachment[];
+  workScopes?: WorkScope[];
+  groupWorkLogs?: GroupWorkLog[];
 };
 
 export type Camera = {
@@ -947,6 +952,7 @@ export type PPMReport = {
   summary?: string;
   clientRepresentativeName?: string;
   clientSignature?: string;
+  createdByUid?: string;
 };
 
 export type SceneComplexity = 'Low' | 'Medium' | 'High';

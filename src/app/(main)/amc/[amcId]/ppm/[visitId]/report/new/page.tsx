@@ -204,7 +204,7 @@ export default function NewPpmReportPage() {
   });
 
   async function onSubmit(values: z.infer<typeof ppmReportSchema>) {
-    if (!firestore || !amc || !visit || !canIssue) return;
+    if (!firestore || !amc || !visit || !canIssue || !profile) return;
 
     try {
         const reportsCollectionRef = collection(firestore, 'ppm-reports');
@@ -217,6 +217,7 @@ export default function NewPpmReportPage() {
             amcId: amc.id,
             visitId: visit.id,
             createdAt: new Date().toISOString(),
+            createdByUid: profile.uid,
         };
         
         const updatedVisits = amc.ppmVisits?.map(v => 

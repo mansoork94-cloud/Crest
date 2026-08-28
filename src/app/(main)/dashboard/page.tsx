@@ -1,9 +1,10 @@
+
 'use client';
 
 import { useProjects } from '@/context/projects-context';
 import { useCollection, useValue, useFirestore, useMemoFirebase, useAuth, useDoc, updateDocumentNonBlocking } from '@/firebase';
 import { collection, query, where, doc } from 'firebase/firestore';
-import type { Ticket, ProjectHandover, CompanyProfile, AMC, UserProfile, Troubleshooting, GeneralTask, Inspection, Layout, Project, PointWeights } from '@/lib/types';
+import type { Ticket, ProjectHandover, CompanyProfile, AMC, UserProfile, Troubleshooting, GeneralTask, Inspection, Layout, Project, PointWeights, PPMReport } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { 
@@ -130,7 +131,6 @@ export default function DashboardPage() {
   const [uiScale, setUiScale] = useState(profile?.dashboardSettings?.uiScale || 1);
   const dashboardRef = useRef<HTMLDivElement>(null);
 
-  // Use mounted state to avoid hydration mismatch with date/time dependent values
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
     setMounted(true);
@@ -142,7 +142,6 @@ export default function DashboardPage() {
   const isOfficeStaff = profile?.role === 'office-staff';
   const isSystemManager = isAdmin || isManager || isOfficeStaff || profile?.role === 'project staff' || profile?.role === 'sales';
 
-  // Data Fetching
   const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
   const { data: allUsers } = useCollection<UserProfile>(usersCollection);
 
@@ -156,7 +155,7 @@ export default function DashboardPage() {
           return query(baseQuery, where('clientId', 'in', ids));
       }
       return query(baseQuery, where('assignedToUids', 'array-contains', profile.uid));
-  }, [firestore, profile, isSystemManager, isClient, isAdmin, isManager, isOfficeStaff]);
+  }, [firestore, profile, isClient, isAdmin, isManager, isOfficeStaff]);
   const { data: tickets } = useCollection<Ticket>(ticketsQuery);
 
   const troubleshootingsQuery = useMemoFirebase(() => {
@@ -169,7 +168,7 @@ export default function DashboardPage() {
         return query(baseQuery, where('clientId', 'in', ids));
     }
     return query(baseQuery, where('memberUids', 'array-contains', profile.uid));
-  }, [firestore, profile, isSystemManager, isClient, isAdmin, isManager, isOfficeStaff]);
+  }, [firestore, profile, isClient, isAdmin, isManager, isOfficeStaff]);
   const { data: troubleshootings } = useCollection<Troubleshooting>(troubleshootingsQuery);
 
   const generalTasksCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'generalTasks') : null), [firestore]);
@@ -180,6 +179,9 @@ export default function DashboardPage() {
 
   const amcsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'amcs') : null), [firestore]);
   const { data: amcs } = useCollection<AMC>(amcsCollection);
+  
+  const reportsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'ppm-reports') : null), [firestore]);
+  const { data: ppmReports } = useCollection<PPMReport>(reportsCollection);
 
   const weightsRef = useMemoFirebase(() => (firestore ? doc(firestore, 'pointWeights', 'main') : null), [firestore]);
   const { data: weights } = useDoc<PointWeights>(weightsRef);
@@ -204,7 +206,6 @@ export default function DashboardPage() {
   }, [firestore, profile, isClient]);
   const { data: clientSites } = useCollection<any>(clientSitesCollection);
 
-  // Involvement Points Leaderboard Logic
   const leaderboard = useMemo(() => {
     if (!mounted || !allUsers || !projects || !troubleshootings || !amcs || !generalTasks || !inspections) return [];
 
@@ -218,7 +219,8 @@ export default function DashboardPage() {
       troubleshooting: 15,
       ppmVisit: 12,
       inspection: 20,
-      generalTask: 5
+      generalTask: 5,
+      appUpdate: 2
     };
 
     const eligibleStaff = allUsers.filter(u => 
@@ -236,13 +238,22 @@ export default function DashboardPage() {
                     if (log.users.some(u => u.uid === staff.uid)) {
                         uniqueDates.add(log.date);
                     }
+                    if (log.createdByUid === staff.uid) {
+                        points += w.appUpdate;
+                    }
                 }
             });
             points += uniqueDates.size * w.projectWork;
         });
         troubleshootings.forEach(ts => {
-            if (ts.status === 'Resolved' && isWithinInterval(new Date(ts.date), dateRange) && (ts.memberUids?.includes(staff.uid) || ts.assistanceUids?.includes(staff.uid))) {
-                points += w.troubleshooting;
+            const tsDate = new Date(ts.date);
+            if (ts.status === 'Resolved' && isWithinInterval(tsDate, dateRange)) {
+                if (ts.memberUids?.includes(staff.uid) || ts.assistanceUids?.includes(staff.uid)) {
+                    points += w.troubleshooting;
+                }
+                if (ts.updatedByUid === staff.uid) {
+                    points += w.appUpdate;
+                }
             }
         });
         amcs.forEach(amc => {
@@ -252,14 +263,29 @@ export default function DashboardPage() {
                 }
             });
         });
+        (ppmReports || []).forEach(r => {
+            if (r.createdByUid === staff.uid && isWithinInterval(new Date(r.createdAt), dateRange)) {
+                points += w.appUpdate;
+            }
+        });
         generalTasks.forEach(gt => {
-            if (gt.status === 'Done' && gt.memberUids?.includes(staff.uid) && isWithinInterval(new Date(gt.dueDate), dateRange)) {
-                points += w.generalTask;
+            if (gt.status === 'Done' && isWithinInterval(new Date(gt.dueDate), dateRange)) {
+                if (gt.memberUids?.includes(staff.uid)) {
+                    points += w.generalTask;
+                }
+                if (gt.updatedByUid === staff.uid) {
+                    points += w.appUpdate;
+                }
             }
         });
         inspections.forEach(i => {
-            if (i.status === 'Completed' && i.inspectorUids?.includes(staff.uid) && isWithinInterval(new Date(i.date), dateRange)) {
-                points += w.inspection;
+            if (i.status === 'Completed' && isWithinInterval(new Date(i.date), dateRange)) {
+                if (i.inspectorUids?.includes(staff.uid)) {
+                    points += w.inspection;
+                }
+                if (i.updatedByUid === staff.uid) {
+                    points += w.appUpdate;
+                }
             }
         });
         return {
@@ -271,7 +297,7 @@ export default function DashboardPage() {
         };
     }).sort((a, b) => b.points - a.points).slice(0, 10);
 
-  }, [mounted, allUsers, projects, troubleshootings, amcs, generalTasks, inspections, weights]);
+  }, [mounted, allUsers, projects, troubleshootings, amcs, generalTasks, inspections, ppmReports, weights]);
 
   const staffList = useMemo(() => {
     return (allUsers || [])
