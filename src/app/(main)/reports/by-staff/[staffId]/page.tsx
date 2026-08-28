@@ -99,10 +99,22 @@ export default function StaffMemberReportPage() {
         let projectDaysCount = 0;
         let totalAppUpdates = 0;
 
+        const w = weights || {
+            projectWork: 10,
+            troubleshooting: 15,
+            ppmVisit: 12,
+            inspection: 20,
+            generalTask: 5,
+            appUpdate: 2,
+            projectLead: 5,
+        };
+
         // 1. Project Work & App Updates
         let hoursLogged = 0;
         (projects || []).forEach(p => {
             const uniqueDates = new Set<string>();
+            const isLead = p.members?.find(m => m.uid === staffId)?.role === 'lead';
+            
             (p.groupWorkLogs || []).forEach(log => {
                 const logDate = new Date(log.date);
                 if (isWithinInterval(logDate, range)) {
@@ -115,7 +127,7 @@ export default function StaffMemberReportPage() {
                             date: logDate,
                             type: 'Project Work',
                             title: `Logged ${log.hours.toFixed(2)} hrs (${weightedHours.toFixed(2)} weighted)`,
-                            details: `Project: ${p.name}`,
+                            details: `Project: ${p.name}${isLead ? ' (Team Lead)' : ''}`,
                             link: `/projects/${p.id}`,
                             icon: <FolderKanban className="h-4 w-4 text-blue-500" />
                         });
@@ -133,7 +145,8 @@ export default function StaffMemberReportPage() {
                     }
                 }
             });
-            projectDaysCount += uniqueDates.size;
+            const dailyRate = w.projectWork + (isLead ? (w.projectLead || 0) : 0);
+            projectDaysCount += (uniqueDates.size * dailyRate / w.projectWork); // We'll recalculate final points later
         });
 
         // 2. AMC / PPM Visits & Reports
@@ -305,27 +318,31 @@ export default function StaffMemberReportPage() {
             }
         });
 
-        const w = weights || {
-            projectWork: 10,
-            troubleshooting: 15,
-            ppmVisit: 12,
-            inspection: 20,
-            generalTask: 5,
-            appUpdate: 2
-        };
+        // Recalculate final points based on complex logic (Project Lead Bonus)
+        let finalPoints = 0;
+        projects.forEach(p => {
+            const uniqueDates = new Set<string>();
+            const isLead = p.members?.find(m => m.uid === staffId)?.role === 'lead';
+            (p.groupWorkLogs || []).forEach(log => {
+                if (isWithinInterval(new Date(log.date), range) && log.users.some(u => u.uid === staffId)) {
+                    uniqueDates.add(log.date);
+                }
+            });
+            const dailyRate = w.projectWork + (isLead ? (w.projectLead || 0) : 0);
+            finalPoints += uniqueDates.size * dailyRate;
+        });
 
-        const points = (projectDaysCount * w.projectWork) + 
-                       (ppmVisitsCount * w.ppmVisit) + 
-                       (troubleshootingCount * w.troubleshooting) + 
-                       (generalTasksCount * w.generalTask) + 
-                       (inspectionsCount * w.inspection) +
-                       (totalAppUpdates * w.appUpdate);
+        const modulePoints = (ppmVisitsCount * w.ppmVisit) + 
+                            (troubleshootingCount * w.troubleshooting) + 
+                            (generalTasksCount * w.generalTask) + 
+                            (inspectionsCount * w.inspection) +
+                            (totalAppUpdates * w.appUpdate);
 
         return {
             activities: activities.sort((a, b) => b.date.getTime() - a.date.getTime()),
             hoursLogged,
             totalAppUpdates,
-            points: Math.round(points),
+            points: Math.round(finalPoints + modulePoints),
         };
 
     }, [isLoading, startDate, endDate, staffId, staffUser, projects, amcs, troubleshootings, appointments, meetings, siteVisits, tickets, generalTasks, inspections, ppmReports, weights]);
@@ -509,4 +526,15 @@ export default function StaffMemberReportPage() {
             </div>
         </div>
     );
+}
+
+function formatSafeDate(dateStr: string | undefined | null, formatStr: string) {
+    if (!dateStr) return 'N/A';
+    try {
+        const d = new Date(dateStr);
+        if (isNaN(d.getTime())) return 'N/A';
+        return format(d, formatStr);
+    } catch (e) {
+        return 'N/A';
+    }
 }

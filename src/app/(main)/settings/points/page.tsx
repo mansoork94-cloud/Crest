@@ -6,7 +6,7 @@ import { useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { doc, setDoc } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
-import { ArrowLeft, Zap, Loader2, Save, RotateCcw, Info, MousePointer2 } from 'lucide-react';
+import { ArrowLeft, Zap, Loader2, Save, RotateCcw, Info, UserCheck } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
@@ -22,7 +22,8 @@ const DEFAULT_WEIGHTS: Omit<PointWeights, 'id' | 'updatedAt'> = {
     ppmVisit: 12,
     inspection: 20,
     generalTask: 5,
-    appUpdate: 2
+    appUpdate: 2,
+    projectLead: 5,
 };
 
 export default function PointConfigurationPage() {
@@ -45,6 +46,7 @@ export default function PointConfigurationPage() {
                 inspection: weights.inspection,
                 generalTask: weights.generalTask,
                 appUpdate: weights.appUpdate || 2,
+                projectLead: weights.projectLead || 5,
             });
         }
     }, [weights]);
@@ -130,7 +132,23 @@ export default function PointConfigurationPage() {
                                     onChange={e => setFormData(prev => ({...prev, projectWork: Number(e.target.value)}))}
                                     className="text-lg font-black text-primary w-24 h-11"
                                 />
-                                <span className="text-sm font-bold text-muted-foreground">Points per day of involvement (per project)</span>
+                                <span className="text-sm font-bold text-muted-foreground">Points per project day of involvement</span>
+                            </div>
+                        </div>
+
+                        <div className="space-y-4 p-4 border rounded-lg border-indigo-400/20 bg-indigo-50/10">
+                            <div className="flex items-center justify-between">
+                                <Label className="text-xs font-black uppercase tracking-widest text-indigo-700">Project Lead Bonus</Label>
+                                <Badge variant="default" className="bg-indigo-600 h-5 text-[9px] font-black uppercase">Leadership Reward</Badge>
+                            </div>
+                            <div className="flex items-center gap-4">
+                                <Input 
+                                    type="number" 
+                                    value={formData.projectLead} 
+                                    onChange={e => setFormData(prev => ({...prev, projectLead: Number(e.target.value)}))}
+                                    className="text-lg font-black text-indigo-700 w-24 h-11 border-indigo-200"
+                                />
+                                <span className="text-sm font-bold text-muted-foreground">Extra daily points for designated Project Leads</span>
                             </div>
                         </div>
 
@@ -146,7 +164,7 @@ export default function PointConfigurationPage() {
                                     onChange={e => setFormData(prev => ({...prev, troubleshooting: Number(e.target.value)}))}
                                     className="text-lg font-black text-primary w-24 h-11"
                                 />
-                                <span className="text-sm font-bold text-muted-foreground">Points per resolved session (Lead Tech)</span>
+                                <span className="text-sm font-bold text-muted-foreground">Points per resolved repair session</span>
                             </div>
                         </div>
 
@@ -162,7 +180,7 @@ export default function PointConfigurationPage() {
                                     onChange={e => setFormData(prev => ({...prev, ppmVisit: Number(e.target.value)}))}
                                     className="text-lg font-black text-primary w-24 h-11"
                                 />
-                                <span className="text-sm font-bold text-muted-foreground">Points per completed visit (Team)</span>
+                                <span className="text-sm font-bold text-muted-foreground">Points per completed maintenance visit</span>
                             </div>
                         </div>
 
@@ -178,7 +196,7 @@ export default function PointConfigurationPage() {
                                     onChange={e => setFormData(prev => ({...prev, inspection: Number(e.target.value)}))}
                                     className="text-lg font-black text-primary w-24 h-11"
                                 />
-                                <span className="text-sm font-bold text-muted-foreground">Points per inspection report (Audit Team)</span>
+                                <span className="text-sm font-bold text-muted-foreground">Points per inspection report submitted</span>
                             </div>
                         </div>
 
@@ -210,7 +228,7 @@ export default function PointConfigurationPage() {
                                     onChange={e => setFormData(prev => ({...prev, appUpdate: Number(e.target.value)}))}
                                     className="text-lg font-black text-primary w-24 h-11 border-primary/30"
                                 />
-                                <span className="text-sm font-bold text-muted-foreground">Points per app update (Logs, TS, GT, Inspections)</span>
+                                <span className="text-sm font-bold text-muted-foreground">Points per app update (Data Entry Operator)</span>
                             </div>
                         </div>
                     </div>
@@ -219,10 +237,10 @@ export default function PointConfigurationPage() {
                         <Info className="h-5 w-5 text-primary shrink-0" />
                         <div className="space-y-2">
                             <p className="text-xs text-muted-foreground leading-relaxed">
-                                <strong>System Logic:</strong> Points are automatically recalculated across the leaderboard, staff profiles, and audit reports based on these weights.
+                                <strong>System Logic:</strong> Points are automatically recalculated across the leaderboard and reports based on these weights.
                             </p>
                             <p className="text-xs text-muted-foreground leading-relaxed">
-                                <strong>Application Update:</strong> Rewards the user performing the actual data entry (Scribe/Operator) for daily logs, repair resolutions, task completions, and technical audit submissions.
+                                <strong>Project Lead Bonus:</strong> Extra daily reward for users specifically designated as "Lead" in a project team.
                             </p>
                         </div>
                     </div>

@@ -220,7 +220,8 @@ export default function DashboardPage() {
       ppmVisit: 12,
       inspection: 20,
       generalTask: 5,
-      appUpdate: 2
+      appUpdate: 2,
+      projectLead: 5,
     };
 
     const eligibleStaff = allUsers.filter(u => 
@@ -233,6 +234,8 @@ export default function DashboardPage() {
         let points = 0;
         projects.forEach(p => {
             const uniqueDates = new Set<string>();
+            const isLead = p.members?.find(m => m.uid === staff.uid)?.role === 'lead';
+            
             (p.groupWorkLogs || []).forEach(log => {
                 if (isWithinInterval(new Date(log.date), dateRange)) {
                     if (log.users.some(u => u.uid === staff.uid)) {
@@ -243,7 +246,8 @@ export default function DashboardPage() {
                     }
                 }
             });
-            points += uniqueDates.size * w.projectWork;
+            const dailyRate = w.projectWork + (isLead ? (w.projectLead || 0) : 0);
+            points += uniqueDates.size * dailyRate;
         });
         troubleshootings.forEach(ts => {
             const tsDate = new Date(ts.date);

@@ -377,6 +377,7 @@ export type PointWeights = {
     inspection: number;
     generalTask: number;
     appUpdate: number;
+    projectLead: number;
     updatedAt: string;
 };
 

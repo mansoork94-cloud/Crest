@@ -109,7 +109,8 @@ export default function ProfilePage() {
       ppmVisit: 12,
       inspection: 20,
       generalTask: 5,
-      appUpdate: 2
+      appUpdate: 2,
+      projectLead: 5,
     };
 
     let points = 0;
@@ -117,6 +118,8 @@ export default function ProfilePage() {
 
     projects.forEach(p => {
         const uniqueDates = new Set<string>();
+        const isLead = p.members?.find(m => m.uid === staffId)?.role === 'lead';
+        
         (p.groupWorkLogs || []).forEach(log => {
             if (isWithinInterval(new Date(log.date), range)) {
                 if (log.users.some(u => u.uid === staffId)) {
@@ -127,7 +130,8 @@ export default function ProfilePage() {
                 }
             }
         });
-        points += uniqueDates.size * w.projectWork;
+        const dailyRate = w.projectWork + (isLead ? (w.projectLead || 0) : 0);
+        points += uniqueDates.size * dailyRate;
     });
 
     troubleshootings.forEach(ts => {
@@ -156,24 +160,14 @@ export default function ProfilePage() {
     });
 
     generalTasks.forEach(gt => {
-        if (gt.status === 'Done' && isWithinInterval(new Date(gt.dueDate), range)) {
-            if (gt.memberUids?.includes(staffId)) {
-                points += w.generalTask;
-            }
-            if (gt.updatedByUid === staffId) {
-                points += w.appUpdate;
-            }
+        if (gt.status === 'Done' && gt.memberUids?.includes(staffId) && isWithinInterval(new Date(gt.dueDate), range)) {
+            points += w.generalTask;
         }
     });
 
     inspections.forEach(i => {
-        if (i.status === 'Completed' && isWithinInterval(new Date(i.date), range)) {
-            if (i.inspectorUids?.includes(staffId)) {
-                points += w.inspection;
-            }
-            if (i.updatedByUid === staffId) {
-                points += w.appUpdate;
-            }
+        if (i.status === 'Completed' && i.inspectorUids?.includes(staffId) && isWithinInterval(new Date(i.date), range)) {
+            points += w.inspection;
         }
     });
 

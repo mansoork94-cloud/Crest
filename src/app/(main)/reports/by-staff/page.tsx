@@ -151,7 +151,8 @@ export default function ReportByStaffPage() {
             ppmVisit: 12,
             inspection: 20,
             generalTask: 5,
-            appUpdate: 2
+            appUpdate: 2,
+            projectLead: 5,
         };
 
         const report = staffToConsider.map(staff => {
@@ -212,9 +213,12 @@ export default function ReportByStaffPage() {
             });
 
             let hoursLogged = 0;
-            let projectDaysCount = 0;
+            let finalProjectPoints = 0;
+
             userProjects.forEach(p => {
                 const uniqueDates = new Set<string>();
+                const isLead = p.members?.find(m => m.uid === staff.uid)?.role === 'lead';
+                
                 (p.groupWorkLogs || []).forEach(log => {
                     if (isWithinInterval(new Date(log.date), dateRange)) {
                         const isUserInLog = log.users.some(u => u.uid === staff.uid);
@@ -226,17 +230,17 @@ export default function ReportByStaffPage() {
                         if (log.createdByUid === staff.uid) projectAppUpdates++;
                     }
                 });
-                projectDaysCount += uniqueDates.size;
+                const dailyRate = w.projectWork + (isLead ? (w.projectLead || 0) : 0);
+                finalProjectPoints += uniqueDates.size * dailyRate;
             });
 
             const totalAppUpdates = projectAppUpdates + tsAppUpdates + gtAppUpdates + iAppUpdates + ppmAppUpdates;
 
-            const points = (projectDaysCount * w.projectWork) + 
-                           (ppmVisitsCount * w.ppmVisit) + 
-                           (troubleshootingCount * w.troubleshooting) + 
-                           (generalTasksCount * w.generalTask) + 
-                           (inspectionsCount * w.inspection) +
-                           (totalAppUpdates * w.appUpdate);
+            const modulePoints = (ppmVisitsCount * w.ppmVisit) + 
+                                (troubleshootingCount * w.troubleshooting) + 
+                                (generalTasksCount * w.generalTask) + 
+                                (inspectionsCount * w.inspection) +
+                                (totalAppUpdates * w.appUpdate);
 
             return {
                 staffId: staff.uid,
@@ -251,7 +255,7 @@ export default function ReportByStaffPage() {
                 generalTasksCount,
                 inspectionsCount,
                 totalAppUpdates,
-                points: Math.round(points)
+                points: Math.round(finalProjectPoints + modulePoints)
             };
         });
 
