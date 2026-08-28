@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useState, ChangeEvent, useMemo, useRef } from 'react';
@@ -13,7 +14,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Check, ChevronsUpDown, Clock, Calendar, FileImage, Trash2, Camera, Loader2, UserX, UserMinus, Trophy, Zap } from 'lucide-react';
+import { ArrowLeft, Check, ChevronsUpDown, Clock, Calendar, FileImage, Trash2, Camera, Loader2, UserX, UserMinus, Trophy, Zap, BellRing } from 'lucide-react';
 import Link from 'next/link';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { getAuth, sendPasswordResetEmail } from 'firebase/auth';
@@ -96,6 +97,8 @@ export default function EditUserPage() {
   const weightsRef = useMemoFirebase(() => (firestore ? doc(firestore, 'pointWeights', 'main') : null), [firestore]);
   const { data: weights } = useDoc<PointWeights>(weightsRef);
 
+  const isPointsEnabled = weights?.isEnabled ?? true;
+
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [photoURL, setPhotoURL] = useState('');
@@ -131,7 +134,7 @@ export default function EditUserPage() {
 
   // MONTHLY POINT CALCULATION
   const monthlyPoints = useMemo(() => {
-    if (!mounted || !userToEdit || !projects || !troubleshootings || !amcs || !generalTasks || !inspections || !ppmReports || !siteVisits) return 0;
+    if (!mounted || !userToEdit || !projects || !troubleshootings || !amcs || !generalTasks || !inspections || !ppmReports || !siteVisits || !isPointsEnabled) return 0;
 
     const now = new Date();
     const range = { start: startOfMonth(now), end: endOfDay(now) };
@@ -222,7 +225,7 @@ export default function EditUserPage() {
     });
 
     return Math.round(points);
-  }, [mounted, userToEdit, projects, troubleshootings, amcs, generalTasks, inspections, siteVisits, ppmReports, weights]);
+  }, [mounted, userToEdit, projects, troubleshootings, amcs, generalTasks, inspections, siteVisits, ppmReports, weights, isPointsEnabled]);
 
   const isDirty = useMemo(() => {
     if (!userToEdit) return false;
@@ -627,7 +630,7 @@ export default function EditUserPage() {
                             <div>
                                 <div className="flex items-center gap-4">
                                   <CardTitle className="font-headline text-2xl">Edit User</CardTitle>
-                                  {role !== 'client' && (
+                                  {role !== 'client' && isPointsEnabled && (
                                     <Badge variant="secondary" className="bg-primary/10 text-primary border-primary/20 h-7 px-3 font-black text-xs uppercase gap-1.5 shadow-sm">
                                         <Trophy className="h-3.5 w-3.5" /> {monthlyPoints} Points this Month
                                     </Badge>
@@ -904,11 +907,12 @@ export default function EditUserPage() {
                         <Button 
                             type="button" 
                             variant="outline"
-                            className="w-full"
+                            className="w-full gap-2"
                             onClick={handleSendTestNotification}
                             disabled={isSendingTest}
                         >
-                            {isSendingTest ? 'Sending...' : 'Send Test Notification'}
+                            {isSendingTest ? <Loader2 className="h-4 w-4 animate-spin" /> : <BellRing className="h-4 w-4" />}
+                            Send Test Notification
                         </Button>
                         <Separator />
                         <div className="space-y-3 pt-2">
