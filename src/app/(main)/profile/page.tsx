@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useState, ChangeEvent, useMemo, useRef, FormEvent } from 'react';
@@ -103,14 +102,14 @@ export default function ProfilePage() {
       end: endOfDay(new Date())
     };
 
-    const w = weights || {
-      projectWork: 10,
-      troubleshooting: 15,
-      ppmVisit: 12,
-      inspection: 20,
-      generalTask: 5,
-      appUpdate: 2,
-      projectLead: 5,
+    const w = {
+      projectWork: weights?.projectWork ?? 10,
+      troubleshooting: weights?.troubleshooting ?? 15,
+      ppmVisit: weights?.ppmVisit ?? 12,
+      inspection: weights?.inspection ?? 20,
+      generalTask: weights?.generalTask ?? 5,
+      appUpdate: weights?.appUpdate ?? 2,
+      projectLead: weights?.projectLead ?? 5,
     };
 
     let points = 0;
@@ -130,7 +129,7 @@ export default function ProfilePage() {
                 }
             }
         });
-        const dailyRate = w.projectWork + (isLead ? (w.projectLead || 0) : 0);
+        const dailyRate = w.projectWork + (isLead ? (w.projectLead) : 0);
         points += uniqueDates.size * dailyRate;
     });
 
@@ -160,14 +159,20 @@ export default function ProfilePage() {
     });
 
     generalTasks.forEach(gt => {
-        if (gt.status === 'Done' && gt.memberUids?.includes(staffId) && isWithinInterval(new Date(gt.dueDate), range)) {
+        if (gt.status === 'Done' && (gt.memberUids?.includes(staffId) || gt.assistanceUids?.includes(staffId)) && isWithinInterval(new Date(gt.dueDate), range)) {
             points += w.generalTask;
+        }
+        if (gt.updatedByUid === staffId && gt.updatedAt && isWithinInterval(new Date(gt.updatedAt), range)) {
+            points += w.appUpdate;
         }
     });
 
     inspections.forEach(i => {
         if (i.status === 'Completed' && i.inspectorUids?.includes(staffId) && isWithinInterval(new Date(i.date), range)) {
             points += w.inspection;
+        }
+        if (i.updatedByUid === staffId && i.updatedAt && isWithinInterval(new Date(i.updatedAt), range)) {
+            points += w.appUpdate;
         }
     });
 

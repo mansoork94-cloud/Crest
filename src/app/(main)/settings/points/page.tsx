@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -40,13 +39,13 @@ export default function PointConfigurationPage() {
     useEffect(() => {
         if (weights) {
             setFormData({
-                projectWork: weights.projectWork,
-                troubleshooting: weights.troubleshooting,
-                ppmVisit: weights.ppmVisit,
-                inspection: weights.inspection,
-                generalTask: weights.generalTask,
-                appUpdate: weights.appUpdate || 2,
-                projectLead: weights.projectLead || 5,
+                projectWork: weights.projectWork ?? DEFAULT_WEIGHTS.projectWork,
+                troubleshooting: weights.troubleshooting ?? DEFAULT_WEIGHTS.troubleshooting,
+                ppmVisit: weights.ppmVisit ?? DEFAULT_WEIGHTS.ppmVisit,
+                inspection: weights.inspection ?? DEFAULT_WEIGHTS.inspection,
+                generalTask: weights.generalTask ?? DEFAULT_WEIGHTS.generalTask,
+                appUpdate: weights.appUpdate ?? DEFAULT_WEIGHTS.appUpdate,
+                projectLead: weights.projectLead ?? DEFAULT_WEIGHTS.projectLead,
             });
         }
     }, [weights]);
@@ -57,8 +56,15 @@ export default function PointConfigurationPage() {
 
         try {
             await new Promise(resolve => setTimeout(resolve, 800));
+            // Ensure all fields are explicitly written to avoid missing properties in other calculations
             await setDoc(weightsRef, {
-                ...formData,
+                projectWork: formData.projectWork,
+                troubleshooting: formData.troubleshooting,
+                ppmVisit: formData.ppmVisit,
+                inspection: formData.inspection,
+                generalTask: formData.generalTask,
+                appUpdate: formData.appUpdate,
+                projectLead: formData.projectLead,
                 updatedAt: new Date().toISOString(),
             }, { merge: true });
 

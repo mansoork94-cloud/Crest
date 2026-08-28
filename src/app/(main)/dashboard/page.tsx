@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useProjects } from '@/context/projects-context';
@@ -214,14 +213,14 @@ export default function DashboardPage() {
       end: new Date()
     };
 
-    const w = weights || {
-      projectWork: 10,
-      troubleshooting: 15,
-      ppmVisit: 12,
-      inspection: 20,
-      generalTask: 5,
-      appUpdate: 2,
-      projectLead: 5,
+    const w = {
+      projectWork: weights?.projectWork ?? 10,
+      troubleshooting: weights?.troubleshooting ?? 15,
+      ppmVisit: weights?.ppmVisit ?? 12,
+      inspection: weights?.inspection ?? 20,
+      generalTask: weights?.generalTask ?? 5,
+      appUpdate: weights?.appUpdate ?? 2,
+      projectLead: weights?.projectLead ?? 5,
     };
 
     const eligibleStaff = allUsers.filter(u => 
@@ -246,7 +245,7 @@ export default function DashboardPage() {
                     }
                 }
             });
-            const dailyRate = w.projectWork + (isLead ? (w.projectLead || 0) : 0);
+            const dailyRate = w.projectWork + (isLead ? (w.projectLead) : 0);
             points += uniqueDates.size * dailyRate;
         });
         troubleshootings.forEach(ts => {

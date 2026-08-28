@@ -1,11 +1,10 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { ArrowLeft, ArrowUp, ArrowDown, Printer, FileText, ChevronLeft, Eye, FolderKanban, Wrench, ShieldQuestion, LifeBuoy, MapPin, Video, ClipboardList, ClipboardCheck, Moon, CalendarPlus, Search, FilterX, Trophy } from 'lucide-react';
+import { ArrowLeft, ArrowUp, ArrowDown, Printer, FileText, ChevronLeft, Eye, FolderKanban, Wrench, ShieldQuestion, LifeBuoy, MapPin, Video, ClipboardList, ClipboardCheck, Moon, CalendarPlus, Search, FilterX, Trophy, Zap, RefreshCw, Replace, History, List } from 'lucide-react';
 import { useFirestore, useCollection, useDoc, useMemoFirebase, useAuth, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
 import type { UserProfile, Project, Appointment, Ticket, SiteVisit, TimeAttendance, Troubleshooting, TicketStatus, Meeting, GeneralTask, Inspection, CompanyProfile, AMC, PointWeights, PPMReport } from '@/lib/types';
@@ -100,6 +99,8 @@ export default function ReportByStaffPage() {
             const start = startOfDay(new Date(startDate));
             const end = endOfDay(new Date(endDate));
             if (start > end) return null;
+            start.setHours(0, 0, 0, 0);
+            end.setHours(23, 59, 59, 999);
             return { start, end };
         } catch (e) {
             return null;
@@ -132,8 +133,8 @@ export default function ReportByStaffPage() {
     const sortData = (data: any[]) => {
         if (!sortConfig) return data;
         return [...data].sort((a, b) => {
-            const aValue = a[sortConfig.key];
-            const bValue = b[sortConfig.key];
+            const aValue = a[sortConfig.key] || 0;
+            const bValue = b[sortConfig.key] || 0;
             if (aValue < bValue) return sortConfig.direction === 'ascending' ? -1 : 1;
             if (aValue > bValue) return sortConfig.direction === 'ascending' ? 1 : -1;
             return 0;
@@ -145,14 +146,14 @@ export default function ReportByStaffPage() {
 
         const staffToConsider = selectedStaffId ? staffUsers.filter(s => s.uid === selectedStaffId) : staffUsers;
 
-        const w = weights || {
-            projectWork: 10,
-            troubleshooting: 15,
-            ppmVisit: 12,
-            inspection: 20,
-            generalTask: 5,
-            appUpdate: 2,
-            projectLead: 5,
+        const w = {
+            projectWork: weights?.projectWork ?? 10,
+            troubleshooting: weights?.troubleshooting ?? 15,
+            ppmVisit: weights?.ppmVisit ?? 12,
+            inspection: weights?.inspection ?? 20,
+            generalTask: weights?.generalTask ?? 5,
+            appUpdate: weights?.appUpdate ?? 2,
+            projectLead: weights?.projectLead ?? 5,
         };
 
         const report = staffToConsider.map(staff => {
@@ -228,7 +229,7 @@ export default function ReportByStaffPage() {
                         if (log.createdByUid === staff.uid) projectAppUpdates++;
                     }
                 });
-                const dailyRate = w.projectWork + (isLead ? (w.projectLead || 0) : 0);
+                const dailyRate = w.projectWork + (isLead ? (w.projectLead) : 0);
                 finalProjectPoints += uniqueDates.size * dailyRate;
             });
 
