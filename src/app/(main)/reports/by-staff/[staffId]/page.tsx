@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { ArrowLeft, Printer, Clock, FileText, CheckCircle2, Wrench, ShieldQuestion, LifeBuoy, MapPin, Video, ClipboardList, ClipboardCheck, Moon, CalendarPlus, Trophy, Zap, MousePointer2, TrendingUp, FolderKanban } from 'lucide-react';
-import { useFirestore, useCollection, useDoc, useMemoFirebase } from '@/firebase';
+import { useFirestore, useCollection, useDoc, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
 import type { UserProfile, Project, Appointment, SiteVisit, Ticket, PurchaseRequest, CompanyProfile, Troubleshooting, Meeting, GeneralTask, Inspection, AMC, PointWeights, PPMReport } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -20,6 +20,7 @@ export default function StaffMemberReportPage() {
     const params = useParams<{ staffId: string }>();
     const searchParams = useSearchParams();
     const router = useRouter();
+    const { profile: currentUser } = useAuth();
     const staffId = params.staffId;
     const startDate = searchParams.get('startDate');
     const endDate = searchParams.get('endDate');
@@ -70,6 +71,7 @@ export default function StaffMemberReportPage() {
         setMounted(true);
     }, []);
 
+    const isAdmin = currentUser?.role === 'admin';
     const isLoading = isStaffUserLoading || isProjectsLoading || isAmcsLoading || isAppointmentsLoading || isMeetingsLoading || isSiteVisitsLoading || isTicketsLoading || isTroubleshootingsLoading || areGeneralTasksLoading || areInspectionsLoading || isCompanyLoading;
 
     const reportData = useMemo(() => {
@@ -419,9 +421,11 @@ export default function StaffMemberReportPage() {
                         <div className="flex-1">
                             <div className="flex items-center gap-3">
                                 <CardTitle className="text-2xl font-black tracking-tight">{staffUser.displayName}</CardTitle>
-                                <Badge variant="secondary" className="bg-primary/10 text-primary border-primary/20 h-7 px-3 font-black text-xs uppercase gap-1.5 shadow-sm">
-                                    <Trophy className="h-3.5 w-3.5" /> {reportData?.points || 0} Points
-                                </Badge>
+                                {isAdmin && (
+                                    <Badge variant="secondary" className="bg-primary/10 text-primary border-primary/20 h-7 px-3 font-black text-xs uppercase gap-1.5 shadow-sm">
+                                        <Trophy className="h-3.5 w-3.5" /> {reportData?.points || 0} Points
+                                    </Badge>
+                                )}
                             </div>
                             <p className="text-sm font-bold text-primary uppercase tracking-widest">{staffUser.jobTitle || staffUser.role}</p>
                             <CardDescription className="mt-1 font-medium italic">Performance Period: {reportRange}</CardDescription>
@@ -429,14 +433,16 @@ export default function StaffMemberReportPage() {
                     </div>
                 </CardHeader>
                 <CardContent className="pt-0 -mt-4">
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                        <div className="p-4 bg-background border rounded-lg shadow-sm space-y-1 border-primary/20">
-                            <p className="text-[9px] uppercase font-black text-muted-foreground tracking-widest">Involvement Points</p>
-                            <div className="flex items-center gap-2">
-                                <Zap className="h-4 w-4 text-primary" />
-                                <p className="text-2xl font-black text-primary">{reportData?.points || 0}</p>
+                    <div className={cn("grid gap-4", isAdmin ? "grid-cols-2 md:grid-cols-4" : "grid-cols-1 md:grid-cols-3")}>
+                        {isAdmin && (
+                            <div className="p-4 bg-background border rounded-lg shadow-sm space-y-1 border-primary/20">
+                                <p className="text-[9px] uppercase font-black text-muted-foreground tracking-widest">Involvement Points</p>
+                                <div className="flex items-center gap-2">
+                                    <Zap className="h-4 w-4 text-primary" />
+                                    <p className="text-2xl font-black text-primary">{reportData?.points || 0}</p>
+                                </div>
                             </div>
-                        </div>
+                        )}
                         <div className="p-4 bg-background border rounded-lg shadow-sm space-y-1">
                             <p className="text-[9px] uppercase font-black text-muted-foreground tracking-widest">App Updates</p>
                             <p className="text-2xl font-black text-primary">{reportData?.totalAppUpdates || 0}</p>
@@ -461,7 +467,7 @@ export default function StaffMemberReportPage() {
                         <FileText className="h-5 w-5 text-primary" />
                         Consolidated Activity Log
                     </CardTitle>
-                    <CardDescription>Detailed record of every involvement and system update contributing to the performance score.</CardDescription>
+                    <CardDescription>Detailed record of every technical involvement and system update recorded for this staff member.</CardDescription>
                 </CardHeader>
                 <CardContent>
                     {reportData?.activities && reportData.activities.length > 0 ? (
@@ -472,7 +478,7 @@ export default function StaffMemberReportPage() {
                                         <TableHead className="w-[120px]">Date</TableHead>
                                         <TableHead className="w-[120px]">Category</TableHead>
                                         <TableHead>Activity Title</TableHead>
-                                        <TableHead className="text-center w-[80px]">Pts</TableHead>
+                                        {isAdmin && <TableHead className="text-center w-[80px]">Pts</TableHead>}
                                         <TableHead>Context / Metadata</TableHead>
                                     </TableRow>
                                 </TableHeader>
@@ -499,11 +505,13 @@ export default function StaffMemberReportPage() {
                                                 <span className="text-sm font-bold text-foreground print:text-black">{item.title}</span>
                                             )}
                                         </TableCell>
-                                        <TableCell className="text-center">
-                                            <Badge variant="secondary" className="bg-primary/5 text-primary border-primary/10 font-bold">
-                                                +{item.points}
-                                            </Badge>
-                                        </TableCell>
+                                        {isAdmin && (
+                                            <TableCell className="text-center">
+                                                <Badge variant="secondary" className="bg-primary/5 text-primary border-primary/10 font-bold">
+                                                    +{item.points}
+                                                </Badge>
+                                            </TableCell>
+                                        )}
                                         <TableCell className="text-xs text-muted-foreground italic leading-tight print:text-black">
                                             {item.details}
                                         </TableCell>
