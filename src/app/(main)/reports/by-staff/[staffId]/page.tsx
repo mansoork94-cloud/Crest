@@ -1,18 +1,17 @@
-
 'use client';
 
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
-import { useMemo } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { ArrowLeft, Printer, Clock, FileText, CheckCircle2, Wrench, ShieldQuestion, LifeBuoy, MapPin, Video, ClipboardList, ClipboardCheck, FolderKanban, CalendarPlus, Trophy, Zap, MousePointer2 } from 'lucide-react';
+import { ArrowLeft, Printer, Clock, FileText, CheckCircle2, Wrench, ShieldQuestion, LifeBuoy, MapPin, Video, ClipboardList, ClipboardCheck, Moon, CalendarPlus, Trophy, Zap, MousePointer2, TrendingUp } from 'lucide-react';
 import { useFirestore, useCollection, useDoc, useMemoFirebase } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
 import type { UserProfile, Project, Appointment, SiteVisit, Ticket, PurchaseRequest, CompanyProfile, Troubleshooting, Meeting, GeneralTask, Inspection, AMC, PointWeights, PPMReport } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { format, isWithinInterval } from 'date-fns';
+import { format, isWithinInterval, startOfMonth, endOfDay, startOfDay } from 'date-fns';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -66,18 +65,21 @@ export default function StaffMemberReportPage() {
     const weightsRef = useMemoFirebase(() => (firestore ? doc(firestore, 'pointWeights', 'main') : null), [firestore]);
     const { data: weights } = useDoc<PointWeights>(weightsRef);
 
+    const [mounted, setMounted] = useState(false);
+    useEffect(() => {
+        setMounted(true);
+    }, []);
+
     const isLoading = isStaffUserLoading || isProjectsLoading || isAmcsLoading || isAppointmentsLoading || isMeetingsLoading || isSiteVisitsLoading || isTicketsLoading || isTroubleshootingsLoading || areGeneralTasksLoading || areInspectionsLoading || isCompanyLoading;
 
     const reportData = useMemo(() => {
-        if (isLoading || !startDate || !endDate || !staffUser) return null;
+        if (!mounted || isLoading || !startDate || !endDate || !staffUser) return null;
 
         let range: Interval;
         try {
-            const start = new Date(startDate);
-            const end = new Date(endDate);
+            const start = startOfDay(new Date(startDate));
+            const end = endOfDay(new Date(endDate));
             if (start > end) return null;
-            start.setHours(0, 0, 0, 0);
-            end.setHours(23, 59, 59, 999);
             range = { start, end };
         } catch (e) {
             return null;
@@ -88,29 +90,27 @@ export default function StaffMemberReportPage() {
             type: string;
             title: string;
             details: string;
+            points: number;
             link?: string;
             icon?: React.ReactNode;
         }[] = [];
 
-        let troubleshootingCount = 0;
-        let ppmVisitsCount = 0;
-        let generalTasksCount = 0;
-        let inspectionsCount = 0;
-        let projectDaysCount = 0;
-        let totalAppUpdates = 0;
-
-        const w = weights || {
-            projectWork: 10,
-            troubleshooting: 15,
-            ppmVisit: 12,
-            inspection: 20,
-            generalTask: 5,
-            appUpdate: 2,
-            projectLead: 5,
+        // Robust Weights with individual fallbacks to prevent NaN
+        const w = {
+            projectWork: weights?.projectWork ?? 10,
+            troubleshooting: weights?.troubleshooting ?? 15,
+            ppmVisit: weights?.ppmVisit ?? 12,
+            inspection: weights?.inspection ?? 20,
+            generalTask: weights?.generalTask ?? 5,
+            appUpdate: weights?.appUpdate ?? 2,
+            projectLead: weights?.projectLead ?? 5,
         };
 
-        // 1. Project Work & App Updates
         let hoursLogged = 0;
+        let totalAppUpdates = 0;
+        let totalPoints = 0;
+
+        // 1. Project Work & App Updates
         (projects || []).forEach(p => {
             const uniqueDates = new Set<string>();
             const isLead = p.members?.find(m => m.uid === staffId)?.role === 'lead';
@@ -122,31 +122,38 @@ export default function StaffMemberReportPage() {
                         const userWeight = log.users.length || 1;
                         const weightedHours = log.hours / userWeight;
                         hoursLogged += weightedHours;
-                        uniqueDates.add(log.date);
-                        activities.push({
-                            date: logDate,
-                            type: 'Project Work',
-                            title: `Logged ${log.hours.toFixed(2)} hrs (${weightedHours.toFixed(2)} weighted)`,
-                            details: `Project: ${p.name}${isLead ? ' (Team Lead)' : ''}`,
-                            link: `/projects/${p.id}`,
-                            icon: <FolderKanban className="h-4 w-4 text-blue-500" />
-                        });
+                        
+                        if (!uniqueDates.has(log.date)) {
+                            uniqueDates.add(log.date);
+                            const dailyPoints = (w.projectWork || 0) + (isLead ? (w.projectLead || 0) : 0);
+                            totalPoints += dailyPoints;
+                            
+                            activities.push({
+                                date: logDate,
+                                type: 'Project Work',
+                                title: `Project Activity (${weightedHours.toFixed(2)} weighted hrs)`,
+                                details: `Project: ${p.name}${isLead ? ' (Team Lead)' : ''}`,
+                                points: dailyPoints,
+                                link: `/projects/${p.id}`,
+                                icon: <FolderKanban className="h-4 w-4 text-blue-500" />
+                            });
+                        }
                     }
                     if (log.createdByUid === staffId) {
                         totalAppUpdates++;
+                        totalPoints += (w.appUpdate || 0);
                         activities.push({
                             date: logDate,
                             type: 'App Update',
                             title: `Data Entry: Daily Task Log`,
                             details: `Project: ${p.name}`,
+                            points: (w.appUpdate || 0),
                             link: `/projects/${p.id}`,
                             icon: <MousePointer2 className="h-4 w-4 text-primary" />
                         });
                     }
                 }
             });
-            const dailyRate = w.projectWork + (isLead ? (w.projectLead || 0) : 0);
-            projectDaysCount += (uniqueDates.size * dailyRate / w.projectWork); // We'll recalculate final points later
         });
 
         // 2. AMC / PPM Visits & Reports
@@ -154,15 +161,18 @@ export default function StaffMemberReportPage() {
             (amc.ppmVisits || []).forEach(visit => {
                 const visitDate = new Date(visit.scheduledDate);
                 if (isWithinInterval(visitDate, range) && visit.members?.some(m => m.uid === staffId)) {
-                    if (visit.status === 'Completed') ppmVisitsCount++;
-                    activities.push({
-                        date: visitDate,
-                        type: 'PPM Visit',
-                        title: `PPM Service`,
-                        details: `Client: ${amc.clientName} | AMC: ${amc.name}`,
-                        link: `/amc/${amc.id}`,
-                        icon: <Wrench className="h-4 w-4 text-orange-500" />
-                    });
+                    if (visit.status === 'Completed') {
+                        totalPoints += (w.ppmVisit || 0);
+                        activities.push({
+                            date: visitDate,
+                            type: 'PPM Visit',
+                            title: `PPM Service Completed`,
+                            details: `Client: ${amc.clientName} | AMC: ${amc.name}`,
+                            points: (w.ppmVisit || 0),
+                            link: `/amc/${amc.id}`,
+                            icon: <Wrench className="h-4 w-4 text-orange-500" />
+                        });
+                    }
                 }
             });
         });
@@ -170,11 +180,13 @@ export default function StaffMemberReportPage() {
         (ppmReports || []).forEach(r => {
             if (r.createdByUid === staffId && isWithinInterval(new Date(r.createdAt), range)) {
                 totalAppUpdates++;
+                totalPoints += (w.appUpdate || 0);
                 activities.push({
                     date: new Date(r.createdAt),
                     type: 'App Update',
                     title: `Data Entry: Maintenance Report`,
                     details: `Report for Visit ID: ${r.visitId}`,
+                    points: (w.appUpdate || 0),
                     icon: <MousePointer2 className="h-4 w-4 text-primary" />
                 });
             }
@@ -185,34 +197,35 @@ export default function StaffMemberReportPage() {
             const tsDate = new Date(ts.date);
             if (!isWithinInterval(tsDate, range)) return;
 
-            if (ts.status === 'Resolved') {
-                if (ts.memberUids?.includes(staffId) || ts.assistanceUids?.includes(staffId)) {
-                    troubleshootingCount++;
-                    activities.push({
-                        date: tsDate,
-                        type: 'Troubleshooting',
-                        title: ts.title,
-                        details: `Client: ${ts.clientName || 'Internal'}`,
-                        link: `/troubleshooting/${ts.id}/edit`,
-                        icon: <ShieldQuestion className="h-4 w-4 text-orange-600" />
-                    });
-                }
+            if (ts.status === 'Resolved' && (ts.memberUids?.includes(staffId) || ts.assistanceUids?.includes(staffId))) {
+                totalPoints += (w.troubleshooting || 0);
+                activities.push({
+                    date: tsDate,
+                    type: 'Troubleshooting',
+                    title: `Resolved: ${ts.title}`,
+                    details: `Client: ${ts.clientName || 'Internal'}`,
+                    points: (w.troubleshooting || 0),
+                    link: `/troubleshooting/${ts.id}/edit`,
+                    icon: <ShieldQuestion className="h-4 w-4 text-orange-600" />
+                });
             }
 
             if (ts.updatedByUid === staffId) {
                 totalAppUpdates++;
+                totalPoints += (w.appUpdate || 0);
                 activities.push({
                     date: ts.updatedAt ? new Date(ts.updatedAt) : tsDate,
                     type: 'App Update',
                     title: `System Update: Troubleshooting`,
                     details: `Session: ${ts.title}`,
+                    points: (w.appUpdate || 0),
                     link: `/troubleshooting/${ts.id}/edit`,
                     icon: <MousePointer2 className="h-4 w-4 text-primary" />
                 });
             }
         });
 
-        // 4. Appointments & Meetings
+        // 4. Appointments & Meetings (0 points, just tracking)
         [...(appointments || []), ...(meetings || [])].forEach((item: any) => {
             const itemDate = new Date(item.date);
             if (isWithinInterval(itemDate, range) && item.memberUids?.includes(staffId)) {
@@ -222,13 +235,14 @@ export default function StaffMemberReportPage() {
                     type: isMeeting ? 'Meeting' : 'Appointment',
                     title: item.title,
                     details: `With: ${item.clientName || 'Internal Staff'}`,
+                    points: 0,
                     link: isMeeting ? `/meeting/${item.id}/edit` : `/appointment/${item.id}/edit`,
                     icon: isMeeting ? <Video className="h-4 w-4 text-cyan-500" /> : <CalendarPlus className="h-4 w-4 text-purple-500" />
                 });
             }
         });
 
-        // 5. Site Visits
+        // 5. Site Visits (0 points, just tracking)
         (siteVisits || []).forEach(item => {
             const itemDate = new Date(item.date);
             if (isWithinInterval(itemDate, range) && item.memberUids?.includes(staffId)) {
@@ -237,13 +251,14 @@ export default function StaffMemberReportPage() {
                     type: 'Site Visit',
                     title: item.title,
                     details: `Location: ${item.clientName || 'N/A'}`,
+                    points: 0,
                     link: `/site-visit/${item.id}/edit`,
                     icon: <MapPin className="h-4 w-4 text-teal-500" />
                 });
             }
         });
 
-        // 6. Support Tickets
+        // 6. Support Tickets (0 points, just tracking)
         (tickets || []).forEach(item => {
             const itemDate = new Date(item.createdAt);
             if (item.assignedToUids?.includes(staffId) && isWithinInterval(itemDate, range)) {
@@ -252,6 +267,7 @@ export default function StaffMemberReportPage() {
                     type: 'Ticket Task',
                     title: item.title,
                     details: `Client: ${item.clientName} | Status: ${item.status}`,
+                    points: 0,
                     link: `/tickets/${item.id}`,
                     icon: <LifeBuoy className="h-4 w-4 text-yellow-500" />
                 });
@@ -264,12 +280,13 @@ export default function StaffMemberReportPage() {
             if (!isWithinInterval(taskDate, range)) return;
 
             if (gt.status === 'Done' && (gt.memberUids?.includes(staffId) || gt.assistanceUids?.includes(staffId))) {
-                generalTasksCount++;
+                totalPoints += (w.generalTask || 0);
                 activities.push({
                     date: taskDate,
                     type: 'General Task',
-                    title: gt.title,
+                    title: `Done: ${gt.title}`,
                     details: `Priority: ${gt.priority}`,
+                    points: (w.generalTask || 0),
                     link: `/general-tasks/${gt.id}/edit`,
                     icon: <ClipboardList className="h-4 w-4 text-indigo-500" />
                 });
@@ -277,11 +294,13 @@ export default function StaffMemberReportPage() {
 
             if (gt.updatedByUid === staffId) {
                 totalAppUpdates++;
+                totalPoints += (w.appUpdate || 0);
                 activities.push({
                     date: gt.updatedAt ? new Date(gt.updatedAt) : taskDate,
                     type: 'App Update',
                     title: `System Update: General Task`,
                     details: `Task: ${gt.title}`,
+                    points: (w.appUpdate || 0),
                     link: `/general-tasks/${gt.id}/edit`,
                     icon: <MousePointer2 className="h-4 w-4 text-primary" />
                 });
@@ -294,12 +313,13 @@ export default function StaffMemberReportPage() {
             if (!isWithinInterval(iDate, range)) return;
 
             if (i.status === 'Completed' && i.inspectorUids?.includes(staffId)) {
-                inspectionsCount++;
+                totalPoints += (w.inspection || 0);
                 activities.push({
                     date: iDate,
                     type: 'Inspection',
-                    title: i.title,
+                    title: `Audit Finalized: ${i.title}`,
                     details: `Site: ${i.siteName} | Status: ${i.status}`,
+                    points: (w.inspection || 0),
                     link: `/inspection/${i.id}/edit`,
                     icon: <ClipboardCheck className="h-4 w-4 text-green-500" />
                 });
@@ -307,47 +327,29 @@ export default function StaffMemberReportPage() {
 
             if (i.updatedByUid === staffId) {
                 totalAppUpdates++;
+                totalPoints += (w.appUpdate || 0);
                 activities.push({
                     date: i.updatedAt ? new Date(i.updatedAt) : iDate,
                     type: 'App Update',
                     title: `System Update: Inspection Audit`,
                     details: `Site: ${i.siteName}`,
+                    points: (w.appUpdate || 0),
                     link: `/inspection/${i.id}/edit`,
                     icon: <MousePointer2 className="h-4 w-4 text-primary" />
                 });
             }
         });
 
-        // Recalculate final points based on complex logic (Project Lead Bonus)
-        let finalPoints = 0;
-        projects.forEach(p => {
-            const uniqueDates = new Set<string>();
-            const isLead = p.members?.find(m => m.uid === staffId)?.role === 'lead';
-            (p.groupWorkLogs || []).forEach(log => {
-                if (isWithinInterval(new Date(log.date), range) && log.users.some(u => u.uid === staffId)) {
-                    uniqueDates.add(log.date);
-                }
-            });
-            const dailyRate = w.projectWork + (isLead ? (w.projectLead || 0) : 0);
-            finalPoints += uniqueDates.size * dailyRate;
-        });
-
-        const modulePoints = (ppmVisitsCount * w.ppmVisit) + 
-                            (troubleshootingCount * w.troubleshooting) + 
-                            (generalTasksCount * w.generalTask) + 
-                            (inspectionsCount * w.inspection) +
-                            (totalAppUpdates * w.appUpdate);
-
         return {
             activities: activities.sort((a, b) => b.date.getTime() - a.date.getTime()),
             hoursLogged,
             totalAppUpdates,
-            points: Math.round(finalPoints + modulePoints),
+            points: Math.round(totalPoints),
         };
 
-    }, [isLoading, startDate, endDate, staffId, staffUser, projects, amcs, troubleshootings, appointments, meetings, siteVisits, tickets, generalTasks, inspections, ppmReports, weights]);
+    }, [mounted, isLoading, startDate, endDate, staffId, staffUser, projects, amcs, troubleshootings, appointments, meetings, siteVisits, tickets, generalTasks, inspections, ppmReports, weights]);
 
-    if (isLoading) {
+    if (!mounted || isLoading) {
         return <Skeleton className="h-screen w-full" />;
     }
     
@@ -355,7 +357,7 @@ export default function StaffMemberReportPage() {
         return <div className="p-12 text-center">Member not found.</div>;
     }
 
-    const reportRange = (startDate && endDate) ? `${format(new Date(startDate), 'PPP')} to ${format(new Date(endDate), 'PPP')}` : 'Full History';
+    const reportRange = (startDate && endDate) ? `${formatSafeDate(startDate, 'PPP')} to ${formatSafeDate(endDate, 'PPP')}` : 'Full History';
 
     return (
         <div className="max-w-5xl mx-auto pb-12">
@@ -412,8 +414,8 @@ export default function StaffMemberReportPage() {
                         <div className="flex-1">
                             <div className="flex items-center gap-3">
                                 <CardTitle className="text-2xl font-black tracking-tight">{staffUser.displayName}</CardTitle>
-                                <Badge variant="secondary" className="bg-primary/10 text-primary border-primary/20 h-7 px-3 font-black text-xs uppercase gap-1.5">
-                                    <Trophy className="h-3.5 w-3.5" /> {reportData?.points} Points
+                                <Badge variant="secondary" className="bg-primary/10 text-primary border-primary/20 h-7 px-3 font-black text-xs uppercase gap-1.5 shadow-sm">
+                                    <Trophy className="h-3.5 w-3.5" /> {reportData?.points || 0} Points
                                 </Badge>
                             </div>
                             <p className="text-sm font-bold text-primary uppercase tracking-widest">{staffUser.jobTitle || staffUser.role}</p>
@@ -423,7 +425,7 @@ export default function StaffMemberReportPage() {
                 </CardHeader>
                 <CardContent className="pt-0 -mt-4">
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                        <div className="p-4 bg-background border rounded-lg shadow-sm space-y-1">
+                        <div className="p-4 bg-background border rounded-lg shadow-sm space-y-1 border-primary/20">
                             <p className="text-[9px] uppercase font-black text-muted-foreground tracking-widest">Involvement Points</p>
                             <div className="flex items-center gap-2">
                                 <Zap className="h-4 w-4 text-primary" />
@@ -435,8 +437,8 @@ export default function StaffMemberReportPage() {
                             <p className="text-2xl font-black text-primary">{reportData?.totalAppUpdates || 0}</p>
                         </div>
                         <div className="p-4 bg-background border rounded-lg shadow-sm space-y-1">
-                            <p className="text-[9px] uppercase font-black text-muted-foreground tracking-widest">Total Deliverables</p>
-                            <p className="text-2xl font-black">{reportData?.activities.filter(a => a.type !== 'App Update').length || 0}</p>
+                            <p className="text-[9px] uppercase font-black text-muted-foreground tracking-widest">Weighted Hours</p>
+                            <p className="text-2xl font-black">{reportData?.hoursLogged.toFixed(1) || '0.0'}</p>
                         </div>
                         <div className="p-4 bg-background border rounded-lg shadow-sm space-y-1">
                             <p className="text-[9px] uppercase font-black text-muted-foreground tracking-widest">Account Status</p>
@@ -462,9 +464,10 @@ export default function StaffMemberReportPage() {
                             <Table>
                                 <TableHeader>
                                     <TableRow className="bg-muted/50">
-                                        <TableHead className="w-[140px]">Date</TableHead>
+                                        <TableHead className="w-[120px]">Date</TableHead>
                                         <TableHead className="w-[120px]">Category</TableHead>
                                         <TableHead>Activity Title</TableHead>
+                                        <TableHead className="text-center w-[80px]">Pts</TableHead>
                                         <TableHead>Context / Metadata</TableHead>
                                     </TableRow>
                                 </TableHeader>
@@ -490,6 +493,11 @@ export default function StaffMemberReportPage() {
                                             ) : (
                                                 <span className="text-sm font-bold text-foreground print:text-black">{item.title}</span>
                                             )}
+                                        </TableCell>
+                                        <TableCell className="text-center">
+                                            <Badge variant="secondary" className="bg-primary/5 text-primary border-primary/10 font-bold">
+                                                +{item.points}
+                                            </Badge>
                                         </TableCell>
                                         <TableCell className="text-xs text-muted-foreground italic leading-tight print:text-black">
                                             {item.details}
