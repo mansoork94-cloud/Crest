@@ -10,7 +10,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, setDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc, deleteDoc } from 'firebase/firestore';
 import type { Schedule, UserProfile, WorkLogUser, ProjectMember, PPMVisitMember, Project, UserDutyStatus } from '@/lib/types';
-import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList, ShieldQuestion, FolderKanban, Video, ClipboardCheck, Moon, RefreshCw, Replace, Info, Users, UserCheck, UserMinus, Search, Trash2, Clock, RotateCcw, ShieldAlert, Eraser, Building, Check, ChevronsUpDown, PlusCircle, X, LayoutGrid, Filter } from 'lucide-react';
+import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList, ShieldQuestion, FolderKanban, Video, ClipboardCheck, Moon, RefreshCw, Replace, Info, Users, UserCheck, UserMinus, Search, Trash2, Clock, RotateCcw, ShieldAlert, Eraser, Building, Check, ChevronsUpDown, PlusCircle, X, LayoutGrid, Filter, ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
 import { useProjects } from '@/context/projects-context';
@@ -116,7 +116,6 @@ export default function CreateSchedulePage() {
   const [date, setDate] = useState(initialDate || new Date().toISOString().split('T')[0]);
   const firestore = useFirestore();
   const { profile } = useAuth();
-  const { projects } = useProjects();
   const [searchTerm, setSearchTerm] = useState('');
   const [projectSearch, setProjectSearch] = useState('');
   const [activeView, setActiveView] = useState<'sites' | 'timeline'>('sites');
@@ -125,6 +124,8 @@ export default function CreateSchedulePage() {
   
   // Accordion state
   const [accordionValue, setAccordionValue] = useState<string[]>([]);
+  const [projectAccordionValue, setProjectAccordionValue] = useState<string[]>([]);
+  const hasInitializedAccordion = useRef(false);
 
   const schedulesCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'schedules') : null), [firestore]);
   const { data: existingSchedules, isLoading: isSchedulesLoading } = useCollection<Schedule>(schedulesCollection);
@@ -141,7 +142,6 @@ export default function CreateSchedulePage() {
     scheduledTicketsForDate,
     scheduledTroubleshootingsForDate,
     scheduledMeetingsForDate,
-    amcs,
     scheduledGeneralTasksForDate,
     scheduledInspectionsForDate,
     scheduleForDate,
@@ -305,10 +305,27 @@ export default function CreateSchedulePage() {
   }, [filteredVisits, filteredMeetings, filteredSiteVisits, scheduledTasksByProject, filteredTickets, filteredTroubleshootings, filteredGeneralTasks, filteredInspections, scheduleForDate]);
 
   useEffect(() => {
-    if (!isLoading && activeAssignedKeys.length > 0 && accordionValue.length === 0) {
+    if (!isLoading && activeAssignedKeys.length > 0 && !hasInitializedAccordion.current) {
         setAccordionValue(activeAssignedKeys);
+        
+        // Also auto-expand assigned projects in the nested accordion
+        const assignedProjects = projectsForSchedule
+            .filter(p => {
+                const hasProjectAssignment = scheduledTasksByProject[p.id]?.projectMembers?.length > 0;
+                const hasSiteAssignment = p.projectSites?.some(s => scheduledTasksByProject[s.id]?.projectMembers?.length > 0);
+                return hasProjectAssignment || hasSiteAssignment;
+            })
+            .map(p => p.id);
+        setProjectAccordionValue(assignedProjects);
+
+        hasInitializedAccordion.current = true;
     }
-  }, [isLoading, activeAssignedKeys, accordionValue]);
+  }, [isLoading, activeAssignedKeys, projectsForSchedule, scheduledTasksByProject]);
+
+  // Reset initialization tracker when date changes
+  useEffect(() => {
+      hasInitializedAccordion.current = false;
+  }, [date]);
 
   const getBaseScheduleData = useCallback(() => {
     if (!profile) return null;
@@ -1004,167 +1021,181 @@ export default function CreateSchedulePage() {
                             </div>
 
                             {projectsForSchedule && projectsForSchedule.length > 0 ? (
-                                projectsForSchedule.map((project) => {
-                                    const isMultiSite = !!project.allowMultipleSites;
-                                    const scheduledSiteIds = Object.keys(scheduleForDate?.assignments?.projectSites || {}).filter(sid => 
-                                        project.projectSites?.some(ps => ps.id === sid)
-                                    );
+                                <Accordion type="multiple" value={projectAccordionValue} onValueChange={setProjectAccordionValue} className="space-y-3">
+                                    {projectsForSchedule.map((project) => {
+                                        const isMultiSite = !!project.allowMultipleSites;
+                                        const scheduledSiteIds = Object.keys(scheduleForDate?.assignments?.projectSites || {}).filter(sid => 
+                                            project.projectSites?.some(ps => ps.id === sid)
+                                        );
 
-                                    const siteOptions: OptionType[] = (project.projectSites || [])
-                                        .filter(site => {
-                                            const allSiteTasks = (site.workScopes || []).flatMap(ws => ws.tasks || []);
-                                            const isSiteDone = allSiteTasks.length > 0 && allSiteTasks.every(t => t.status === 'Done');
-                                            return !isSiteDone;
-                                        })
-                                        .map(s => ({ value: s.id, label: s.name }));
+                                        const siteOptions: OptionType[] = (project.projectSites || [])
+                                            .filter(site => {
+                                                const allSiteTasks = (site.workScopes || []).flatMap(ws => ws.tasks || []);
+                                                const isSiteDone = allSiteTasks.length > 0 && allSiteTasks.every(t => t.status === 'Done');
+                                                return !isSiteDone;
+                                            })
+                                            .map(s => ({ value: s.id, label: s.name }));
+                                        
+                                        const assignedCount = isMultiSite 
+                                            ? scheduledSiteIds.reduce((acc, sid) => acc + (scheduledTasksByProject[sid]?.projectMembers.length || 0), 0)
+                                            : (scheduledTasksByProject[project.id]?.projectMembers.length || 0);
 
-                                    return (
-                                        <div key={project.id} className="space-y-4 p-4 border rounded-xl bg-card shadow-sm">
-                                            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-3 border-dashed">
-                                                <div>
-                                                    <h3 className="font-headline text-lg font-bold text-foreground">{project.name}</h3>
-                                                    <div className="flex items-center gap-1.5 text-[10px] font-black uppercase text-primary tracking-widest mt-0.5">
-                                                        <Building className="h-3 w-3" /> {project.clientName}
-                                                    </div>
-                                                </div>
-                                                {isMultiSite && (
-                                                    <div className="flex items-center gap-3 bg-muted/50 p-2 rounded-lg border">
-                                                        <Label className="text-[10px] font-black uppercase text-muted-foreground whitespace-nowrap">Schedule Sites:</Label>
-                                                        <MultiSelect
-                                                            options={siteOptions}
-                                                            selected={scheduledSiteIds}
-                                                            onChange={(newIds) => {
-                                                                const category = 'projectSites';
-                                                                // Initialize new ones
-                                                                newIds.forEach(sid => {
-                                                                    if (!scheduledSiteIds.includes(sid)) {
-                                                                        const existingStaff = scheduleForDate?.assignments?.[category]?.[sid] || [];
-                                                                        updateScheduleAssignment(category, sid, existingStaff);
-                                                                    }
-                                                                });
-                                                                // Explicitly clear removed ones to prevent data ghosts
-                                                                scheduledSiteIds.forEach(sid => {
-                                                                    if (!newIds.includes(sid)) {
-                                                                        updateScheduleAssignment(category, sid, []);
-                                                                    }
-                                                                });
-                                                            }}
-                                                            placeholder="Select active sites..."
-                                                            className="w-48"
-                                                            badgeClassName="bg-primary text-primary-foreground"
-                                                            disabled={showOnlyAssigned}
-                                                        />
-                                                    </div>
-                                                )}
-                                            </div>
-
-                                            <div className="space-y-4">
-                                                {!isMultiSite ? (
-                                                    <div className="p-3 border rounded-lg bg-muted/10 space-y-3">
-                                                        <div className="flex justify-between items-start gap-4">
-                                                            <div className="flex-1">
-                                                                <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Standard Deployment</p>
+                                        return (
+                                            <AccordionItem key={project.id} value={project.id} className="border rounded-xl bg-card shadow-sm px-4 py-1 data-[state=open]:pb-4">
+                                                <AccordionTrigger className="hover:no-underline py-3">
+                                                    <div className="flex flex-1 items-center justify-between pr-4">
+                                                        <div className="text-left">
+                                                            <h3 className="font-headline text-base font-bold text-foreground leading-tight">{project.name}</h3>
+                                                            <div className="flex items-center gap-1.5 text-[9px] font-black uppercase text-primary tracking-widest mt-0.5">
+                                                                <Building className="h-2.5 w-2.5" /> {project.clientName}
                                                             </div>
-                                                            <div className="w-28">
-                                                                <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Time at Site</Label>
-                                                                <DebouncedInput 
-                                                                    type="time" 
-                                                                    value={scheduleForDate?.times?.projects?.[project.id] || ''} 
-                                                                    onSave={(val) => updateScheduleTime('projects', project.id, val)} 
-                                                                    className="h-8" 
+                                                        </div>
+                                                        <div className="flex items-center gap-2">
+                                                            {assignedCount > 0 && <Badge variant="default" className="h-5 px-1.5 text-[9px] font-black">{assignedCount} Assigned</Badge>}
+                                                            {isMultiSite && <Badge variant="outline" className="h-5 px-1.5 text-[9px] uppercase font-bold opacity-60">Partitioned</Badge>}
+                                                        </div>
+                                                    </div>
+                                                </AccordionTrigger>
+                                                <AccordionContent className="pt-2">
+                                                    <div className="space-y-4 border-t border-dashed pt-4">
+                                                        {isMultiSite && (
+                                                            <div className="flex items-center gap-3 bg-muted/50 p-2 rounded-lg border mb-2">
+                                                                <Label className="text-[10px] font-black uppercase text-muted-foreground whitespace-nowrap">Schedule Sites:</Label>
+                                                                <MultiSelect
+                                                                    options={siteOptions}
+                                                                    selected={scheduledSiteIds}
+                                                                    onChange={(newIds) => {
+                                                                        const category = 'projectSites';
+                                                                        newIds.forEach(sid => {
+                                                                            if (!scheduledSiteIds.includes(sid)) {
+                                                                                const existingStaff = scheduleForDate?.assignments?.[category]?.[sid] || [];
+                                                                                updateScheduleAssignment(category, sid, existingStaff);
+                                                                            }
+                                                                        });
+                                                                        scheduledSiteIds.forEach(sid => {
+                                                                            if (!newIds.includes(sid)) {
+                                                                                updateScheduleAssignment(category, sid, []);
+                                                                            }
+                                                                        });
+                                                                    }}
+                                                                    placeholder="Select active sites..."
+                                                                    className="w-full"
+                                                                    badgeClassName="bg-primary text-primary-foreground"
+                                                                    disabled={showOnlyAssigned}
                                                                 />
                                                             </div>
-                                                        </div>
-                                                        <div className="space-y-1">
-                                                            <Label className="text-[9px] uppercase font-bold text-muted-foreground block">Staff Assignment</Label>
-                                                            <MultiSelect
-                                                                options={availableStaffOptions}
-                                                                selected={scheduledTasksByProject[project.id]?.projectMembers.map(m => m.uid) || []}
-                                                                onChange={(newIds) => handleProjectItemMembersChange(project.id, 'project', newIds)}
-                                                                placeholder="Select staff..."
-                                                                disabled={isUsersLoading}
-                                                                badgeClassName={assignmentBadgeStyles}
-                                                            />
-                                                        </div>
-                                                        <div className="space-y-1">
-                                                            <Label className="text-[9px] uppercase font-bold text-muted-foreground block">Planning Note</Label>
-                                                            <DebouncedInput 
-                                                                placeholder="Instructions..." 
-                                                                value={scheduleForDate?.notes?.projects?.[project.id] || ''} 
-                                                                onSave={(val) => updateScheduleNote('projects', project.id, val)} 
-                                                                className="h-8" 
-                                                            />
-                                                        </div>
-                                                    </div>
-                                                ) : (
-                                                    <div className="grid gap-3">
-                                                        {scheduledSiteIds.map(sid => {
-                                                            const site = project.projectSites?.find(ps => ps.id === sid);
-                                                            if (!site) return null;
-                                                            return (
-                                                                <div key={sid} className="p-3 border rounded-lg bg-muted/5 space-y-3 relative group/site">
+                                                        )}
+
+                                                        <div className="space-y-4">
+                                                            {!isMultiSite ? (
+                                                                <div className="p-3 border rounded-lg bg-muted/10 space-y-3">
                                                                     <div className="flex justify-between items-start gap-4">
                                                                         <div className="flex-1">
-                                                                            <div className="flex items-center gap-2">
-                                                                                <LayoutGrid className="h-3 w-3 text-primary" />
-                                                                                <p className="font-black text-xs uppercase tracking-tight">{site.name}</p>
-                                                                            </div>
+                                                                            <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Standard Deployment</p>
                                                                         </div>
-                                                                        <div className="w-24">
-                                                                            <Label className="text-[8px] uppercase font-black text-muted-foreground mb-1 block">Time</Label>
+                                                                        <div className="w-28">
+                                                                            <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Time at Site</Label>
                                                                             <DebouncedInput 
                                                                                 type="time" 
-                                                                                value={scheduleForDate?.times?.projectSites?.[sid] || ''} 
-                                                                                onSave={(val) => updateScheduleTime('projectSites', sid, val)} 
-                                                                                className="h-7 text-xs" 
+                                                                                value={scheduleForDate?.times?.projects?.[project.id] || ''} 
+                                                                                onSave={(val) => updateScheduleTime('projects', project.id, val)} 
+                                                                                className="h-8" 
                                                                             />
                                                                         </div>
-                                                                        <Button 
-                                                                            variant="ghost" 
-                                                                            size="icon" 
-                                                                            className="h-7 w-7 text-muted-foreground hover:text-destructive opacity-0 group-hover/site:opacity-100 transition-opacity z-10"
-                                                                            onClick={() => {
-                                                                                const scheduleRef = doc(firestore, 'schedules', date);
-                                                                                const assignments = { ...scheduleForDate?.assignments?.projectSites };
-                                                                                delete assignments[sid];
-                                                                                updateDocumentNonBlocking(scheduleRef, { 'assignments.projectSites': assignments });
-                                                                            }}
-                                                                            disabled={showOnlyAssigned}
-                                                                        >
-                                                                            <X className="h-3 w-3" />
-                                                                        </Button>
                                                                     </div>
                                                                     <div className="space-y-1">
+                                                                        <Label className="text-[9px] uppercase font-bold text-muted-foreground block">Staff Assignment</Label>
                                                                         <MultiSelect
                                                                             options={availableStaffOptions}
-                                                                            selected={scheduledTasksByProject[sid]?.projectMembers.map(m => m.uid) || []}
-                                                                            onChange={(newIds) => handleProjectItemMembersChange(sid, 'site', newIds)}
-                                                                            placeholder="Assign team for this site..."
+                                                                            selected={scheduledTasksByProject[project.id]?.projectMembers.map(m => m.uid) || []}
+                                                                            onChange={(newIds) => handleProjectItemMembersChange(project.id, 'project', newIds)}
+                                                                            placeholder="Select staff..."
                                                                             disabled={isUsersLoading}
                                                                             badgeClassName={assignmentBadgeStyles}
                                                                         />
                                                                     </div>
-                                                                    <DebouncedInput 
-                                                                        placeholder="Site-specific note..." 
-                                                                        value={scheduleForDate?.notes?.projectSites?.[sid] || ''} 
-                                                                        onSave={(val) => updateScheduleNote('projectSites', sid, val)} 
-                                                                        className="h-7 text-[11px]" 
-                                                                    />
+                                                                    <div className="space-y-1">
+                                                                        <Label className="text-[9px] uppercase font-bold text-muted-foreground block">Planning Note</Label>
+                                                                        <DebouncedInput 
+                                                                            placeholder="Instructions..." 
+                                                                            value={scheduleForDate?.notes?.projects?.[project.id] || ''} 
+                                                                            onSave={(val) => updateScheduleNote('projects', project.id, val)} 
+                                                                            className="h-8" 
+                                                                        />
+                                                                    </div>
                                                                 </div>
-                                                            )
-                                                        })}
-                                                        {scheduledSiteIds.length === 0 && (
-                                                            <div className="py-6 text-center border border-dashed rounded-lg opacity-40">
-                                                                <p className="text-[10px] font-bold uppercase tracking-widest">No Sites Scheduled Today</p>
-                                                                <p className="text-[9px] mt-1">Use the selector above to add buildings or phases.</p>
-                                                            </div>
-                                                        )}
+                                                            ) : (
+                                                                <div className="grid gap-3">
+                                                                    {scheduledSiteIds.map(sid => {
+                                                                        const site = project.projectSites?.find(ps => ps.id === sid);
+                                                                        if (!site) return null;
+                                                                        return (
+                                                                            <div key={sid} className="p-3 border rounded-lg bg-muted/5 space-y-3 relative group/site">
+                                                                                <div className="flex justify-between items-start gap-4">
+                                                                                    <div className="flex-1">
+                                                                                        <div className="flex items-center gap-2">
+                                                                                            <LayoutGrid className="h-3 w-3 text-primary" />
+                                                                                            <p className="font-black text-xs uppercase tracking-tight">{site.name}</p>
+                                                                                        </div>
+                                                                                    </div>
+                                                                                    <div className="w-24">
+                                                                                        <Label className="text-[8px] uppercase font-black text-muted-foreground mb-1 block">Time</Label>
+                                                                                        <DebouncedInput 
+                                                                                            type="time" 
+                                                                                            value={scheduleForDate?.times?.projectSites?.[sid] || ''} 
+                                                                                            onSave={(val) => updateScheduleTime('projectSites', sid, val)} 
+                                                                                            className="h-7 text-xs" 
+                                                                                        />
+                                                                                    </div>
+                                                                                    <Button 
+                                                                                        variant="ghost" 
+                                                                                        size="icon" 
+                                                                                        className="h-7 w-7 text-muted-foreground hover:text-destructive opacity-0 group-hover/site:opacity-100 transition-opacity z-10"
+                                                                                        onClick={() => {
+                                                                                            const scheduleRef = doc(firestore, 'schedules', date);
+                                                                                            const assignments = { ...scheduleForDate?.assignments?.projectSites };
+                                                                                            delete assignments[sid];
+                                                                                            updateDocumentNonBlocking(scheduleRef, { 'assignments.projectSites': assignments });
+                                                                                        }}
+                                                                                        disabled={showOnlyAssigned}
+                                                                                    >
+                                                                                        <X className="h-3 w-3" />
+                                                                                    </Button>
+                                                                                </div>
+                                                                                <div className="space-y-1">
+                                                                                    <MultiSelect
+                                                                                        options={availableStaffOptions}
+                                                                                        selected={scheduledTasksByProject[sid]?.projectMembers.map(m => m.uid) || []}
+                                                                                        onChange={(newIds) => handleProjectItemMembersChange(sid, 'site', newIds)}
+                                                                                        placeholder="Assign team for this site..."
+                                                                                        disabled={isUsersLoading}
+                                                                                        badgeClassName={assignmentBadgeStyles}
+                                                                                    />
+                                                                                </div>
+                                                                                <DebouncedInput 
+                                                                                    placeholder="Site-specific note..." 
+                                                                                    value={scheduleForDate?.notes?.projectSites?.[sid] || ''} 
+                                                                                    onSave={(val) => updateScheduleNote('projectSites', sid, val)} 
+                                                                                    className="h-7 text-[11px]" 
+                                                                                />
+                                                                            </div>
+                                                                        )
+                                                                    })}
+                                                                    {scheduledSiteIds.length === 0 && (
+                                                                        <div className="py-6 text-center border border-dashed rounded-lg opacity-40">
+                                                                            <p className="text-[10px] font-bold uppercase tracking-widest">No Sites Scheduled Today</p>
+                                                                            <p className="text-[9px] mt-1">Use the selector above to add buildings or phases.</p>
+                                                                        </div>
+                                                                    )}
+                                                                </div>
+                                                            )}
+                                                        </div>
                                                     </div>
-                                                )}
-                                            </div>
-                                        </div>
-                                    );
-                                })
+                                                </AccordionContent>
+                                            </AccordionItem>
+                                        );
+                                    })}
+                                </Accordion>
                             ) : (
                                 <p className="text-xs text-muted-foreground text-center py-4 italic">No matching projects found.</p>
                             )}
