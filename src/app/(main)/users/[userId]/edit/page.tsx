@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useState, ChangeEvent, useMemo, useRef } from 'react';
@@ -6,7 +5,7 @@ import { useRouter, useParams } from 'next/navigation';
 import { useAuth } from '@/firebase/auth/auth-provider';
 import { useFirestore, useDoc, useMemoFirebase, useCollection } from '@/firebase';
 import { doc, updateDoc, collection } from 'firebase/firestore';
-import type { UserProfile, UserRole, UserStatus, UserGender, UserJobType, UserJobTitle, Client, Project, ProjectMember, UserDutyStatus, AMC, Troubleshooting, GeneralTask, Inspection, PointWeights } from '@/lib/types';
+import type { UserProfile, UserRole, UserStatus, UserGender, UserJobType, UserJobTitle, Client, Project, ProjectMember, UserDutyStatus, AMC, Troubleshooting, GeneralTask, Inspection, PointWeights, PPMReport, SiteVisit } from '@/lib/types';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -88,6 +87,12 @@ export default function EditUserPage() {
   const inspectionsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'inspections') : null), [firestore]);
   const { data: inspections } = useCollection<Inspection>(inspectionsCollection);
 
+  const reportsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'ppm-reports') : null), [firestore]);
+  const { data: ppmReports } = useCollection<PPMReport>(reportsCollection);
+
+  const siteVisitsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'site-visits') : null), [firestore]);
+  const { data: siteVisits } = useCollection<SiteVisit>(siteVisitsCollection);
+
   const weightsRef = useMemoFirebase(() => (firestore ? doc(firestore, 'pointWeights', 'main') : null), [firestore]);
   const { data: weights } = useDoc<PointWeights>(weightsRef);
 
@@ -119,71 +124,94 @@ export default function EditUserPage() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
-  // MONTHLY POINT CALCULATION
-  const monthlyPoints = useMemo(() => {
-    if (!userToEdit || !projects || !troubleshootings || !amcs || !generalTasks || !inspections) return 0;
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
-    const range = {
-      start: startOfMonth(new Date()),
-      end: endOfDay(new Date())
-    };
+  // OVERALL POINT CALCULATION
+  const overallPoints = useMemo(() => {
+    if (!mounted || !userToEdit || !projects || !troubleshootings || !amcs || !generalTasks || !inspections || !ppmReports || !siteVisits) return 0;
 
-    // Point weight config (dynamic or fallback to defaults)
-    const w = weights || {
-      projectWork: 10,
-      troubleshooting: 15,
-      ppmVisit: 12,
-      inspection: 20,
-      generalTask: 5
+    const w = {
+      projectWork: weights?.projectWork ?? 10,
+      troubleshooting: weights?.troubleshooting ?? 15,
+      ppmVisit: weights?.ppmVisit ?? 12,
+      inspection: weights?.inspection ?? 20,
+      generalTask: weights?.generalTask ?? 5,
+      siteVisit: weights?.siteVisit ?? 10,
+      appUpdate: weights?.appUpdate ?? 2,
+      projectLead: weights?.projectLead ?? 5,
     };
 
     let points = 0;
     const targetUserId = userToEdit.uid;
 
-    // 1. Project Work
     projects.forEach(p => {
+        const uniqueDates = new Set<string>();
+        const isLead = p.members?.find(m => m.uid === targetUserId)?.role === 'lead';
+        
         (p.groupWorkLogs || []).forEach(log => {
-            if (isWithinInterval(new Date(log.date), range)) {
-                if (log.users.some(u => u.uid === targetUserId)) {
-                    const userWeight = log.users.length || 1;
-                    points += (log.hours / userWeight) * w.projectWork;
-                }
+            if (log.users.some(u => u.uid === targetUserId)) {
+                uniqueDates.add(log.date);
+            }
+            if (log.createdByUid === targetUserId) {
+                points += (w.appUpdate || 0);
             }
         });
+        const dailyRate = (w.projectWork || 0) + (isLead ? (w.projectLead || 0) : 0);
+        points += uniqueDates.size * dailyRate;
     });
 
-    // 2. Troubleshooting - ONLY IF RESOLVED
     troubleshootings.forEach(ts => {
-        if (ts.status === 'Resolved' && isWithinInterval(new Date(ts.date), range) && (ts.memberUids?.includes(targetUserId) || ts.assistanceUids?.includes(targetUserId))) {
-            points += w.troubleshooting;
+        if (ts.status === 'Resolved' && (ts.memberUids?.includes(targetUserId) || ts.assistanceUids?.includes(targetUserId))) {
+            points += (w.troubleshooting || 0);
+        }
+        if (ts.updatedByUid === targetUserId) {
+            points += (w.appUpdate || 0);
         }
     });
 
-    // 3. PPM Visits
     amcs.forEach(amc => {
         (amc.ppmVisits || []).forEach(v => {
-            if (v.status === 'Completed' && v.members?.some(m => m.uid === targetUserId) && isWithinInterval(new Date(v.scheduledDate), range)) {
-                points += w.ppmVisit;
+            if (v.status === 'Completed' && v.members?.some(m => m.uid === targetUserId)) {
+                points += (w.ppmVisit || 0);
             }
         });
     });
 
-    // 4. General Tasks
-    generalTasks.forEach(gt => {
-        if (gt.status === 'Done' && gt.memberUids?.includes(targetUserId) && isWithinInterval(new Date(gt.dueDate), range)) {
-            points += w.generalTask;
+    ppmReports.forEach(r => {
+        if (r.createdByUid === targetUserId) {
+            points += (w.appUpdate || 0);
         }
     });
 
-    // 5. Inspections
+    generalTasks.forEach(gt => {
+        if (gt.status === 'Done' && (gt.memberUids?.includes(targetUserId) || gt.assistanceUids?.includes(targetUserId))) {
+            points += (w.generalTask || 0);
+        }
+        if (gt.updatedByUid === targetUserId) {
+            points += (w.appUpdate || 0);
+        }
+    });
+
     inspections.forEach(i => {
-        if (i.status === 'Completed' && i.inspectorUids?.includes(targetUserId) && isWithinInterval(new Date(i.date), range)) {
-            points += w.inspection;
+        if (i.status === 'Completed' && i.inspectorUids?.includes(targetUserId)) {
+            points += (w.inspection || 0);
+        }
+        if (i.updatedByUid === targetUserId) {
+            points += (w.appUpdate || 0);
+        }
+    });
+    
+    siteVisits.forEach(v => {
+        if (v.status === 'completed' && v.memberUids?.includes(targetUserId)) {
+            points += (w.siteVisit || 0);
         }
     });
 
     return Math.round(points);
-  }, [userToEdit, projects, troubleshootings, amcs, generalTasks, inspections, weights]);
+  }, [mounted, userToEdit, projects, troubleshootings, amcs, generalTasks, inspections, siteVisits, ppmReports, weights]);
 
   const isDirty = useMemo(() => {
     if (!userToEdit) return false;
@@ -590,7 +618,7 @@ export default function EditUserPage() {
                                   <CardTitle className="font-headline text-2xl">Edit User</CardTitle>
                                   {role !== 'client' && (
                                     <Badge variant="secondary" className="bg-primary/10 text-primary border-primary/20 h-7 px-3 font-black text-xs uppercase gap-1.5 shadow-sm">
-                                        <Trophy className="h-3.5 w-3.5" /> {monthlyPoints} Monthly Points
+                                        <Trophy className="h-3.5 w-3.5" /> {overallPoints} Overall Points
                                     </Badge>
                                   )}
                                 </div>
