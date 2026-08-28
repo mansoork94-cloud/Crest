@@ -190,8 +190,6 @@ export default function ReportByStaffPage() {
                 }
             });
 
-            const meetingsCount = meetings.filter(m => m.memberUids?.includes(staff.uid) && isWithinInterval(new Date(m.date), dateRange)).length;
-            
             let generalTasksCount = 0;
             generalTasks.forEach(gt => {
                 if (isWithinInterval(new Date(gt.dueDate), dateRange)) {
@@ -251,7 +249,6 @@ export default function ReportByStaffPage() {
                 hoursLogged,
                 troubleshootingCount,
                 ppmVisitsCount,
-                meetingsCount,
                 generalTasksCount,
                 inspectionsCount,
                 totalAppUpdates,
@@ -337,7 +334,6 @@ export default function ReportByStaffPage() {
                                 <TableHead className="text-center"><Button variant="ghost" className="p-0 font-bold" onClick={() => requestSort('hoursLogged')}>Hours {getSortIndicator('hoursLogged')}</Button></TableHead>
                                 <TableHead className="text-center"><Button variant="ghost" className="p-0 font-bold" onClick={() => requestSort('totalAppUpdates')}>App Updates {getSortIndicator('totalAppUpdates')}</Button></TableHead>
                                 <TableHead className="text-center"><Button variant="ghost" className="p-0 font-bold" onClick={() => requestSort('ppmVisitsCount')}>PPM {getSortIndicator('ppmVisitsCount')}</Button></TableHead>
-                                <TableHead className="text-center"><Button variant="ghost" className="p-0 font-bold" onClick={() => requestSort('meetingsCount')}>Meetings {getSortIndicator('meetingsCount')}</Button></TableHead>
                                 <TableHead className="text-center"><Button variant="ghost" className="p-0 font-bold" onClick={() => requestSort('appointmentsCount')}>Appt {getSortIndicator('appointmentsCount')}</Button></TableHead>
                                 <TableHead className="text-center"><Button variant="ghost" className="p-0 font-bold" onClick={() => requestSort('siteVisitsCount')}>Site Visits {getSortIndicator('siteVisitsCount')}</Button></TableHead>
                                 <TableHead className="text-center"><Button variant="ghost" className="p-0 font-bold" onClick={() => requestSort('ticketsAssignedCount')}>Tickets {getSortIndicator('ticketsAssignedCount')}</Button></TableHead>
@@ -361,7 +357,6 @@ export default function ReportByStaffPage() {
                                     <TableCell className="text-center">{data.hoursLogged > 0 ? data.hoursLogged.toFixed(2) : '-'}</TableCell>
                                     <TableCell className="text-center font-bold text-primary">{data.totalAppUpdates > 0 ? data.totalAppUpdates : '-'}</TableCell>
                                     <TableCell className="text-center">{data.ppmVisitsCount > 0 ? data.ppmVisitsCount : '-'}</TableCell>
-                                    <TableCell className="text-center">{data.meetingsCount > 0 ? data.meetingsCount : '-'}</TableCell>
                                     <TableCell className="text-center">{data.appointmentsCount > 0 ? data.appointmentsCount : '-'}</TableCell>
                                     <TableCell className="text-center">{data.siteVisitsCount > 0 ? data.siteVisitsCount : '-'}</TableCell>
                                     <TableCell className="text-center">{data.ticketsAssignedCount > 0 ? data.ticketsAssignedCount : '-'}</TableCell>
@@ -381,7 +376,7 @@ export default function ReportByStaffPage() {
                                 </TableRow>
                             )) : (
                                 <TableRow>
-                                    <TableCell colSpan={13} className="text-center h-24">No activity found for the selected criteria.</TableCell>
+                                    <TableCell colSpan={12} className="text-center h-24">No activity found for the selected criteria.</TableCell>
                                 </TableRow>
                             )}
                         </TableBody>
