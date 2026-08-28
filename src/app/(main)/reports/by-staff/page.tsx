@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -8,7 +7,7 @@ import Link from 'next/link';
 import { ArrowLeft, ArrowUp, ArrowDown, Printer, FileText, ChevronLeft, Eye, FolderKanban, Wrench, ShieldQuestion, LifeBuoy, MapPin, Video, ClipboardList, ClipboardCheck, Moon, CalendarPlus, Search, FilterX, Trophy } from 'lucide-react';
 import { useFirestore, useCollection, useDoc, useMemoFirebase, useAuth, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
-import type { UserProfile, Project, Appointment, Ticket, SiteVisit, TimeAttendance, Troubleshooting, TicketStatus, Meeting, GeneralTask, Inspection, CompanyProfile, AMC } from '@/lib/types';
+import type { UserProfile, Project, Appointment, Ticket, SiteVisit, TimeAttendance, Troubleshooting, TicketStatus, Meeting, GeneralTask, Inspection, CompanyProfile, AMC, PointWeights } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format, subDays, isWithinInterval, startOfDay, endOfDay } from 'date-fns';
@@ -22,30 +21,21 @@ import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Separator } from '@/components/ui/separator';
 import { useRouter } from 'next/navigation';
 
-const statusColors: Record<TicketStatus, string> = {
-    Open: 'bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300',
-    'In Progress': 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300',
-    Resolved: 'bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300',
-    Closed: 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300',
-};
-
-const activityCategories = [
-    'Project Work',
-    'PPM Visit',
-    'Troubleshooting',
-    'Meeting',
-    'Appointment',
-    'Site Visit',
-    'Ticket Task',
-    'General Task',
-    'Inspection'
-];
-
 export default function ReportByStaffPage() {
     const firestore = useFirestore();
     const router = useRouter();
-    const [startDate, setStartDate] = useState<string>(format(subDays(new Date(), 30), 'yyyy-MM-dd'));
-    const [endDate, setEndDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'));
+    const { profile, isLoading: isAuthLoading } = useAuth();
+    
+    const [startDate, setStartDate] = useState<string>('');
+    const [endDate, setEndDate] = useState<string>('');
+    const [mounted, setMounted] = useState(false);
+
+    useEffect(() => {
+        setStartDate(format(subDays(new Date(), 30), 'yyyy-MM-dd'));
+        setEndDate(format(new Date(), 'yyyy-MM-dd'));
+        setMounted(true);
+    }, []);
+
     const [selectedStaffId, setSelectedStaffId] = useState<string>('');
     const [searchTerm, setSearchTerm] = useState('');
     const [categoryFilter, setCategoryFilter] = useState<string>('all');
@@ -82,10 +72,10 @@ export default function ReportByStaffPage() {
     const { data: troubleshootings, isLoading: isTroubleshootingsLoading } = useCollection<Troubleshooting>(troubleshootingsCollection);
 
     const generalTasksCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'generalTasks') : null), [firestore]);
-    const { data: generalTasks, isLoading: isGeneralTasksLoading } = useCollection<GeneralTask>(generalTasksCollection);
+    const { data: generalTasks, isLoading: areGeneralTasksLoading } = useCollection<GeneralTask>(generalTasksCollection);
 
     const inspectionsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'inspections') : null), [firestore]);
-    const { data: inspections, isLoading: isInspectionsLoading } = useCollection<Inspection>(inspectionsCollection);
+    const { data: inspections, isLoading: areInspectionsLoading } = useCollection<Inspection>(inspectionsCollection);
 
     const companyProfileRef = useMemoFirebase(() => (firestore ? doc(firestore, 'companyProfile', 'main') : null), [firestore]);
     const { data: companyProfile, isLoading: isCompanyLoading } = useDoc<CompanyProfile>(companyProfileRef);
@@ -93,7 +83,7 @@ export default function ReportByStaffPage() {
     const weightsRef = useMemoFirebase(() => (firestore ? doc(firestore, 'pointWeights', 'main') : null), [firestore]);
     const { data: weights } = useDoc<PointWeights>(weightsRef);
     
-    const isLoading = isUsersLoading || isProjectsLoading || isAmcsLoading || isAppointmentsLoading || isSiteVisitsLoading || isTicketsLoading || isAttendanceLoading || isTroubleshootingsLoading || isMeetingsLoading || isGeneralTasksLoading || isInspectionsLoading || isCompanyLoading;
+    const isLoading = isUsersLoading || isProjectsLoading || isAmcsLoading || isAppointmentsLoading || isSiteVisitsLoading || isTicketsLoading || isAttendanceLoading || isTroubleshootingsLoading || isMeetingsLoading || areGeneralTasksLoading || areInspectionsLoading || isCompanyLoading;
 
     const staffUsers = useMemo(() => {
         if (!allUsers) return [];
@@ -101,6 +91,7 @@ export default function ReportByStaffPage() {
     }, [allUsers]);
 
     const dateRange = useMemo(() => {
+        if (!mounted || !startDate || !endDate) return null;
         try {
             const start = startOfDay(new Date(startDate));
             const end = endOfDay(new Date(endDate));
@@ -109,7 +100,7 @@ export default function ReportByStaffPage() {
         } catch (e) {
             return null;
         }
-    }, [startDate, endDate]);
+    }, [startDate, endDate, mounted]);
 
     const handleClearFilters = () => {
         setStartDate(format(subDays(new Date(), 30), 'yyyy-MM-dd'));
@@ -146,7 +137,7 @@ export default function ReportByStaffPage() {
     };
 
     const staffReportData = useMemo(() => {
-        if (isLoading || !dateRange || !staffUsers || !projects || !appointments || !tickets || !siteVisits || !troubleshootings || !amcs || !meetings || !generalTasks || !inspections) return [];
+        if (!mounted || isLoading || !dateRange || !staffUsers || !projects || !appointments || !tickets || !siteVisits || !troubleshootings || !amcs || !meetings || !generalTasks || !inspections) return [];
 
         const staffToConsider = selectedStaffId ? staffUsers.filter(s => s.uid === selectedStaffId) : staffUsers;
 
@@ -191,7 +182,6 @@ export default function ReportByStaffPage() {
                 });
             });
 
-            // Involvement Point Calculation
             const points = (hoursLogged * w.projectWork) + 
                            (ppmVisitsCount * w.ppmVisit) + 
                            (troubleshootingCount * w.troubleshooting) + 
@@ -221,10 +211,10 @@ export default function ReportByStaffPage() {
 
         return report;
 
-    }, [staffUsers, projects, appointments, siteVisits, tickets, troubleshootings, amcs, meetings, generalTasks, inspections, isLoading, dateRange, selectedStaffId, searchTerm, weights]);
+    }, [mounted, staffUsers, projects, appointments, siteVisits, tickets, troubleshootings, amcs, meetings, generalTasks, inspections, isLoading, dateRange, selectedStaffId, searchTerm, weights]);
     
     const attendanceReportData = useMemo(() => {
-        if (isLoading || !allAttendances || !dateRange || !staffUsers) return [];
+        if (!mounted || isLoading || !allAttendances || !dateRange || !staffUsers) return [];
 
         const staffToConsider = selectedStaffId ? staffUsers.filter(s => s.uid === selectedStaffId) : staffUsers;
         const staffIdsToConsider = staffToConsider.map(u => u.uid);
@@ -248,7 +238,7 @@ export default function ReportByStaffPage() {
                     duration
                 };
             });
-    }, [allAttendances, isLoading, dateRange, selectedStaffId, staffUsers]);
+    }, [mounted, allAttendances, isLoading, dateRange, selectedStaffId, staffUsers]);
 
     const renderTable = () => {
         switch(reportType) {
@@ -343,7 +333,7 @@ export default function ReportByStaffPage() {
         }
     };
 
-    if (isLoading) {
+    if (!mounted || isLoading || (profile && !['admin', 'manager'].includes(profile.role))) {
         return <Skeleton className="h-screen w-full" />;
     }
 
@@ -513,4 +503,3 @@ export default function ReportByStaffPage() {
         </div>
     );
 }
-

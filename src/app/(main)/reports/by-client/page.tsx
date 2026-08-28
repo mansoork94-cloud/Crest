@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -11,7 +10,7 @@ import { collection } from 'firebase/firestore';
 import type { Client, Project, AMC, Ticket, ProjectHandover, Inspection, SiteDetail, GeneralTask, Troubleshooting } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { format, subDays, isWithinInterval } from 'date-fns';
+import { format, subDays, isWithinInterval, startOfDay, endOfDay } from 'date-fns';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -24,15 +23,23 @@ export default function ReportByClientPage() {
     const router = useRouter();
     const { profile, isLoading: isAuthLoading } = useAuth();
     
-    const [startDate, setStartDate] = useState<string>(format(subDays(new Date(), 30), 'yyyy-MM-dd'));
-    const [endDate, setEndDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'));
+    const [startDate, setStartDate] = useState<string>('');
+    const [endDate, setEndDate] = useState<string>('');
+    const [mounted, setMounted] = useState(false);
+
+    useEffect(() => {
+        setStartDate(format(subDays(new Date(), 30), 'yyyy-MM-dd'));
+        setEndDate(format(new Date(), 'yyyy-MM-dd'));
+        setMounted(true);
+    }, []);
+
     const [selectedClientId, setSelectedClientId] = useState<string>('');
     const [searchTerm, setSearchTerm] = useState('');
     const [openClientPopover, setOpenClientPopover] = useState(false);
 
     useEffect(() => {
         if (!isAuthLoading && profile && !['admin', 'manager'].includes(profile.role)) {
-            router.push('/reports');
+            router.push('/dashboard');
         }
     }, [profile, isAuthLoading, router]);
 
@@ -66,15 +73,13 @@ export default function ReportByClientPage() {
     const isLoading = isAuthLoading || isClientsLoading || isProjectsLoading || isAmcsLoading || isTicketsLoading || isHandoversLoading || isInspectionsLoading || isSitesLoading || isGeneralTasksLoading || isTroubleshootingsLoading;
 
     const clientReportData = useMemo(() => {
-        if (isLoading || !startDate || !endDate || !clients || !projects || !amcs || !tickets || !allHandovers || !inspections || !generalTasks || !troubleshootings) return [];
+        if (!mounted || isLoading || !startDate || !endDate || !clients || !projects || !amcs || !tickets || !allHandovers || !inspections || !generalTasks || !troubleshootings) return [];
 
         let range: Interval;
         try {
-            const start = new Date(startDate);
-            const end = new Date(endDate);
+            const start = startOfDay(new Date(startDate));
+            const end = endOfDay(new Date(endDate));
             if (start > end) return [];
-            start.setHours(0, 0, 0, 0);
-            end.setHours(23, 59, 59, 999);
             range = { start, end };
         } catch (e) {
             return []; // Invalid date string
@@ -157,9 +162,9 @@ export default function ReportByClientPage() {
 
         return report.sort((a, b) => a.clientName.localeCompare(b.clientName));
 
-    }, [clients, projects, amcs, tickets, troubleshootings, siteDetails, inspections, generalTasks, isLoading, startDate, endDate, selectedClientId, allHandovers, searchTerm]);
+    }, [mounted, clients, projects, amcs, tickets, troubleshootings, siteDetails, inspections, generalTasks, isLoading, startDate, endDate, selectedClientId, allHandovers, searchTerm]);
 
-    if (isLoading || (profile && !['admin', 'manager'].includes(profile.role))) {
+    if (!mounted || isLoading || (profile && !['admin', 'manager'].includes(profile.role))) {
         return <Skeleton className="h-screen w-full" />;
     }
 
@@ -216,7 +221,6 @@ export default function ReportByClientPage() {
                                                     onSelect={() => {
                                                         setSelectedClientId('');
                                                         setOpenClientPopover(false);
-                                                        // Reset start date to default
                                                         setStartDate(format(subDays(new Date(), 30), 'yyyy-MM-dd'));
                                                     }}
                                                 >
@@ -230,8 +234,6 @@ export default function ReportByClientPage() {
                                                         onSelect={() => {
                                                             setSelectedClientId(client.id);
                                                             setOpenClientPopover(false);
-                                                            
-                                                            // AUTO-FILL START DATE BASED ON CONTRACT
                                                             const clientAmcs = amcs?.filter(a => a.clientId === client.id);
                                                             if (clientAmcs && clientAmcs.length > 0) {
                                                                 const earliest = [...clientAmcs].sort((a, b) => a.startDate.localeCompare(b.startDate))[0];

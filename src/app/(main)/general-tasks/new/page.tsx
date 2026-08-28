@@ -88,10 +88,7 @@ export default function NewGeneralTaskPage() {
   const [newMemberId, setNewMemberId] = useState('');
   const [newMemberRole, setNewMemberRole] = useState<GeneralTaskRole>('viewer');
 
-  const canCreate = useMemo(() => {
-    if (!profile) return false;
-    return ['admin', 'manager', 'project staff', 'office-staff'].includes(profile.role);
-  }, [profile]);
+  const [mounted, setMounted] = useState(false);
 
   const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
   const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
@@ -119,14 +116,21 @@ export default function NewGeneralTaskPage() {
       description: '',
       priority: 'Medium',
       status: 'To-do',
-      taskDate: new Date().toISOString().split('T')[0],
-      dueDate: new Date().toISOString().split('T')[0],
+      taskDate: '',
+      dueDate: '',
       timeIn: '',
       timeOut: '',
       members: [],
       assistanceUids: [],
     },
   });
+
+  useEffect(() => {
+    setMounted(true);
+    const today = new Date().toISOString().split('T')[0];
+    form.setValue('taskDate', today);
+    form.setValue('dueDate', today);
+  }, [form]);
 
   const { fields: memberFields, append: appendMember, remove: removeMember, update: updateMember } = useFieldArray({
     control: form.control,
@@ -148,7 +152,7 @@ export default function NewGeneralTaskPage() {
   }, [profile, appendMember, form]);
 
   useEffect(() => {
-    if (!isAuthLoading && !canCreate) {
+    if (!isAuthLoading && !isAuthLoading && profile && !['admin', 'manager', 'project staff', 'office-staff'].includes(profile.role)) {
       toast({
         variant: 'destructive',
         title: 'Permission Denied',
@@ -156,13 +160,13 @@ export default function NewGeneralTaskPage() {
       });
       router.push('/general-tasks');
     }
-  }, [profile, isAuthLoading, canCreate, router, toast]);
+  }, [profile, isAuthLoading, router, toast]);
 
   const selectedClientId = form.watch('clientId');
 
   const clientProjects = useMemo(() => {
-    if (!selectedClientId) return [];
-    return projects.filter(p => p.clientId === selectedClientId);
+      if (!selectedClientId) return [];
+      return projects.filter(p => p.clientId === selectedClientId);
   }, [projects, selectedClientId]);
 
   useEffect(() => {
@@ -232,9 +236,9 @@ export default function NewGeneralTaskPage() {
     router.push('/general-tasks');
   }
 
-  const isLoading = isAuthLoading || isUsersLoading || isClientsLoading || isProjectsLoading;
+  const isLoading = !mounted || isAuthLoading || isUsersLoading || isClientsLoading || isProjectsLoading;
 
-  if (isLoading || !canCreate) {
+  if (isLoading) {
     return (
       <div className="space-y-6">
         <Button variant="ghost" onClick={() => router.back()} className="mb-6">

@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useState, ChangeEvent, useMemo, useRef, FormEvent } from 'react';
@@ -37,6 +36,11 @@ export default function ProfilePage() {
   const firestore = useFirestore();
   const { toast } = useToast();
   const router = useRouter();
+
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -88,14 +92,13 @@ export default function ProfilePage() {
 
   // MONTHLY POINT CALCULATION
   const monthlyPoints = useMemo(() => {
-    if (!profile || !projects || !troubleshootings || !amcs || !generalTasks || !inspections) return 0;
+    if (!mounted || !profile || !projects || !troubleshootings || !amcs || !generalTasks || !inspections) return 0;
 
     const range = {
       start: startOfMonth(new Date()),
       end: endOfDay(new Date())
     };
 
-    // Point weight config (dynamic or fallback to defaults)
     const w = weights || {
       projectWork: 10,
       troubleshooting: 15,
@@ -107,7 +110,6 @@ export default function ProfilePage() {
     let points = 0;
     const staffId = profile.uid;
 
-    // 1. Project Work
     projects.forEach(p => {
         (p.groupWorkLogs || []).forEach(log => {
             if (isWithinInterval(new Date(log.date), range)) {
@@ -119,14 +121,12 @@ export default function ProfilePage() {
         });
     });
 
-    // 2. Troubleshooting - ONLY IF RESOLVED
     troubleshootings.forEach(ts => {
         if (ts.status === 'Resolved' && isWithinInterval(new Date(ts.date), range) && (ts.memberUids?.includes(staffId) || ts.assistanceUids?.includes(staffId))) {
             points += w.troubleshooting;
         }
     });
 
-    // 3. PPM Visits
     amcs.forEach(amc => {
         (amc.ppmVisits || []).forEach(v => {
             if (v.status === 'Completed' && v.members?.some(m => m.uid === staffId) && isWithinInterval(new Date(v.scheduledDate), range)) {
@@ -135,14 +135,12 @@ export default function ProfilePage() {
         });
     });
 
-    // 4. General Tasks
     generalTasks.forEach(gt => {
         if (gt.status === 'Done' && gt.memberUids?.includes(staffId) && isWithinInterval(new Date(gt.dueDate), range)) {
             points += w.generalTask;
         }
     });
 
-    // 5. Inspections
     inspections.forEach(i => {
         if (i.status === 'Completed' && i.inspectorUids?.includes(staffId) && isWithinInterval(new Date(i.date), range)) {
             points += w.inspection;
@@ -150,7 +148,7 @@ export default function ProfilePage() {
     });
 
     return Math.round(points);
-  }, [profile, projects, troubleshootings, amcs, generalTasks, inspections, weights]);
+  }, [mounted, profile, projects, troubleshootings, amcs, generalTasks, inspections, weights]);
 
   const isDirty = useMemo(() => {
     if (!profile) return false;
@@ -185,20 +183,12 @@ export default function ProfilePage() {
   const handlePhotoUpload = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      if (file.size > 250 * 1024) { // 250KB limit
-        toast({
-          variant: 'destructive',
-          title: 'Image too large',
-          description: 'Please upload an image smaller than 250KB.',
-        });
+      if (file.size > 250 * 1024) { 
+        toast({ variant: 'destructive', title: 'Image too large', description: 'Please upload an image smaller than 250KB.' });
         return;
       }
       const reader = new FileReader();
-      reader.onloadend = () => {
-        if (typeof reader.result === 'string') {
-          setPhotoURL(reader.result);
-        }
-      };
+      reader.onloadend = () => { if (typeof reader.result === 'string') setPhotoURL(reader.result); };
       reader.readAsDataURL(file);
     }
   };
@@ -207,50 +197,25 @@ export default function ProfilePage() {
     const file = e.target.files?.[0];
     if (file) {
       if (file.type !== 'image/png') {
-        toast({
-          variant: 'destructive',
-          title: 'Invalid File Format',
-          description: 'Please upload a transparent PNG for your signature.',
-        });
+        toast({ variant: 'destructive', title: 'Invalid File Format', description: 'Please upload a transparent PNG for your signature.' });
         return;
       }
-      if (file.size > 150 * 1024) { // 150KB limit for signature
-        toast({
-          variant: 'destructive',
-          title: 'Image too large',
-          description: 'Please upload a signature image smaller than 150KB.',
-        });
+      if (file.size > 150 * 1024) {
+        toast({ variant: 'destructive', title: 'Image too large', description: 'Please upload a signature image smaller than 150KB.' });
         return;
       }
       const reader = new FileReader();
-      reader.onloadend = () => {
-        if (typeof reader.result === 'string') {
-          setSignatureURL(reader.result);
-        }
-      };
+      reader.onloadend = () => { if (typeof reader.result === 'string') setSignatureURL(reader.result); };
       reader.readAsDataURL(file);
     }
   };
 
   const startCamera = async () => {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ 
-        video: { 
-          facingMode: 'user', 
-          width: { ideal: 1024 }, 
-          height: { ideal: 1024 } 
-        } 
-      });
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-      }
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1024 }, height: { ideal: 1024 } } });
+      if (videoRef.current) videoRef.current.srcObject = stream;
     } catch (err) {
-      console.error("Error accessing camera:", err);
-      toast({
-        variant: 'destructive',
-        title: 'Camera Access Denied',
-        description: 'Please enable camera permissions in your browser settings.',
-      });
+      toast({ variant: 'destructive', title: 'Camera Access Denied', description: 'Please enable camera permissions.' });
       setShowCamera(false);
     }
   };
@@ -272,11 +237,9 @@ export default function ProfilePage() {
         const size = Math.min(video.videoWidth, video.videoHeight);
         const startX = (video.videoWidth - size) / 2;
         const startY = (video.videoHeight - size) / 2;
-        
         canvas.width = 512;
         canvas.height = 512;
         context.drawImage(video, startX, startY, size, size, 0, 0, 512, 512);
-        
         const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
         setPhotoURL(dataUrl);
         setShowCamera(false);
@@ -291,33 +254,13 @@ export default function ProfilePage() {
     const userDocRef = doc(firestore, 'users', profile.uid);
     try {
       const displayName = `${firstName} ${lastName}`.trim();
-      const dataToUpdate = {
-        firstName,
-        lastName,
-        displayName,
-        photoURL,
-        signatureURL,
-        phoneNumber,
-        emiratesId,
-        dateOfBirth,
-        gender: gender || null,
-        updatedAt: new Date().toISOString(),
-      };
+      const dataToUpdate = { firstName, lastName, displayName, photoURL, signatureURL, phoneNumber, emiratesId, dateOfBirth, gender: gender || null, updatedAt: new Date().toISOString() };
       await updateDoc(userDocRef, dataToUpdate);
-
       setProfile({ ...profile, ...dataToUpdate });
-
-      toast({
-        title: 'Profile Updated',
-        description: 'Your details have been successfully saved.',
-      });
+      toast({ title: 'Profile Updated' });
       router.push('/dashboard');
     } catch (error: any) {
-      toast({
-        variant: 'destructive',
-        title: 'Update Failed',
-        description: error.message,
-      });
+      toast({ variant: 'destructive', title: 'Update Failed', description: error.message });
     } finally {
       setIsSaving(false);
     }
@@ -326,58 +269,33 @@ export default function ProfilePage() {
   const handlePasswordChange = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (newPassword !== confirmPassword) {
-      toast({
-        variant: 'destructive',
-        title: 'Passwords do not match',
-        description: 'Please ensure your new password and confirmation match.',
-      });
+      toast({ variant: 'destructive', title: 'Passwords do not match' });
       return;
     }
     if (newPassword.length < 6) {
-        toast({
-            variant: 'destructive',
-            title: 'Password too weak',
-            description: 'The new password must be at least 6 characters long.',
-        });
+        toast({ variant: 'destructive', title: 'Password too weak' });
         return;
     }
     if (!profile || !profile.email) return;
-
     setIsChangingPassword(true);
     const auth = getAuth();
     const user = auth.currentUser;
-
     if (user) {
         const credential = EmailAuthProvider.credential(user.email!, currentPassword);
         try {
             await reauthenticateWithCredential(user, credential);
             await updatePassword(user, newPassword);
-            toast({
-                title: 'Password Changed',
-                description: 'Your password has been updated successfully.',
-            });
-            setCurrentPassword('');
-            setNewPassword('');
-            setConfirmPassword('');
+            toast({ title: 'Password Changed' });
+            setCurrentPassword(''); setNewPassword(''); setConfirmPassword('');
         } catch (error: any) {
-            let errorMessage = error.message;
-            if (error.code === 'auth/wrong-password') {
-                errorMessage = 'The current password you entered is incorrect.';
-            }
-            toast({
-                variant: 'destructive',
-                title: 'Password Change Failed',
-                description: errorMessage,
-            });
+            toast({ variant: 'destructive', title: 'Password Change Failed', description: error.message });
         } finally {
             setIsChangingPassword(false);
         }
     }
   };
 
-  const isLoading = isAuthLoading || isClientsLoading;
-
-  if (isLoading) {
+  if (!mounted || isAuthLoading || isClientsLoading) {
     return <Skeleton className="h-screen w-full" />;
   }
 
@@ -420,217 +338,32 @@ export default function ProfilePage() {
                                     <AvatarFallback className="text-4xl">{firstName?.charAt(0) || profile.email.charAt(0)}</AvatarFallback>
                                 </Avatar>
                                 <div className="flex flex-wrap gap-2 justify-center">
-                                    <Button variant="outline" size="sm" type="button" onClick={() => document.getElementById('photo-upload')?.click()}>
-                                        Upload
-                                    </Button>
+                                    <Button variant="outline" size="sm" type="button" onClick={() => document.getElementById('photo-upload')?.click()}>Upload</Button>
                                     <Button variant="outline" size="sm" type="button" onClick={() => { setShowCamera(true); startCamera(); }}>
-                                        <Camera className="mr-2 h-4 w-4" />
-                                        Take Photo
+                                        <Camera className="mr-2 h-4 w-4" /> Take Photo
                                     </Button>
                                 </div>
-                                <input 
-                                    id="photo-upload"
-                                    type="file"
-                                    accept="image/png, image/jpeg, image/gif"
-                                    className="hidden"
-                                    onChange={handlePhotoUpload}
-                                />
+                                <input id="photo-upload" type="file" accept="image/png, image/jpeg, image/gif" className="hidden" onChange={handlePhotoUpload} />
                                 <p className="text-xs text-muted-foreground">Max file size: 250KB</p>
                             </div>
                             <div className="md:col-span-2 grid grid-cols-2 gap-6">
-                                <div className="grid gap-2">
-                                    <Label htmlFor="firstName">First name</Label>
-                                    <Input id="firstName" value={firstName} onChange={(e) => setFirstName(e.target.value)} />
-                                </div>
-                                <div className="grid gap-2">
-                                    <Label htmlFor="lastName">Last name</Label>
-                                    <Input id="lastName" value={lastName} onChange={(e) => setLastName(e.target.value)} />
-                                </div>
-                                <div className="grid gap-2">
-                                    <Label htmlFor="dateOfBirth">Date of Birth</Label>
-                                    <Input id="dateOfBirth" type="date" value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} />
-                                </div>
-                                <div className="grid gap-2">
-                                    <Label htmlFor="gender">Gender</Label>
-                                    <Select value={gender || ''} onValueChange={(value: UserGender) => setGender(value)}>
-                                        <SelectTrigger id="gender"><SelectValue placeholder="Select..." /></SelectTrigger>
-                                        <SelectContent>
-                                            {genders.map(g => <SelectItem key={g} value={g} className="capitalize">{g}</SelectItem>)}
-                                        </SelectContent>
-                                    </Select>
-                                </div>
+                                <div className="grid gap-2"><Label htmlFor="firstName">First name</Label><Input id="firstName" value={firstName} onChange={(e) => setFirstName(e.target.value)} /></div>
+                                <div className="grid gap-2"><Label htmlFor="lastName">Last name</Label><Input id="lastName" value={lastName} onChange={(e) => setLastName(e.target.value)} /></div>
+                                <div className="grid gap-2"><Label htmlFor="dateOfBirth">Date of Birth</Label><Input id="dateOfBirth" type="date" value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} /></div>
+                                <div className="grid gap-2"><Label htmlFor="gender">Gender</Label><Select value={gender || ''} onValueChange={(value: UserGender) => setGender(value)}><SelectTrigger id="gender"><SelectValue placeholder="Select..." /></SelectTrigger><SelectContent>{genders.map(g => <SelectItem key={g} value={g} className="capitalize">{g}</SelectItem>)}</SelectContent></Select></div>
                                 <div className="grid grid-cols-2 gap-4 col-span-2">
-                                    <div className="grid gap-2">
-                                        <Label htmlFor="phoneNumber">Phone Number</Label>
-                                        <Input id="phoneNumber" type="tel" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} placeholder="123-456-7890" />
-                                    </div>
-                                    <div className="grid gap-2">
-                                        <Label htmlFor="emiratesId">Emirates ID</Label>
-                                        <Input id="emiratesId" value={emiratesId} onChange={(e) => setEmiratesId(e.target.value)} placeholder="784-1990-1234567-1" />
-                                    </div>
+                                    <div className="grid gap-2"><Label htmlFor="phoneNumber">Phone Number</Label><Input id="phoneNumber" type="tel" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} placeholder="123-456-7890" /></div>
+                                    <div className="grid gap-2"><Label htmlFor="emiratesId">Emirates ID</Label><Input id="emiratesId" value={emiratesId} onChange={(e) => setEmiratesId(e.target.value)} placeholder="784-1990-1234567-1" /></div>
                                 </div>
                             </div>
                         </div>
-                        
-                        <Separator className="my-8" />
-
-                        <div className="space-y-6">
-                            <h3 className="text-lg font-medium flex items-center gap-2">
-                                <FileImage className="h-5 w-5" /> My Signature
-                            </h3>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
-                                <div className="space-y-4">
-                                    <p className="text-sm text-muted-foreground">
-                                        Upload a digital signature to be used on official reports and acknowledgements. 
-                                        Please use a transparent PNG for the best result.
-                                    </p>
-                                    <div className="flex gap-2">
-                                        <Button variant="outline" size="sm" type="button" onClick={() => document.getElementById('signature-upload')?.click()}>
-                                            Upload PNG
-                                        </Button>
-                                        {signatureURL && (
-                                            <Button variant="ghost" size="sm" type="button" className="text-destructive" onClick={() => setSignatureURL('')}>
-                                                <Trash2 className="h-4 w-4 mr-2" /> Remove
-                                            </Button>
-                                        )}
-                                    </div>
-                                    <input 
-                                        id="signature-upload"
-                                        type="file"
-                                        accept="image/png"
-                                        className="hidden"
-                                        onChange={handleSignatureUpload}
-                                    />
-                                </div>
-                                <div className="border rounded-lg p-4 bg-muted/30 flex flex-col items-center justify-center min-h-[120px]">
-                                    {signatureURL ? (
-                                        <div className="bg-white dark:bg-white p-2 rounded border shadow-sm text-center">
-                                            <img src={signatureURL} alt="Signature Preview" className="max-h-24 object-contain mx-auto" />
-                                        </div>
-                                    ) : (
-                                        <div className="text-center text-muted-foreground">
-                                            <FileImage className="h-8 w-8 mx-auto mb-2 opacity-20" />
-                                            <p className="text-xs uppercase tracking-widest font-bold">No Signature</p>
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
-                        </div>
-
-                        <Separator className="my-8" />
-
-                        <div className="space-y-4">
-                            <h3 className="text-lg font-medium">Account Details</h3>
-                            <div className="grid gap-4">
-                                <div className="grid gap-2">
-                                    <Label htmlFor="email">Email</Label>
-                                    <Input id="email" type="email" value={profile.email} disabled />
-                                </div>
-                                {profile.role === 'client' && (
-                                    <div className="grid gap-2">
-                                        <Label className="flex items-center gap-2">
-                                            <Building className="h-4 w-4 text-muted-foreground" />
-                                            Represented Client Organizations
-                                        </Label>
-                                        <div className="flex flex-wrap gap-2 mt-1">
-                                            {representedClients.length > 0 ? representedClients.map(c => (
-                                                <Badge key={c.id} variant="secondary" className="px-3 py-1 text-sm font-medium">
-                                                    {c.name}
-                                                </Badge>
-                                            )) : (
-                                                <p className="text-sm text-muted-foreground italic">No organizations assigned.</p>
-                                            )}
-                                        </div>
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-                    </CardContent>
-                    <CardFooter className="flex justify-end border-t pt-6">
-                        <Button onClick={handleSaveChanges} disabled={isSaving}>
-                            {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Save All Changes'}
-                        </Button>
-                    </CardFooter>
+                        <Separator className="my-8" /><div className="space-y-6"><h3 className="text-lg font-medium flex items-center gap-2"><FileImage className="h-5 w-5" /> My Signature</h3><div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start"><div className="space-y-4"><p className="text-sm text-muted-foreground">Upload a digital signature to be used on official reports and acknowledgements. Please use a transparent PNG for the best result.</p><div className="flex gap-2"><Button variant="outline" size="sm" type="button" onClick={() => document.getElementById('signature-upload')?.click()}>Upload PNG</Button>{signatureURL && (<Button variant="ghost" size="sm" type="button" className="text-destructive" onClick={() => setSignatureURL('')}><Trash2 className="h-4 w-4 mr-2" /> Remove</Button>)}</div><input id="signature-upload" type="file" accept="image/png" className="hidden" onChange={handleSignatureUpload} /></div><div className="border rounded-lg p-4 bg-muted/30 flex flex-col items-center justify-center min-h-[120px]">{signatureURL ? (<div className="bg-white dark:bg-white p-2 rounded border shadow-sm text-center"><img src={signatureURL} alt="Signature Preview" className="max-h-24 object-contain mx-auto" /></div>) : (<div className="text-center text-muted-foreground"><FileImage className="h-8 w-8 mx-auto mb-2 opacity-20" /><p className="text-xs uppercase tracking-widest font-bold">No Signature</p></div>)}</div></div></div><Separator className="my-8" /><div className="space-y-4"><h3 className="text-lg font-medium">Account Details</h3><div className="grid gap-4"><div className="grid gap-2"><Label htmlFor="email">Email</Label><Input id="email" type="email" value={profile.email} disabled /></div>{profile.role === 'client' && (<div className="grid gap-2"><Label className="flex items-center gap-2"><Building className="h-4 w-4 text-muted-foreground" />Represented Client Organizations</Label><div className="flex flex-wrap gap-2 mt-1">{representedClients.length > 0 ? representedClients.map(c => (<Badge key={c.id} variant="secondary" className="px-3 py-1 text-sm font-medium">{c.name}</Badge>)) : (<p className="text-sm text-muted-foreground italic">No organizations assigned.</p>)}</div></div>)}</div></div></CardContent>
+                    <CardFooter className="flex justify-end border-t pt-6"><Button onClick={handleSaveChanges} disabled={isSaving}>{isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Save All Changes'}</Button></CardFooter>
                 </Card>
             </div>
-
-            <div className="space-y-8">
-                <Card>
-                    <CardHeader>
-                        <CardTitle className="text-lg">Account Security</CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-6">
-                        <form onSubmit={handlePasswordChange} className="space-y-4">
-                            <Label className="text-sm font-semibold">Change Password</Label>
-                            <div className="grid gap-2">
-                                <Label htmlFor="currentPassword">Current Password</Label>
-                                <Input id="currentPassword" type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required />
-                            </div>
-                            <div className="grid gap-2">
-                                <Label htmlFor="newPassword">New Password</Label>
-                                <Input id="newPassword" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required />
-                            </div>
-                            <div className="grid gap-2">
-                                <Label htmlFor="confirmPassword">Confirm New Password</Label>
-                                <Input id="confirmPassword" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required />
-                            </div>
-                            <Button type="submit" className="w-full" disabled={isChangingPassword}>
-                                {isChangingPassword ? 'Updating...' : 'Update Password'}
-                            </Button>
-                        </form>
-                    </CardContent>
-                </Card>
-
-                {profile.loginHistory && profile.loginHistory.length > 0 && (
-                    <Card>
-                        <CardHeader>
-                            <CardTitle className="text-lg">Recent Sessions</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <div className="space-y-3 max-h-64 overflow-y-auto pr-2">
-                                {profile.loginHistory.slice(-10).reverse().map((timestamp, i) => (
-                                    <div key={i} className="flex items-center justify-between text-xs p-2 border rounded-md">
-                                        <div className="flex items-center gap-2">
-                                            <div className="h-1.5 w-1.5 rounded-full bg-primary" />
-                                            <span className="font-medium">
-                                                {format(new Date(timestamp), 'MMM dd, yyyy')}
-                                            </span>
-                                        </div>
-                                        <span className="text-muted-foreground">
-                                            {format(new Date(timestamp), 'p')}
-                                        </span>
-                                    </div>
-                                ))}
-                            </div>
-                        </CardContent>
-                    </Card>
-                )}
-            </div>
+            <div className="space-y-8"><Card><CardHeader><CardTitle className="text-lg">Account Security</CardTitle></CardHeader><CardContent className="space-y-6"><form onSubmit={handlePasswordChange} className="space-y-4"><Label className="text-sm font-semibold">Change Password</Label><div className="grid gap-2"><Label htmlFor="currentPassword">Current Password</Label><Input id="currentPassword" type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required /></div><div className="grid gap-2"><Label htmlFor="newPassword">New Password</Label><Input id="newPassword" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required /></div><div className="grid gap-2"><Label htmlFor="confirmPassword">Confirm New Password</Label><Input id="confirmPassword" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required /></div><Button type="submit" className="w-full" disabled={isChangingPassword}>{isChangingPassword ? 'Updating...' : 'Update Password'}</Button></form></CardContent></Card>{profile.loginHistory && profile.loginHistory.length > 0 && (<Card><CardHeader><CardTitle className="text-lg">Recent Sessions</CardTitle></CardHeader><CardContent><div className="space-y-3 max-h-64 overflow-y-auto pr-2">{profile.loginHistory.slice(-10).reverse().map((timestamp, i) => (<div key={i} className="flex items-center justify-between text-xs p-2 border rounded-md"><div className="flex items-center gap-2"><div className="h-1.5 w-1.5 rounded-full bg-primary" /><span className="font-medium">{format(new Date(timestamp), 'MMM dd, yyyy')}</span></div><span className="text-muted-foreground">{format(new Date(timestamp), 'p')}</span></div>))}</div></CardContent></Card>)}</div>
         </div>
-
-        <Dialog open={showCamera} onOpenChange={(open) => { if(!open) stopCamera(); setShowCamera(open); }}>
-            <DialogContent className="sm:max-w-md">
-                <DialogHeader>
-                    <DialogTitle>Take Profile Photo</DialogTitle>
-                    <DialogDescription>Position yourself in the center of the frame.</DialogDescription>
-                </DialogHeader>
-                <div className="relative aspect-square overflow-hidden rounded-lg bg-muted border">
-                    <video 
-                        ref={videoRef} 
-                        className="h-full w-full object-cover -scale-x-100" 
-                        autoPlay 
-                        muted 
-                        playsInline
-                    />
-                    <canvas ref={canvasRef} className="hidden" width={512} height={512} />
-                </div>
-                <DialogFooter className="flex-row justify-center gap-2">
-                    <Button variant="outline" onClick={() => { stopCamera(); setShowCamera(false); }}>Cancel</Button>
-                    <Button onClick={capturePhoto}>Capture</Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
+        <Dialog open={showCamera} onOpenChange={(open) => { if(!open) stopCamera(); setShowCamera(open); }}><DialogContent className="sm:max-w-md"><DialogHeader><DialogTitle>Take Profile Photo</DialogTitle><DialogDescription>Position yourself in the center of the frame.</DialogDescription></DialogHeader><div className="relative aspect-square overflow-hidden rounded-lg bg-muted border"><video ref={videoRef} className="h-full w-full object-cover -scale-x-100" autoPlay muted playsInline /><canvas ref={canvasRef} className="hidden" width={512} height={512} /></div><DialogFooter className="flex-row justify-center gap-2"><Button variant="outline" onClick={() => { stopCamera(); setShowCamera(false); }}>Cancel</Button><Button onClick={capturePhoto}>Capture</Button></DialogFooter></DialogContent></Dialog>
     </div>
   );
 }
-
