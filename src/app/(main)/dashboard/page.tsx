@@ -219,6 +219,11 @@ export default function DashboardPage() {
 
     const now = new Date();
     const monthRange = { start: startOfMonth(now), end: endOfDay(now) };
+    
+    // Overall point start date range
+    const overallRange = weights?.calculationStartDate 
+        ? { start: startOfDay(new Date(weights.calculationStartDate)), end: endOfDay(now) }
+        : null;
 
     const w = {
       projectWork: weights?.projectWork ?? 10,
@@ -250,16 +255,21 @@ export default function DashboardPage() {
             const dailyRate = (w.projectWork || 0) + (isLead ? (w.projectLead || 0) : 0);
 
             (p.groupWorkLogs || []).forEach(log => {
+                const logDate = new Date(log.date);
                 if (log.users.some(u => u.uid === staffId)) {
-                    overallUniqueDates.add(log.date);
-                    if (isWithinInterval(new Date(log.date), monthRange)) {
+                    if (isWithinInterval(logDate, monthRange)) {
                         monthlyUniqueDates.add(log.date);
+                    }
+                    if (!overallRange || isWithinInterval(logDate, overallRange)) {
+                        overallUniqueDates.add(log.date);
                     }
                 }
                 if (log.createdByUid === staffId) {
-                    overallPoints += (w.appUpdate || 0);
-                    if (isWithinInterval(new Date(log.date), monthRange)) {
+                    if (isWithinInterval(logDate, monthRange)) {
                         monthlyPoints += (w.appUpdate || 0);
+                    }
+                    if (!overallRange || isWithinInterval(logDate, overallRange)) {
+                        overallPoints += (w.appUpdate || 0);
                     }
                 }
             });
@@ -270,16 +280,23 @@ export default function DashboardPage() {
         // TS
         troubleshootings.forEach(ts => {
             if (ts.status === 'Resolved') {
-                if (ts.memberUids?.includes(staffId) || ts.assistanceUids?.includes(staffId)) {
-                    overallPoints += (w.troubleshooting || 0);
-                    if (ts.date && isWithinInterval(new Date(ts.date), monthRange)) {
+                const tsDate = ts.date ? new Date(ts.date) : null;
+                const updateDate = ts.updatedAt ? new Date(ts.updatedAt) : null;
+
+                if (tsDate && (ts.memberUids?.includes(staffId) || ts.assistanceUids?.includes(staffId))) {
+                    if (isWithinInterval(tsDate, monthRange)) {
                         monthlyPoints += (w.troubleshooting || 0);
                     }
+                    if (!overallRange || isWithinInterval(tsDate, overallRange)) {
+                        overallPoints += (w.troubleshooting || 0);
+                    }
                 }
-                if (ts.updatedByUid === staffId) {
-                    overallPoints += (w.appUpdate || 0);
-                    if (ts.updatedAt && isWithinInterval(new Date(ts.updatedAt), monthRange)) {
+                if (updateDate && ts.updatedByUid === staffId) {
+                    if (isWithinInterval(updateDate, monthRange)) {
                         monthlyPoints += (w.appUpdate || 0);
+                    }
+                    if (!overallRange || isWithinInterval(updateDate, overallRange)) {
+                        overallPoints += (w.appUpdate || 0);
                     }
                 }
             }
@@ -288,19 +305,25 @@ export default function DashboardPage() {
         // AMC / PPM
         amcs.forEach(amc => {
             (amc.ppmVisits || []).forEach(v => {
-                if (v.status === 'Completed' && v.members?.some(m => m.uid === staffId)) {
-                    overallPoints += (w.ppmVisit || 0);
-                    if (v.scheduledDate && isWithinInterval(new Date(v.scheduledDate), monthRange)) {
+                const visitDate = v.scheduledDate ? new Date(v.scheduledDate) : null;
+                if (v.status === 'Completed' && v.members?.some(m => m.uid === staffId) && visitDate) {
+                    if (isWithinInterval(visitDate, monthRange)) {
                         monthlyPoints += (w.ppmVisit || 0);
+                    }
+                    if (!overallRange || isWithinInterval(visitDate, overallRange)) {
+                        overallPoints += (w.ppmVisit || 0);
                     }
                 }
             });
         });
         (ppmReports || []).forEach(r => {
-            if (r.createdByUid === staffId) {
-                overallPoints += (w.appUpdate || 0);
-                if (r.createdAt && isWithinInterval(new Date(r.createdAt), monthRange)) {
+            const rDate = r.createdAt ? new Date(r.createdAt) : null;
+            if (rDate && r.createdByUid === staffId) {
+                if (isWithinInterval(rDate, monthRange)) {
                     monthlyPoints += (w.appUpdate || 0);
+                }
+                if (!overallRange || isWithinInterval(rDate, overallRange)) {
+                    overallPoints += (w.appUpdate || 0);
                 }
             }
         });
@@ -308,16 +331,23 @@ export default function DashboardPage() {
         // GT
         generalTasks.forEach(gt => {
             if (gt.status === 'Done') {
-                if (gt.memberUids?.includes(staffId)) {
-                    overallPoints += (w.generalTask || 0);
-                    if (gt.dueDate && isWithinInterval(new Date(gt.dueDate), monthRange)) {
+                const gtDate = gt.dueDate ? new Date(gt.dueDate) : null;
+                const updateDate = gt.updatedAt ? new Date(gt.updatedAt) : null;
+
+                if (gtDate && (gt.memberUids?.includes(staffId) || gt.assistanceUids?.includes(staffId))) {
+                    if (isWithinInterval(gtDate, monthRange)) {
                         monthlyPoints += (w.generalTask || 0);
                     }
+                    if (!overallRange || isWithinInterval(gtDate, overallRange)) {
+                        overallPoints += (w.generalTask || 0);
+                    }
                 }
-                if (gt.updatedByUid === staffId) {
-                    overallPoints += (w.appUpdate || 0);
-                    if (gt.updatedAt && isWithinInterval(new Date(gt.updatedAt), monthRange)) {
+                if (updateDate && gt.updatedByUid === staffId) {
+                    if (isWithinInterval(updateDate, monthRange)) {
                         monthlyPoints += (w.appUpdate || 0);
+                    }
+                    if (!overallRange || isWithinInterval(updateDate, overallRange)) {
+                        overallPoints += (w.appUpdate || 0);
                     }
                 }
             }
@@ -326,16 +356,23 @@ export default function DashboardPage() {
         // Inspect
         inspections.forEach(i => {
             if (i.status === 'Completed') {
-                if (i.inspectorUids?.includes(staffId)) {
-                    overallPoints += (w.inspection || 0);
-                    if (i.date && isWithinInterval(new Date(i.date), monthRange)) {
+                const iDate = i.date ? new Date(i.date) : null;
+                const updateDate = i.updatedAt ? new Date(i.updatedAt) : null;
+
+                if (iDate && i.inspectorUids?.includes(staffId)) {
+                    if (isWithinInterval(iDate, monthRange)) {
                         monthlyPoints += (w.inspection || 0);
                     }
+                    if (!overallRange || isWithinInterval(iDate, overallRange)) {
+                        overallPoints += (w.inspection || 0);
+                    }
                 }
-                if (i.updatedByUid === staffId) {
-                    overallPoints += (w.appUpdate || 0);
-                    if (i.updatedAt && isWithinInterval(new Date(i.updatedAt), monthRange)) {
+                if (updateDate && i.updatedByUid === staffId) {
+                    if (isWithinInterval(updateDate, monthRange)) {
                         monthlyPoints += (w.appUpdate || 0);
+                    }
+                    if (!overallRange || isWithinInterval(updateDate, overallRange)) {
+                        overallPoints += (w.appUpdate || 0);
                     }
                 }
             }
@@ -344,10 +381,13 @@ export default function DashboardPage() {
         // SV
         siteVisits.forEach(v => {
             if (v.status === 'completed') {
-                if (v.memberUids?.includes(staffId)) {
-                    overallPoints += (w.siteVisit || 0);
-                    if (v.date && isWithinInterval(new Date(v.date), monthRange)) {
+                const vDate = v.date ? new Date(v.date) : null;
+                if (vDate && v.memberUids?.includes(staffId)) {
+                    if (isWithinInterval(vDate, monthRange)) {
                         monthlyPoints += (w.siteVisit || 0);
+                    }
+                    if (!overallRange || isWithinInterval(vDate, overallRange)) {
+                        overallPoints += (w.siteVisit || 0);
                     }
                 }
             }

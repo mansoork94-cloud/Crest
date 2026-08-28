@@ -77,7 +77,7 @@ export default function StaffMemberReportPage() {
     const isLoading = isStaffUserLoading || isProjectsLoading || isAmcsLoading || isAppointmentsLoading || isMeetingsLoading || isSiteVisitsLoading || isTicketsLoading || isTroubleshootingsLoading || areGeneralTasksLoading || areInspectionsLoading || isCompanyLoading;
 
     const reportData = useMemo(() => {
-        if (!mounted || isLoading || !startDate || !endDate || !staffUser) return null;
+        if (!mounted || isLoading || !startDate || !endDate || !staffUser || !weights) return null;
 
         let range: Interval;
         try {
@@ -88,6 +88,9 @@ export default function StaffMemberReportPage() {
         } catch (e) {
             return null;
         }
+        
+        // System start date for overall points
+        const overallStart = weights.calculationStartDate ? startOfDay(new Date(weights.calculationStartDate)) : null;
 
         const activities: {
             date: Date;
@@ -99,7 +102,6 @@ export default function StaffMemberReportPage() {
             icon?: React.ReactNode;
         }[] = [];
 
-        // Robust Weights with individual fallbacks to prevent NaN
         const w = {
             projectWork: weights?.projectWork ?? 10,
             troubleshooting: weights?.troubleshooting ?? 15,
@@ -122,17 +124,27 @@ export default function StaffMemberReportPage() {
             
             (p.groupWorkLogs || []).forEach(log => {
                 const logDate = new Date(log.date);
-                if (isWithinInterval(logDate, range)) {
-                    if (log.users.some(u => u.uid === staffId)) {
-                        const userWeight = log.users.length || 1;
-                        const weightedHours = log.hours / userWeight;
+                
+                if (log.users.some(u => u.uid === staffId)) {
+                    const isWithinRequestedRange = isWithinInterval(logDate, range);
+                    const isWithinOverallRange = !overallStart || logDate >= overallStart;
+
+                    const userWeight = log.users.length || 1;
+                    const weightedHours = log.hours / userWeight;
+                    
+                    if (isWithinRequestedRange) {
                         hoursLogged += weightedHours;
+                    }
+                    
+                    if (!uniqueDates.has(log.date)) {
+                        uniqueDates.add(log.date);
+                        const dailyPoints = (w.projectWork || 0) + (isLead ? (w.projectLead || 0) : 0);
                         
-                        if (!uniqueDates.has(log.date)) {
-                            uniqueDates.add(log.date);
-                            const dailyPoints = (w.projectWork || 0) + (isLead ? (w.projectLead || 0) : 0);
+                        if (isWithinOverallRange) {
                             totalPoints += dailyPoints;
-                            
+                        }
+
+                        if (isWithinRequestedRange) {
                             activities.push({
                                 date: logDate,
                                 type: 'Project Work',
@@ -144,9 +156,18 @@ export default function StaffMemberReportPage() {
                             });
                         }
                     }
-                    if (log.createdByUid === staffId) {
-                        totalAppUpdates++;
+                }
+                if (log.createdByUid === staffId) {
+                    const logDate = new Date(log.date);
+                    const isWithinRequestedRange = isWithinInterval(logDate, range);
+                    const isWithinOverallRange = !overallStart || logDate >= overallStart;
+
+                    if (isWithinOverallRange) {
                         totalPoints += (w.appUpdate || 0);
+                    }
+
+                    if (isWithinRequestedRange) {
+                        totalAppUpdates++;
                         activities.push({
                             date: logDate,
                             type: 'App Update',
@@ -165,9 +186,15 @@ export default function StaffMemberReportPage() {
         (amcs || []).forEach(amc => {
             (amc.ppmVisits || []).forEach(visit => {
                 const visitDate = new Date(visit.scheduledDate);
-                if (isWithinInterval(visitDate, range) && visit.members?.some(m => m.uid === staffId)) {
-                    if (visit.status === 'Completed') {
+                const isWithinRequestedRange = isWithinInterval(visitDate, range);
+                const isWithinOverallRange = !overallStart || visitDate >= overallStart;
+
+                if (visit.status === 'Completed' && visit.members?.some(m => m.uid === staffId)) {
+                    if (isWithinOverallRange) {
                         totalPoints += (w.ppmVisit || 0);
+                    }
+
+                    if (isWithinRequestedRange) {
                         activities.push({
                             date: visitDate,
                             type: 'PPM Visit',
@@ -183,54 +210,78 @@ export default function StaffMemberReportPage() {
         });
 
         (ppmReports || []).forEach(r => {
-            if (r.createdByUid === staffId && isWithinInterval(new Date(r.createdAt), range)) {
-                totalAppUpdates++;
-                totalPoints += (w.appUpdate || 0);
-                activities.push({
-                    date: new Date(r.createdAt),
-                    type: 'App Update',
-                    title: `Data Entry: Maintenance Report`,
-                    details: `Report for Visit ID: ${r.visitId}`,
-                    points: (w.appUpdate || 0),
-                    icon: <MousePointer2 className="h-4 w-4 text-primary" />
-                });
+            const rDate = new Date(r.createdAt);
+            const isWithinRequestedRange = isWithinInterval(rDate, range);
+            const isWithinOverallRange = !overallStart || rDate >= overallStart;
+
+            if (r.createdByUid === staffId) {
+                if (isWithinOverallRange) {
+                    totalPoints += (w.appUpdate || 0);
+                }
+
+                if (isWithinRequestedRange) {
+                    totalAppUpdates++;
+                    activities.push({
+                        date: rDate,
+                        type: 'App Update',
+                        title: `Data Entry: Maintenance Report`,
+                        details: `Report for Visit ID: ${r.visitId}`,
+                        points: (w.appUpdate || 0),
+                        icon: <MousePointer2 className="h-4 w-4 text-primary" />
+                    });
+                }
             }
         });
 
         // 3. Troubleshooting & Updates
         (troubleshootings || []).forEach(ts => {
             const tsDate = new Date(ts.date);
-            if (!isWithinInterval(tsDate, range)) return;
+            const isWithinRequestedRange = isWithinInterval(tsDate, range);
+            const isWithinOverallRange = !overallStart || tsDate >= overallStart;
 
             if (ts.status === 'Resolved' && (ts.memberUids?.includes(staffId) || ts.assistanceUids?.includes(staffId))) {
-                totalPoints += (w.troubleshooting || 0);
-                activities.push({
-                    date: tsDate,
-                    type: 'Troubleshooting',
-                    title: `Resolved: ${ts.title}`,
-                    details: `Client: ${ts.clientName || 'Internal'}`,
-                    points: (w.troubleshooting || 0),
-                    link: `/troubleshooting/${ts.id}/edit`,
-                    icon: <ShieldQuestion className="h-4 w-4 text-orange-600" />
-                });
+                if (isWithinOverallRange) {
+                    totalPoints += (w.troubleshooting || 0);
+                }
+
+                if (isWithinRequestedRange) {
+                    activities.push({
+                        date: tsDate,
+                        type: 'Troubleshooting',
+                        title: `Resolved: ${ts.title}`,
+                        details: `Client: ${ts.clientName || 'Internal'}`,
+                        points: (w.troubleshooting || 0),
+                        link: `/troubleshooting/${ts.id}/edit`,
+                        icon: <ShieldQuestion className="h-4 w-4 text-orange-600" />
+                    });
+                }
             }
 
             if (ts.updatedByUid === staffId) {
-                totalAppUpdates++;
-                totalPoints += (w.appUpdate || 0);
-                activities.push({
-                    date: ts.updatedAt ? new Date(ts.updatedAt) : tsDate,
-                    type: 'App Update',
-                    title: `System Update: Troubleshooting`,
-                    details: `Session: ${ts.title}`,
-                    points: (w.appUpdate || 0),
-                    link: `/troubleshooting/${ts.id}/edit`,
-                    icon: <MousePointer2 className="h-4 w-4 text-primary" />
-                });
+                const updateDate = ts.updatedAt ? new Date(ts.updatedAt) : tsDate;
+                const isUpdateInRequestedRange = isWithinInterval(updateDate, range);
+                const isUpdateInOverallRange = !overallStart || updateDate >= overallStart;
+
+                if (isUpdateInOverallRange) {
+                    totalPoints += (w.appUpdate || 0);
+                }
+
+                if (isUpdateInRequestedRange) {
+                    totalAppUpdates++;
+                    activities.push({
+                        date: updateDate,
+                        type: 'App Update',
+                        title: `System Update: Troubleshooting`,
+                        details: `Session: ${ts.title}`,
+                        points: (w.appUpdate || 0),
+                        link: `/troubleshooting/${ts.id}/edit`,
+                        icon: <MousePointer2 className="h-4 w-4 text-primary" />
+                    });
+                }
             }
         });
 
-        // 4. Appointments & Meetings (0 points, just tracking)
+        // 4. Appointments & Meetings (0 points)
         [...(appointments || []), ...(meetings || [])].forEach((item: any) => {
             const itemDate = new Date(item.date);
             if (isWithinInterval(itemDate, range) && item.memberUids?.includes(staffId)) {
@@ -247,30 +298,38 @@ export default function StaffMemberReportPage() {
             }
         });
 
-        // 5. Site Visits (Base reward logic added)
+        // 5. Site Visits
         (siteVisits || []).forEach(item => {
             const itemDate = new Date(item.date);
-            if (item.memberUids?.includes(staffId) && isWithinInterval(itemDate, range)) {
+            const isWithinRequestedRange = isWithinInterval(itemDate, range);
+            const isWithinOverallRange = !overallStart || itemDate >= overallStart;
+
+            if (item.memberUids?.includes(staffId)) {
                 const isComplete = item.status === 'completed';
                 const pts = isComplete ? (w.siteVisit || 0) : 0;
-                totalPoints += pts;
+                
+                if (isWithinOverallRange) {
+                    totalPoints += pts;
+                }
 
-                activities.push({
-                    date: itemDate,
-                    type: 'Site Visit',
-                    title: item.title,
-                    details: `Location: ${item.clientName || 'N/A'}${isComplete ? '' : ' (Planned)'}`,
-                    points: pts,
-                    link: `/site-visit/${item.id}/edit`,
-                    icon: <MapPin className="h-4 w-4 text-teal-500" />
-                });
+                if (isWithinRequestedRange) {
+                    activities.push({
+                        date: itemDate,
+                        type: 'Site Visit',
+                        title: item.title,
+                        details: `Location: ${item.clientName || 'N/A'}${isComplete ? '' : ' (Planned)'}`,
+                        points: pts,
+                        link: `/site-visit/${item.id}/edit`,
+                        icon: <MapPin className="h-4 w-4 text-teal-500" />
+                    });
+                }
             }
         });
 
-        // 6. Support Tickets (0 points, just tracking)
+        // 6. Support Tickets (0 points)
         (tickets || []).forEach(item => {
             const itemDate = new Date(item.createdAt);
-            if (item.assignedToUids?.includes(staffId) && isWithinInterval(itemDate, range)) {
+            if (isWithinInterval(itemDate, range) && item.assignedToUids?.includes(staffId)) {
                 activities.push({
                     date: itemDate,
                     type: 'Ticket Task',
@@ -286,66 +345,96 @@ export default function StaffMemberReportPage() {
         // 7. General Tasks & Updates
         (generalTasks || []).forEach(gt => {
             const taskDate = new Date(gt.dueDate);
-            if (!isWithinInterval(taskDate, range)) return;
+            const isWithinRequestedRange = isWithinInterval(taskDate, range);
+            const isWithinOverallRange = !overallStart || taskDate >= overallStart;
 
             if (gt.status === 'Done' && (gt.memberUids?.includes(staffId) || gt.assistanceUids?.includes(staffId))) {
-                totalPoints += (w.generalTask || 0);
-                activities.push({
-                    date: taskDate,
-                    type: 'General Task',
-                    title: `Done: ${gt.title}`,
-                    details: `Priority: ${gt.priority}`,
-                    points: (w.generalTask || 0),
-                    link: `/general-tasks/${gt.id}/edit`,
-                    icon: <ClipboardList className="h-4 w-4 text-indigo-500" />
-                });
+                if (isWithinOverallRange) {
+                    totalPoints += (w.generalTask || 0);
+                }
+
+                if (isWithinRequestedRange) {
+                    activities.push({
+                        date: taskDate,
+                        type: 'General Task',
+                        title: `Done: ${gt.title}`,
+                        details: `Priority: ${gt.priority}`,
+                        points: (w.generalTask || 0),
+                        link: `/general-tasks/${gt.id}/edit`,
+                        icon: <ClipboardList className="h-4 w-4 text-indigo-500" />
+                    });
+                }
             }
 
             if (gt.updatedByUid === staffId) {
-                totalAppUpdates++;
-                totalPoints += (w.appUpdate || 0);
-                activities.push({
-                    date: gt.updatedAt ? new Date(gt.updatedAt) : taskDate,
-                    type: 'App Update',
-                    title: `System Update: General Task`,
-                    details: `Task: ${gt.title}`,
-                    points: (w.appUpdate || 0),
-                    link: `/general-tasks/${gt.id}/edit`,
-                    icon: <MousePointer2 className="h-4 w-4 text-primary" />
-                });
+                const updateDate = gt.updatedAt ? new Date(gt.updatedAt) : taskDate;
+                const isUpdateInRequestedRange = isWithinInterval(updateDate, range);
+                const isUpdateInOverallRange = !overallStart || updateDate >= overallStart;
+
+                if (isUpdateInOverallRange) {
+                    totalPoints += (w.appUpdate || 0);
+                }
+
+                if (isUpdateInRequestedRange) {
+                    totalAppUpdates++;
+                    activities.push({
+                        date: updateDate,
+                        type: 'App Update',
+                        title: `System Update: General Task`,
+                        details: `Task: ${gt.title}`,
+                        points: (w.appUpdate || 0),
+                        link: `/general-tasks/${gt.id}/edit`,
+                        icon: <MousePointer2 className="h-4 w-4 text-primary" />
+                    });
+                }
             }
         });
 
         // 8. Inspections & Updates
         (inspections || []).forEach(i => {
             const iDate = new Date(i.date);
-            if (!isWithinInterval(iDate, range)) return;
+            const isWithinRequestedRange = isWithinInterval(iDate, range);
+            const isWithinOverallRange = !overallStart || iDate >= overallStart;
 
             if (i.status === 'Completed' && i.inspectorUids?.includes(staffId)) {
-                totalPoints += (w.inspection || 0);
-                activities.push({
-                    date: iDate,
-                    type: 'Inspection',
-                    title: `Audit Finalized: ${i.title}`,
-                    details: `Site: ${i.siteName} | Status: ${i.status}`,
-                    points: (w.inspection || 0),
-                    link: `/inspection/${i.id}/edit`,
-                    icon: <ClipboardCheck className="h-4 w-4 text-green-500" />
-                });
+                if (isWithinOverallRange) {
+                    totalPoints += (w.inspection || 0);
+                }
+
+                if (isWithinRequestedRange) {
+                    activities.push({
+                        date: iDate,
+                        type: 'Inspection',
+                        title: `Audit Finalized: ${i.title}`,
+                        details: `Site: ${i.siteName} | Status: ${i.status}`,
+                        points: (w.inspection || 0),
+                        link: `/inspection/${i.id}/edit`,
+                        icon: <ClipboardCheck className="h-4 w-4 text-green-500" />
+                    });
+                }
             }
 
             if (i.updatedByUid === staffId) {
-                totalAppUpdates++;
-                totalPoints += (w.appUpdate || 0);
-                activities.push({
-                    date: i.updatedAt ? new Date(i.updatedAt) : iDate,
-                    type: 'App Update',
-                    title: `System Update: Inspection Audit`,
-                    details: `Site: ${i.siteName}`,
-                    points: (w.appUpdate || 0),
-                    link: `/inspection/${i.id}/edit`,
-                    icon: <MousePointer2 className="h-4 w-4 text-primary" />
-                });
+                const updateDate = i.updatedAt ? new Date(i.updatedAt) : iDate;
+                const isUpdateInRequestedRange = isWithinInterval(updateDate, range);
+                const isUpdateInOverallRange = !overallStart || updateDate >= overallStart;
+
+                if (isUpdateInOverallRange) {
+                    totalPoints += (w.appUpdate || 0);
+                }
+
+                if (isUpdateInRequestedRange) {
+                    totalAppUpdates++;
+                    activities.push({
+                        date: updateDate,
+                        type: 'App Update',
+                        title: `System Update: Inspection Audit`,
+                        details: `Site: ${i.siteName}`,
+                        points: (w.appUpdate || 0),
+                        link: `/inspection/${i.id}/edit`,
+                        icon: <MousePointer2 className="h-4 w-4 text-primary" />
+                    });
+                }
             }
         });
 
@@ -425,12 +514,12 @@ export default function StaffMemberReportPage() {
                                 <CardTitle className="text-2xl font-black tracking-tight">{staffUser.displayName}</CardTitle>
                                 {isAdmin && isPointsEnabled && (
                                     <Badge variant="secondary" className="bg-primary/10 text-primary border-primary/20 h-7 px-3 font-black text-xs uppercase gap-1.5 shadow-sm">
-                                        <Trophy className="h-3.5 w-3.5" /> {reportData?.points || 0} Points
+                                        <Trophy className="h-3.5 w-3.5" /> {reportData?.points || 0} Overall Points
                                     </Badge>
                                 )}
                             </div>
                             <p className="text-sm font-bold text-primary uppercase tracking-widest">{staffUser.jobTitle || staffUser.role}</p>
-                            <CardDescription className="mt-1 font-medium italic">Performance Period: {reportRange}</CardDescription>
+                            <CardDescription className="mt-1 font-medium italic">Audit Context Period: {reportRange}</CardDescription>
                         </div>
                     </div>
                 </CardHeader>
@@ -469,7 +558,7 @@ export default function StaffMemberReportPage() {
                         <FileText className="h-5 w-5 text-primary" />
                         Consolidated Activity Log
                     </CardTitle>
-                    <CardDescription>Detailed record of every technical involvement and system update recorded for this staff member.</CardDescription>
+                    <CardDescription>Detailed record of technical involvement and system updates during the requested period.</CardDescription>
                 </CardHeader>
                 <CardContent>
                     {reportData?.activities && reportData.activities.length > 0 ? (

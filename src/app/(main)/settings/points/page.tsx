@@ -5,7 +5,7 @@ import { useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { doc, setDoc } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
-import { ArrowLeft, Zap, Loader2, Save, RotateCcw, Info, UserCheck, MapPin, Power } from 'lucide-react';
+import { ArrowLeft, Zap, Loader2, Save, RotateCcw, Info, Calendar, Power } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
@@ -19,6 +19,7 @@ import { cn } from '@/lib/utils';
 
 const DEFAULT_WEIGHTS: Omit<PointWeights, 'id' | 'updatedAt'> = {
     isEnabled: true,
+    calculationStartDate: '',
     projectWork: 10,
     troubleshooting: 15,
     ppmVisit: 12,
@@ -44,6 +45,7 @@ export default function PointConfigurationPage() {
         if (weights) {
             setFormData({
                 isEnabled: weights.isEnabled ?? DEFAULT_WEIGHTS.isEnabled,
+                calculationStartDate: weights.calculationStartDate || '',
                 projectWork: weights.projectWork ?? DEFAULT_WEIGHTS.projectWork,
                 troubleshooting: weights.troubleshooting ?? DEFAULT_WEIGHTS.troubleshooting,
                 ppmVisit: weights.ppmVisit ?? DEFAULT_WEIGHTS.ppmVisit,
@@ -63,21 +65,13 @@ export default function PointConfigurationPage() {
         try {
             await new Promise(resolve => setTimeout(resolve, 800));
             await setDoc(weightsRef, {
-                isEnabled: formData.isEnabled,
-                projectWork: formData.projectWork,
-                troubleshooting: formData.troubleshooting,
-                ppmVisit: formData.ppmVisit,
-                inspection: formData.inspection,
-                generalTask: formData.generalTask,
-                siteVisit: formData.siteVisit,
-                appUpdate: formData.appUpdate,
-                projectLead: formData.projectLead,
+                ...formData,
                 updatedAt: new Date().toISOString(),
             }, { merge: true });
 
             toast({
                 title: 'Configuration Updated',
-                description: 'Point weights have been successfully amended.',
+                description: 'Point weights and calculation range have been amended.',
             });
             
             router.push('/settings');
@@ -123,7 +117,7 @@ export default function PointConfigurationPage() {
                             </div>
                             <div>
                                 <CardTitle className="font-headline text-2xl">Point Configuration</CardTitle>
-                                <CardDescription>Amend the involvement weighting for the staff point system.</CardDescription>
+                                <CardDescription>Amend the involvement weighting and calculation period for the staff point system.</CardDescription>
                             </div>
                         </div>
                         <div className="flex items-center gap-4">
@@ -141,6 +135,29 @@ export default function PointConfigurationPage() {
                     </div>
                 </CardHeader>
                 <CardContent className={cn("pt-8 space-y-8 transition-opacity duration-300", !formData.isEnabled && "opacity-40 grayscale pointer-events-none")}>
+                    
+                    <div className="p-4 border rounded-lg bg-primary/5 border-primary/20 space-y-4">
+                        <div className="flex items-center gap-2">
+                            <Calendar className="h-4 w-4 text-primary" />
+                            <Label htmlFor="startDate" className="text-sm font-black uppercase tracking-widest">Overall Calculation Start Date</Label>
+                        </div>
+                        <div className="flex flex-col sm:flex-row gap-4 items-end">
+                            <div className="grid gap-2 flex-1">
+                                <Input 
+                                    id="startDate"
+                                    type="date" 
+                                    value={formData.calculationStartDate || ''} 
+                                    onChange={e => setFormData(prev => ({...prev, calculationStartDate: e.target.value}))}
+                                    className="h-10 bg-background"
+                                />
+                                <p className="text-[10px] text-muted-foreground italic">If set, "Overall Points" will only include activities performed on or after this date. Leave blank for lifetime totals.</p>
+                            </div>
+                            <Button variant="ghost" size="sm" onClick={() => setFormData(prev => ({...prev, calculationStartDate: ''}))} className="text-destructive h-10 px-3">
+                                <Trash2 className="h-4 w-4 mr-2" /> Clear Start Date
+                            </Button>
+                        </div>
+                    </div>
+
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-8">
                         <div className="space-y-4 p-4 border rounded-lg bg-muted/5">
                             <div className="flex items-center justify-between">
@@ -224,7 +241,7 @@ export default function PointConfigurationPage() {
 
                         <div className="space-y-4 p-4 border rounded-lg bg-muted/5">
                             <div className="flex items-center justify-between">
-                                <Label className="text-xs font-black uppercase tracking-widest text-muted-foreground text-teal-700">Site Visits</Label>
+                                <Label className="text-xs font-black uppercase tracking-widest text-teal-700">Site Visits</Label>
                                 <Badge variant="outline" className="bg-teal-50 text-teal-700 h-5 text-[9px]">Visit Complete</Badge>
                             </div>
                             <div className="flex items-center gap-4">
@@ -275,7 +292,7 @@ export default function PointConfigurationPage() {
                         <Info className="h-5 w-5 text-primary shrink-0" />
                         <div className="space-y-2">
                             <p className="text-xs text-muted-foreground leading-relaxed">
-                                <strong>System Logic:</strong> Points are automatically recalculated across the leaderboard and reports based on these weights.
+                                <strong>System Logic:</strong> Points are automatically recalculated across the leaderboard and reports based on these weights and the start date.
                             </p>
                             <p className="text-xs text-muted-foreground leading-relaxed">
                                 <strong>System Toggle:</strong> Disabling the system will hide point-related data for all users, including the leaderboard.
@@ -286,7 +303,7 @@ export default function PointConfigurationPage() {
                 <CardFooter className="bg-muted/10 border-t py-4 justify-end">
                     <Button onClick={handleSave} disabled={isSaving} className="px-8 font-bold gap-2">
                         {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                        Apply & Save Weights
+                        Apply & Save Configuration
                     </Button>
                 </CardFooter>
             </Card>

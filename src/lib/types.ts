@@ -371,6 +371,7 @@ export type UserProfile = {
 export type PointWeights = {
     id: string;
     isEnabled: boolean;
+    calculationStartDate?: string | null;
     projectWork: number;
     troubleshooting: number;
     ppmVisit: number;

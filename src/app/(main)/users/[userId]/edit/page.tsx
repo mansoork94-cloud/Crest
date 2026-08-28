@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useState, ChangeEvent, useMemo, useRef } from 'react';
@@ -14,7 +13,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Check, ChevronsUpDown, Clock, Calendar, FileImage, Trash2, Camera, Loader2, UserX, UserMinus, Trophy, Zap, BellRing } from 'lucide-react';
+import { ArrowLeft, Check, ChevronsUpDown, Clock, Calendar, FileImage, Trash2, Camera, Loader2, UserX, UserMinus, Trophy, Zap, BellRing, TrendingUp } from 'lucide-react';
 import Link from 'next/link';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { getAuth, sendPasswordResetEmail } from 'firebase/auth';
@@ -27,7 +26,7 @@ import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
-import { format, startOfMonth, endOfDay, isWithinInterval } from 'date-fns';
+import { format, startOfMonth, endOfDay, isWithinInterval, startOfDay } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import {
   Dialog,
@@ -132,12 +131,15 @@ export default function EditUserPage() {
     setMounted(true);
   }, []);
 
-  // MONTHLY POINT CALCULATION
-  const monthlyPoints = useMemo(() => {
-    if (!mounted || !userToEdit || !projects || !troubleshootings || !amcs || !generalTasks || !inspections || !ppmReports || !siteVisits || !isPointsEnabled) return 0;
+  // POINT CALCULATION LOGIC
+  const performanceData = useMemo(() => {
+    if (!mounted || !userToEdit || !projects || !troubleshootings || !amcs || !generalTasks || !inspections || !ppmReports || !siteVisits || !isPointsEnabled || !weights) return { monthly: 0, overall: 0 };
 
     const now = new Date();
-    const range = { start: startOfMonth(now), end: endOfDay(now) };
+    const monthRange = { start: startOfMonth(now), end: endOfDay(now) };
+    const overallRange = weights?.calculationStartDate 
+        ? { start: startOfDay(new Date(weights.calculationStartDate)), end: endOfDay(now) }
+        : null;
 
     const w = {
       projectWork: weights?.projectWork ?? 10,
@@ -150,81 +152,149 @@ export default function EditUserPage() {
       projectLead: weights?.projectLead ?? 5,
     };
 
-    let points = 0;
+    let overallPoints = 0;
+    let monthlyPoints = 0;
     const targetUserId = userToEdit.uid;
 
     projects.forEach(p => {
-        const uniqueDates = new Set<string>();
+        const overallUniqueDates = new Set<string>();
+        const monthlyUniqueDates = new Set<string>();
         const isLead = p.members?.find(m => m.uid === targetUserId)?.role === 'lead';
-        
+        const dailyRate = (w.projectWork || 0) + (isLead ? (w.projectLead || 0) : 0);
+
         (p.groupWorkLogs || []).forEach(log => {
-            if (isWithinInterval(new Date(log.date), range)) {
-                if (log.users.some(u => u.uid === targetUserId)) {
-                    uniqueDates.add(log.date);
+            const logDate = new Date(log.date);
+            if (log.users.some(u => u.uid === targetUserId)) {
+                if (isWithinInterval(logDate, monthRange)) {
+                    monthlyUniqueDates.add(log.date);
                 }
-                if (log.createdByUid === targetUserId) {
-                    points += (w.appUpdate || 0);
+                if (!overallRange || isWithinInterval(logDate, overallRange)) {
+                    overallUniqueDates.add(log.date);
+                }
+            }
+            if (log.createdByUid === targetUserId) {
+                if (isWithinInterval(logDate, monthRange)) {
+                    monthlyPoints += (w.appUpdate || 0);
+                }
+                if (!overallRange || isWithinInterval(logDate, overallRange)) {
+                    overallPoints += (w.appUpdate || 0);
                 }
             }
         });
-        const dailyRate = (w.projectWork || 0) + (isLead ? (w.projectLead || 0) : 0);
-        points += uniqueDates.size * dailyRate;
+        overallPoints += overallUniqueDates.size * dailyRate;
+        monthlyPoints += monthlyUniqueDates.size * dailyRate;
     });
 
     troubleshootings.forEach(ts => {
-        if (ts.status === 'Resolved' && isWithinInterval(new Date(ts.date), range)) {
-            if (ts.memberUids?.includes(targetUserId) || ts.assistanceUids?.includes(targetUserId)) {
-                points += (w.troubleshooting || 0);
+        if (ts.status === 'Resolved') {
+            const tsDate = ts.date ? new Date(ts.date) : null;
+            const updateDate = ts.updatedAt ? new Date(ts.updatedAt) : null;
+
+            if (tsDate && (ts.memberUids?.includes(targetUserId) || ts.assistanceUids?.includes(targetUserId))) {
+                if (isWithinInterval(tsDate, monthRange)) {
+                    monthlyPoints += (w.troubleshooting || 0);
+                }
+                if (!overallRange || isWithinInterval(tsDate, overallRange)) {
+                    overallPoints += (w.troubleshooting || 0);
+                }
             }
-            if (ts.updatedByUid === targetUserId) {
-                points += (w.appUpdate || 0);
+            if (updateDate && ts.updatedByUid === targetUserId) {
+                if (isWithinInterval(updateDate, monthRange)) {
+                    monthlyPoints += (w.appUpdate || 0);
+                }
+                if (!overallRange || isWithinInterval(updateDate, overallRange)) {
+                    overallPoints += (w.appUpdate || 0);
+                }
             }
         }
     });
 
     amcs.forEach(amc => {
         (amc.ppmVisits || []).forEach(v => {
-            if (v.status === 'Completed' && isWithinInterval(new Date(v.scheduledDate), range) && v.members?.some(m => m.uid === targetUserId)) {
-                points += (w.ppmVisit || 0);
+            const visitDate = v.scheduledDate ? new Date(v.scheduledDate) : null;
+            if (v.status === 'Completed' && v.members?.some(m => m.uid === targetUserId) && visitDate) {
+                if (isWithinInterval(visitDate, monthRange)) {
+                    monthlyPoints += (w.ppmVisit || 0);
+                }
+                if (!overallRange || isWithinInterval(visitDate, overallRange)) {
+                    overallPoints += (w.ppmVisit || 0);
+                }
             }
         });
     });
 
     ppmReports.forEach(r => {
-        if (r.createdByUid === targetUserId && isWithinInterval(new Date(r.createdAt), range)) {
-            points += (w.appUpdate || 0);
+        const rDate = r.createdAt ? new Date(r.createdAt) : null;
+        if (rDate && r.createdByUid === targetUserId) {
+            if (isWithinInterval(rDate, monthRange)) {
+                monthlyPoints += (w.appUpdate || 0);
+            }
+            if (!overallRange || isWithinInterval(rDate, overallRange)) {
+                overallPoints += (w.appUpdate || 0);
+            }
         }
     });
 
     generalTasks.forEach(gt => {
-        if (isWithinInterval(new Date(gt.dueDate), range)) {
-            if (gt.status === 'Done' && (gt.memberUids?.includes(targetUserId) || gt.assistanceUids?.includes(targetUserId))) {
-                points += (w.generalTask || 0);
+        const taskDate = gt.dueDate ? new Date(gt.dueDate) : null;
+        const updateDate = gt.updatedAt ? new Date(gt.updatedAt) : null;
+
+        if (gt.status === 'Done' && (gt.memberUids?.includes(targetUserId) || gt.assistanceUids?.includes(targetUserId)) && taskDate) {
+            if (isWithinInterval(taskDate, monthRange)) {
+                monthlyPoints += (w.generalTask || 0);
             }
-            if (gt.updatedByUid === targetUserId) {
-                points += (w.appUpdate || 0);
+            if (!overallRange || isWithinInterval(taskDate, overallRange)) {
+                overallPoints += (w.generalTask || 0);
+            }
+        }
+        if (updateDate && gt.updatedByUid === targetUserId) {
+            if (isWithinInterval(updateDate, monthRange)) {
+                monthlyPoints += (w.appUpdate || 0);
+            }
+            if (!overallRange || isWithinInterval(updateDate, overallRange)) {
+                overallPoints += (w.appUpdate || 0);
             }
         }
     });
 
     inspections.forEach(i => {
-        if (isWithinInterval(new Date(i.date), range)) {
-            if (i.status === 'Completed' && i.inspectorUids?.includes(targetUserId)) {
-                points += (w.inspection || 0);
+        const iDate = i.date ? new Date(i.date) : null;
+        const updateDate = i.updatedAt ? new Date(i.updatedAt) : null;
+
+        if (i.status === 'Completed' && i.inspectorUids?.includes(targetUserId) && iDate) {
+            if (isWithinInterval(iDate, monthRange)) {
+                monthlyPoints += (w.inspection || 0);
             }
-            if (i.updatedByUid === targetUserId) {
-                points += (w.appUpdate || 0);
+            if (!overallRange || isWithinInterval(iDate, overallRange)) {
+                overallPoints += (w.inspection || 0);
+            }
+        }
+        if (updateDate && i.updatedByUid === targetUserId) {
+            if (isWithinInterval(updateDate, monthRange)) {
+                monthlyPoints += (w.appUpdate || 0);
+            }
+            if (!overallRange || isWithinInterval(updateDate, overallRange)) {
+                overallPoints += (w.appUpdate || 0);
             }
         }
     });
     
     siteVisits.forEach(v => {
-        if (v.status === 'completed' && isWithinInterval(new Date(v.date), range) && v.memberUids?.includes(targetUserId)) {
-            points += (w.siteVisit || 0);
+        const vDate = v.date ? new Date(v.date) : null;
+        if (v.status === 'completed' && v.memberUids?.includes(targetUserId) && vDate) {
+            if (isWithinInterval(vDate, monthRange)) {
+                monthlyPoints += (w.siteVisit || 0);
+            }
+            if (!overallRange || isWithinInterval(vDate, overallRange)) {
+                overallPoints += (w.siteVisit || 0);
+            }
         }
     });
 
-    return Math.round(points);
+    return {
+        monthly: Math.round(monthlyPoints),
+        overall: Math.round(overallPoints)
+    };
   }, [mounted, userToEdit, projects, troubleshootings, amcs, generalTasks, inspections, siteVisits, ppmReports, weights, isPointsEnabled]);
 
   const isDirty = useMemo(() => {
@@ -631,9 +701,14 @@ export default function EditUserPage() {
                                 <div className="flex items-center gap-4">
                                   <CardTitle className="font-headline text-2xl">Edit User</CardTitle>
                                   {role !== 'client' && isPointsEnabled && (
-                                    <Badge variant="secondary" className="bg-primary/10 text-primary border-primary/20 h-7 px-3 font-black text-xs uppercase gap-1.5 shadow-sm">
-                                        <Trophy className="h-3.5 w-3.5" /> {monthlyPoints} Points this Month
-                                    </Badge>
+                                    <div className="flex items-center gap-2">
+                                        <Badge variant="secondary" className="bg-primary/10 text-primary border-primary/20 h-7 px-3 font-black text-xs uppercase gap-1.5 shadow-sm">
+                                            <Trophy className="h-3.5 w-3.5" /> {performanceData.monthly} Points this Month
+                                        </Badge>
+                                        <Badge variant="outline" className="h-7 px-3 font-black text-xs uppercase gap-1.5 border-dashed">
+                                            <TrendingUp className="h-3.5 w-3.5" /> {performanceData.overall} Overall
+                                        </Badge>
+                                    </div>
                                   )}
                                 </div>
                                 <CardDescription>

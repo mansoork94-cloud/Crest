@@ -10,7 +10,7 @@ import { collection, doc } from 'firebase/firestore';
 import type { UserProfile, Project, Appointment, Ticket, SiteVisit, TimeAttendance, Troubleshooting, TicketStatus, Meeting, GeneralTask, Inspection, CompanyProfile, AMC, PointWeights, PPMReport } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { format, subDays, isWithinInterval, startOfDay, endOfDay } from 'date-fns';
+import { format, subDays, isWithinInterval, startOfMonth, endOfDay, startOfDay } from 'date-fns';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -111,16 +111,6 @@ export default function ReportByStaffPage() {
         }
     }, [startDate, endDate, mounted]);
 
-    const handleClearFilters = () => {
-        setStartDate(format(subDays(new Date(), 30), 'yyyy-MM-dd'));
-        setEndDate(format(new Date(), 'yyyy-MM-dd'));
-        setSelectedStaffId('');
-        setSearchTerm('');
-        setCategoryFilter('all');
-        setReportType('summary');
-        setSortConfig({ key: (isAdmin && isPointsEnabled) ? 'points' : 'hoursLogged', direction: 'descending' });
-    };
-
     const requestSort = (key: string) => {
         if (!(isAdmin && isPointsEnabled) && key === 'points') return;
         let direction: 'ascending' | 'descending' = 'ascending';
@@ -147,9 +137,10 @@ export default function ReportByStaffPage() {
     };
 
     const staffReportData = useMemo(() => {
-        if (!mounted || isLoading || !dateRange || !staffUsers || !projects || !appointments || !tickets || !siteVisits || !troubleshootings || !amcs || !meetings || !generalTasks || !inspections || !ppmReports) return [];
+        if (!mounted || isLoading || !dateRange || !staffUsers || !projects || !appointments || !tickets || !siteVisits || !troubleshootings || !amcs || !meetings || !generalTasks || !inspections || !ppmReports || !weights) return [];
 
         const staffToConsider = selectedStaffId ? staffUsers.filter(s => s.uid === selectedStaffId) : staffUsers;
+        const overallStart = weights.calculationStartDate ? startOfDay(new Date(weights.calculationStartDate)) : null;
 
         const w = {
             projectWork: weights?.projectWork ?? 10,
@@ -170,83 +161,100 @@ export default function ReportByStaffPage() {
             const ticketsAssignedCount = tickets.filter(ticket => ticket.assignedToUid === staff.uid && ticket.createdAt && isWithinInterval(new Date(ticket.createdAt), dateRange)).length;
             
             let troubleshootingCount = 0;
-            let projectAppUpdates = 0;
-            let tsAppUpdates = 0;
-            let gtAppUpdates = 0;
-            let iAppUpdates = 0;
-            let ppmAppUpdates = 0;
+            let totalAppUpdates = 0;
+            let cumulativePoints = 0;
+            let hoursLoggedInRange = 0;
 
             troubleshootings.forEach(ts => {
-                if (ts.status === 'Resolved' && isWithinInterval(new Date(ts.date), dateRange)) {
-                    if (ts.memberUids?.includes(staff.uid)) troubleshootingCount++;
-                    if (ts.updatedByUid === staff.uid) tsAppUpdates++;
+                if (ts.status === 'Resolved') {
+                    const tsDate = ts.date ? new Date(ts.date) : null;
+                    const updateDate = ts.updatedAt ? new Date(ts.updatedAt) : null;
+
+                    if (tsDate && ts.memberUids?.includes(staff.uid)) {
+                        if (isWithinInterval(tsDate, dateRange)) troubleshootingCount++;
+                        if (!overallStart || tsDate >= overallStart) cumulativePoints += (w.troubleshooting || 0);
+                    }
+                    if (updateDate && ts.updatedByUid === staff.uid) {
+                        if (isWithinInterval(updateDate, dateRange)) totalAppUpdates++;
+                        if (!overallStart || updateDate >= overallStart) cumulativePoints += (w.appUpdate || 0);
+                    }
                 }
             });
             
-            const ppmVisitsCount = amcs.reduce((acc, amc) => {
-                const visitsInRange = (amc.ppmVisits || []).filter(v => 
-                    v.members?.some(m => m.uid === staff.uid) && 
-                    isWithinInterval(new Date(v.scheduledDate), dateRange)
-                ).length;
-                return acc + visitsInRange;
-            }, 0);
-
-            ppmReports.forEach(r => {
-                if (r.createdByUid === staff.uid && isWithinInterval(new Date(r.createdAt), range)) {
-                    ppmAppUpdates++;
-                }
-            });
-
-            let generalTasksCount = 0;
-            generalTasks.forEach(gt => {
-                if (isWithinInterval(new Date(gt.dueDate), dateRange)) {
-                    if (gt.status === 'Done' && (gt.memberUids?.includes(staff.uid) || gt.assistanceUids?.includes(staff.uid))) {
-                        generalTasksCount++;
-                    }
-                    if (gt.updatedByUid === staff.uid) gtAppUpdates++;
-                }
-            });
-
-            let inspectionsCount = 0;
-            inspections.forEach(i => {
-                if (isWithinInterval(new Date(i.date), dateRange)) {
-                    if (i.status === 'Completed' && i.inspectorUids?.includes(staff.uid)) {
-                        inspectionsCount++;
-                    }
-                    if (i.updatedByUid === staff.uid) iAppUpdates++;
-                }
-            });
-
-            let hoursLogged = 0;
-            let finalProjectPoints = 0;
-
-            userProjects.forEach(p => {
-                const uniqueDates = new Set<string>();
-                const isLead = p.members?.find(m => m.uid === staff.uid)?.role === 'lead';
-                
-                (p.groupWorkLogs || []).forEach(log => {
-                    if (isWithinInterval(new Date(log.date), dateRange)) {
-                        const isUserInLog = log.users.some(u => u.uid === staff.uid);
-                        if (isUserInLog) {
-                            const userCount = log.users.length || 1;
-                            hoursLogged += (log.hours / userCount);
-                            uniqueDates.add(log.date);
-                        }
-                        if (log.createdByUid === staff.uid) projectAppUpdates++;
+            amcs.forEach(amc => {
+                (amc.ppmVisits || []).forEach(v => {
+                    const visitDate = v.scheduledDate ? new Date(v.scheduledDate) : null;
+                    if (v.status === 'Completed' && v.members?.some(m => m.uid === staff.uid) && visitDate) {
+                        if (!overallStart || visitDate >= overallStart) cumulativePoints += (w.ppmVisit || 0);
                     }
                 });
-                const dailyRate = (w.projectWork || 0) + (isLead ? (w.projectLead || 0) : 0);
-                finalProjectPoints += uniqueDates.size * dailyRate;
             });
 
-            const totalAppUpdates = projectAppUpdates + tsAppUpdates + gtAppUpdates + iAppUpdates + ppmAppUpdates;
+            ppmReports.forEach(r => {
+                const rDate = r.createdAt ? new Date(r.createdAt) : null;
+                if (rDate && r.createdByUid === staff.uid) {
+                    if (isWithinInterval(rDate, dateRange)) totalAppUpdates++;
+                    if (!overallStart || rDate >= overallStart) cumulativePoints += (w.appUpdate || 0);
+                }
+            });
 
-            const modulePoints = (ppmVisitsCount * (w.ppmVisit || 0)) + 
-                                (troubleshootingCount * (w.troubleshooting || 0)) + 
-                                (generalTasksCount * (w.generalTask || 0)) + 
-                                (inspectionsCount * (w.inspection || 0)) +
-                                (siteVisitsCount * (w.siteVisit || 0)) +
-                                (totalAppUpdates * (w.appUpdate || 0));
+            generalTasks.forEach(gt => {
+                const taskDate = gt.dueDate ? new Date(gt.dueDate) : null;
+                const updateDate = gt.updatedAt ? new Date(gt.updatedAt) : null;
+
+                if (gt.status === 'Done' && (gt.memberUids?.includes(staff.uid) || gt.assistanceUids?.includes(staff.uid)) && taskDate) {
+                    if (!overallStart || taskDate >= overallStart) cumulativePoints += (w.generalTask || 0);
+                }
+                if (updateDate && gt.updatedByUid === staff.uid) {
+                    if (isWithinInterval(updateDate, dateRange)) totalAppUpdates++;
+                    if (!overallStart || updateDate >= overallStart) cumulativePoints += (w.appUpdate || 0);
+                }
+            });
+
+            inspections.forEach(i => {
+                const iDate = i.date ? new Date(i.date) : null;
+                const updateDate = i.updatedAt ? new Date(i.updatedAt) : null;
+
+                if (i.status === 'Completed' && i.inspectorUids?.includes(staff.uid) && iDate) {
+                    if (!overallStart || iDate >= overallStart) cumulativePoints += (w.inspection || 0);
+                }
+                if (updateDate && i.updatedByUid === staff.uid) {
+                    if (isWithinInterval(updateDate, dateRange)) totalAppUpdates++;
+                    if (!overallStart || updateDate >= overallStart) cumulativePoints += (w.appUpdate || 0);
+                }
+            });
+
+            userProjects.forEach(p => {
+                const overallUniqueDates = new Set<string>();
+                const isLead = p.members?.find(m => m.uid === staff.uid)?.role === 'lead';
+                const dailyRate = (w.projectWork || 0) + (isLead ? (w.projectLead || 0) : 0);
+                
+                (p.groupWorkLogs || []).forEach(log => {
+                    const logDate = new Date(log.date);
+                    if (log.users.some(u => u.uid === staff.uid)) {
+                        if (isWithinInterval(logDate, dateRange)) {
+                            const userCount = log.users.length || 1;
+                            hoursLoggedInRange += (log.hours / userCount);
+                        }
+                        if (!overallStart || logDate >= overallStart) {
+                            overallUniqueDates.add(log.date);
+                        }
+                    }
+                    if (log.createdByUid === staffId) {
+                        if (isWithinInterval(logDate, dateRange)) totalAppUpdates++;
+                        if (!overallStart || logDate >= overallStart) cumulativePoints += (w.appUpdate || 0);
+                    }
+                });
+                cumulativePoints += overallUniqueDates.size * dailyRate;
+            });
+
+            // Count site visits for points
+            siteVisits.forEach(v => {
+                const vDate = v.date ? new Date(v.date) : null;
+                if (v.status === 'completed' && v.memberUids?.includes(staff.uid) && vDate) {
+                    if (!overallStart || vDate >= overallStart) cumulativePoints += (w.siteVisit || 0);
+                }
+            });
 
             return {
                 staffId: staff.uid,
@@ -254,13 +262,10 @@ export default function ReportByStaffPage() {
                 appointmentsCount,
                 siteVisitsCount,
                 ticketsAssignedCount,
-                hoursLogged,
+                hoursLogged: hoursLoggedInRange,
                 troubleshootingCount,
-                ppmVisitsCount,
-                generalTasksCount,
-                inspectionsCount,
                 totalAppUpdates,
-                points: Math.round(finalProjectPoints + modulePoints)
+                points: Math.round(cumulativePoints)
             };
         });
 
@@ -340,15 +345,9 @@ export default function ReportByStaffPage() {
                             <TableRow>
                                 <TableHead><Button variant="ghost" className="p-0 font-bold" onClick={() => requestSort('staffName')}>Staff Name {getSortIndicator('staffName')}</Button></TableHead>
                                 {isAdmin && isPointsEnabled && <TableHead className="text-center"><Button variant="ghost" className="p-0 font-bold" onClick={() => requestSort('points')}>Points {getSortIndicator('points')}</Button></TableHead>}
-                                <TableHead className="text-center"><Button variant="ghost" className="p-0 font-bold" onClick={() => requestSort('hoursLogged')}>Hours {getSortIndicator('hoursLogged')}</Button></TableHead>
-                                <TableHead className="text-center"><Button variant="ghost" className="p-0 font-bold" onClick={() => requestSort('totalAppUpdates')}>App Updates {getSortIndicator('totalAppUpdates')}</Button></TableHead>
-                                <TableHead className="text-center"><Button variant="ghost" className="p-0 font-bold" onClick={() => requestSort('ppmVisitsCount')}>PPM {getSortIndicator('ppmVisitsCount')}</Button></TableHead>
-                                <TableHead className="text-center"><Button variant="ghost" className="p-0 font-bold" onClick={() => requestSort('siteVisitsCount')}>Site Visits {getSortIndicator('siteVisitsCount')}</Button></TableHead>
-                                <TableHead className="text-center"><Button variant="ghost" className="p-0 font-bold" onClick={() => requestSort('ticketsAssignedCount')}>Tickets {getSortIndicator('ticketsAssignedCount')}</Button></TableHead>
-                                <TableHead className="text-center"><Button variant="ghost" className="p-0 font-bold" onClick={() => requestSort('troubleshootingCount')}>Repair {getSortIndicator('troubleshootingCount')}</Button></TableHead>
-                                <TableHead className="text-center"><Button variant="ghost" className="p-0 font-bold" onClick={() => requestSort('generalTasksCount')}>G. Tasks {getSortIndicator('generalTasksCount')}</Button></TableHead>
-                                <TableHead className="text-center"><Button variant="ghost" className="p-0 font-bold" onClick={() => requestSort('inspectionsCount')}>Inspect {getSortIndicator('inspectionsCount')}</Button></TableHead>
-                                {!isPreviewMode && <TableHead className="text-right">Actions</TableHead>}
+                                <TableHead className="text-center"><Button variant="ghost" className="p-0 font-bold" onClick={() => requestSort('hoursLogged')}>Range Hours {getSortIndicator('hoursLogged')}</Button></TableHead>
+                                <TableHead className="text-center"><Button variant="ghost" className="p-0 font-bold" onClick={() => requestSort('totalAppUpdates')}>Range Updates {getSortIndicator('totalAppUpdates')}</Button></TableHead>
+                                <TableHead className="text-right">Actions</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -366,12 +365,6 @@ export default function ReportByStaffPage() {
                                     )}
                                     <TableCell className="text-center">{data.hoursLogged > 0 ? data.hoursLogged.toFixed(2) : '-'}</TableCell>
                                     <TableCell className="text-center font-bold text-primary">{data.totalAppUpdates > 0 ? data.totalAppUpdates : '-'}</TableCell>
-                                    <TableCell className="text-center">{data.ppmVisitsCount > 0 ? data.ppmVisitsCount : '-'}</TableCell>
-                                    <TableCell className="text-center">{data.siteVisitsCount > 0 ? data.siteVisitsCount : '-'}</TableCell>
-                                    <TableCell className="text-center">{data.ticketsAssignedCount > 0 ? data.ticketsAssignedCount : '-'}</TableCell>
-                                    <TableCell className="text-center">{data.troubleshootingCount > 0 ? data.troubleshootingCount : '-'}</TableCell>
-                                    <TableCell className="text-center">{data.generalTasksCount > 0 ? data.generalTasksCount : '-'}</TableCell>
-                                    <TableCell className="text-center">{data.inspectionsCount > 0 ? data.inspectionsCount : '-'}</TableCell>
                                     {!isPreviewMode && (
                                         <TableCell className="text-right">
                                             <Button variant="ghost" size="sm" asChild>
@@ -488,16 +481,16 @@ export default function ReportByStaffPage() {
                     <CardTitle className="flex items-center gap-2">
                         <Trophy className="h-5 w-5 text-primary" /> Staff Performance Audit
                     </CardTitle>
-                    <CardDescription>Select parameters to generate a detailed staff involvement report based on the point system.</CardDescription>
+                    <CardDescription>Select parameters to generate a detailed staff involvement report based on the point system and configured calculation dates.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
                         <div className="grid gap-2">
-                            <Label htmlFor="start-date">Start Date</Label>
+                            <Label htmlFor="start-date">Range Start</Label>
                             <Input id="start-date" type="date" value={startDate} onChange={e => setStartDate(e.target.value)} />
                         </div>
                         <div className="grid gap-2">
-                            <Label htmlFor="end-date">To Date</Label>
+                            <Label htmlFor="end-date">Range End</Label>
                             <Input id="end-date" type="date" value={endDate} onChange={e => setEndDate(e.target.value)} />
                         </div>
                         <div className="grid gap-2">
@@ -550,7 +543,7 @@ export default function ReportByStaffPage() {
                         <div>
                             <CardTitle className="capitalize">{reportType.replace('-', ' ')} Matrix</CardTitle>
                             {reportType === 'summary' && isAdmin && isPointsEnabled && (
-                                <CardDescription className="text-[10px] font-bold uppercase tracking-widest text-primary mt-1">Weighted by Involvement Points</CardDescription>
+                                <CardDescription className="text-[10px] font-bold uppercase tracking-widest text-primary mt-1">Weighted by Involvement Points {weights?.calculationStartDate ? `starting from ${format(new Date(weights.calculationStartDate), 'PP')}` : '(Lifetime)'}</CardDescription>
                             )}
                         </div>
                     </div>
