@@ -57,6 +57,8 @@ export default function ProfilePage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [isChangingPassword, setIsChangingPassword] = useState(false);
 
+  const isAdmin = profile?.role === 'admin';
+
   // Camera states
   const [showCamera, setShowCamera] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -117,18 +119,18 @@ export default function ProfilePage() {
     };
 
     let points = 0;
-    const staffId = profile.uid;
+    const targetUserId = profile.uid;
 
     projects.forEach(p => {
         const uniqueDates = new Set<string>();
-        const isLead = p.members?.find(m => m.uid === staffId)?.role === 'lead';
+        const isLead = p.members?.find(m => m.uid === targetUserId)?.role === 'lead';
         
         (p.groupWorkLogs || []).forEach(log => {
             if (isWithinInterval(new Date(log.date), range)) {
-                if (log.users.some(u => u.uid === staffId)) {
+                if (log.users.some(u => u.uid === targetUserId)) {
                     uniqueDates.add(log.date);
                 }
-                if (log.createdByUid === staffId) {
+                if (log.createdByUid === targetUserId) {
                     points += (w.appUpdate || 0);
                 }
             }
@@ -139,10 +141,10 @@ export default function ProfilePage() {
 
     troubleshootings.forEach(ts => {
         if (ts.status === 'Resolved' && isWithinInterval(new Date(ts.date), range)) {
-            if (ts.memberUids?.includes(staffId) || ts.assistanceUids?.includes(staffId)) {
+            if (ts.memberUids?.includes(targetUserId) || ts.assistanceUids?.includes(targetUserId)) {
                 points += (w.troubleshooting || 0);
             }
-            if (ts.updatedByUid === staffId) {
+            if (ts.updatedByUid === targetUserId) {
                 points += (w.appUpdate || 0);
             }
         }
@@ -150,24 +152,24 @@ export default function ProfilePage() {
 
     amcs.forEach(amc => {
         (amc.ppmVisits || []).forEach(v => {
-            if (v.status === 'Completed' && isWithinInterval(new Date(v.scheduledDate), range) && v.members?.some(m => m.uid === staffId)) {
+            if (v.status === 'Completed' && isWithinInterval(new Date(v.scheduledDate), range) && v.members?.some(m => m.uid === targetUserId)) {
                 points += (w.ppmVisit || 0);
             }
         });
     });
 
     ppmReports.forEach(r => {
-        if (r.createdByUid === staffId && isWithinInterval(new Date(r.createdAt), range)) {
+        if (r.createdByUid === targetUserId && isWithinInterval(new Date(r.createdAt), range)) {
             points += (w.appUpdate || 0);
         }
     });
 
     generalTasks.forEach(gt => {
         if (isWithinInterval(new Date(gt.dueDate), range)) {
-            if (gt.status === 'Done' && (gt.memberUids?.includes(staffId) || gt.assistanceUids?.includes(staffId))) {
+            if (gt.status === 'Done' && (gt.memberUids?.includes(targetUserId) || gt.assistanceUids?.includes(targetUserId))) {
                 points += (w.generalTask || 0);
             }
-            if (gt.updatedByUid === staffId) {
+            if (gt.updatedByUid === targetUserId) {
                 points += (w.appUpdate || 0);
             }
         }
@@ -175,17 +177,17 @@ export default function ProfilePage() {
 
     inspections.forEach(i => {
         if (isWithinInterval(new Date(i.date), range)) {
-            if (i.status === 'Completed' && i.inspectorUids?.includes(staffId)) {
+            if (i.status === 'Completed' && i.inspectorUids?.includes(targetUserId)) {
                 points += (w.inspection || 0);
             }
-            if (i.updatedByUid === staffId) {
+            if (i.updatedByUid === targetUserId) {
                 points += (w.appUpdate || 0);
             }
         }
     });
     
     siteVisits.forEach(v => {
-        if (v.status === 'completed' && isWithinInterval(new Date(v.date), range) && v.memberUids?.includes(staffId)) {
+        if (v.status === 'completed' && isWithinInterval(new Date(v.date), range) && v.memberUids?.includes(targetUserId)) {
             points += (w.siteVisit || 0);
         }
     });
@@ -326,14 +328,26 @@ export default function ProfilePage() {
     const auth = getAuth();
     const user = auth.currentUser;
     if (user) {
-        const credential = EmailAuthProvider.credential(user.email!, currentPassword);
         try {
-            await reauthenticateWithCredential(user, credential);
+            if (isAdmin) {
+                // Admins require old password for re-authentication
+                const credential = EmailAuthProvider.credential(user.email!, currentPassword);
+                await reauthenticateWithCredential(user, credential);
+            }
+            
             await updatePassword(user, newPassword);
             toast({ title: 'Password Changed' });
             setCurrentPassword(''); setNewPassword(''); setConfirmPassword('');
         } catch (error: any) {
-            toast({ variant: 'destructive', title: 'Password Change Failed', description: error.message });
+            if (error.code === 'auth/requires-recent-login') {
+                toast({ 
+                    variant: 'destructive', 
+                    title: 'Security Sync Required', 
+                    description: 'For security, please sign out and sign back in to complete this password change.' 
+                });
+            } else {
+                toast({ variant: 'destructive', title: 'Password Change Failed', description: error.message });
+            }
         } finally {
             setIsChangingPassword(false);
         }
@@ -406,7 +420,61 @@ export default function ProfilePage() {
                     <CardFooter className="flex justify-end border-t pt-6"><Button onClick={handleSaveChanges} disabled={isSaving}>{isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Save All Changes'}</Button></CardFooter>
                 </Card>
             </div>
-            <div className="space-y-8"><Card><CardHeader><CardTitle className="text-lg">Account Security</CardTitle></CardHeader><CardContent className="space-y-6"><form onSubmit={handlePasswordChange} className="space-y-4"><Label className="text-sm font-semibold">Change Password</Label><div className="grid gap-2"><Label htmlFor="currentPassword">Current Password</Label><Input id="currentPassword" type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required /></div><div className="grid gap-2"><Label htmlFor="newPassword">New Password</Label><Input id="newPassword" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required /></div><div className="grid gap-2"><Label htmlFor="confirmPassword">Confirm New Password</Label><Input id="confirmPassword" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required /></div><Button type="submit" className="w-full" disabled={isChangingPassword}>{isChangingPassword ? 'Updating...' : 'Update Password'}</Button></form></CardContent></Card>{profile.loginHistory && profile.loginHistory.length > 0 && (<Card><CardHeader><CardTitle className="text-lg">Recent Sessions</CardTitle></CardHeader><CardContent><div className="space-y-3 max-h-64 overflow-y-auto pr-2">{profile.loginHistory.slice(-10).reverse().map((timestamp, i) => (<div key={i} className="flex items-center justify-between text-xs p-2 border rounded-md"><div className="flex items-center gap-2"><div className="h-1.5 w-1.5 rounded-full bg-primary" /><span className="font-medium">{format(new Date(timestamp), 'MMM dd, yyyy')}</span></div><span className="text-muted-foreground">{format(new Date(timestamp), 'p')}</span></div>))}</div></CardContent></Card>)}</div>
+            <div className="space-y-8">
+                <Card>
+                    <CardHeader>
+                        <CardTitle className="text-lg">Account Security</CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-6">
+                        <form onSubmit={handlePasswordChange} className="space-y-4">
+                            <Label className="text-sm font-semibold">Change Password</Label>
+                            {isAdmin && (
+                                <div className="grid gap-2">
+                                    <Label htmlFor="currentPassword">Current Password</Label>
+                                    <Input 
+                                        id="currentPassword" 
+                                        type="password" 
+                                        value={currentPassword} 
+                                        onChange={(e) => setCurrentPassword(e.target.value)} 
+                                        required 
+                                    />
+                                </div>
+                            )}
+                            <div className="grid gap-2">
+                                <Label htmlFor="newPassword">New Password</Label>
+                                <Input id="newPassword" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required />
+                            </div>
+                            <div className="grid gap-2">
+                                <Label htmlFor="confirmPassword">Confirm New Password</Label>
+                                <Input id="confirmPassword" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required />
+                            </div>
+                            <Button type="submit" className="w-full" disabled={isChangingPassword}>
+                                {isChangingPassword ? 'Updating...' : 'Update Password'}
+                            </Button>
+                        </form>
+                    </CardContent>
+                </Card>
+                {profile.loginHistory && profile.loginHistory.length > 0 && (
+                    <Card>
+                        <CardHeader>
+                            <CardTitle className="text-lg">Recent Sessions</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="space-y-3 max-h-64 overflow-y-auto pr-2">
+                                {profile.loginHistory.slice(-10).reverse().map((timestamp, i) => (
+                                    <div key={i} className="flex items-center justify-between text-xs p-2 border rounded-md">
+                                        <div className="flex items-center gap-2">
+                                            <div className="h-1.5 w-1.5 rounded-full bg-primary" />
+                                            <span className="font-medium">{format(new Date(timestamp), 'MMM dd, yyyy')}</span>
+                                        </div>
+                                        <span className="text-muted-foreground">{format(new Date(timestamp), 'p')}</span>
+                                    </div>
+                                ))}
+                            </div>
+                        </CardContent>
+                    </Card>
+                )}
+            </div>
         </div>
         <Dialog open={showCamera} onOpenChange={(open) => { if(!open) stopCamera(); setShowCamera(open); }}><DialogContent className="sm:max-w-md"><DialogHeader> <DialogTitle>Take Profile Photo</DialogTitle><DialogDescription>Position yourself in the center of the frame.</DialogDescription></DialogHeader><div className="relative aspect-square overflow-hidden rounded-lg bg-muted border"><video ref={videoRef} className="h-full w-full object-cover -scale-x-100" autoPlay muted playsInline /><canvas ref={canvasRef} className="hidden" width={512} height={512} /></div><DialogFooter className="flex-row justify-center gap-2"><Button variant="outline" onClick={() => { stopCamera(); setShowCamera(false); }}>Cancel</Button><Button onClick={capturePhoto}>Capture</Button></DialogFooter></DialogContent></Dialog>
     </div>
