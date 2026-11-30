@@ -26,29 +26,7 @@ type ReportData = {
   siteInfo: SiteInfo;
 };
 
-/**
- * Synchronized Calibrated Logic - Professional Standards (V4.0)
- * Target: 2048 kbps @ 12 FPS @ H.265 @ 1080p on 1TB drive = 45 Days
- */
-const getEffectiveBitrate = (config: CameraConfig) => {
-    const bit = Number(config.bitrate) || 0;
-    const fps = Number(config.frameRate) || 12;
-    const res = config.resolution;
-    const comp = config.compression;
-    const complexity = config.sceneComplexity;
-    
-    const compFactor = comp === 'H.264' ? 2.0 : 1.0;
-    const fpsFactor = fps / 12;
-    
-    let resFactor = 1.0;
-    if (res === '1280x720') resFactor = 0.5;
-    if (res === '2560x1440') resFactor = 2.0;
-    if (res === '3840x2160') resFactor = 4.0;
-
-    const complexityFactor = complexity === 'Low' ? 0.75 : complexity === 'High' ? 1.25 : 1.0;
-
-    return bit * resFactor * fpsFactor * compFactor * complexityFactor;
-}
+import { getRecommendedBitrate, getEffectiveBitrate } from '@/lib/cctv-utils';
 
 function ReportContent() {
     const searchParams = useSearchParams();
@@ -92,12 +70,12 @@ function ReportContent() {
     return (
         <>
             <div className="flex justify-between items-center mb-6 print:hidden">
-                <Button variant="ghost" onClick={() => router.back()}>
-                    <ArrowLeft className="mr-2 h-4 w-4" />
-                    Back
+                <Button variant="outline" onClick={() => router.back()} className="rounded-xl h-10 px-4 text-xs font-semibold gap-2 border-border/80 hover:bg-muted">
+                    <ArrowLeft className="h-4 w-4" />
+                    Back to Calculator
                 </Button>
-                <Button onClick={() => window.print()} className="gap-2">
-                    <Printer className="mr-2 h-4 w-4" /> Print Technical Audit
+                <Button onClick={() => window.print()} className="rounded-xl h-10 px-4 text-xs font-semibold gap-2 bg-[#52ab76] hover:bg-[#439663] text-white shadow-xs">
+                    <Printer className="h-4 w-4" /> Print Technical Audit
                 </Button>
             </div>
             <div className="bg-background text-foreground max-w-4xl mx-auto print:p-0">
@@ -112,7 +90,7 @@ function ReportContent() {
                 `}
                 </style>
 
-                 <Card className="print:shadow-none print:border-none mb-6">
+                 <Card className="rounded-2xl border-border/80 shadow-sm print:shadow-none print:border-none mb-6 overflow-hidden">
                     <CardHeader className="p-6 print:p-2 border-b">
                         <div className="flex justify-between items-start">
                             <div className="flex items-center gap-4">
@@ -211,7 +189,9 @@ function ReportContent() {
                                             <div><span className="text-[8px] font-black text-muted-foreground uppercase block">Rec. Schedule</span> <span className="font-bold">{nvr.recordingHours} Hrs</span></div>
                                             <div className="col-span-2 text-right">
                                                 <span className="text-[8px] font-black text-primary uppercase block">Audit Estimated Retention</span> 
-                                                <span className="text-lg font-black text-primary">{nvr.calculatedDays.toFixed(1)} Days</span>
+                                                <span className="text-lg font-black text-primary">
+                                                    {nvr.calculatedDays >= 1 ? `${Math.floor(nvr.calculatedDays)} Days` : `${nvr.calculatedDays.toFixed(1)} Days`} ({nvr.calculatedDays.toFixed(1)} Days)
+                                                </span>
                                             </div>
                                         </>
                                     )}

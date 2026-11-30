@@ -21,9 +21,10 @@ export function useNotificationListener() {
   const lastProcessedId = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!profile || !firestore) return;
+    const profileUid = profile?.uid || (profile as any)?.id;
+    if (!profile || !profileUid || !firestore) return;
 
-    const notificationsRef = collection(firestore, 'users', profile.uid, 'notifications');
+    const notificationsRef = collection(firestore, 'users', profileUid, 'notifications');
     
     const q = query(
       notificationsRef,
@@ -70,7 +71,7 @@ export function useNotificationListener() {
         }
       });
     }, (error) => {
-      console.error("Firestore Notification Listener Error:", error);
+      console.warn("Notification Listener Error:", error);
     });
 
     return () => unsubscribe();
@@ -94,7 +95,7 @@ async function triggerBrowserNotification(notification: AppNotification) {
           body: notification.body,
           icon: '/favicon.ico',
           badge: '/favicon.ico',
-          vibrate: [200, 100, 200],
+          ...({ vibrate: [200, 100, 200] } as any),
           tag: notification.id || 'crest-alert',
           renotify: true,
           data: {

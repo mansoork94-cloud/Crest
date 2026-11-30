@@ -4,13 +4,13 @@ import { useProjects } from '@/context/projects-context';
 import { notFound, useParams, useSearchParams, useRouter } from 'next/navigation';
 import GroupTaskForm from '@/components/projects/group-task-form';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useMemo } from 'react';
+import { useMemo, Suspense } from 'react';
 import type { Project } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
 
-export default function EditDailyTaskLogPage() {
+function EditDailyTaskLogContent() {
   const params = useParams<{ projectId: string; groupWorkLogId: string }>();
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -106,3 +106,12 @@ export default function EditDailyTaskLogPage() {
       </div>
   );
 }
+
+export default function EditDailyTaskLogPage() {
+  return (
+    <Suspense fallback={<Skeleton className="h-screen w-full" />}>
+      <EditDailyTaskLogContent />
+    </Suspense>
+  );
+}
+

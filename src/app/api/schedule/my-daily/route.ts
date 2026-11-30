@@ -1,0 +1,384 @@
+import { NextResponse } from 'next/server';
+import { cookies } from 'next/headers';
+import { verifySessionToken } from '@/lib/auth';
+import { DataService } from '@/services/data-service';
+
+function parseJson<T>(raw: any, fallback: T): T {
+  if (raw == null) return fallback;
+  if (typeof raw !== 'string') return raw as T;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+function extractUids(raw: any): string[] {
+  const parsed = parseJson<any>(raw, []);
+  if (Array.isArray(parsed)) {
+    return parsed
+      .map((item) => (typeof item === 'string' ? item : item?.uid || item?.userId || item?.id || ''))
+      .filter((v): v is string => typeof v === 'string' && v.trim().length > 0);
+  }
+  return [];
+}
+
+function getLocalDateString(d = new Date()): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function sameDate(val: any, targetDate: string): boolean {
+  if (!val || typeof val !== 'string') return false;
+  return val.trim().startsWith(targetDate);
+}
+
+export async function GET() {
+  try {
+    const cookieStore = await cookies();
+    const token = cookieStore.get('crest_session')?.value;
+    if (!token) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    const payload = await verifySessionToken(token);
+    if (!payload?.uid) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    const uid = payload.uid;
+
+    const [
+      schedules,
+      users,
+      projects,
+      troubleshootings,
+      generalTasks,
+      amcs,
+      siteVisits,
+      inspections,
+      meetings,
+      tickets,
+    ] = await Promise.all([
+      DataService.getCollection('schedules').catch(() => []),
+      DataService.getCollection('users').catch(() => []),
+      DataService.getCollection('projects').catch(() => []),
+      DataService.getCollection('troubleshooting').catch(() => []),
+      DataService.getCollection('generalTasks').catch(() => []),
+      DataService.getCollection('amcs').catch(() => []),
+      DataService.getCollection('siteVisits').catch(() => []),
+      DataService.getCollection('inspections').catch(() => []),
+      DataService.getCollection('meetings').catch(() => []),
+      DataService.getCollection('tickets').catch(() => []),
+    ]);
+
+    const todayStr = getLocalDateString();
+
+    const sortedSchedules = [...(schedules || [])]
+      .filter((s: any) => s?.date)
+      .sort((a: any, b: any) => String(b.date).localeCompare(String(a.date)));
+
+    const chosen =
+      sortedSchedules.find((s: any) => String(s.date).startsWith(todayStr)) ||
+      sortedSchedules[0] ||
+      null;
+
+    if (!chosen) {
+      return NextResponse.json({
+        date: todayStr,
+        isToday: true,
+        dayStatus: null,
+        offDayNote: null,
+        items: [],
+      });
+    }
+
+    const targetDate = String(chosen.date).slice(0, 10);
+
+    const userNameById = new Map<string, string>();
+    for (const u of users || []) {
+      const id = u.uid || u.id;
+      if (id) {
+        userNameById.set(id, u.displayName || `${u.firstName || ''} ${u.lastName || ''}`.trim() || u.email || id);
+      }
+    }
+
+    const assignments = parseJson<Record<string, Record<string, string[]>>>(chosen.assignments, {});
+    const times = parseJson<Record<string, Record<string, string>>>(chosen.times, {});
+    const notes = parseJson<Record<string, Record<string, string>>>(chosen.notes, {});
+    const offDayUids = parseJson<string[]>(chosen.offDayUids, []);
+    const dayInLieuUids = parseJson<string[]>(chosen.dayInLieuUids, []);
+    const restDaySwapUids = parseJson<string[]>(chosen.restDaySwapUids, []);
+
+    let dayStatus: string | null = null;
+    if (offDayUids.includes(uid)) dayStatus = 'Off Day';
+    else if (dayInLieuUids.includes(uid)) dayStatus = 'Day in Lieu';
+    else if (restDaySwapUids.includes(uid)) dayStatus = 'Rest Day Swap';
+
+    const items: Array<{
+      category: string;
+      itemId: string;
+      title: string;
+      subtitle: string;
+      time: string | null;
+      note: string | null;
+      teammates: string;
+    }> = [];
+    const seenKeys = new Set<string>();
+
+    const pushIfAssigned = (
+      categoryKey: string,
+      label: string,
+      id: string,
+      targetId: string,
+      title: string,
+      subtitle: string,
+      defaultUids: string[],
+      fallbackTime?: string | null
+    ) => {
+      const catOverrideMap = assignments?.[categoryKey] || {};
+      const hasOverride = Object.prototype.hasOwnProperty.call(catOverrideMap, id);
+      const effectiveUids = hasOverride
+        ? (Array.isArray(catOverrideMap[id]) ? catOverrideMap[id] : [])
+        : defaultUids;
+
+      if (!effectiveUids.includes(uid)) return;
+
+      const dedupeKey = `${label}::${targetId}::${id}`;
+      if (seenKeys.has(dedupeKey)) return;
+      seenKeys.add(dedupeKey);
+
+      const teammates = Array.from(new Set(effectiveUids))
+        .filter((u) => u !== uid)
+        .map((u) => userNameById.get(u) || '')
+        .filter(Boolean)
+        .join(', ');
+
+      items.push({
+        category: label,
+        itemId: targetId,
+        title,
+        subtitle,
+        time: times?.[categoryKey]?.[id] || fallbackTime || null,
+        note: notes?.[categoryKey]?.[id] || null,
+        teammates,
+      });
+    };
+
+    // 1. Projects & Multi-Site Projects
+    for (const p of projects || []) {
+      const scopes = parseJson<any[]>(p.workScopes, []);
+      const allTasks = scopes.flatMap((ws: any) => (Array.isArray(ws?.tasks) ? ws.tasks : []));
+      const isCompleted = allTasks.length > 0 && allTasks.every((t: any) => String(t?.status || '').toLowerCase() === 'done');
+      const hasExplicitOverride =
+        Object.prototype.hasOwnProperty.call(assignments?.projects || {}, p.id);
+
+      const projUids = Array.from(new Set([...extractUids(p.memberUids), ...extractUids(p.members)]));
+      if (!isCompleted || hasExplicitOverride) {
+        pushIfAssigned(
+          'projects',
+          'Project',
+          p.id,
+          p.id,
+          p.name || 'Project',
+          p.clientName || p.category || '',
+          projUids
+        );
+      }
+
+      const sites = parseJson<any[]>(p.projectSites, []);
+      for (const site of sites) {
+        if (!site?.id) continue;
+        const siteUids = Array.from(new Set([...extractUids(site.memberUids), ...extractUids(site.members)]));
+        const hasSiteOverride = Object.prototype.hasOwnProperty.call(assignments?.projectSites || {}, site.id);
+        if (!isCompleted || hasSiteOverride) {
+          pushIfAssigned(
+            'projectSites',
+            'Project',
+            site.id,
+            p.id,
+            `${p.name || 'Project'} • ${site.name || 'Site'}`,
+            p.clientName || p.category || '',
+            siteUids
+          );
+        }
+      }
+    }
+
+    // 2. Troubleshootings (scheduled on targetDate or explicitly overridden)
+    for (const ts of troubleshootings || []) {
+      const hasOverride = Object.prototype.hasOwnProperty.call(assignments?.troubleshootings || {}, ts.id);
+      const isForDate = sameDate(ts.sessionDate, targetDate) || sameDate(ts.date, targetDate);
+      const isOpen = !['resolved', 'cancelled'].includes(String(ts.status || '').toLowerCase());
+      if (!hasOverride && !(isForDate && isOpen)) continue;
+
+      const defaultUids = Array.from(
+        new Set([
+          ...extractUids(ts.memberUids),
+          ...extractUids(ts.members),
+          ...extractUids(ts.assistanceUids),
+          ...(ts.assistanceUid ? [ts.assistanceUid] : []),
+        ])
+      );
+      pushIfAssigned(
+        'troubleshootings',
+        'Troubleshooting',
+        ts.id,
+        ts.id,
+        ts.title || 'Troubleshooting Session',
+        [ts.clientName, ts.supportType].filter(Boolean).join(' • '),
+        defaultUids
+      );
+    }
+
+    // 3. General Tasks
+    for (const gt of generalTasks || []) {
+      const hasOverride = Object.prototype.hasOwnProperty.call(assignments?.generalTasks || {}, gt.id);
+      const isForDate = sameDate(gt.taskDate, targetDate) || sameDate(gt.dueDate, targetDate);
+      const isOpen = !['done', 'cancelled'].includes(String(gt.status || '').toLowerCase());
+      if (!hasOverride && !(isForDate && isOpen)) continue;
+
+      const defaultUids = Array.from(
+        new Set([
+          ...extractUids(gt.memberUids),
+          ...extractUids(gt.members),
+          ...extractUids(gt.assistanceUids),
+          ...extractUids(gt.assistance),
+          ...(gt.assignedToUid ? [gt.assignedToUid] : []),
+        ])
+      );
+      pushIfAssigned(
+        'generalTasks',
+        'General Task',
+        gt.id,
+        gt.id,
+        gt.title || gt.name || 'General Task',
+        [gt.clientName, gt.priority].filter(Boolean).join(' • '),
+        defaultUids,
+        gt.timeIn || null
+      );
+    }
+
+    // 4. AMC PPM Visits
+    for (const amc of amcs || []) {
+      const visits = parseJson<any[]>(amc.ppmVisits, []);
+      for (const v of visits) {
+        if (!v?.id) continue;
+        const hasOverride = Object.prototype.hasOwnProperty.call(assignments?.ppmVisits || {}, v.id);
+        const isForDate = sameDate(v.scheduledDate, targetDate);
+        if (!hasOverride && !isForDate) continue;
+
+        const defaultUids = Array.from(
+          new Set([...extractUids(v.members), ...extractUids(v.technicianUids)])
+        );
+        pushIfAssigned(
+          'ppmVisits',
+          'PPM Visit',
+          v.id,
+          amc.id,
+          amc.name || 'PPM Visit',
+          [amc.clientName, v.scheduledDate].filter(Boolean).join(' • '),
+          defaultUids
+        );
+      }
+    }
+
+    // 5. Site Visits
+    for (const sv of siteVisits || []) {
+      const hasOverride = Object.prototype.hasOwnProperty.call(assignments?.siteVisits || {}, sv.id);
+      const isForDate = sameDate(sv.date, targetDate);
+      if (!hasOverride && !isForDate) continue;
+
+      const defaultUids = Array.from(new Set([...extractUids(sv.memberUids), ...extractUids(sv.members)]));
+      pushIfAssigned(
+        'siteVisits',
+        'Site Visit',
+        sv.id,
+        sv.id,
+        sv.title || 'Site Visit',
+        sv.clientName || '',
+        defaultUids,
+        sv.time || null
+      );
+    }
+
+    // 6. Inspections
+    for (const insp of inspections || []) {
+      const hasOverride = Object.prototype.hasOwnProperty.call(assignments?.inspections || {}, insp.id);
+      const isForDate = sameDate(insp.date, targetDate);
+      if (!hasOverride && !isForDate) continue;
+
+      const defaultUids = Array.from(
+        new Set([
+          ...extractUids(insp.inspectorUids),
+          ...extractUids(insp.memberUids),
+          ...extractUids(insp.members),
+          ...(insp.assignedToUid ? [insp.assignedToUid] : []),
+        ])
+      );
+      pushIfAssigned(
+        'inspections',
+        'Inspection',
+        insp.id,
+        insp.id,
+        insp.title || 'Inspection',
+        insp.siteName || '',
+        defaultUids
+      );
+    }
+
+    // 7. Meetings
+    for (const m of meetings || []) {
+      const hasOverride = Object.prototype.hasOwnProperty.call(assignments?.meetings || {}, m.id);
+      const isForDate = sameDate(m.date, targetDate);
+      if (!hasOverride && !isForDate) continue;
+
+      const defaultUids = Array.from(new Set([...extractUids(m.memberUids), ...extractUids(m.members)]));
+      pushIfAssigned(
+        'meetings',
+        'Meeting',
+        m.id,
+        m.id,
+        m.title || m.subject || 'Meeting',
+        m.clientName || m.location || '',
+        defaultUids,
+        m.time || null
+      );
+    }
+
+    // 8. Tickets
+    for (const tk of tickets || []) {
+      const hasOverride = Object.prototype.hasOwnProperty.call(assignments?.tickets || {}, tk.id);
+      const isForDate = sameDate(tk.scheduledDate, targetDate);
+      if (!hasOverride && !isForDate) continue;
+
+      const defaultUids = Array.from(
+        new Set([
+          ...extractUids(tk.memberUids),
+          ...extractUids(tk.members),
+          ...(tk.assignedToUid ? [tk.assignedToUid] : []),
+        ])
+      );
+      pushIfAssigned(
+        'tickets',
+        'Ticket',
+        tk.id,
+        tk.id,
+        tk.title || tk.subject || 'Support Ticket',
+        tk.clientName || '',
+        defaultUids
+      );
+    }
+
+    return NextResponse.json({
+      date: targetDate,
+      isToday: targetDate === todayStr,
+      dayStatus,
+      offDayNote: chosen.offDayNote || null,
+      items,
+    });
+  } catch (error: any) {
+    console.error('My daily schedule error:', error);
+    return NextResponse.json({ error: error?.message || 'Failed to load daily schedule' }, { status: 500 });
+  }
+}

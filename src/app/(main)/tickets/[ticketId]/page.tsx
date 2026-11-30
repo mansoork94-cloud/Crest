@@ -21,6 +21,7 @@ import { Input } from '@/components/ui/input';
 import { sendNotification } from '@/app/notifications/actions';
 import { cn } from '@/lib/utils';
 import { MultiSelect } from '@/components/ui/multi-select';
+import { useProjects } from '@/context/projects-context';
 
 const statusColors: Record<TicketStatus, string> = {
     Open: 'bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300',
@@ -37,6 +38,7 @@ export default function TicketDetailsPage() {
     const params = useParams<{ ticketId: string }>();
     const ticketId = params.ticketId;
     const { profile, isLoading: isAuthLoading } = useAuth();
+    const { projects } = useProjects();
     const { toast } = useToast();
     const [newComment, setNewComment] = useState('');
 
@@ -54,24 +56,57 @@ export default function TicketDetailsPage() {
 
     const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
     const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
-    const staffUsers = useMemo(() => allUsers?.filter(u => u.role === 'staff' || u.role === 'manager' || u.role === 'admin'), [allUsers]);
+    
+    const staffUsers = useMemo(() => {
+        if (!allUsers) return [];
+        return allUsers.filter(u => {
+            const roleLower = (u.role || '').toLowerCase();
+            const nameLower = (u.displayName || '').toLowerCase();
+            const emailLower = (u.email || '').toLowerCase();
+            const isAdmin = roleLower === 'admin' || roleLower === 'administrator' || nameLower.includes('admin') || emailLower.includes('admin');
+            const isClient = roleLower === 'client';
+            return !isAdmin && !isClient && u.status !== 'inactive';
+        });
+    }, [allUsers]);
 
     const clientsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'clients') : null), [firestore]);
     const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
 
     const staffOptions = useMemo(() => {
-        return (staffUsers || []).map(user => ({
-            value: user.uid,
-            label: user.displayName || user.email,
-        }));
-    }, [staffUsers]);
+        if (!staffUsers) return [];
+
+        const currentProject = projects?.find(p => p.id === ticket?.projectId);
+        const rawProjMembers = Array.isArray(currentProject?.members) 
+          ? currentProject.members 
+          : (typeof currentProject?.members === 'string' ? (() => { try { return JSON.parse(currentProject.members); } catch { return []; } })() : []);
+        
+        const projMemberUids = new Set(rawProjMembers.map((m: any) => m.uid || m.id));
+
+        const projectStaff = staffUsers.filter(u => projMemberUids.has(u.uid || (u as any).id));
+        const otherStaff = staffUsers.filter(u => !projMemberUids.has(u.uid || (u as any).id));
+
+        const orderedUsers = projectStaff.length > 0 ? [...projectStaff, ...otherStaff] : staffUsers;
+
+        return orderedUsers.map(user => {
+            const isProjMember = projMemberUids.has(user.uid || (user as any).id);
+            return {
+                value: user.uid || (user as any).id,
+                label: `${user.displayName || user.email}${isProjMember ? ' (Project Team)' : ''}`,
+            };
+        });
+    }, [staffUsers, projects, ticket?.projectId]);
 
     const client = useMemo(() => {
       if (!ticket || !clients) return null;
       return clients.find(c => c.id === ticket.clientId);
     }, [ticket, clients]);
 
-    const canManageTicket = useMemo(() => profile?.role === 'admin' || profile?.role === 'manager' || profile?.role === 'staff', [profile]);
+    const canManageTicket = useMemo(() => {
+        if (!profile) return false;
+        const roleLower = (profile.role || '').toLowerCase();
+        return roleLower !== 'client';
+    }, [profile]);
+
     const isClientSubmitter = useMemo(() => ticket && profile?.uid === ticket.submittedByUid, [ticket, profile]);
 
     const handleAddComment = () => {
@@ -90,19 +125,26 @@ export default function TicketDetailsPage() {
     };
 
     const handleTicketUpdate = (field: string, value: any) => {
-        if (!ticketRef || !canManageTicket || !profile) return;
+        if (!ticketId) return;
+        const targetRef = ticketRef || (firestore ? doc(firestore, 'tickets', ticketId) : `tickets/${ticketId}`);
         
         let updateData: any = { 
             [field]: value, 
             updatedAt: new Date().toISOString(),
-            updatedByUid: profile.uid,
-            updatedByName: profile.displayName || profile.email,
+            updatedByUid: profile?.uid || '',
+            updatedByName: profile?.displayName || profile?.email || 'User',
         };
 
         if (field === 'assignedToUids') {
-            const newIds = value as string[];
-            const assignedTo = staffUsers?.filter(u => newIds.includes(u.uid)).map(u => ({ uid: u.uid, displayName: u.displayName || u.email }));
+            const newIds = (value as string[]) || [];
+            const assignedTo = (allUsers || [])
+                .filter(u => newIds.includes(u.uid || (u as any).id))
+                .map(u => ({ 
+                    uid: u.uid || (u as any).id, 
+                    displayName: u.displayName || u.email || 'Staff Member' 
+                }));
             updateData.assignedTo = assignedTo;
+            updateData.assignedToUids = newIds;
             
             // Notify newly assigned users
             const oldIds = ticket?.assignedToUids || [];
@@ -116,7 +158,7 @@ export default function TicketDetailsPage() {
             });
         }
 
-        updateDocumentNonBlocking(ticketRef, updateData);
+        updateDocumentNonBlocking(targetRef, updateData);
         toast({ title: 'Ticket Updated' });
     };
 
@@ -209,11 +251,11 @@ export default function TicketDetailsPage() {
                                 <div key={comment.id} className="flex gap-3">
                                     <Avatar>
                                         <AvatarImage src={allUsers?.find(u => u.uid === comment.authorUid)?.photoURL || undefined} />
-                                        <AvatarFallback>{comment.authorName.charAt(0)}</AvatarFallback>
+                                        <AvatarFallback>{(comment.authorName || 'U').charAt(0).toUpperCase()}</AvatarFallback>
                                     </Avatar>
                                     <div className="flex-1">
                                         <div className="flex justify-between items-center">
-                                            <p className="font-semibold">{comment.authorName}</p>
+                                            <p className="font-semibold">{comment.authorName || 'User'}</p>
                                             <p className="text-xs text-muted-foreground">{formatDistanceToNow(new Date(comment.createdAt), { addSuffix: true })}</p>
                                         </div>
                                         <div className="p-3 bg-muted/50 rounded-lg mt-1">
@@ -270,7 +312,7 @@ export default function TicketDetailsPage() {
                                     <Label>Scheduled Date</Label>
                                     <Input 
                                         type="date"
-                                        value={ticket.scheduledDate || ''} 
+                                        value={ticket.scheduledDate ? (ticket.scheduledDate.includes('T') ? ticket.scheduledDate.split('T')[0] : ticket.scheduledDate) : ''} 
                                         onChange={(e) => handleTicketUpdate('scheduledDate', e.target.value)}
                                     />
                                 </div>
@@ -304,7 +346,7 @@ export default function TicketDetailsPage() {
                                     <Label>Assign To</Label>
                                     <MultiSelect
                                         options={staffOptions}
-                                        selected={ticket.assignedToUids || []}
+                                        selected={ticket.assignedToUids || (Array.isArray(ticket.assignedTo) ? ticket.assignedTo.map((a: any) => typeof a === 'string' ? a : a?.uid).filter(Boolean) : [])}
                                         onChange={(newIds) => handleTicketUpdate('assignedToUids', newIds)}
                                         placeholder="Unassigned"
                                     />
@@ -312,15 +354,17 @@ export default function TicketDetailsPage() {
                             </CardContent>
                          </Card>
                      )}
-                     {ticket.assignedTo && ticket.assignedTo.length > 0 && (
+                      {Array.isArray(ticket.assignedTo) && ticket.assignedTo.length > 0 && (
                           <Card>
                             <CardHeader><CardTitle>Assigned To</CardTitle></CardHeader>
                             <CardContent className="space-y-4">
-                                {ticket.assignedTo.map(assignee => {
-                                    const user = allUsers?.find(u => u.uid === assignee.uid);
+                                {ticket.assignedTo.map((assignee: any) => {
+                                    const uUid = typeof assignee === 'string' ? assignee : assignee?.uid;
+                                    const dName = typeof assignee === 'string' ? assignee : (assignee?.displayName || assignee?.email);
+                                    const user = allUsers?.find(u => u.uid === uUid);
                                     return (
-                                        <div key={assignee.uid} className="flex flex-col border-b last:border-0 pb-2 last:pb-0">
-                                            <p className="font-medium">{assignee.displayName}</p>
+                                        <div key={uUid || dName} className="flex flex-col border-b last:border-0 pb-2 last:pb-0">
+                                            <p className="font-medium">{dName}</p>
                                             {user?.phoneNumber && (
                                                 <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1">
                                                   <Phone className="h-4 w-4" />
@@ -332,7 +376,7 @@ export default function TicketDetailsPage() {
                                 })}
                             </CardContent>
                           </Card>
-                     )}
+                      )}
                 </div>
             </div>
         </div>

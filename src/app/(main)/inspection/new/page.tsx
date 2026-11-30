@@ -17,10 +17,9 @@ import {
 import { useFirestore, addDocumentNonBlocking, useAuth, useCollection, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Check, ChevronsUpDown, Trash2, UserPlus, Calendar, Loader2 } from 'lucide-react';
-import Link from 'next/link';
+import { ArrowLeft, Check, ChevronsUpDown, Trash2, UserPlus, Loader2, ShieldCheck } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import type { UserProfile, InspectionStatus, AMCType, AMC, InspectionRole, Client, InspectionResult } from '@/lib/types';
 import { useMemo, useState, useEffect } from 'react';
@@ -32,7 +31,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
-import { Badge } from '@/components/ui/badge';
 
 const inspectionSchema = z.object({
   title: z.string().min(1, 'Title is required'),
@@ -45,7 +43,7 @@ const inspectionSchema = z.object({
   })).min(1, 'Please assign at least one member.'),
   status: z.enum(['Scheduled', 'In Progress', 'Completed', 'Cancelled']),
   result: z.enum(['Complied', 'Failed']).optional(),
-  inspectionType: z.enum(['ADMCC', 'non ADMCC']).optional(),
+  inspectionType: z.enum(['ADMCC', 'SIRA', 'NONE']).optional(),
   admccInspectorName: z.string().optional(),
   admccInspectorMobile: z.string().optional(),
   siteId: z.string().optional(),
@@ -63,20 +61,13 @@ const inspectionSchema = z.object({
 
 const inspectionStatuses: InspectionStatus[] = ['Scheduled', 'In Progress', 'Completed', 'Cancelled'];
 const inspectionResults: InspectionResult[] = ['Complied', 'Failed'];
-const inspectionTypes: AMCType[] = ['ADMCC', 'non ADMCC'];
+const inspectionTypes: AMCType[] = ['ADMCC', 'SIRA', 'NONE'];
 const inspectionRoles: InspectionRole[] = ['owner', 'editor', 'viewer'];
 
 const statusOptions = inspectionStatuses.map(status => ({
   value: status,
   label: status.charAt(0).toUpperCase() + status.slice(1)
 }));
-
-const statusStyles: Record<string, string> = {
-    Scheduled: 'bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300',
-    'In Progress': 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300',
-    Completed: 'bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300',
-    Cancelled: 'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300',
-};
 
 export default function NewInspectionPage() {
   const firestore = useFirestore();
@@ -265,494 +256,461 @@ export default function NewInspectionPage() {
   const isLoading = isAuthLoading || isUsersLoading || isAmcsLoading || isClientsLoading;
 
   if (isLoading || (profile && !['admin', 'manager', 'office-staff'].includes(profile.role) && profile.role !== 'project staff')) {
-    return <Skeleton className="h-screen w-full" />;
+    return (
+      <div className="max-w-4xl mx-auto p-3 sm:p-5 space-y-5">
+        <Button variant="ghost" size="sm" onClick={() => router.back()} className="text-gray-600 hover:text-[#52ab76] font-semibold gap-1.5 hover:bg-emerald-50 rounded-lg h-8 px-2.5 transition-colors mb-2">
+            <ArrowLeft className="h-4 w-4" />
+            Back
+        </Button>
+        <Skeleton className="h-96 w-full rounded-xl" />
+      </div>
+    );
   }
 
   return (
-    <>
-      <Button variant="ghost" onClick={() => router.back()} className="mb-6">
-          <ArrowLeft />
-          Back
+    <div className="max-w-4xl mx-auto space-y-5 p-3 sm:p-5 pb-12">
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={() => router.back()}
+        className="text-gray-600 hover:text-[#52ab76] font-semibold gap-1.5 hover:bg-emerald-50 rounded-lg h-8 px-2.5 transition-colors mb-2"
+      >
+        <ArrowLeft className="h-4 w-4" />
+        Back
       </Button>
+
       <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-                <Card>
-                    <CardHeader>
-                        <div className="flex justify-between items-center">
-                            <div>
-                                <div className="flex items-center gap-3">
-                                    <CardTitle className="font-headline text-2xl">New Inspection</CardTitle>
-                                    <Badge className={cn("capitalize", statusStyles[status])}>{status}</Badge>
-                                </div>
-                                <CardDescription className="mt-1">
-                                    Fill out the form to create a new inspection.
-                                </CardDescription>
-                            </div>
-                             <FormField
-                                control={form.control}
-                                name="inspectionType"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormControl>
-                                        <RadioGroup
-                                            onValueChange={field.onChange}
-                                            value={field.value}
-                                            className="flex items-center space-x-4"
-                                        >
-                                            {inspectionTypes.map((type) => (
-                                                <FormItem key={type} className="flex items-center space-x-2 space-y-0">
-                                                    <FormControl>
-                                                        <RadioGroupItem value={type} />
-                                                    </FormControl>
-                                                    <FormLabel className="font-normal">
-                                                        {type}
-                                                    </FormLabel>
-                                                </FormItem>
-                                            ))}
-                                        </RadioGroup>
-                                    </FormControl>
-                                </FormItem>
-                                )}
-                            />
-                        </div>
-                    </CardHeader>
-                    <CardContent className="space-y-6 pt-4">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-end">
-                             <FormField
-                                control={form.control}
-                                name="clientId"
-                                render={({ field }) => (
-                                <FormItem className="flex flex-col">
-                                    <FormLabel>Client Organization</FormLabel>
-                                    <Popover open={openClientPopover} onOpenChange={setOpenClientPopover}>
-                                        <PopoverTrigger asChild>
-                                            <FormControl>
-                                                <Button
-                                                    variant="outline"
-                                                    role="combobox"
-                                                    className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
-                                                    disabled={inspectionType === 'ADMCC'}
-                                                >
-                                                    {field.value
-                                                        ? clients?.find(c => c.id === field.value)?.name
-                                                        : "Select a client"}
-                                                    <Check className={cn("ml-2 h-4 w-4 shrink-0 opacity-50")} />
-                                                </Button>
-                                            </FormControl>
-                                        </PopoverTrigger>
-                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                                            <Command>
-                                                <CommandInput placeholder="Search client..." />
-                                                <CommandList>
-                                                    <CommandEmpty>No client found.</CommandEmpty>
-                                                    <CommandGroup>
-                                                        {clients?.map(client => (
-                                                            <CommandItem
-                                                                value={client.name}
-                                                                key={client.id}
-                                                                onSelect={() => {
-                                                                    form.setValue("clientId", client.id === field.value ? "" : client.id)
-                                                                    setOpenClientPopover(false)
-                                                                }}
-                                                            >
-                                                                <Check className={cn("mr-2 h-4 w-4", client.id === field.value ? "opacity-100" : "opacity-0")} />
-                                                                {client.name}
-                                                            </CommandItem>
-                                                        ))}
-                                                    </CommandGroup>
-                                                </CommandList>
-                                            </Command>
-                                        </PopoverContent>
-                                    </Popover>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
-                            <FormField
-                                control={form.control}
-                                name="title"
-                                render={({ field }) => (
-                                <FormItem className="flex flex-col">
-                                    <FormLabel>Inspection Site / Title</FormLabel>
-                                    {inspectionType === 'ADMCC' ? (
-                                        <Popover open={openAmcPopover} onOpenChange={setOpenAmcPopover}>
-                                            <PopoverTrigger asChild>
-                                                <FormControl>
-                                                    <Button
-                                                        variant="outline"
-                                                        role="combobox"
-                                                        className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
-                                                    >
-                                                        {field.value
-                                                            ? amcs?.find(amc => amc.id === form.getValues('siteId'))?.name
-                                                            : "Select an ADMCC contract"}
-                                                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                                    </Button>
-                                                </FormControl>
-                                            </PopoverTrigger>
-                                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                                                <Command>
-                                                    <CommandInput placeholder="Search contracts..." />
-                                                    <CommandList>
-                                                        <CommandEmpty>No client found.</CommandEmpty>
-                                                        <CommandGroup>
-                                                            {amcs?.filter(amc => amc.amcType === 'ADMCC').map(amc => (
-                                                                <CommandItem
-                                                                    value={amc.name}
-                                                                    key={amc.id}
-                                                                    onSelect={() => {
-                                                                        form.setValue("title", amc.name)
-                                                                        form.setValue("siteId", amc.id)
-                                                                        form.setValue("clientId", amc.clientId)
-                                                                        setOpenAmcPopover(false)
-                                                                    }}
-                                                                >
-                                                                    <Check className={cn("mr-2 h-4 w-4", amc.id === form.getValues('siteId') ? "opacity-100" : "opacity-0")} />
-                                                                    {amc.name}
-                                                                </CommandItem>
-                                                            ))}
-                                                        </CommandGroup>
-                                                    </CommandList>
-                                                </Command>
-                                            </PopoverContent>
-                                        </Popover>
-                                    ) : (
-                                        <FormControl>
-                                            <Input placeholder="e.g., Quarterly Site Check" {...field} className="h-10" />
-                                        </FormControl>
-                                    )}
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
-                        </div>
+        <form onSubmit={form.handleSubmit(onSubmit)}>
+          <Card className="rounded-xl border border-gray-100 shadow-sm bg-white overflow-hidden">
+            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-4 px-5 sm:px-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="p-1.5 rounded-lg bg-emerald-50 text-[#52ab76]">
+                    <ShieldCheck className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <CardTitle className="text-lg font-bold text-gray-900">New Inspection</CardTitle>
+                    <CardDescription className="text-xs text-gray-500">Fill out the details to create a new site inspection record.</CardDescription>
+                  </div>
+                </div>
 
-                       <div className={cn("grid grid-cols-1 gap-4 items-end", inspectionType === 'ADMCC' ? "md:grid-cols-2" : "md:grid-cols-1")}>
-                            {inspectionType === 'ADMCC' && (
-                                <FormField
-                                    control={form.control}
-                                    name="mccId"
-                                    render={({ field }) => (
-                                    <FormItem className="flex flex-col">
-                                        <FormLabel>Entity No</FormLabel>
-                                        <Popover open={openMccIdPopover} onOpenChange={setOpenMccIdPopover}>
-                                            <PopoverTrigger asChild>
-                                                <FormControl>
-                                                    <Button variant="outline" role="combobox" className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}>
-                                                        {field.value || "Select Entity No"}
-                                                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                                    </Button>
-                                                </FormControl>
-                                            </PopoverTrigger>
-                                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                                                <Command>
-                                                    <CommandInput placeholder="Search Entity No..." />
-                                                    <CommandList>
-                                                        <CommandEmpty>No Entity No found.</CommandEmpty>
-                                                        <CommandGroup>
-                                                            {mccIdOptions.map(id => (
-                                                                <CommandItem value={id} key={id} onSelect={() => {
-                                                                        form.setValue("mccId", id === field.value ? "" : id)
-                                                                        setOpenMccIdPopover(false)
-                                                                    }}>
-                                                                    <Check className={cn("mr-2 h-4 w-4", id === field.value ? "opacity-100" : "opacity-0")} />
-                                                                    {id}
-                                                                </CommandItem>
-                                                            ))}
-                                                        </CommandGroup>
-                                                    </CommandList>
-                                                </Command>
-                                            </PopoverContent>
-                                        </Popover>
-                                        <FormMessage />
-                                    </FormItem>
-                                    )}
-                                />
-                            )}
-                            <FormField
-                                control={form.control}
-                                name="date"
-                                render={({ field }) => (
-                                <FormItem className="flex flex-col">
-                                    <FormLabel>Inspection Date</FormLabel>
-                                    <FormControl>
-                                        <Input type="date" {...field} className="h-10" />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
-                        </div>
-
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
-                            <FormField
-                                control={form.control}
-                                name="status"
-                                render={({ field }) => (
-                                <FormItem className="flex flex-col">
-                                    <FormLabel>Status</FormLabel>
-                                    <Popover open={openStatusPopover} onOpenChange={setOpenStatusPopover}>
-                                        <PopoverTrigger asChild>
-                                            <FormControl>
-                                                <Button
-                                                    variant="outline"
-                                                    role="combobox"
-                                                    className={cn("w-full justify-between h-10 px-3 font-normal", !field.value && "text-muted-foreground")}
-                                                >
-                                                    {field.value
-                                                        ? statusOptions.find((option) => option.value === field.value)?.label
-                                                        : "Select a status"}
-                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                                </Button>
-                                            </FormControl>
-                                        </PopoverTrigger>
-                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                                            <Command>
-                                                <CommandList>
-                                                    <CommandGroup>
-                                                        {statusOptions.map((option) => (
-                                                            <CommandItem
-                                                                key={option.value}
-                                                                onSelect={() => {
-                                                                    form.setValue("status", option.value as InspectionStatus)
-                                                                    setOpenStatusPopover(false)
-                                                                }}
-                                                            >
-                                                                <Check
-                                                                    className={cn(
-                                                                        "mr-2 h-4 w-4",
-                                                                        option.value === field.value
-                                                                            ? "opacity-100"
-                                                                            : "opacity-0"
-                                                                    )}
-                                                                />
-                                                                {option.label}
-                                                            </CommandItem>
-                                                        ))}
-                                                    </CommandGroup>
-                                                </CommandList>
-                                            </Command>
-                                        </PopoverContent>
-                                    </Popover>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
-                            {status === 'Completed' && (
-                                <FormField
-                                    control={form.control}
-                                    name="result"
-                                    render={({ field }) => (
-                                    <FormItem className="flex flex-col">
-                                        <FormLabel>Inspection Result</FormLabel>
-                                        <Select onValueChange={field.onChange} value={field.value}>
-                                            <FormControl>
-                                                <SelectTrigger className="h-10">
-                                                    <SelectValue placeholder="Select outcome..." />
-                                                </SelectTrigger>
-                                            </FormControl>
-                                            <SelectContent>
-                                                {inspectionResults.map(r => <SelectItem key={r} value={r}>{r}</SelectItem>)}
-                                            </SelectContent>
-                                        </Select>
-                                        <FormMessage />
-                                    </FormItem>
-                                    )}
-                                />
-                            )}
-                        </div>
-
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
-                            <FormField
-                                control={form.control}
-                                name="admccInspectorName"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Inspector Name (Optional)</FormLabel>
-                                    <FormControl>
-                                        <Input placeholder="Inspector's Name" {...field} className="h-10" />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
-                            <FormField
-                                control={form.control}
-                                name="admccInspectorMobile"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Mobile Number (Optional)</FormLabel>
-                                    <FormControl>
-                                        <Input placeholder="Inspector's Mobile" {...field} className="h-10" />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
-                        </div>
-                    </CardContent>
-                </Card>
-
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Inspection Summary</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <FormField
-                            control={form.control}
-                            name="summary"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Overall Summary & Recommendations</FormLabel>
-                                <FormControl>
-                                    <Textarea {...field} rows={5} placeholder="Provide a summary of the visit and any recommendations..." />
-                                </FormControl>
-                                <FormMessage />
+                <FormField
+                  control={form.control}
+                  name="inspectionType"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormControl>
+                        <RadioGroup
+                          onValueChange={field.onChange}
+                          value={field.value}
+                          className="flex items-center space-x-3 bg-white p-1.5 rounded-lg border border-gray-200/80"
+                        >
+                          {inspectionTypes.map((type) => (
+                            <FormItem key={type} className="flex items-center space-x-1.5 space-y-0 cursor-pointer">
+                              <FormControl>
+                                <RadioGroupItem value={type} className="text-[#52ab76]" />
+                              </FormControl>
+                              <FormLabel className="text-xs font-semibold text-gray-700 cursor-pointer">
+                                {type}
+                              </FormLabel>
                             </FormItem>
-                            )}
-                        />
-                    </CardContent>
-                </Card>
+                          ))}
+                        </RadioGroup>
+                      </FormControl>
+                    </FormItem>
+                  )}
+                />
+              </div>
+            </CardHeader>
 
-                {isManagerOrAdmin && (
-                <Card>
-                    <CardHeader>
-                        <CardTitle className="text-xl font-bold">Assign Members</CardTitle>
-                        <CardDescription>Manage who has primary access to this inspection.</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="flex gap-2 mb-4 p-4 border rounded-lg bg-muted/50">
-                            <Popover open={openUserPopover} onOpenChange={setOpenUserPopover}>
-                                <PopoverTrigger asChild>
-                                    <Button
-                                        variant="outline"
-                                        role="combobox"
-                                        className={cn("flex-1 justify-between h-9 px-3 font-normal", !newMemberId && "text-muted-foreground")}
-                                        disabled={isUsersLoading}
-                                    >
-                                        {newMemberId
-                                            ? allUsers?.find((user) => user.uid === newMemberId)?.displayName || allUsers?.find((user) => user.uid === newMemberId)?.email
-                                            : "Select a user to add"}
-                                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                    </Button>
-                                </PopoverTrigger>
-                                <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                                    <Command>
-                                        <CommandInput placeholder="Search users..." />
-                                        <CommandList>
-                                            <CommandEmpty>No user found.</CommandEmpty>
-                                            <CommandGroup>
-                                                {potentialNewMembers.map((user) => (
-                                                    <CommandItem
-                                                        key={user.uid}
-                                                        value={user.displayName || user.email || ''}
-                                                        onSelect={() => {
-                                                            setNewMemberId(user.uid);
-                                                            setOpenUserPopover(false);
-                                                        }}
-                                                    >
-                                                        <Check
-                                                            className={cn(
-                                                                "mr-2 h-4 w-4",
-                                                                newMemberId === user.uid ? "opacity-100" : "opacity-0"
-                                                            )}
-                                                        />
-                                                        {user.displayName || user.email}
-                                                    </CommandItem>
-                                                ))}
-                                            </CommandGroup>
-                                        </CommandList>
-                                    </Command>
-                                </PopoverContent>
-                            </Popover>
-                            <Select value={newMemberRole} onValueChange={(value: InspectionRole) => setNewMemberRole(value)}>
-                                <SelectTrigger className="w-[120px]">
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {inspectionRoles.map(role => (
-                                        <SelectItem key={role} value={role} className="capitalize">{role}</SelectItem>
+            <CardContent className="p-5 sm:p-6 space-y-6">
+              {/* Section 1: General Information */}
+              <div>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[#2e5b3e] flex items-center gap-2 border-b border-gray-100 pb-2 mb-4">
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100 text-[10px] text-[#2e5b3e] font-bold">1</span>
+                  General Information
+                </h3>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="clientId"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs font-semibold text-gray-700">Client Organization</FormLabel>
+                        <Popover open={openClientPopover} onOpenChange={setOpenClientPopover}>
+                          <PopoverTrigger asChild>
+                            <FormControl>
+                              <Button
+                                variant="outline"
+                                role="combobox"
+                                className={cn("h-9 text-xs rounded-lg border-gray-200 bg-white w-full justify-between hover:bg-gray-50 focus:ring-emerald-500", !field.value && "text-gray-400")}
+                                disabled={inspectionType === 'ADMCC'}
+                              >
+                                {field.value ? clients?.find(c => c.id === field.value)?.name : "Select a client"}
+                                <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 opacity-50" />
+                              </Button>
+                            </FormControl>
+                          </PopoverTrigger>
+                          <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                            <Command>
+                              <CommandInput placeholder="Search client..." className="h-8 text-xs" />
+                              <CommandList>
+                                <CommandEmpty className="text-xs py-2 text-center text-gray-500">No client found.</CommandEmpty>
+                                <CommandGroup>
+                                  {clients?.map(client => (
+                                    <CommandItem key={client.id} value={client.name} onSelect={() => { form.setValue("clientId", client.id === field.value ? "" : client.id); setOpenClientPopover(false); }} className="text-xs">
+                                      <Check className={cn("mr-2 h-3.5 w-3.5 text-[#52ab76]", client.id === field.value ? "opacity-100" : "opacity-0")} />
+                                      {client.name}
+                                    </CommandItem>
+                                  ))}
+                                </CommandGroup>
+                              </CommandList>
+                            </Command>
+                          </PopoverContent>
+                        </Popover>
+                        <FormMessage className="text-[11px]" />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="title"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs font-semibold text-gray-700">Inspection Site / Title</FormLabel>
+                        {inspectionType === 'ADMCC' ? (
+                          <Popover open={openAmcPopover} onOpenChange={setOpenAmcPopover}>
+                            <PopoverTrigger asChild>
+                              <FormControl>
+                                <Button variant="outline" role="combobox" className={cn("h-9 text-xs rounded-lg border-gray-200 bg-white w-full justify-between hover:bg-gray-50 focus:ring-emerald-500", !field.value && "text-gray-400")}>
+                                  {field.value ? amcs?.find(amc => amc.id === form.getValues('siteId'))?.name : "Select an ADMCC contract"}
+                                  <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 opacity-50" />
+                                </Button>
+                              </FormControl>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                              <Command>
+                                <CommandInput placeholder="Search contracts..." className="h-8 text-xs" />
+                                <CommandList>
+                                  <CommandEmpty className="text-xs py-2 text-center text-gray-500">No ADMCC contracts found.</CommandEmpty>
+                                  <CommandGroup>
+                                    {amcs?.filter(amc => amc.amcType === 'ADMCC').map(amc => (
+                                      <CommandItem key={amc.id} value={amc.name} onSelect={() => { form.setValue("title", amc.name); form.setValue("siteId", amc.id); form.setValue("clientId", amc.clientId); setOpenAmcPopover(false); }} className="text-xs">
+                                        <Check className={cn("mr-2 h-3.5 w-3.5 text-[#52ab76]", amc.id === form.getValues('siteId') ? "opacity-100" : "opacity-0")} />
+                                        {amc.name}
+                                      </CommandItem>
                                     ))}
-                                </SelectContent>
-                            </Select>
-                            <Button type="button" onClick={handleAddMember} disabled={!newMemberId}>
-                                <UserPlus className="h-4 w-4" /> Add Member
-                            </Button>
-                        </div>
+                                  </CommandGroup>
+                                </CommandList>
+                              </Command>
+                            </PopoverContent>
+                          </Popover>
+                        ) : (
+                          <FormControl>
+                            <Input placeholder="e.g. Quarterly Site Check" {...field} className="h-9 text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500 bg-white placeholder:text-gray-400" />
+                          </FormControl>
+                        )}
+                        <FormMessage className="text-[11px]" />
+                      </FormItem>
+                    )}
+                  />
 
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>User</TableHead>
-                                    <TableHead>Role</TableHead>
-                                    <TableHead className="text-right">Actions</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {memberFields.map((member, index) => (
-                                    <TableRow key={member.id}>
-                                        <TableCell>
-                                            <div className="flex items-center gap-3">
-                                                <Avatar>
-                                                    <AvatarFallback>
-                                                        {member.displayName?.charAt(0) || '?'}
-                                                    </AvatarFallback>
-                                                </Avatar>
-                                                <div>
-                                                    <p className="font-medium">{member.displayName || 'No Name'}</p>
-                                                </div>
-                                            </div>
-                                        </TableCell>
-                                        <TableCell>
-                                            <Select
-                                                value={member.role}
-                                                onValueChange={(value: InspectionRole) => updateMember(index, { ...member, role: value })}
-                                            >
-                                                <SelectTrigger className="w-[120px]">
-                                                    <SelectValue />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    {inspectionRoles.map(role => (
-                                                        <SelectItem key={role} value={role} className="capitalize">{role}</SelectItem>
-                                                    ))}
-                                                </SelectContent>
-                                            </Select>
-                                        </TableCell>
-                                        <TableCell className="text-right">
-                                            <Button 
-                                                type="button"
-                                                variant="ghost" 
-                                                size="icon" 
-                                                onClick={() => removeMember(index)} 
-                                                disabled={member.uid === profile?.uid}
-                                                className="text-destructive hover:text-destructive"
-                                            >
-                                                <Trash2 className="h-4 w-4" />
-                                            </Button>
-                                        </TableCell>
-                                    </TableRow>
-                                ))}
-                                {memberFields.length === 0 && (
-                                    <TableRow>
-                                        <TableCell colSpan={3} className="text-center h-24 text-muted-foreground">
-                                            No members assigned yet.
-                                        </TableCell>
-                                    </TableRow>
-                                )}
-                            </TableBody>
-                        </Table>
-                    </CardContent>
-                </Card>
-                )}
+                  {inspectionType === 'ADMCC' && (
+                    <FormField
+                      control={form.control}
+                      name="mccId"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-xs font-semibold text-gray-700">Entity No</FormLabel>
+                          <Popover open={openMccIdPopover} onOpenChange={setOpenMccIdPopover}>
+                            <PopoverTrigger asChild>
+                              <FormControl>
+                                <Button variant="outline" role="combobox" className={cn("h-9 text-xs rounded-lg border-gray-200 bg-white w-full justify-between hover:bg-gray-50 focus:ring-emerald-500", !field.value && "text-gray-400")}>
+                                  {field.value || "Select Entity No"}
+                                  <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 opacity-50" />
+                                </Button>
+                              </FormControl>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                              <Command>
+                                <CommandInput placeholder="Search Entity No..." className="h-8 text-xs" />
+                                <CommandList>
+                                  <CommandEmpty className="text-xs py-2 text-center text-gray-500">No Entity No found.</CommandEmpty>
+                                  <CommandGroup>
+                                    {mccIdOptions.map(id => (
+                                      <CommandItem key={id} value={id} onSelect={() => { form.setValue("mccId", id === field.value ? "" : id); setOpenMccIdPopover(false); }} className="text-xs">
+                                        <Check className={cn("mr-2 h-3.5 w-3.5 text-[#52ab76]", id === field.value ? "opacity-100" : "opacity-0")} />
+                                        {id}
+                                      </CommandItem>
+                                    ))}
+                                  </CommandGroup>
+                                </CommandList>
+                              </Command>
+                            </PopoverContent>
+                          </Popover>
+                          <FormMessage className="text-[11px]" />
+                        </FormItem>
+                      )}
+                    />
+                  )}
 
-                <CardFooter className="justify-end px-0">
-                    <Button type="submit" disabled={form.formState.isSubmitting}>
-                        {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                        {form.formState.isSubmitting ? 'Creating...' : 'Create Inspection'}
+                  <FormField
+                    control={form.control}
+                    name="date"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs font-semibold text-gray-700">Inspection Date</FormLabel>
+                        <FormControl>
+                          <Input type="date" {...field} className="h-9 text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500 bg-white" />
+                        </FormControl>
+                        <FormMessage className="text-[11px]" />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="status"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs font-semibold text-gray-700">Status</FormLabel>
+                        <Popover open={openStatusPopover} onOpenChange={setOpenStatusPopover}>
+                          <PopoverTrigger asChild>
+                            <FormControl>
+                              <Button variant="outline" role="combobox" className={cn("h-9 text-xs rounded-lg border-gray-200 bg-white w-full justify-between hover:bg-gray-50 focus:ring-emerald-500", !field.value && "text-gray-400")}>
+                                {field.value ? statusOptions.find(o => o.value === field.value)?.label : "Select status"}
+                                <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 opacity-50" />
+                              </Button>
+                            </FormControl>
+                          </PopoverTrigger>
+                          <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                            <Command>
+                              <CommandList>
+                                <CommandGroup>
+                                  {statusOptions.map(o => (
+                                    <CommandItem key={o.value} onSelect={() => { form.setValue("status", o.value as any); setOpenStatusPopover(false); }} className="text-xs">
+                                      <Check className={cn("mr-2 h-3.5 w-3.5 text-[#52ab76]", o.value === field.value ? "opacity-100" : "opacity-0")} />
+                                      {o.label}
+                                    </CommandItem>
+                                  ))}
+                                </CommandGroup>
+                              </CommandList>
+                            </Command>
+                          </PopoverContent>
+                        </Popover>
+                        <FormMessage className="text-[11px]" />
+                      </FormItem>
+                    )}
+                  />
+
+                  {status === 'Completed' && (
+                    <FormField
+                      control={form.control}
+                      name="result"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-xs font-semibold text-gray-700">Inspection Result</FormLabel>
+                          <Select onValueChange={field.onChange} value={field.value}>
+                            <FormControl>
+                              <SelectTrigger className="h-9 text-xs rounded-lg border-gray-200 bg-white">
+                                <SelectValue placeholder="Select outcome..." />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              {inspectionResults.map(r => (
+                                <SelectItem key={r} value={r} className="text-xs">{r}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <FormMessage className="text-[11px]" />
+                        </FormItem>
+                      )}
+                    />
+                  )}
+
+                  <FormField
+                    control={form.control}
+                    name="admccInspectorName"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs font-semibold text-gray-700">Inspector Name (Optional)</FormLabel>
+                        <FormControl>
+                          <Input placeholder="Inspector's Name" {...field} className="h-9 text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500 bg-white placeholder:text-gray-400" />
+                        </FormControl>
+                        <FormMessage className="text-[11px]" />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="admccInspectorMobile"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs font-semibold text-gray-700">Mobile Number (Optional)</FormLabel>
+                        <FormControl>
+                          <Input placeholder="Inspector's Mobile" {...field} className="h-9 text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500 bg-white placeholder:text-gray-400" />
+                        </FormControl>
+                        <FormMessage className="text-[11px]" />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              </div>
+
+              {/* Section 2: Summary */}
+              <div>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[#2e5b3e] flex items-center gap-2 border-b border-gray-100 pb-2 mb-4">
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100 text-[10px] text-[#2e5b3e] font-bold">2</span>
+                  Inspection Summary
+                </h3>
+
+                <FormField
+                  control={form.control}
+                  name="summary"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs font-semibold text-gray-700">Overall Summary &amp; Recommendations</FormLabel>
+                      <FormControl>
+                        <Textarea placeholder="Provide a summary of the visit, observations, and recommendations..." {...field} className="text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500 bg-white placeholder:text-gray-400 min-h-[120px] resize-y" />
+                      </FormControl>
+                      <FormMessage className="text-[11px]" />
+                    </FormItem>
+                  )}
+                />
+              </div>
+
+              {/* Section 3: Team Assignment */}
+              {isManagerOrAdmin && (
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#2e5b3e] flex items-center gap-2 border-b border-gray-100 pb-2 mb-4">
+                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100 text-[10px] text-[#2e5b3e] font-bold">3</span>
+                    Assign Inspectors
+                  </h3>
+
+                  <div className="flex items-center gap-2 mb-4 p-3 rounded-lg border border-gray-100 bg-[#fafcfb]">
+                    <Popover open={openUserPopover} onOpenChange={setOpenUserPopover}>
+                      <PopoverTrigger asChild>
+                        <Button variant="outline" className={cn("flex-1 h-9 text-xs rounded-lg border-gray-200 bg-white justify-between hover:bg-gray-50 focus:ring-emerald-500", !newMemberId && "text-gray-400")} disabled={isUsersLoading}>
+                          {newMemberId ? allUsers?.find(u => u.uid === newMemberId)?.displayName : "Select inspector to add..."}
+                          <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 opacity-50" />
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                        <Command>
+                          <CommandInput placeholder="Search personnel..." className="h-8 text-xs" />
+                          <CommandList>
+                            <CommandEmpty className="text-xs py-2 text-center text-gray-500">No personnel found.</CommandEmpty>
+                            <CommandGroup>
+                              {potentialNewMembers.map(u => (
+                                <CommandItem key={u.uid} onSelect={() => { setNewMemberId(u.uid); setOpenUserPopover(false); }} className="text-xs">
+                                  <Check className={cn("mr-2 h-3.5 w-3.5 text-[#52ab76]", newMemberId === u.uid ? "opacity-100" : "opacity-0")} />
+                                  {u.displayName || u.email}
+                                </CommandItem>
+                              ))}
+                            </CommandGroup>
+                          </CommandList>
+                        </Command>
+                      </PopoverContent>
+                    </Popover>
+
+                    <Select value={newMemberRole} onValueChange={(v: any) => setNewMemberRole(v)}>
+                      <SelectTrigger className="w-[120px] h-9 text-xs rounded-lg border-gray-200 bg-white capitalize">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {inspectionRoles.map(role => (
+                          <SelectItem key={role} value={role} className="text-xs capitalize">{role}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+
+                    <Button type="button" onClick={handleAddMember} disabled={!newMemberId} className="h-9 px-4 text-xs font-bold rounded-lg bg-[#52ab76] hover:bg-[#439663] text-white transition-colors gap-1.5 shrink-0">
+                      <UserPlus className="h-3.5 w-3.5" /> Add Inspector
                     </Button>
-                </CardFooter>
-            </form>
-        </Form>
-    </>
+                  </div>
+
+                  <div className="rounded-lg border border-gray-200/80 overflow-hidden bg-white">
+                    <Table>
+                      <TableHeader className="bg-gray-50/80">
+                        <TableRow className="border-b border-gray-200/80 hover:bg-transparent">
+                          <TableHead className="text-[11px] font-semibold text-gray-600 uppercase tracking-wider h-8">User</TableHead>
+                          <TableHead className="text-[11px] font-semibold text-gray-600 uppercase tracking-wider h-8">Role</TableHead>
+                          <TableHead className="text-[11px] font-semibold text-gray-600 uppercase tracking-wider h-8 text-right">Actions</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {memberFields.length === 0 ? (
+                          <TableRow>
+                            <TableCell colSpan={3} className="text-center py-4 text-xs text-gray-400">
+                              No inspectors assigned yet.
+                            </TableCell>
+                          </TableRow>
+                        ) : (
+                          memberFields.map((member, index) => (
+                            <TableRow key={member.id} className="border-b border-gray-100 last:border-0 hover:bg-gray-50/50">
+                              <TableCell className="py-2">
+                                <div className="flex items-center gap-2">
+                                  <Avatar className="h-7 w-7 text-[10px] bg-emerald-100 text-[#2e5b3e]">
+                                    <AvatarFallback>{member.displayName?.charAt(0)}</AvatarFallback>
+                                  </Avatar>
+                                  <span className="font-medium text-xs text-gray-800">{member.displayName}</span>
+                                </div>
+                              </TableCell>
+                              <TableCell className="py-2">
+                                <Select value={member.role} onValueChange={(v: any) => updateMember(index, { ...member, role: v })}>
+                                  <SelectTrigger className="w-[110px] h-7 text-xs rounded-md border-gray-200 bg-white capitalize">
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {inspectionRoles.map(r => (
+                                      <SelectItem key={r} value={r} className="text-xs capitalize">{r}</SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                              </TableCell>
+                              <TableCell className="py-2 text-right">
+                                <Button type="button" variant="ghost" size="icon" onClick={() => removeMember(index)} disabled={member.uid === profile?.uid} className="h-7 w-7 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-md">
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </Button>
+                              </TableCell>
+                            </TableRow>
+                          ))
+                        )}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </div>
+              )}
+
+              {/* Form Actions */}
+              <div className="flex items-center justify-end gap-3 border-t border-gray-100 pt-5 mt-6">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => router.back()}
+                  className="h-9 px-4 text-xs font-medium rounded-lg border-gray-200 hover:bg-gray-50 text-gray-700 transition-all"
+                >
+                  Cancel
+                </Button>
+
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={form.formState.isSubmitting}
+                  className="h-9 px-5 text-xs font-bold rounded-lg bg-[#52ab76] hover:bg-[#439663] text-white shadow-xs transition-all flex items-center gap-2"
+                >
+                  {form.formState.isSubmitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  Create Inspection
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </form>
+      </Form>
+    </div>
   );
 }

@@ -2,7 +2,7 @@
 'use client';
 
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
-import { useMemo } from 'react';
+import { useMemo, Suspense } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
@@ -54,7 +54,7 @@ const statusStyles: Record<string, string> = {
     'Cancelled': 'bg-muted text-muted-foreground border-muted',
 };
 
-export default function ClientTransactionAuditPage() {
+function ClientTransactionAuditContent() {
     const params = useParams<{ clientId: string }>();
     const searchParams = useSearchParams();
     const router = useRouter();
@@ -577,3 +577,12 @@ export default function ClientTransactionAuditPage() {
         </div>
     );
 }
+
+export default function ClientTransactionAuditPage() {
+    return (
+        <Suspense fallback={<Skeleton className="h-screen w-full" />}>
+            <ClientTransactionAuditContent />
+        </Suspense>
+    );
+}
+

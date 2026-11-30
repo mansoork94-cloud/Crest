@@ -63,7 +63,6 @@ export default function PointConfigurationPage() {
         setIsSaving(true);
 
         try {
-            await new Promise(resolve => setTimeout(resolve, 800));
             await setDoc(weightsRef, {
                 ...formData,
                 updatedAt: new Date().toISOString(),

@@ -1,14 +1,12 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { User } from 'firebase/auth';
-import { doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { useUser } from './use-user';
-import { useFirestore } from '@/firebase';
 import type { UserProfile } from '@/lib/types';
 
 interface AuthContextType {
-  user: User | null;
+  user: any | null;
+  setUser: (user: any | null) => void;
   profile: UserProfile | null;
   setProfile: (profile: UserProfile | null) => void;
   isLoading: boolean;
@@ -18,80 +16,79 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const { user, isLoading: isUserLoading, error } = useUser();
+  const { user, setUser, isLoading, error } = useUser();
   const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [isProfileLoading, setIsProfileLoading] = useState(true);
-  const firestore = useFirestore();
 
   useEffect(() => {
-    if (user && firestore) {
-      setIsProfileLoading(true);
-      const profileRef = doc(firestore, 'users', user.uid);
-      
-      const unsubscribe = onSnapshot(profileRef, async (docSnap) => {
-        if (docSnap.exists()) {
-            const userProfile = docSnap.data() as UserProfile;
-            
-            // Enrich profile locally without writing back to Firestore inside the listener
-            // to avoid infinite loops and permission race conditions.
-            const enrichedProfile = { ...userProfile };
-            
-            if (enrichedProfile.email === 'admin@crest.app' && enrichedProfile.role !== 'admin') {
-                enrichedProfile.role = 'admin';
-            }
-            
-            if (!enrichedProfile.firstName && enrichedProfile.displayName) {
-              const nameParts = enrichedProfile.displayName.split(' ');
-              enrichedProfile.firstName = nameParts[0] || '';
-              enrichedProfile.lastName = nameParts.slice(1).join(' ');
-            }
+    let isMounted = true;
 
-            setProfile(enrichedProfile);
-        } else {
-            const displayName = user.displayName || '';
-            const nameParts = displayName.split(' ');
-            const firstName = nameParts[0] || '';
-            const lastName = nameParts.slice(1).join(' ');
-            const now = new Date().toISOString();
+    async function loadProfile() {
+      if (!user) {
+        if (isMounted) setProfile(null);
+        return;
+      }
 
-            // Default new users to disabled for security approval flow
-            const newProfile: UserProfile = {
-                uid: user.uid,
-                email: user.email!,
-                firstName: firstName,
-                lastName: lastName,
-                displayName: displayName,
-                photoURL: user.photoURL,
-                phoneNumber: user.phoneNumber || undefined,
-                role: user.email === 'admin@crest.app' ? 'admin' : 'sales',
-                status: user.email === 'admin@crest.app' ? 'active' : 'disabled',
-                lastLoginAt: now,
-                loginHistory: [now],
-                createdAt: now,
-                updatedAt: now,
-            };
-            await setDoc(profileRef, newProfile);
-            setProfile(newProfile);
+      try {
+        const res = await fetch(`/api/db/users/${user.uid}`);
+        const json = await res.json();
+
+        if (isMounted) {
+          if (json && json.data) {
+            setProfile(json.data);
+          } else {
+            setProfile({
+              uid: user.uid,
+              email: user.email || '',
+              firstName: user.displayName?.split(' ')[0] || '',
+              lastName: user.displayName?.split(' ').slice(1).join(' ') || '',
+              displayName: user.displayName || user.email,
+              photoURL: null,
+              role: (user.role as any) || 'admin',
+              status: user.status || 'active',
+              dutyStatus: 'on-duty',
+            });
+          }
         }
-        setIsProfileLoading(false);
-      }, (e) => {
-        console.error("Failed to fetch user profile", e);
-        setProfile(null);
-        setIsProfileLoading(false);
-      });
-
-      return () => unsubscribe();
-
-    } else if (!isUserLoading && !user) {
-      setProfile(null);
-      setIsProfileLoading(false);
+      } catch {
+        if (isMounted) {
+          setProfile({
+            uid: user.uid,
+            email: user.email || '',
+            firstName: user.displayName?.split(' ')[0] || '',
+            lastName: user.displayName?.split(' ').slice(1).join(' ') || '',
+            displayName: user.displayName || user.email,
+            photoURL: null,
+            role: (user.role as any) || 'admin',
+            status: user.status || 'active',
+            dutyStatus: 'on-duty',
+          });
+        }
+      }
     }
-  }, [user, firestore, isUserLoading]);
 
-  const isLoading = isUserLoading || isProfileLoading;
+    loadProfile();
+
+    const handleMutation = (e: any) => {
+      if (user && e.detail?.path?.includes(`users/${user.uid}`)) {
+        loadProfile();
+      }
+    };
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('db-mutation', handleMutation);
+    }
+
+    return () => {
+      isMounted = false;
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('db-mutation', handleMutation);
+      }
+    };
+  }, [user]);
 
   const value = {
     user,
+    setUser,
     profile,
     setProfile,
     isLoading,

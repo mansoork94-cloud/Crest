@@ -82,8 +82,6 @@ export default function DeviceBrandManager({ title, collectionName, brands }: De
         }
 
         setIsSaving(true);
-        // Artificial delay for Saving Progress visibility
-        await new Promise(resolve => setTimeout(resolve, 800));
 
         try {
             await addDoc(collection(firestore, collectionName), brandData);
@@ -100,8 +98,6 @@ export default function DeviceBrandManager({ title, collectionName, brands }: De
     const handleUpdateBrand = async () => {
         if (!firestore || !brandToEdit || !editedBrandName.trim()) return;
         setIsSaving(true);
-        // Artificial delay for Saving Progress visibility
-        await new Promise(resolve => setTimeout(resolve, 800));
         try {
             await updateDoc(doc(firestore, collectionName, brandToEdit.id), { name: editedBrandName.trim() });
             toast({ title: 'Brand updated successfully' });
@@ -116,8 +112,6 @@ export default function DeviceBrandManager({ title, collectionName, brands }: De
     const handleDeleteBrand = async () => {
         if (!firestore || !brandToDelete) return;
         setIsDeleting(true);
-        // Artificial delay for Saving Progress visibility
-        await new Promise(resolve => setTimeout(resolve, 800));
         try {
             await deleteDoc(doc(firestore, collectionName, brandToDelete.id));
             toast({ title: 'Brand deleted successfully' });
@@ -132,10 +126,9 @@ export default function DeviceBrandManager({ title, collectionName, brands }: De
         if (!firestore || !modelToAction || !modelToAction.brand || !newModelName.trim()) return;
         const brand = modelToAction.brand;
         setIsSaving(true);
-        // Artificial delay for Saving Progress visibility
-        await new Promise(resolve => setTimeout(resolve, 800));
         try {
-            const updatedModels = [...(brand.models || []), newModelName.trim()];
+            const currentModels = Array.isArray(brand.models) ? brand.models : [];
+            const updatedModels = [...currentModels, newModelName.trim()];
             await updateDoc(doc(firestore, collectionName, brand.id), { models: updatedModels });
             toast({ title: 'Model added successfully' });
         } catch (error: any) {
@@ -149,7 +142,8 @@ export default function DeviceBrandManager({ title, collectionName, brands }: De
     const handleDeleteModel = async (brand: Brand, modelToDelete: string) => {
         if (!firestore) return;
         try {
-            const updatedModels = brand.models.filter(m => m !== modelToDelete);
+            const currentModels = Array.isArray(brand.models) ? brand.models : [];
+            const updatedModels = currentModels.filter(m => m !== modelToDelete);
             await updateDoc(doc(firestore, collectionName, brand.id), { models: updatedModels });
             toast({ title: 'Model deleted successfully' });
         } catch (error: any) {
@@ -161,10 +155,9 @@ export default function DeviceBrandManager({ title, collectionName, brands }: De
         if (!firestore || !modelToEdit || !editedModelName.trim()) return;
         const { brand, oldName } = modelToEdit;
         setIsSaving(true);
-        // Artificial delay for Saving Progress visibility
-        await new Promise(resolve => setTimeout(resolve, 800));
         try {
-            const updatedModels = brand.models.map(m => m === oldName ? editedModelName.trim() : m);
+            const currentModels = Array.isArray(brand.models) ? brand.models : [];
+            const updatedModels = currentModels.map(m => m === oldName ? editedModelName.trim() : m);
             await updateDoc(doc(firestore, collectionName, brand.id), { models: updatedModels });
             toast({ title: 'Model updated successfully' });
         } catch (error: any) {
@@ -184,7 +177,9 @@ export default function DeviceBrandManager({ title, collectionName, brands }: De
             </CardHeader>
             <CardContent>
                 <Accordion type="multiple" className="w-full">
-                    {brands.map(brand => (
+                    {brands.map(brand => {
+                        const brandModels = Array.isArray(brand.models) ? brand.models : [];
+                        return (
                         <AccordionItem value={brand.id} key={brand.id}>
                              <AccordionPrimitive.Header className="flex items-center">
                                 <AccordionPrimitive.Trigger
@@ -213,9 +208,9 @@ export default function DeviceBrandManager({ title, collectionName, brands }: De
                                             <PlusCircle className="mr-2 h-4 w-4"/>Add Model
                                         </Button>
                                     </div>
-                                     {brand.models && brand.models.length > 0 ? (
+                                     {brandModels.length > 0 ? (
                                         <ul className="space-y-1">
-                                            {brand.models.map(model => (
+                                            {brandModels.map(model => (
                                                 <li key={model} className="flex justify-between items-center px-2 py-1 hover:bg-muted rounded-md group">
                                                     <span>{model}</span>
                                                     <div className="flex items-center gap-1">
@@ -235,7 +230,8 @@ export default function DeviceBrandManager({ title, collectionName, brands }: De
                                 </div>
                             </AccordionContent>
                         </AccordionItem>
-                    ))}
+                    );
+                    })}
                 </Accordion>
             </CardContent>
 

@@ -232,7 +232,6 @@ export default function NewMeetingPage() {
     const [date, time] = values.dateTime.split('T');
     const [rescheduledDate, rescheduledTime] = values.rescheduledDateTime ? values.rescheduledDateTime.split('T') : ['', ''];
 
-    await new Promise(resolve => setTimeout(resolve, 800));
 
     const newMeetingData = {
       title: values.title,

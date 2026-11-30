@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -13,17 +12,18 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
+  FormDescription,
 } from '@/components/ui/form';
-import { useFirestore, addDocumentNonBlocking, useCollection, useMemoFirebase, useDoc } from '@/firebase';
-import { collection, doc, arrayUnion, addDoc, updateDoc } from 'firebase/firestore';
+import { useFirestore, useCollection, useMemoFirebase, useDoc } from '@/firebase';
+import { collection, doc } from 'firebase/firestore';
 import { useRouter, useParams, useSearchParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { ArrowLeft, Check, ChevronsUpDown, PlusCircle } from 'lucide-react';
+import { ArrowLeft, Check, ChevronsUpDown, Plus, Server, Cpu, Layers } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, Suspense } from 'react';
 import { cn } from '@/lib/utils';
 import {
   Dialog,
@@ -47,12 +47,12 @@ import {
 } from '@/components/ui/alert-dialog';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import { Skeleton } from '@/components/ui/skeleton';
-
+import { apiAddDoc, apiUpdateDoc } from '@/lib/api-mutations';
 
 const otherDeviceSchema = z.object({
-  device: z.string().min(1, 'Device name is required'),
+  device: z.string().min(1, { message: 'Device name/type is required.' }),
   brand: z.string().optional(),
-  quantity: z.coerce.number().optional(),
+  quantity: z.coerce.number().min(1, { message: 'Quantity must be at least 1' }).optional(),
   model: z.string().optional(),
   firmware: z.string().optional(),
   username: z.string().optional(),
@@ -62,7 +62,7 @@ const otherDeviceSchema = z.object({
 const defaultNetworkDeviceOptions = ["Core Switch", "Distribution Switch", "Edge Switch", "UPS", "Rack"];
 const defaultOtherMiscOptions = ["Screen", "VMS"];
 
-export default function NewOtherDevicePage() {
+function NewOtherDeviceContent() {
   const firestore = useFirestore();
   const router = useRouter();
   const params = useParams<{ siteDetailId: string }>();
@@ -157,18 +157,28 @@ export default function NewOtherDevicePage() {
   const modelsForSelectedBrand = useMemo(() => {
     if (!watchedBrand || !filteredBrands) return [];
     const brand = filteredBrands.find(b => b.name === watchedBrand);
-    return brand?.models || [];
+    if (!brand || !brand.models) return [];
+    if (Array.isArray(brand.models)) return brand.models;
+    if (typeof brand.models === 'string') {
+      try {
+        const parsed = JSON.parse(brand.models);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+    return [];
   }, [watchedBrand, filteredBrands]);
 
   const handleAddNewType = async () => {
-    if (!firestore || !newTypeName.trim()) return;
+    if (!newTypeName.trim()) return;
     const newType = {
         name: newTypeName.trim(),
         category: isNetworkTypeHint ? 'network' : 'other',
         createdAt: new Date().toISOString(),
     };
     try {
-        await addDoc(collection(firestore, 'otherDeviceTypes'), newType);
+        await apiAddDoc('otherDeviceTypes', newType);
         form.setValue('device', newType.name);
         toast({ title: 'Device type added' });
     } catch (error: any) {
@@ -180,7 +190,7 @@ export default function NewOtherDevicePage() {
   };
 
   const handleAddNewBrand = async () => {
-    if (!firestore || !newBrandName.trim()) return;
+    if (!newBrandName.trim()) return;
     if (!watchedDevice) {
         toast({ variant: 'destructive', title: 'Device Type Required', description: 'Please select a device type before adding a brand.' });
         return;
@@ -192,7 +202,7 @@ export default function NewOtherDevicePage() {
       createdAt: new Date().toISOString(),
     };
     try {
-      await addDoc(collection(firestore, 'otherDeviceBrands'), newBrand);
+      await apiAddDoc('otherDeviceBrands', newBrand);
       form.setValue('brand', newBrand.name);
       toast({ title: 'Brand added' });
     } catch (error: any) {
@@ -208,8 +218,8 @@ export default function NewOtherDevicePage() {
   };
 
   const handleAddNewModel = async () => {
-    if (!firestore || !newModelName.trim() || !watchedBrand || !otherDeviceBrands) return;
-    const brandDoc = otherDeviceBrands.find(b => b.name === watchedBrand);
+    if (!newModelName.trim() || !watchedBrand || !filteredBrands) return;
+    const brandDoc = filteredBrands.find(b => b.name === watchedBrand);
     if (!brandDoc) {
         toast({
             variant: "destructive",
@@ -219,9 +229,10 @@ export default function NewOtherDevicePage() {
         return;
     }
 
-    const brandRef = doc(firestore, 'otherDeviceBrands', brandDoc.id);
     try {
-      await updateDoc(brandRef, { models: arrayUnion(newModelName.trim()) });
+      const existingModels = Array.isArray(brandDoc.models) ? brandDoc.models : [];
+      const updatedModels = [...existingModels, newModelName.trim()];
+      await apiUpdateDoc(`otherDeviceBrands/${brandDoc.id}`, { models: updatedModels });
       form.setValue('model', newModelName.trim());
       toast({ title: 'Model added' });
     } catch (error: any) {
@@ -236,8 +247,8 @@ export default function NewOtherDevicePage() {
     }
   };
 
-  const proceedWithSubmit = (values: z.infer<typeof otherDeviceSchema>) => {
-    if (!firestore || !siteDetailId || siteDetail?.verificationStatus === 'Verified') return;
+  const proceedWithSubmit = async (values: z.infer<typeof otherDeviceSchema>) => {
+    if (!siteDetailId || siteDetail?.verificationStatus === 'Verified') return;
 
     const dataToSubmit: { [key: string]: any } = {
         device: values.device,
@@ -250,18 +261,25 @@ export default function NewOtherDevicePage() {
     if (values.password) dataToSubmit.password = values.password;
 
     if (values.device !== 'VMS') {
-        dataToSubmit.quantity = values.quantity ?? 0;
+        dataToSubmit.quantity = values.quantity ?? 1;
     }
 
-    const otherDevicesCollectionRef = collection(firestore, 'siteDetails', siteDetailId, 'otherDevices');
-    addDocumentNonBlocking(otherDevicesCollectionRef, dataToSubmit);
-    
-    toast({
-      title: 'Device Added',
-      description: `A new device has been added to the site.`,
-    });
-    form.reset({}, { keepValues: true });
-    router.push(`/site-details/${siteDetailId}?tab=${isNetworkTypeHint ? 'network-devices' : 'other-devices'}`);
+    try {
+      await apiAddDoc(`siteDetails/${siteDetailId}/otherDevices`, dataToSubmit);
+      
+      toast({
+        title: 'Device Added',
+        description: `A new ${isNetworkTypeHint ? 'network device' : 'device'} has been added to the site.`,
+      });
+      form.reset({}, { keepValues: true });
+      router.push(`/site-details/${siteDetailId}?tab=${isNetworkTypeHint ? 'network-devices' : 'other-devices'}`);
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Error adding device',
+        description: err.message || 'Could not add device.',
+      });
+    }
   };
 
   function onSubmit(values: z.infer<typeof otherDeviceSchema>) {
@@ -286,263 +304,504 @@ export default function NewOtherDevicePage() {
   const isLoading = isSiteDetailLoading || areBrandsLoading || areTypesLoading;
 
   if (isLoading) {
-    return <Skeleton className="h-screen w-full" />
+    return (
+      <div className="max-w-4xl mx-auto space-y-5 p-3 sm:p-5">
+        <Skeleton className="h-8 w-32 rounded-lg" />
+        <Card className="rounded-xl border border-gray-100 shadow-sm bg-white">
+          <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-4 px-5">
+            <Skeleton className="h-6 w-48" />
+          </CardHeader>
+          <CardContent className="p-6 space-y-4">
+            <Skeleton className="h-10 w-full rounded-lg" />
+            <Skeleton className="h-10 w-full rounded-lg" />
+          </CardContent>
+        </Card>
+      </div>
+    );
   }
 
   return (
-    <>
-    <Form {...form}>
-        <Button variant="ghost" asChild className="mb-6">
-            <Link href={`/site-details/${siteDetailId}?tab=${isNetworkTypeHint ? 'network-devices' : 'other-devices'}`}>
-                <ArrowLeft />
-                Back to Site Detail
-            </Link>
-        </Button>
-        <Card>
-            <CardHeader>
-                <CardTitle className="font-headline text-2xl">Add New {isNetworkTypeHint ? 'Network' : 'Device'}</CardTitle>
-                <CardDescription>
-                    Fill in the details to add a new device to the inventory.
-                </CardDescription>
+    <div className="max-w-4xl mx-auto space-y-5 p-3 sm:p-5 pb-12">
+      {/* Back Button */}
+      <Button
+        variant="ghost"
+        onClick={() => router.back()}
+        className="text-gray-600 hover:text-[#52ab76] font-semibold gap-1.5 hover:bg-emerald-50 rounded-lg h-8 px-2.5 transition-colors mb-2"
+      >
+        <ArrowLeft className="h-4 w-4" />
+        Back to Site Detail
+      </Button>
+
+      <Form {...form}>
+        <form onSubmit={form.handleSubmit(onSubmit)}>
+          <Card className="rounded-xl border border-gray-100 shadow-sm bg-white overflow-hidden">
+            {/* Header */}
+            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-4 px-5 sm:px-6">
+              <div className="flex items-center gap-3">
+                <div className="p-1.5 rounded-lg bg-emerald-50 text-[#52ab76]">
+                  <Server className="h-5 w-5" />
+                </div>
+                <div>
+                  <CardTitle className="text-lg font-bold text-gray-900">
+                    Add New {isNetworkTypeHint ? 'Network Device' : 'Equipment / Device'}
+                  </CardTitle>
+                  <CardDescription className="text-xs text-gray-500">
+                    Configure device specifications, brand, model, and network parameters for {siteDetail?.name}.
+                  </CardDescription>
+                </div>
+              </div>
             </CardHeader>
-            <CardContent>
-                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <FormField
-                            control={form.control}
-                            name="device"
-                            render={({ field }) => (
-                            <FormItem className="flex flex-col">
-                                <FormLabel>Device Type</FormLabel>
-                                <div className="flex items-center gap-2">
-                                    <Popover open={openDevicePopover} onOpenChange={setOpenDevicePopover}>
-                                        <PopoverTrigger asChild>
-                                            <FormControl>
-                                                <Button
-                                                    variant="outline"
-                                                    role="combobox"
-                                                    className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
-                                                >
-                                                    {field.value
-                                                        ? activeOptions.find(
-                                                            (d) => d === field.value
-                                                        )
-                                                        : "Select device"}
-                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                                </Button>
-                                            </FormControl>
-                                        </PopoverTrigger>
-                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                                            <Command>
-                                                <CommandInput placeholder="Search device..." />
-                                                <CommandList>
-                                                    <CommandEmpty>No device found.</CommandEmpty>
-                                                    <CommandGroup>
-                                                        {activeOptions.map((d) => (
-                                                            <CommandItem
-                                                                value={d}
-                                                                key={d}
-                                                                onSelect={() => {
-                                                                    form.setValue("device", d === field.value ? "" : d)
-                                                                    setOpenDevicePopover(false)
-                                                                }}
-                                                            >
-                                                                <Check className={cn("mr-2 h-4 w-4", d === field.value ? "opacity-100" : "opacity-0")} />
-                                                                {d}
-                                                            </CommandItem>
-                                                        ))}
-                                                    </CommandGroup>
-                                                </CommandList>
-                                            </Command>
-                                        </PopoverContent>
-                                    </Popover>
-                                    <Button variant="outline" size="icon" type="button" onClick={() => setShowAddTypeDialog(true)}>
-                                        <PlusCircle className="h-4 w-4" />
-                                    </Button>
-                                </div>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                        {watchedDevice !== 'VMS' && (
-                            <FormField control={form.control} name="quantity" render={({ field }) => (
-                                <FormItem><FormLabel>Quantity</FormLabel><FormControl><Input type="number" min="1" {...field} /></FormControl><FormMessage /></FormItem>
-                            )} />
-                        )}
-                    </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <FormField
-                            control={form.control}
-                            name="brand"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Brand (Optional)</FormLabel>
-                                <div className="flex items-center gap-2">
-                                    <Popover open={openBrandPopover} onOpenChange={setOpenBrandPopover}>
-                                        <PopoverTrigger asChild>
-                                            <FormControl>
-                                                <Button variant="outline" role="combobox" className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")} disabled={areBrandsLoading || !watchedDevice}>
-                                                    {field.value || (areBrandsLoading ? "Loading..." : "Select brand")}
-                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                                </Button>
-                                            </FormControl>
-                                        </PopoverTrigger>
-                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                                            <Command>
-                                                <CommandInput placeholder="Search brand..." />
-                                                <CommandList>
-                                                    <CommandEmpty>No brand found for this device type.</CommandEmpty>
-                                                    <CommandGroup>
-                                                        {filteredBrands?.map((brand) => (
-                                                            <CommandItem value={brand.name} key={brand.id} onSelect={() => {
-                                                                    form.setValue("brand", brand.name === field.value ? "" : brand.name)
-                                                                    setOpenBrandPopover(false)
-                                                                }}>
-                                                                <Check className={cn("mr-2 h-4 w-4", brand.name === field.value ? "opacity-100" : "opacity-0")} />
-                                                                {brand.name}
-                                                            </CommandItem>
-                                                        ))}
-                                                    </CommandGroup>
-                                                </CommandList>
-                                            </Command>
-                                        </PopoverContent>
-                                    </Popover>
-                                    <Button variant="outline" size="icon" type="button" onClick={() => setShowAddBrandDialog(true)} disabled={!watchedDevice}><PlusCircle className="h-4 w-4" /></Button>
-                                </div>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                        <FormField
-                            control={form.control}
-                            name="model"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Model (Optional)</FormLabel>
-                                <div className="flex items-center gap-2">
-                                    <Popover open={openModelPopover} onOpenChange={setOpenModelPopover}>
-                                        <PopoverTrigger asChild>
-                                            <FormControl>
-                                                <Button variant="outline" role="combobox" className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")} disabled={!watchedBrand}>
-                                                    {field.value || "Select model"}
-                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                                </Button>
-                                            </FormControl>
-                                        </PopoverTrigger>
-                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                                            <Command>
-                                                <CommandInput placeholder="Search model..." />
-                                                <CommandList>
-                                                    <CommandEmpty>No models for this brand.</CommandEmpty>
-                                                    <CommandGroup>
-                                                        {modelsForSelectedBrand.map((model) => (
-                                                            <CommandItem value={model} key={model} onSelect={() => {
-                                                                    form.setValue("model", model === field.value ? "" : model)
-                                                                    setOpenModelPopover(false)
-                                                                }}>
-                                                                <Check className={cn("mr-2 h-4 w-4", model === field.value ? "opacity-100" : "opacity-0")} />
-                                                                {model}
-                                                            </CommandItem>
-                                                        ))}
-                                                    </CommandGroup>
-                                                </CommandList>
-                                            </Command>
-                                        </PopoverContent>
-                                    </Popover>
-                                    <Button variant="outline" size="icon" type="button" onClick={() => setShowAddModelDialog(true)} disabled={!watchedBrand}><PlusCircle className="h-4 w-4" /></Button>
-                                </div>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                    </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <FormField control={form.control} name="username" render={({ field }) => (
-                            <FormItem><FormLabel>Username (Optional)</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-                        )} />
-                        <FormField control={form.control} name="password" render={({ field }) => (
-                            <FormItem><FormLabel>Password (Optional)</FormLabel><FormControl><Input type="text" {...field} /></FormControl><FormMessage /></FormItem>
-                        )} />
-                    </div>
-                    <FormField control={form.control} name="firmware" render={({ field }) => (
+
+            <CardContent className="p-5 sm:p-6 space-y-6">
+              {/* Section 1: General Device Information */}
+              <div className="space-y-4">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[#2e5b3e] flex items-center gap-2 border-b border-gray-100 pb-2">
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100 text-[10px] text-[#2e5b3e] font-bold">1</span>
+                  General Device Information
+                </h3>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-start">
+                  {/* Device Type */}
+                  <FormField
+                    control={form.control}
+                    name="device"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs font-semibold text-gray-700">Device Type *</FormLabel>
+                        <div className="flex items-center gap-2">
+                          <Popover open={openDevicePopover} onOpenChange={setOpenDevicePopover}>
+                            <PopoverTrigger asChild>
+                              <FormControl>
+                                <Button
+                                  variant="outline"
+                                  role="combobox"
+                                  className={cn("w-full justify-between h-9 text-xs rounded-lg border-gray-200 bg-white font-normal", !field.value && "text-muted-foreground")}
+                                >
+                                  {field.value
+                                    ? activeOptions.find((d) => d === field.value) || field.value
+                                    : "Select device type"}
+                                  <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 opacity-50" />
+                                </Button>
+                              </FormControl>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0 text-xs rounded-xl">
+                              <Command>
+                                <CommandInput placeholder="Search device..." className="text-xs" />
+                                <CommandList>
+                                  <CommandEmpty className="text-xs py-2 text-center text-gray-500">No device found.</CommandEmpty>
+                                  <CommandGroup>
+                                    {activeOptions.map((d) => (
+                                      <CommandItem
+                                        value={d}
+                                        key={d}
+                                        className="text-xs cursor-pointer"
+                                        onSelect={() => {
+                                          form.setValue("device", d === field.value ? "" : d);
+                                          setOpenDevicePopover(false);
+                                        }}
+                                      >
+                                        <Check className={cn("mr-2 h-3.5 w-3.5 text-[#52ab76]", d === field.value ? "opacity-100" : "opacity-0")} />
+                                        {d}
+                                      </CommandItem>
+                                    ))}
+                                  </CommandGroup>
+                                </CommandList>
+                              </Command>
+                            </PopoverContent>
+                          </Popover>
+                          <Button 
+                            variant="outline" 
+                            size="icon" 
+                            type="button" 
+                            onClick={() => setShowAddTypeDialog(true)} 
+                            className="h-9 w-9 shrink-0 rounded-lg border-gray-200 text-gray-500 hover:text-[#52ab76] hover:bg-emerald-50"
+                          >
+                            <Plus className="h-4 w-4" />
+                          </Button>
+                        </div>
+                        <FormMessage className="text-[11px]" />
+                      </FormItem>
+                    )}
+                  />
+
+                  {/* Quantity */}
+                  {watchedDevice !== 'VMS' && (
+                    <FormField 
+                      control={form.control} 
+                      name="quantity" 
+                      render={({ field }) => (
                         <FormItem>
-                            <FormLabel>{watchedDevice === 'Rack' ? 'Size by U' : watchedDevice === 'Screen' ? 'Screen Size' : 'Firmware Version'}</FormLabel>
-                            <FormControl><Input {...field} placeholder={watchedDevice === 'Rack' ? 'e.g. 42' : watchedDevice === 'Screen' ? 'e.g. 55"' : ''} /></FormControl>
-                            <FormMessage />
+                          <FormLabel className="text-xs font-semibold text-gray-700">Quantity</FormLabel>
+                          <FormControl>
+                            <Input 
+                              type="number" 
+                              min="1" 
+                              placeholder="1" 
+                              {...field} 
+                              className="h-9 text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500 bg-white" 
+                            />
+                          </FormControl>
+                          <FormMessage className="text-[11px]" />
                         </FormItem>
-                    )} />
-                    <div className="flex justify-end pt-4">
-                        <Button type="submit" disabled={form.formState.isSubmitting}>
-                            {form.formState.isSubmitting ? 'Adding...' : 'Add Device'}
-                        </Button>
-                    </div>
-                </form>
+                      )} 
+                    />
+                  )}
+
+                  {/* Firmware / Rack Size / Screen Size */}
+                  <FormField 
+                    control={form.control} 
+                    name="firmware" 
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs font-semibold text-gray-700">
+                          {watchedDevice === 'Rack' ? 'Rack Size (U)' : watchedDevice === 'Screen' ? 'Screen Size (Inches)' : 'Firmware / Specification'}
+                        </FormLabel>
+                        <FormControl>
+                          <Input 
+                            placeholder={watchedDevice === 'Rack' ? 'e.g. 42' : watchedDevice === 'Screen' ? 'e.g. 55' : 'e.g. v2.1.0'} 
+                            {...field} 
+                            value={field.value ?? ''} 
+                            className="h-9 text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500 bg-white" 
+                          />
+                        </FormControl>
+                        <FormMessage className="text-[11px]" />
+                      </FormItem>
+                    )} 
+                  />
+                </div>
+              </div>
+
+              {/* Section 2: Brand & Model Information */}
+              <div className="space-y-4 pt-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[#2e5b3e] flex items-center gap-2 border-b border-gray-100 pb-2">
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100 text-[10px] text-[#2e5b3e] font-bold">2</span>
+                  Brand & Model Information
+                </h3>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+                  {/* Brand */}
+                  <FormField
+                    control={form.control}
+                    name="brand"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs font-semibold text-gray-700">Brand</FormLabel>
+                        <div className="flex items-center gap-2">
+                          <Popover open={openBrandPopover} onOpenChange={setOpenBrandPopover}>
+                            <PopoverTrigger asChild>
+                              <FormControl>
+                                <Button
+                                  variant="outline"
+                                  role="combobox"
+                                  className={cn("w-full justify-between h-9 text-xs rounded-lg border-gray-200 bg-white font-normal", !field.value && "text-muted-foreground")}
+                                  disabled={areBrandsLoading || !watchedDevice}
+                                >
+                                  {field.value || (!watchedDevice ? "Select device type first" : areBrandsLoading ? "Loading..." : "Select brand")}
+                                  <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 opacity-50" />
+                                </Button>
+                              </FormControl>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0 text-xs rounded-xl">
+                              <Command>
+                                <CommandInput placeholder="Search brand..." className="text-xs" />
+                                <CommandList>
+                                  <CommandEmpty className="text-xs py-2 text-center text-gray-500">No brand found for this device type.</CommandEmpty>
+                                  <CommandGroup>
+                                    {filteredBrands?.map((brand) => (
+                                      <CommandItem
+                                        value={brand.name}
+                                        key={brand.id}
+                                        className="text-xs cursor-pointer"
+                                        onSelect={() => {
+                                          form.setValue("brand", brand.name === field.value ? "" : brand.name);
+                                          setOpenBrandPopover(false);
+                                        }}
+                                      >
+                                        <Check className={cn("mr-2 h-3.5 w-3.5 text-[#52ab76]", brand.name === field.value ? "opacity-100" : "opacity-0")} />
+                                        {brand.name}
+                                      </CommandItem>
+                                    ))}
+                                  </CommandGroup>
+                                </CommandList>
+                              </Command>
+                            </PopoverContent>
+                          </Popover>
+                          <Button 
+                            variant="outline" 
+                            size="icon" 
+                            type="button" 
+                            onClick={() => setShowAddBrandDialog(true)} 
+                            disabled={!watchedDevice}
+                            className="h-9 w-9 shrink-0 rounded-lg border-gray-200 text-gray-500 hover:text-[#52ab76] hover:bg-emerald-50"
+                          >
+                            <Plus className="h-4 w-4" />
+                          </Button>
+                        </div>
+                        <FormMessage className="text-[11px]" />
+                      </FormItem>
+                    )}
+                  />
+
+                  {/* Model */}
+                  <FormField
+                    control={form.control}
+                    name="model"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs font-semibold text-gray-700">Model</FormLabel>
+                        <div className="flex items-center gap-2">
+                          <Popover open={openModelPopover} onOpenChange={setOpenModelPopover}>
+                            <PopoverTrigger asChild>
+                              <FormControl>
+                                <Button
+                                  variant="outline"
+                                  role="combobox"
+                                  className={cn("w-full justify-between h-9 text-xs rounded-lg border-gray-200 bg-white font-normal", !field.value && "text-muted-foreground")}
+                                  disabled={!watchedBrand}
+                                >
+                                  {field.value || (!watchedBrand ? "Select brand first" : "Select model")}
+                                  <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 opacity-50" />
+                                </Button>
+                              </FormControl>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0 text-xs rounded-xl">
+                              <Command>
+                                <CommandInput placeholder="Search model..." className="text-xs" />
+                                <CommandList>
+                                  <CommandEmpty className="text-xs py-2 text-center text-gray-500">No models for this brand.</CommandEmpty>
+                                  <CommandGroup>
+                                    {modelsForSelectedBrand.map((model) => (
+                                      <CommandItem
+                                        value={model}
+                                        key={model}
+                                        className="text-xs cursor-pointer"
+                                        onSelect={() => {
+                                          form.setValue("model", model === field.value ? "" : model);
+                                          setOpenModelPopover(false);
+                                        }}
+                                      >
+                                        <Check className={cn("mr-2 h-3.5 w-3.5 text-[#52ab76]", model === field.value ? "opacity-100" : "opacity-0")} />
+                                        {model}
+                                      </CommandItem>
+                                    ))}
+                                  </CommandGroup>
+                                </CommandList>
+                              </Command>
+                            </PopoverContent>
+                          </Popover>
+                          <Button 
+                            variant="outline" 
+                            size="icon" 
+                            type="button" 
+                            onClick={() => setShowAddModelDialog(true)} 
+                            disabled={!watchedBrand}
+                            className="h-9 w-9 shrink-0 rounded-lg border-gray-200 text-gray-500 hover:text-[#52ab76] hover:bg-emerald-50"
+                          >
+                            <Plus className="h-4 w-4" />
+                          </Button>
+                        </div>
+                        <FormMessage className="text-[11px]" />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              </div>
+
+              {/* Section 3: Credentials & Access */}
+              <div className="space-y-4 pt-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[#2e5b3e] flex items-center gap-2 border-b border-gray-100 pb-2">
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100 text-[10px] text-[#2e5b3e] font-bold">3</span>
+                  Credentials & Access (Optional)
+                </h3>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+                  <FormField 
+                    control={form.control} 
+                    name="username" 
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs font-semibold text-gray-700">Username</FormLabel>
+                        <FormControl>
+                          <Input 
+                            placeholder="admin" 
+                            {...field} 
+                            value={field.value ?? ''} 
+                            className="h-9 text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500 bg-white" 
+                          />
+                        </FormControl>
+                        <FormMessage className="text-[11px]" />
+                      </FormItem>
+                    )} 
+                  />
+                  <FormField 
+                    control={form.control} 
+                    name="password" 
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs font-semibold text-gray-700">Password</FormLabel>
+                        <FormControl>
+                          <Input 
+                            type="text" 
+                            placeholder="Password" 
+                            {...field} 
+                            value={field.value ?? ''} 
+                            className="h-9 text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500 bg-white" 
+                          />
+                        </FormControl>
+                        <FormMessage className="text-[11px]" />
+                      </FormItem>
+                    )} 
+                  />
+                </div>
+              </div>
+
+              {/* Form Action Buttons */}
+              <div className="flex items-center justify-end gap-3 pt-4 border-t border-gray-100">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => router.back()}
+                  className="h-9 px-4 text-xs font-semibold rounded-lg border-gray-200 hover:bg-gray-50"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={form.formState.isSubmitting}
+                  className="h-9 px-5 text-xs font-semibold rounded-lg bg-[#52ab76] hover:bg-[#469365] text-white shadow-sm transition-all"
+                >
+                  {form.formState.isSubmitting ? 'Saving...' : 'Add Device'}
+                </Button>
+              </div>
             </CardContent>
-        </Card>
-    </Form>
+          </Card>
+        </form>
+      </Form>
 
-    <Dialog open={showAddTypeDialog} onOpenChange={setShowAddTypeDialog}>
-        <DialogContent>
-            <DialogHeader>
-                <DialogTitle>Add New Device Type</DialogTitle>
-                <DialogDescription>Create a new category for {isNetworkTypeHint ? 'network' : 'other'} equipment.</DialogDescription>
-            </DialogHeader>
-            <Input value={newTypeName} onChange={(e) => setNewType(e.target.value)} placeholder="e.g. Router" />
-            <DialogFooter>
-                <DialogClose asChild><Button variant="outline" type="button" onClick={() => setNewType('')}>Cancel</Button></DialogClose>
-                <Button type="button" onClick={handleAddNewType}>Add Type</Button>
-            </DialogFooter>
+      {/* Dialog: Add New Device Type */}
+      <Dialog open={showAddTypeDialog} onOpenChange={setShowAddTypeDialog}>
+        <DialogContent className="rounded-xl max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold text-gray-900">Add New Device Type</DialogTitle>
+            <DialogDescription className="text-xs text-gray-500">
+              Create a new category for {isNetworkTypeHint ? 'network' : 'other'} equipment.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-2">
+            <Input 
+              value={newTypeName} 
+              onChange={(e) => setNewType(e.target.value)} 
+              placeholder="e.g. Core Router" 
+              className="h-9 text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500" 
+            />
+          </div>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <DialogClose asChild>
+              <Button variant="outline" type="button" onClick={() => setNewType('')} className="h-8 text-xs font-semibold rounded-lg">
+                Cancel
+              </Button>
+            </DialogClose>
+            <Button type="button" onClick={handleAddNewType} className="h-8 text-xs font-semibold rounded-lg bg-[#52ab76] hover:bg-[#469365] text-white">
+              Add Type
+            </Button>
+          </DialogFooter>
         </DialogContent>
-    </Dialog>
+      </Dialog>
 
-    <Dialog open={showAddBrandDialog} onOpenChange={setShowAddBrandDialog}>
-        <DialogContent>
-            <DialogHeader>
-                <DialogTitle>Add New Brand</DialogTitle>
-                <DialogDescription>Enter the name of the new brand for {watchedDevice || 'the selected device'}.</DialogDescription>
-            </DialogHeader>
-            <Input value={newBrandName} onChange={(e) => setNewBrandName(e.target.value)} placeholder="Brand Name" />
-            <DialogFooter>
-                <DialogClose asChild><Button variant="outline" type="button" onClick={() => setNewBrandName('')}>Cancel</Button></DialogClose>
-                <Button type="button" onClick={handleAddNewBrand} disabled={!watchedDevice}>Add Brand</Button>
-            </DialogFooter>
+      {/* Dialog: Add New Brand */}
+      <Dialog open={showAddBrandDialog} onOpenChange={setShowAddBrandDialog}>
+        <DialogContent className="rounded-xl max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold text-gray-900">Add New Brand</DialogTitle>
+            <DialogDescription className="text-xs text-gray-500">
+              Enter the brand name for {watchedDevice || 'the selected device'}.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-2">
+            <Input 
+              value={newBrandName} 
+              onChange={(e) => setNewBrandName(e.target.value)} 
+              placeholder="e.g. Cisco" 
+              className="h-9 text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500" 
+            />
+          </div>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <DialogClose asChild>
+              <Button variant="outline" type="button" onClick={() => setNewBrandName('')} className="h-8 text-xs font-semibold rounded-lg">
+                Cancel
+              </Button>
+            </DialogClose>
+            <Button type="button" onClick={handleAddNewBrand} disabled={!watchedDevice} className="h-8 text-xs font-semibold rounded-lg bg-[#52ab76] hover:bg-[#469365] text-white">
+              Add Brand
+            </Button>
+          </DialogFooter>
         </DialogContent>
-    </Dialog>
+      </Dialog>
 
-    <Dialog open={showAddModelDialog} onOpenChange={setShowAddModelDialog}>
-        <DialogContent>
-            <DialogHeader>
-                <DialogTitle>Add New Model for {watchedBrand}</DialogTitle>
-                <DialogDescription>Enter the new model number.</DialogDescription>
-            </DialogHeader>
-            <Input value={newModelName} onChange={(e) => setNewModelName(e.target.value)} placeholder="Model Number" />
-            <DialogFooter>
-                <DialogClose asChild><Button variant="outline" type="button" onClick={() => setNewModelName('')}>Cancel</Button></DialogClose>
-                <Button type="button" onClick={handleAddNewModel}>Add Model</Button>
-            </DialogFooter>
+      {/* Dialog: Add New Model */}
+      <Dialog open={showAddModelDialog} onOpenChange={setShowAddModelDialog}>
+        <DialogContent className="rounded-xl max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold text-gray-900">Add New Model for {watchedBrand}</DialogTitle>
+            <DialogDescription className="text-xs text-gray-500">
+              Enter the new model designation.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-2">
+            <Input 
+              value={newModelName} 
+              onChange={(e) => setNewModelName(e.target.value)} 
+              placeholder="e.g. Catalyst 3850" 
+              className="h-9 text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500" 
+            />
+          </div>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <DialogClose asChild>
+              <Button variant="outline" type="button" onClick={() => setNewModelName('')} className="h-8 text-xs font-semibold rounded-lg">
+                Cancel
+              </Button>
+            </DialogClose>
+            <Button type="button" onClick={handleAddNewModel} className="h-8 text-xs font-semibold rounded-lg bg-[#52ab76] hover:bg-[#469365] text-white">
+              Add Model
+            </Button>
+          </DialogFooter>
         </DialogContent>
-    </Dialog>
+      </Dialog>
 
-    <AlertDialog open={showWarning} onOpenChange={setShowWarning}>
-        <AlertDialogContent>
-            <AlertDialogHeader>
-                <AlertDialogTitle>Incomplete Fields</AlertDialogTitle>
-                <AlertDialogDescription>
-                    Some optional fields are empty. Are you sure you want to continue?
-                </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-                <AlertDialogCancel onClick={() => setPendingData(null)}>Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={() => {
-                    if (pendingData) {
-                        proceedWithSubmit(pendingData);
-                    }
-                }}>
-                    Continue
-                </AlertDialogAction>
-            </AlertDialogFooter>
+      {/* Alert Dialog: Incomplete Fields Warning */}
+      <AlertDialog open={showWarning} onOpenChange={setShowWarning}>
+        <AlertDialogContent className="rounded-xl max-w-md">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-base font-bold text-gray-900">Incomplete Optional Fields</AlertDialogTitle>
+            <AlertDialogDescription className="text-xs text-gray-500">
+              Some optional fields (such as brand, model, or credentials) were left empty. Would you like to proceed anyway?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setPendingData(null)} className="h-8 text-xs font-semibold rounded-lg">
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={() => {
+                if (pendingData) {
+                  proceedWithSubmit(pendingData);
+                }
+              }}
+              className="h-8 text-xs font-semibold rounded-lg bg-[#52ab76] hover:bg-[#469365] text-white"
+            >
+              Continue
+            </AlertDialogAction>
+          </AlertDialogFooter>
         </AlertDialogContent>
-    </AlertDialog>
-  </>
+      </AlertDialog>
+    </div>
+  );
+}
+
+export default function NewOtherDevicePage() {
+  return (
+    <Suspense fallback={<div className="p-6 text-center text-xs text-gray-400">Loading...</div>}>
+      <NewOtherDeviceContent />
+    </Suspense>
   );
 }

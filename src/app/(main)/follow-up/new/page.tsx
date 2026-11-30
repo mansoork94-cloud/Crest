@@ -25,7 +25,7 @@ import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import type { FollowUpType, UserProfile, SalesCompany, Enquiry, FollowUpResponse, FollowUpStatus } from '@/lib/types';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, Suspense } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
@@ -47,7 +47,7 @@ const statuses: FollowUpStatus[] = ['In Progress', 'Awarded', 'Cancelled'];
 
 const statusOptions = statuses.map(s => ({ value: s, label: s }));
 
-export default function NewFollowUpPage() {
+function FollowUpNewContent() {
   const firestore = useFirestore();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -383,5 +383,13 @@ export default function NewFollowUpPage() {
             </CardContent>
         </Card>
     </div>
+  );
+}
+
+export default function NewFollowUpPage() {
+  return (
+    <Suspense fallback={<div className="p-6 text-center">Loading...</div>}>
+      <FollowUpNewContent />
+    </Suspense>
   );
 }

@@ -1,36 +1,47 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { onAuthStateChanged, User } from 'firebase/auth';
-import { useAuthInstance } from '@/firebase/provider';
 
 export interface UserHookResult {
-  user: User | null;
+  user: any | null;
+  setUser: (user: any | null) => void;
   isLoading: boolean;
   error: Error | null;
 }
 
 export const useUser = (): UserHookResult => {
-  const auth = useAuthInstance();
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<any | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
 
   useEffect(() => {
-    const unsubscribeAuth = onAuthStateChanged(
-      auth,
-      (user) => {
-        setUser(user);
-        setIsLoading(false);
-      },
-      (error) => {
-        setError(error);
-        setIsLoading(false);
+    let isMounted = true;
+    async function fetchUser() {
+      try {
+        const res = await fetch('/api/auth/me');
+        const data = await res.json();
+        if (isMounted) {
+          if (data && data.user) {
+            setUser(data.user);
+          } else {
+            setUser(null);
+          }
+          setIsLoading(false);
+        }
+      } catch (err: any) {
+        if (isMounted) {
+          setError(err);
+          setUser(null);
+          setIsLoading(false);
+        }
       }
-    );
-    
-    return () => unsubscribeAuth();
-  }, [auth]);
+    }
 
-  return { user, isLoading, error };
+    fetchUser();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  return { user, setUser, isLoading, error };
 };

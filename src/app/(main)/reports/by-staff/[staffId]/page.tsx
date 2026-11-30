@@ -1,7 +1,7 @@
 'use client';
 
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
-import { useMemo, useState, useEffect } from 'react';
+import { useMemo, useState, useEffect, Suspense } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
@@ -16,7 +16,7 @@ import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 
-export default function StaffMemberReportPage() {
+function StaffMemberReportContent() {
     const params = useParams<{ staffId: string }>();
     const searchParams = useSearchParams();
     const router = useRouter();
@@ -650,3 +650,12 @@ function formatSafeDate(dateStr: string | undefined | null, formatStr: string) {
         return 'N/A';
     }
 }
+
+export default function StaffMemberReportPage() {
+    return (
+        <Suspense fallback={<Skeleton className="h-screen w-full" />}>
+            <StaffMemberReportContent />
+        </Suspense>
+    );
+}
+

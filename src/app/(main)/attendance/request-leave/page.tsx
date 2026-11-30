@@ -64,8 +64,6 @@ export default function RequestLeavePage() {
       return;
     }
     
-    // Artificial delay for Saving Progress visibility
-    await new Promise(resolve => setTimeout(resolve, 800));
 
     const leaveRequestsCollectionRef = collection(firestore, 'leave-requests');
     const now = new Date().toISOString();

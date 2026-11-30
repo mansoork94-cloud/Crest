@@ -133,7 +133,7 @@ export type DashboardSettings = {
 export type TaskStatus = 'To-do' | 'In Progress' | 'Done';
 export type TaskPriority = 'Low' | 'Medium' | 'High';
 export type UserRole = 'admin' | 'manager' | 'project staff' | 'sales' | 'client' | 'office-staff';
-export type UserStatus = 'active' | 'disabled';
+export type UserStatus = 'active' | 'disabled' | 'inactive';
 export type UserDutyStatus = 'on-duty' | 'on-vacation';
 export type ProjectRole = 'owner' | 'lead' | 'editor' | 'viewer';
 export type UserGender = 'Male' | 'Female' | 'Other' | 'Prefer not to say';
@@ -240,11 +240,14 @@ export type Project = {
   description: string;
   category: string;
   startDate?: string;
+  deadlineDate?: string;
+  poNumber?: string;
   workScopes: WorkScope[];
   projectSites?: ProjectSite[];
   clientId: string;
   clientName: string;
   allowMultipleSites?: boolean;
+  siteIds?: string[];
   members: ProjectMember[];
   memberUids: string[];
   createdAt: string;
@@ -393,7 +396,7 @@ export type AppNotification = {
 };
 
 export type AMCStatus = 'active' | 'expired' | 'cancelled';
-export type AMCType = 'ADMCC' | 'non ADMCC';
+export type AMCType = 'ADMCC' | 'SIRA' | 'NONE';
 export type AMCEntityStatus = 'comply' | 'non comply';
 
 export type PPMVisitStatus = 'Scheduled' | 'Completed' | 'Missed';
@@ -672,13 +675,26 @@ export type Schedule = {
 export type CompanyProfile = {
   id: string;
   name: string;
+  tagline?: string | null;
+  about?: string | null;
   logoUrl?: string | null;
   faviconUrl?: string | null;
   stampUrl?: string | null;
   address?: string | null;
+  poBox?: string | null;
+  city?: string | null;
+  country?: string | null;
   phone?: string | null;
+  mobile?: string | null;
   email?: string | null;
   website?: string | null;
+  tradeLicenseNo?: string | null;
+  trnNumber?: string | null;
+  mccLicenseNo?: string | null;
+  bankName?: string | null;
+  bankAccountName?: string | null;
+  bankAccountNumber?: string | null;
+  iban?: string | null;
 };
 
 export type TimeAttendance = {
@@ -777,6 +793,18 @@ export type LeaveRequestComment = {
   comment: string;
   authorUid: string;
   authorName: string;
+  createdAt: string;
+};
+
+export type LeaveDaySwap = {
+  id: string;
+  userId: string;
+  userName: string;
+  originalLeaveDate: string;
+  swappedLeaveDate: string;
+  reason?: string;
+  createdByUid: string;
+  createdByName: string;
   createdAt: string;
 };
 

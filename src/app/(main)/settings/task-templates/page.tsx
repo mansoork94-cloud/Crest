@@ -78,8 +78,6 @@ export default function ManageTaskTemplatesPage() {
   const handleFormSubmit = async (values: z.infer<typeof taskTemplateSchema>) => {
     if (!firestore) return;
     
-    // Artificial delay for Saving Progress visibility
-    await new Promise(resolve => setTimeout(resolve, 800));
 
     if (templateToEdit) {
       // Editing
@@ -110,8 +108,6 @@ export default function ManageTaskTemplatesPage() {
   const handleDeleteTemplate = async () => {
     if (!firestore || !templateToDelete) return;
     setIsDeleting(true);
-    // Artificial delay for Saving Progress visibility
-    await new Promise(resolve => setTimeout(resolve, 800));
     try {
       const templateRef = doc(firestore, 'taskTemplates', templateToDelete.id);
       await deleteDoc(templateRef);

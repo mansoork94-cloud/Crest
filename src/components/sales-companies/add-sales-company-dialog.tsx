@@ -65,6 +65,8 @@ export default function AddSalesCompanyDialog({ open, onOpenChange }: AddSalesCo
   const { toast } = useToast();
   const [openSectorPopover, setOpenSectorPopover] = useState(false);
   const [openCompanyNamePopover, setOpenCompanyNamePopover] = useState(false);
+  const [companySearch, setCompanySearch] = useState('');
+  const [customCompanyNames, setCustomCompanyNames] = useState<string[]>([]);
   const [showAddNameDialog, setShowAddNameDialog] = useState(false);
   const [newName, setNewName] = useState('');
 
@@ -72,9 +74,9 @@ export default function AddSalesCompanyDialog({ open, onOpenChange }: AddSalesCo
   const { data: companies } = useCollection<SalesCompany>(companiesCollection);
 
   const existingCompanyNames = useMemo(() => {
-    if (!companies) return [];
-    return [...new Set(companies.map(c => c.name).filter(Boolean))].sort();
-  }, [companies]);
+    const dbNames = companies ? companies.map(c => c.name).filter(Boolean) : [];
+    return [...new Set([...dbNames, ...customCompanyNames])].sort();
+  }, [companies, customCompanyNames]);
 
   const form = useForm<z.infer<typeof salesCompanySchema>>({
     resolver: zodResolver(salesCompanySchema),
@@ -105,22 +107,30 @@ export default function AddSalesCompanyDialog({ open, onOpenChange }: AddSalesCo
 
   async function onSubmit(values: z.infer<typeof salesCompanySchema>) {
     if (!firestore) return;
-    const colRef = collection(firestore, 'salesCompanies');
-    
-    await new Promise(resolve => setTimeout(resolve, 800));
+    try {
+      const colRef = collection(firestore, 'salesCompanies');
+      await addDocumentNonBlocking(colRef, {
+        ...values,
+        createdAt: new Date().toISOString()
+      });
 
-    addDocumentNonBlocking(colRef, {
-      ...values,
-      createdAt: new Date().toISOString()
-    });
-    
-    toast({ title: 'Company Added', description: `${values.name} has been added to the sales database.` });
-    onOpenChange(false);
+      toast({ title: 'Company Added', description: `${values.name} has been added to the sales database.` });
+      onOpenChange(false);
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Error', description: error?.message || 'Failed to add company.' });
+    }
   }
+
+  const applyCompanyName = (rawName: string) => {
+    const trimmed = rawName.trim();
+    if (!trimmed) return;
+    setCustomCompanyNames(prev => (prev.includes(trimmed) ? prev : [...prev, trimmed]));
+    form.setValue('name', trimmed, { shouldDirty: true, shouldValidate: true });
+  };
 
   const handleAddNewName = () => {
     if (newName.trim()) {
-      form.setValue('name', newName.trim(), { shouldDirty: true });
+      applyCompanyName(newName);
       setShowAddNameDialog(false);
       setNewName('');
     }
@@ -161,10 +171,11 @@ export default function AddSalesCompanyDialog({ open, onOpenChange }: AddSalesCo
                             <FormItem>
                                 <FormLabel>Company Name</FormLabel>
                                 <div className="flex items-center gap-2">
-                                    <Popover open={openCompanyNamePopover} onOpenChange={setOpenCompanyNamePopover}>
+                                    <Popover open={openCompanyNamePopover} onOpenChange={(open) => { setOpenCompanyNamePopover(open); if (!open) setCompanySearch(''); }}>
                                         <PopoverTrigger asChild>
                                             <FormControl>
                                                 <Button
+                                                    type="button"
                                                     variant="outline"
                                                     role="combobox"
                                                     className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
@@ -176,16 +187,40 @@ export default function AddSalesCompanyDialog({ open, onOpenChange }: AddSalesCo
                                         </PopoverTrigger>
                                         <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
                                             <Command>
-                                                <CommandInput placeholder="Search company..." />
+                                                <CommandInput
+                                                    placeholder="Search or type company..."
+                                                    value={companySearch}
+                                                    onValueChange={setCompanySearch}
+                                                />
                                                 <CommandList>
-                                                    <CommandEmpty>No records found.</CommandEmpty>
+                                                    <CommandEmpty>
+                                                        {companySearch.trim() ? (
+                                                            <Button
+                                                                type="button"
+                                                                variant="ghost"
+                                                                size="sm"
+                                                                className="w-full justify-start gap-2 font-normal"
+                                                                onClick={() => {
+                                                                    applyCompanyName(companySearch);
+                                                                    setCompanySearch('');
+                                                                    setOpenCompanyNamePopover(false);
+                                                                }}
+                                                            >
+                                                                <PlusCircle className="h-4 w-4 text-primary" />
+                                                                Add &quot;{companySearch.trim()}&quot;
+                                                            </Button>
+                                                        ) : (
+                                                            "No records found."
+                                                        )}
+                                                    </CommandEmpty>
                                                     <CommandGroup>
                                                         {existingCompanyNames.map(name => (
                                                             <CommandItem
                                                                 key={name}
                                                                 value={name}
-                                                                onSelect={(val) => {
-                                                                    form.setValue("name", val);
+                                                                onSelect={() => {
+                                                                    form.setValue("name", name, { shouldDirty: true, shouldValidate: true });
+                                                                    setCompanySearch('');
                                                                     setOpenCompanyNamePopover(false);
                                                                 }}
                                                             >
@@ -217,7 +252,7 @@ export default function AddSalesCompanyDialog({ open, onOpenChange }: AddSalesCo
                                 <Popover open={openSectorPopover} onOpenChange={setOpenSectorPopover}>
                                     <PopoverTrigger asChild>
                                         <FormControl>
-                                            <Button variant="outline" className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}>
+                                            <Button type="button" variant="outline" className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}>
                                                 {field.value || "Select sector"}
                                                 <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                             </Button>
@@ -321,10 +356,21 @@ export default function AddSalesCompanyDialog({ open, onOpenChange }: AddSalesCo
       <Dialog open={showAddNameDialog} onOpenChange={setShowAddNameDialog}>
           <DialogContent>
               <DialogHeader><DialogTitle>New Organization Name</DialogTitle></DialogHeader>
-              <Input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Company Name" />
+              <Input
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleAddNewName();
+                      }
+                  }}
+                  placeholder="Company Name"
+                  autoFocus
+              />
               <DialogFooter>
-                  <Button variant="outline" onClick={() => {setShowAddNameDialog(false); setNewName('');}}>Cancel</Button>
-                  <Button onClick={handleAddNewName}>Add</Button>
+                  <Button type="button" variant="outline" onClick={() => {setShowAddNameDialog(false); setNewName('');}}>Cancel</Button>
+                  <Button type="button" onClick={handleAddNewName} disabled={!newName.trim()}>Add</Button>
               </DialogFooter>
           </DialogContent>
       </Dialog>

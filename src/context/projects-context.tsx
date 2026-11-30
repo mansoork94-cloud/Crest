@@ -5,189 +5,240 @@ import {
   ReactNode,
   useState,
   useEffect,
+  useMemo,
 } from 'react';
-import type { Project, UserProfile, SiteDetail, ProjectMember } from '@/lib/types';
-import {
-  useFirestore,
-  useCollection,
-  useMemoFirebase,
-} from '@/firebase';
-import { collection, doc, query, where, writeBatch } from 'firebase/firestore';
-import { removeUndefined } from '@/firebase/non-blocking-updates';
+import type { Project, UserProfile } from '@/lib/types';
+import { useCollection } from '@/firebase';
 import { useAuth } from '@/firebase/auth/auth-provider';
-
+import { apiAddDoc, apiUpdateDoc, apiDeleteDoc } from '@/lib/api-mutations';
 
 interface ProjectsContextType {
   projects: Project[];
   isLoading: boolean;
-  addProject: (projectData: { name: string, description: string, category: string, startDate?: string, clientId: string, clientName: string, siteIds?: string[] }) => void;
-  updateProject: (updatedProject: Project) => void;
-  deleteProject: (projectId: string) => void;
+  addProject: (projectData: { 
+    name: string; 
+    description: string; 
+    category: string; 
+    startDate?: string; 
+    deadlineDate?: string;
+    poNumber?: string;
+    clientId: string; 
+    clientName: string; 
+    allowMultipleSites?: boolean;
+    siteIds?: string[]; 
+    projectSites?: any[];
+    members?: any[]; 
+    memberUids?: string[];
+  }) => Promise<void>;
+  updateProject: (updatedProject: Project) => Promise<void>;
+  deleteProject: (projectId: string) => Promise<void>;
 }
 
 const ProjectsContext = createContext<ProjectsContextType | undefined>(undefined);
 
 export function ProjectsProvider({ children }: { children: ReactNode }) {
-  const firestore = useFirestore();
-  const { user, profile } = useAuth();
-  
+  const { user, profile, isLoading: isAuthLoading } = useAuth();
   const [localProjects, setLocalProjects] = useState<Project[]>([]);
 
-  // Fetch all users to find managers
-  const usersCollection = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return collection(firestore, 'users');
-  }, [firestore]);
-  const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
+  // Fetch all users & projects via local REST API hook
+  const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>('users');
+  const { data: remoteProjects, isLoading: isProjectsLoading } = useCollection<Project>('projects');
 
-  const projectsQuery = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
-    
-    if (profile?.role === 'admin' || profile?.role === 'manager') {
-        return collection(firestore, 'projects');
-    }
-
-    return query(collection(firestore, 'projects'), where('memberUids', 'array-contains', user.uid));
-  }, [firestore, user, profile]);
-
-  const { data: remoteProjects, isLoading: isProjectsLoading } = useCollection<Project>(projectsQuery, {
-      listen: true,
-  });
-
-  // When remote data arrives, sync it to local state.
   useEffect(() => {
-      if (remoteProjects) {
-          setLocalProjects(remoteProjects);
-      }
+    if (remoteProjects) {
+      setLocalProjects(remoteProjects);
+    }
   }, [remoteProjects]);
 
-  const addProject = async (projectData: { name: string, description: string, category: string, startDate?: string, clientId: string, clientName: string, siteIds?: string[] }) => {
-    if (!firestore || !user || !profile) return;
-    
+  const addProject = async (projectData: { 
+    name: string; 
+    description: string; 
+    category: string; 
+    startDate?: string; 
+    deadlineDate?: string;
+    poNumber?: string;
+    clientId: string; 
+    clientName: string; 
+    allowMultipleSites?: boolean;
+    siteIds?: string[]; 
+    projectSites?: any[];
+    members?: any[]; 
+    memberUids?: string[];
+  }) => {
+    const activeUid = profile?.uid || (profile as any)?.id || user?.uid || user?.id || 'admin-onprem-id';
+    const activeEmail = profile?.email || user?.email || 'admin@crest.local';
+    const activeName = profile?.displayName || `${profile?.firstName || ''} ${profile?.lastName || ''}`.trim() || activeEmail;
+
     const creatorAsOwner = {
-        uid: user.uid,
-        email: profile.email,
-        displayName: profile.displayName || profile.email,
-        role: 'owner' as const
+      uid: activeUid,
+      email: activeEmail,
+      displayName: activeName,
+      role: 'owner' as const
     };
 
     const managers = (allUsers || [])
-        .filter(u => u.role === 'manager')
-        .map(u => ({
-            uid: u.uid,
-            email: u.email,
-            displayName: u.displayName || u.email,
-            role: 'editor' as const
-        }));
+      .filter(u => u.role === 'manager')
+      .map(u => ({
+        uid: u.uid || u.id,
+        email: u.email,
+        displayName: u.displayName || u.email,
+        role: 'editor' as const
+      }));
 
-    const members = [creatorAsOwner, ...managers];
-    const uniqueMembers = Array.from(new Map(members.map(m => [m.uid, m])).values());
+    const members = projectData.members && projectData.members.length > 0 
+      ? [creatorAsOwner, ...projectData.members]
+      : [creatorAsOwner, ...managers];
+    const uniqueMembers = Array.from(new Map(members.map(m => [m.uid || (m as any).id, m])).values());
 
-    const newProjectRef = doc(collection(firestore, 'projects'));
-    const newProjectData: Project = {
-      id: newProjectRef.id,
+    const newProjectData: Partial<Project> = {
       name: projectData.name,
       description: projectData.description,
       category: projectData.category,
       startDate: projectData.startDate,
+      deadlineDate: projectData.deadlineDate,
+      poNumber: projectData.poNumber,
       workScopes: [],
+      projectSites: projectData.projectSites || [],
       clientId: projectData.clientId,
       clientName: projectData.clientName,
+      allowMultipleSites: Boolean(projectData.allowMultipleSites),
       siteIds: projectData.siteIds || [],
-      members: uniqueMembers,
+      members: uniqueMembers as any,
       memberUids: uniqueMembers.map(m => m.uid),
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
-      createdByUid: profile.uid,
-      createdByName: profile.displayName || profile.email,
+      createdByUid: activeUid,
+      createdByName: activeName,
     };
-    
-    const batch = writeBatch(firestore);
-    batch.set(newProjectRef, removeUndefined(newProjectData));
 
-    // Update selected sites to point to this project
-    if (projectData.siteIds && projectData.siteIds.length > 0) {
-        projectData.siteIds.forEach(siteId => {
-            const siteRef = doc(firestore, 'siteDetails', siteId);
-            batch.update(siteRef, { projectId: newProjectRef.id, projectName: projectData.name });
-        });
+    try {
+      const created = await apiAddDoc('projects', newProjectData);
+      if (created) {
+        setLocalProjects(prev => [created, ...prev.filter(p => p.id !== created.id)]);
+      }
+    } catch (e) {
+      console.error('Failed to add project', e);
     }
-
-    await batch.commit();
   };
-  
-  const updateProject = async (updatedProject: Project) => {
-    if (!firestore || !profile) return;
-    
-    const oldProject = localProjects.find(p => p.id === updatedProject.id);
 
-    // Optimistically update local state
-    setLocalProjects(prevProjects => 
-        prevProjects.map(p => p.id === updatedProject.id ? updatedProject : p)
+  const updateProject = async (updatedProject: Project) => {
+    setLocalProjects(prevProjects =>
+      prevProjects.map(p => p.id === updatedProject.id ? updatedProject : p)
     );
 
-    const projectRef = doc(firestore, 'projects', updatedProject.id);
-    const { id, ...dataToUpdate } = updatedProject;
-    
-    const members = Array.isArray(dataToUpdate.members) ? dataToUpdate.members : [];
-    const memberUids = members.map(m => m.uid);
-
-    const batch = writeBatch(firestore);
-    batch.update(projectRef, removeUndefined({
-      ...dataToUpdate,
-      members,
-      memberUids,
-      updatedAt: new Date().toISOString(),
-      updatedByUid: profile.uid,
-      updatedByName: profile.displayName || profile.email,
-    }));
-
-    // Handle Site Associations
-    const oldSiteIds = new Set(oldProject?.siteIds || []);
-    const newSiteIds = new Set(updatedProject.siteIds || []);
-
-    const sitesToAdd = (updatedProject.siteIds || []).filter(id => !oldSiteIds.has(id));
-    const sitesToRemove = (oldProject?.siteIds || []).filter(id => !newSiteIds.has(id));
-
-    sitesToAdd.forEach(siteId => {
-        const siteRef = doc(firestore, 'siteDetails', siteId);
-        batch.update(siteRef, { projectId: updatedProject.id, projectName: updatedProject.name });
-    });
-
-    sitesToRemove.forEach(siteId => {
-        const siteRef = doc(firestore, 'siteDetails', siteId);
-        batch.update(siteRef, { projectId: '', projectName: '' });
-    });
-
-    await batch.commit();
+    try {
+      const saved = await apiUpdateDoc(`projects/${updatedProject.id}`, updatedProject);
+      if (saved) {
+        setLocalProjects(prevProjects =>
+          prevProjects.map(p => p.id === saved.id ? saved : p)
+        );
+      }
+    } catch (e) {
+      console.error('Failed to update project', e);
+    }
   };
-  
+
   const deleteProject = async (projectId: string) => {
-    if (!firestore) return;
-
-    const oldProject = localProjects.find(p => p.id === projectId);
-
-    // Optimistically update local state
     setLocalProjects(prevProjects => prevProjects.filter(p => p.id !== projectId));
 
-    const batch = writeBatch(firestore);
-    const projectRef = doc(firestore, 'projects', projectId);
-    batch.delete(projectRef);
-
-    // Clear projectId from associated sites
-    if (oldProject?.siteIds) {
-        oldProject.siteIds.forEach(siteId => {
-            const siteRef = doc(firestore, 'siteDetails', siteId);
-            batch.update(siteRef, { projectId: '', projectName: '' });
-        });
+    try {
+      await apiDeleteDoc(`projects/${projectId}`);
+    } catch (e) {
+      console.error('Failed to delete project', e);
     }
-
-    await batch.commit();
   };
 
+  const projects = useMemo(() => {
+    if (!profile) return [];
+
+    const role = (profile.role || '').toLowerCase();
+    // Admins, managers, and office staff can see all projects
+    if (role === 'admin' || role === 'manager' || role === 'office-staff') {
+      return localProjects;
+    }
+
+    const userId = profile.uid || (profile as any).id || user?.uid || '';
+    const userEmail = (profile.email || user?.email || '').toLowerCase();
+
+    const safeParseArray = (val: any): any[] => {
+      if (Array.isArray(val)) return val;
+      if (typeof val === 'string') {
+        try {
+          const parsed = JSON.parse(val);
+          return Array.isArray(parsed) ? parsed : [];
+        } catch {
+          return [];
+        }
+      }
+      return [];
+    };
+
+    const isAssignedToProject = (p: Project): boolean => {
+      if (!userId && !userEmail) return false;
+
+      // 1. Project-level memberUids
+      const memberUids = safeParseArray(p.memberUids);
+      if (userId && memberUids.includes(userId)) return true;
+
+      // 2. Project-level members array (match uid, id, or email)
+      const members = safeParseArray(p.members);
+      if (
+        members.some(
+          (m: any) =>
+            (userId && (m?.uid === userId || m?.id === userId)) ||
+            (userEmail && m?.email && String(m.email).toLowerCase() === userEmail)
+        )
+      ) {
+        return true;
+      }
+
+      // 3. Multi-site projectSites members / memberUids
+      const sites = safeParseArray(p.projectSites);
+      for (const site of sites) {
+        const sUids = safeParseArray(site?.memberUids);
+        if (userId && sUids.includes(userId)) return true;
+        const sMembers = safeParseArray(site?.members);
+        if (
+          sMembers.some(
+            (m: any) =>
+              (userId && (m?.uid === userId || m?.id === userId)) ||
+              (userEmail && m?.email && String(m.email).toLowerCase() === userEmail)
+          )
+        ) {
+          return true;
+        }
+      }
+
+      return false;
+    };
+
+    if (role === 'client') {
+      const assignedProjectIds = safeParseArray(profile.projectIds);
+      const clientIds = safeParseArray(profile.clientIds);
+      const effectiveClientIds =
+        clientIds.length > 0 ? clientIds : profile.clientId ? [profile.clientId] : [];
+
+      if (assignedProjectIds.length > 0) {
+        return localProjects.filter(
+          (p) => assignedProjectIds.includes(p.id) || isAssignedToProject(p)
+        );
+      }
+      if (effectiveClientIds.length > 0) {
+        return localProjects.filter(
+          (p) => (p.clientId && effectiveClientIds.includes(p.clientId)) || isAssignedToProject(p)
+        );
+      }
+      return localProjects.filter(isAssignedToProject);
+    }
+
+    // For project staff, sales, and any other users:
+    // show only projects where the user is assigned/represented
+    return localProjects.filter(isAssignedToProject);
+  }, [localProjects, profile, user]);
+
   const contextValue = {
-    projects: localProjects,
-    isLoading: isProjectsLoading || !user || isUsersLoading,
+    projects,
+    isLoading: isAuthLoading || isProjectsLoading || isUsersLoading,
     addProject,
     updateProject,
     deleteProject,

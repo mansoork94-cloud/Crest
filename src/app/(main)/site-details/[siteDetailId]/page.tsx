@@ -1,14 +1,15 @@
-
 'use client';
+
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
-import { useFirestore, useDoc, useMemoFirebase, useCollection, updateDocumentNonBlocking, useAuth } from '@/firebase';
-import { doc, collection, writeBatch } from 'firebase/firestore';
+import { useFirestore, useDoc, useMemoFirebase, useCollection, updateDocumentNonBlocking, useAuth, extractPath } from '@/firebase';
+import { doc, collection } from 'firebase/firestore';
+import { apiDeleteDoc } from '@/lib/api-mutations';
 import type { SiteDetail, Camera, NVR, OtherDevice, OtherDeviceType } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button, buttonVariants } from '@/components/ui/button';
 import Link from 'next/link';
-import { ArrowLeft, Edit, MapPin, PlusCircle, Search, Trash2, X, Columns, ArrowUp, ArrowDown, Upload, CheckCircle2, CircleAlert, HardDrive, Video, Package, Lock, Eye, Paperclip, Wifi, Ban, FolderKanban } from 'lucide-react';
+import { ArrowLeft, Edit, MapPin, Plus, PlusCircle, Search, Trash2, X, Columns, ArrowUp, ArrowDown, Upload, CheckCircle2, CircleAlert, HardDrive, Video, Package, Lock, Eye, Paperclip, Wifi, Ban, FolderKanban, Building2, Compass, Layers, ShieldCheck, Filter } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import {
   AlertDialog,
@@ -20,7 +21,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, Suspense } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -30,13 +31,12 @@ import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuIte
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import SiteAttachments from '@/components/site-details/site-attachments';
-import SiteWorkScopeList from '@/components/work-scopes/site-work-scope-list';
 
 const SITE_DETAILS_LAST_TAB_KEY = 'siteDetailsLastTab';
 
 const defaultNetworkDeviceTypes = ["Core Switch", "Distribution Switch", "Edge Switch", "UPS", "Rack"];
 
-export default function SiteDetailPage() {
+function SiteDetailContent() {
     const firestore = useFirestore();
     const router = useRouter();
     const params = useParams<{ siteDetailId: string }>();
@@ -65,20 +65,17 @@ export default function SiteDetailPage() {
         const isNetworking = siteDetail.siteType === 'Networking' || siteDetail.siteType === 'Both';
 
         if (isCctv) {
-            tabs.push({ id: 'nvrs', label: 'NVRs', icon: <HardDrive className="h-4 w-4" /> });
-            tabs.push({ id: 'cameras', label: 'Cameras', icon: <Video className="h-4 w-4" /> });
+            tabs.push({ id: 'nvrs', label: 'NVRs', icon: <HardDrive className="h-3.5 w-3.5" /> });
+            tabs.push({ id: 'cameras', label: 'Cameras', icon: <Video className="h-3.5 w-3.5" /> });
         }
         if (isNetworking) {
-            tabs.push({ id: 'network-devices', label: 'Network Devices', icon: <Wifi className="h-4 w-4" /> });
+            tabs.push({ id: 'network-devices', label: 'Network Devices', icon: <Wifi className="h-3.5 w-3.5" /> });
         }
-        
-        // Always allow work tracking and attachments
-        tabs.push({ id: 'work-scopes', label: 'Work Scopes', icon: <FolderKanban className="h-4 w-4" /> });
-        
+
         if (isCctv) {
-            tabs.push({ id: 'other-devices', label: 'Other Devices', icon: <Package className="h-4 w-4" /> });
+            tabs.push({ id: 'other-devices', label: 'Other Devices', icon: <Package className="h-3.5 w-3.5" /> });
         }
-        tabs.push({ id: 'attachments', label: 'Attachments', icon: <Paperclip className="h-4 w-4" /> });
+        tabs.push({ id: 'attachments', label: 'Attachments', icon: <Paperclip className="h-3.5 w-3.5" /> });
         return tabs;
     }, [siteDetail]);
 
@@ -131,31 +128,42 @@ export default function SiteDetailPage() {
 
     // States for sorting and column visibility
     const [cameraSortConfig, setCameraSortConfig] = useState<{ key: keyof Camera; direction: 'ascending' | 'descending' } | null>({ key: 'name', direction: 'ascending' });
-    const [cameraColumnVisibility, setCameraColumnVisibility] = useState(
-      profile?.dashboardSettings?.siteDetailsCameraColumns ?? {
-        level: true,
-        drawingNumber: false,
-        brand: true,
-        model: true,
-        ipAddress: true,
-        nvr: true,
-        frameRate: false,
-        bitrate: false,
-        encoding: false,
-        resolution: false,
-        location: false,
-        username: false,
-        password: false
-      }
-    );
+    const [cameraColumnVisibility, setCameraColumnVisibility] = useState<Record<string, boolean>>(() => ({
+      level: true,
+      drawingNumber: false,
+      brand: true,
+      model: true,
+      ipAddress: true,
+      nvr: true,
+      frameRate: false,
+      bitrate: false,
+      encoding: false,
+      resolution: false,
+      location: false,
+      username: false,
+      password: false,
+      ...(profile?.dashboardSettings?.siteDetailsCameraColumns || {})
+    }));
     const [nvrSortConfig, setNvrSortConfig] = useState<{ key: keyof NVR; direction: 'ascending' | 'descending' } | null>({ key: 'nvrNumber', direction: 'ascending' });
-    const [nvrColumnVisibility, setNvrColumnVisibility] = useState(
-      profile?.dashboardSettings?.siteDetailsNvrColumns ?? { totalChannels: true, model: true, firmwareVersion: true, username: false, password: false, ipAddress: true }
-    );
+    const [nvrColumnVisibility, setNvrColumnVisibility] = useState<Record<string, boolean>>(() => ({
+      brand: true,
+      totalChannels: true,
+      model: true,
+      firmwareVersion: true,
+      username: false,
+      password: false,
+      ipAddress: true,
+      ...(profile?.dashboardSettings?.siteDetailsNvrColumns || {})
+    }));
     const [otherDeviceSortConfig, setOtherDeviceSortConfig] = useState<{ key: keyof OtherDevice; direction: 'ascending' | 'descending' } | null>({ key: 'device', direction: 'ascending' });
-    const [otherDeviceColumnVisibility, setOtherDeviceColumnVisibility] = useState(
-      profile?.dashboardSettings?.siteDetailsOtherDeviceColumns ?? { brand: true, model: true, firmware: true, username: false, password: false }
-    );
+    const [otherDeviceColumnVisibility, setOtherDeviceColumnVisibility] = useState<{ brand: boolean; model: boolean; firmware: boolean; username: boolean; password: boolean }>(() => ({
+      brand: true,
+      model: true,
+      firmware: true,
+      username: false,
+      password: false,
+      ...(profile?.dashboardSettings?.siteDetailsOtherDeviceColumns || {})
+    }));
 
     const camerasCollectionRef = useMemoFirebase(() => collection(siteDetailRef, 'cameras'), [siteDetailRef]);
     const { data: cameras, isLoading: areCamerasLoading } = useCollection<Camera>(camerasCollectionRef);
@@ -169,26 +177,21 @@ export default function SiteDetailPage() {
     const typesCollectionRef = useMemoFirebase(() => (firestore ? collection(firestore, 'otherDeviceTypes') : null), [firestore]);
     const { data: customTypes, isLoading: areTypesLoading } = useCollection<OtherDeviceType>(typesCollectionRef);
 
-    const canManage = profile?.role === 'admin' || profile?.role === 'manager' || profile?.role === 'staff';
+    const canManage = profile?.role === 'admin' || profile?.role === 'manager' || profile?.role === 'office-staff' || profile?.role === 'project staff';
 
-    // Automatic Synchronization of Totals
-    useEffect(() => {
-        if (!canManage || !firestore || !nvrs || !cameras || !siteDetail || isSiteDetailLoading || areNvrsLoading || areCamerasLoading) return;
-
-        const nvrCounts = cameras.reduce((acc, camera) => {
+    const nvrCameraCounts = useMemo(() => {
+        if (!cameras) return {} as Record<string, number>;
+        return cameras.reduce((acc, camera) => {
             if (camera.nvr) {
                 acc[camera.nvr] = (acc[camera.nvr] || 0) + 1;
             }
             return acc;
         }, {} as Record<string, number>);
+    }, [cameras]);
 
-        nvrs.forEach(nvr => {
-            const expectedCount = nvrCounts[nvr.nvrNumber] || 0;
-            if (nvr.totalChannels !== expectedCount) {
-                const nvrDocRef = doc(firestore, 'siteDetails', siteDetailId, 'nvrs', nvr.id);
-                updateDocumentNonBlocking(nvrDocRef, { totalChannels: expectedCount });
-            }
-        });
+    // Automatic Synchronization of Site Total Cameras
+    useEffect(() => {
+        if (!canManage || !siteDetail || isSiteDetailLoading || areCamerasLoading || !cameras) return;
 
         const totalCamerasAtSite = cameras.length;
         if (siteDetail.totalCameras !== totalCamerasAtSite) {
@@ -196,7 +199,7 @@ export default function SiteDetailPage() {
                 totalCameras: totalCamerasAtSite,
             });
         }
-    }, [nvrs, cameras, siteDetail, firestore, siteDetailId, isSiteDetailLoading, areNvrsLoading, areCamerasLoading, canManage, siteDetailRef]);
+    }, [cameras, siteDetail, isSiteDetailLoading, areCamerasLoading, canManage, siteDetailRef]);
 
     // Helper to get available options for a filter based on OTHER active filters (Cascading Facets)
     const getAvailableOptions = useCallback((field: keyof Camera, currentFilters: any) => {
@@ -363,15 +366,15 @@ export default function SiteDetailPage() {
 
     const getSortIndicator = (key: any, currentConfig: any) => {
         if (!currentConfig || currentConfig.key !== key) return null;
-        return currentConfig.direction === 'ascending' ? <ArrowUp className="ml-2 h-4 w-4" /> : <ArrowDown className="ml-2 h-4 w-4" />;
+        return currentConfig.direction === 'ascending' ? <ArrowUp className="ml-1 h-3 w-3 inline" /> : <ArrowDown className="ml-1 h-3 w-3 inline" />;
     };
     
     const handleBatchDelete = async (ids: string[], collectionRef: any, successMessage: string) => {
-        if (!firestore || ids.length === 0 || !collectionRef) return;
-        const batch = writeBatch(firestore);
-        ids.forEach(id => batch.delete(doc(collectionRef, id)));
+        if (ids.length === 0 || !collectionRef) return false;
+        const colPath = extractPath(collectionRef);
+        if (!colPath) return false;
         try {
-            await batch.commit();
+            await Promise.all(ids.map(id => apiDeleteDoc(`${colPath}/${id}`)));
             toast({ title: 'Batch Delete Successful', description: `${ids.length} ${successMessage}(s) have been deleted.` });
             return true;
         } catch (error: any) {
@@ -411,11 +414,6 @@ export default function SiteDetailPage() {
         updateDocumentNonBlocking(userDocRef, { 'dashboardSettings.siteDetailsOtherDeviceColumns': newVisibility });
     };
 
-    const handleDeleteWorkScopes = (workScopeIds: string[]) => {
-        const newWorkScopes = (siteDetail.workScopes || []).filter(ws => !workScopeIds.includes(ws.id));
-        updateDocumentNonBlocking(siteDetailRef, { workScopes: newWorkScopes });
-    };
-
     // Selection handlers
     const handleCameraSelect = (id: string, checked: boolean) => setSelectedCameraIds((prev: string[]) => checked ? [...prev, id] : prev.filter((item: string) => item !== id));
     const handleNvrSelect = (id: string, checked: boolean) => setSelectedNvrIds((prev: string[]) => checked ? [...prev, id] : prev.filter((item: string) => item !== id));
@@ -440,299 +438,306 @@ export default function SiteDetailPage() {
     const isVerified = siteDetail?.verificationStatus === 'Verified';
 
     if (isSiteDetailLoading) {
-        return <Skeleton className="h-screen w-full" />;
+        return (
+            <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+                <Skeleton className="h-8 w-32 rounded-lg" />
+                <Skeleton className="h-48 w-full rounded-xl" />
+                <Skeleton className="h-64 w-full rounded-xl" />
+            </div>
+        );
     }
     
     if (!siteDetail) {
-        return <div>Site Detail not found.</div>;
+        return <div className="p-6 text-center text-xs text-gray-500">Site Detail not found.</div>;
     }
 
     return (
-        <div>
-            <Button variant="ghost" onClick={() => router.back()} className="mb-6">
-                <ArrowLeft />
-                Back
+        <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+            {/* Back Link */}
+            <Button 
+                variant="ghost" 
+                onClick={() => router.back()} 
+                className="text-gray-600 hover:text-[#52ab76] font-semibold gap-1.5 hover:bg-emerald-50 rounded-lg h-8 px-2.5 transition-colors mb-2"
+            >
+                <ArrowLeft className="h-4 w-4" />
+                Back to Site Details
             </Button>
-            <Card className="mb-6">
-                <CardHeader>
-                    <div className="flex justify-between items-start">
-                        <div>
-                            <div className="flex items-center gap-3">
-                                <CardTitle className="font-headline text-2xl">{siteDetail.name}</CardTitle>
-                                <Badge variant={siteDetail.verificationStatus === 'Verified' ? 'default' : 'secondary'} className="gap-1.5 h-6">
-                                    {siteDetail.verificationStatus === 'Verified' ? <CheckCircle2 className="h-3.5 w-3.5" /> : <CircleAlert className="h-3.5 w-3.5" />}
-                                    {siteDetail.verificationStatus || 'Unverified'}
-                                </Badge>
-                                <Badge variant={siteDetail.operationalStatus === 'Open' ? 'default' : 'destructive'} className="gap-1.5 h-6 uppercase font-black text-[10px]">
-                                    {siteDetail.operationalStatus === 'Open' ? <CheckCircle2 className="h-3 w-3" /> : <Ban className="h-3 w-3" />}
-                                    {siteDetail.operationalStatus || 'Open'}
-                                </Badge>
-                            </div>
-                            <CardDescription className="mt-1">Details for the site with {siteDetail.clientName}.</CardDescription>
-                        </div>
+
+            {/* Site Detail Header Card */}
+            <Card className="rounded-xl border border-gray-100 shadow-sm bg-white overflow-hidden">
+                <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-4 px-5 sm:px-6">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                         <div className="flex items-center gap-3">
-                            {canManage && (
-                                <Button asChild variant="outline">
-                                    <Link href={`/site-details/${siteDetail.id}/group-tasks`}>
-                                        <PlusCircle className="mr-2 h-4 w-4" /> Log Daily Work
-                                    </Link>
-                                </Button>
-                            )}
-                            <Button asChild variant={isVerified ? "outline" : "default"}>
+                            <div className="p-2 rounded-xl bg-emerald-50 border border-emerald-100/80 text-[#52ab76]">
+                                <Building2 className="h-6 w-6" />
+                            </div>
+                            <div>
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900">{siteDetail.name}</h1>
+                                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold border ${
+                                        isVerified 
+                                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200' 
+                                            : 'bg-amber-50 text-amber-700 border-amber-200'
+                                    }`}>
+                                        {isVerified ? <CheckCircle2 className="h-3 w-3" /> : <CircleAlert className="h-3 w-3" />}
+                                        {siteDetail.verificationStatus || 'Unverified'}
+                                    </span>
+                                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold border ${
+                                        siteDetail.operationalStatus === 'Open' 
+                                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200' 
+                                            : 'bg-rose-50 text-rose-700 border-rose-200'
+                                    }`}>
+                                        {siteDetail.operationalStatus === 'Open' ? <CheckCircle2 className="h-3 w-3" /> : <Ban className="h-3 w-3" />}
+                                        {siteDetail.operationalStatus || 'Open'}
+                                    </span>
+                                </div>
+                                <p className="text-xs text-gray-500 mt-0.5">
+                                    Technical site details & equipment inventory for {siteDetail.clientName}.
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                            <Button asChild className={cn("rounded-lg h-9 px-4 text-xs font-semibold shadow-xs transition-colors", isVerified ? "bg-white text-gray-700 border border-gray-200 hover:bg-gray-50" : "bg-[#52ab76] hover:bg-[#439663] text-white")}>
                                 <Link href={`/site-details/${siteDetail.id}/edit`}>
-                                    {isVerified ? <Lock className="mr-2 h-4 w-4" /> : <Edit className="mr-2 h-4 w-4" />}
+                                    {isVerified ? <Lock className="mr-1.5 h-3.5 w-3.5 text-rose-600" /> : <Edit className="mr-1.5 h-3.5 w-3.5" />}
                                     {isVerified ? "View Locked Site" : "Edit Site Meta"}
                                 </Link>
                             </Button>
                         </div>
                     </div>
                 </CardHeader>
-                <CardContent>
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-sm pt-4">
-                        <div><span className="font-semibold">Client: </span>{siteDetail.clientName}</div>
-                        <div><span className="font-semibold">Project: </span>{siteDetail.projectName || 'N/A'}</div>
-                        <div><span className="font-semibold">Site Type: </span>{siteDetail.siteType || 'N/A'}</div>
-                        {siteDetail.siteType === 'CCTV' && siteDetail.amcType && (<div><span className="font-semibold">CCTV Type: </span>{siteDetail.amcType}</div>)}
-                        {siteDetail.siteType === 'CCTV' && (<div><span className="font-semibold">Entity Status: </span><span className="capitalize">{siteDetail.entityStatus || 'N/A'}</span></div>)}
-                        <div><span className="font-semibold">Address: </span>{siteDetail.address || 'N/A'}</div>
+                <CardContent className="p-5 sm:p-6">
+                    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 text-xs">
+                        <div className="bg-emerald-50/40 p-3 rounded-lg border border-emerald-100/60">
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 block mb-0.5">Client</span>
+                            <span className="font-semibold text-gray-900">{siteDetail.clientName}</span>
+                        </div>
+                        <div className="bg-emerald-50/40 p-3 rounded-lg border border-emerald-100/60">
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 block mb-0.5">Project</span>
+                            <span className="font-semibold text-gray-900">{siteDetail.projectName || 'N/A'}</span>
+                        </div>
+                        <div className="bg-emerald-50/40 p-3 rounded-lg border border-emerald-100/60">
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 block mb-0.5">Site Type</span>
+                            <span className="font-semibold text-gray-900">{siteDetail.siteType || 'N/A'}</span>
+                        </div>
+                        {siteDetail.siteType === 'CCTV' && siteDetail.amcType && (
+                            <div className="bg-emerald-50/40 p-3 rounded-lg border border-emerald-100/60">
+                                <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 block mb-0.5">CCTV Type</span>
+                                <span className="font-semibold text-gray-900">{siteDetail.amcType}</span>
+                            </div>
+                        )}
+                        {siteDetail.siteType === 'CCTV' && (
+                            <div className="bg-emerald-50/40 p-3 rounded-lg border border-emerald-100/60">
+                                <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 block mb-0.5">Entity Status</span>
+                                <span className="font-semibold text-gray-900 capitalize">{siteDetail.entityStatus || 'N/A'}</span>
+                            </div>
+                        )}
+                        <div className="bg-emerald-50/40 p-3 rounded-lg border border-emerald-100/60">
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 block mb-0.5">Address</span>
+                            <span className="font-semibold text-gray-900 truncate block">{siteDetail.address || 'N/A'}</span>
+                        </div>
                         {siteDetail.siteType === 'CCTV' && (<>
-                                {siteDetail.amcType === 'ADMCC' && <div><span className="font-semibold">Entity No: </span>{siteDetail.mccId || 'N/A'}</div>}
-                                <div><span className="font-semibold">Total Cameras: </span>{siteDetail.totalCameras ?? 'N/A'}</div>
-                                <div><span className="font-semibold">Total NVRs: </span>{siteDetail.totalNvrs ?? 'N/A'}</div>
+                            {siteDetail.amcType === 'ADMCC' && (
+                                <div className="bg-emerald-50/40 p-3 rounded-lg border border-emerald-100/60">
+                                    <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 block mb-0.5">Entity No</span>
+                                    <span className="font-semibold text-gray-900">{siteDetail.mccId || 'N/A'}</span>
+                                </div>
+                            )}
+                            <div className="bg-emerald-50/40 p-3 rounded-lg border border-emerald-100/60">
+                                <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 block mb-0.5">Total Cameras</span>
+                                <span className="font-semibold text-[#52ab76]">{siteDetail.totalCameras ?? 'N/A'}</span>
+                            </div>
+                            <div className="bg-emerald-50/40 p-3 rounded-lg border border-emerald-100/60">
+                                <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 block mb-0.5">Total NVRs</span>
+                                <span className="font-semibold text-[#52ab76]">{siteDetail.totalNvrs ?? 'N/A'}</span>
+                            </div>
                         </>)}
-                        <div><span className="font-semibold">Contact Person: </span>{siteDetail.contactPerson || 'N/A'}</div>
-                        <div><span className="font-semibold">Contact Phone: </span>{siteDetail.contactPhone || 'N/A'}</div>
-                        {siteDetail.latitude && siteDetail.longitude && (<div>
-                                <span className="font-semibold">Location: </span>
-                                <a href={`https://www.google.com/maps/search/?api=1&query=${siteDetail.latitude},${siteDetail.longitude}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">
-                                    <MapPin className="h-4 w-4" />View Map
+                        <div className="bg-emerald-50/40 p-3 rounded-lg border border-emerald-100/60">
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 block mb-0.5">On-site Contact</span>
+                            <span className="font-semibold text-gray-900">{siteDetail.contactPerson || 'N/A'}</span>
+                        </div>
+                        <div className="bg-emerald-50/40 p-3 rounded-lg border border-emerald-100/60">
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 block mb-0.5">Contact Phone</span>
+                            <span className="font-semibold text-gray-900">{siteDetail.contactPhone || 'N/A'}</span>
+                        </div>
+                        {siteDetail.latitude && siteDetail.longitude && (
+                            <div className="bg-emerald-50/40 p-3 rounded-lg border border-emerald-100/60">
+                                <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 block mb-0.5">Map Geolocation</span>
+                                <a href={`https://www.google.com/maps/search/?api=1&query=${siteDetail.latitude},${siteDetail.longitude}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[#52ab76] hover:underline font-semibold">
+                                    <Compass className="h-3.5 w-3.5" />View Map Location
                                 </a>
-                        </div>)}
+                            </div>
+                        )}
                     </div>
-                    {siteDetail.notes && <div className="mt-4"><p className="font-semibold">Notes:</p><p className="text-muted-foreground">{siteDetail.notes}</p></div>}
+
+                    {siteDetail.notes && (
+                        <div className="mt-4 p-3 bg-gray-50 rounded-lg border border-gray-100">
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500 block mb-1">Site Notes:</span>
+                            <p className="text-xs text-gray-700 whitespace-pre-line">{siteDetail.notes}</p>
+                        </div>
+                    )}
                 </CardContent>
             </Card>
 
-            <Card>
+            {/* Equipment Tabs & Management Card */}
+            <Card className="rounded-xl border border-gray-100 shadow-sm bg-white overflow-hidden">
                 <Tabs value={activeTab} onValueChange={setActiveTab}>
-                    <CardHeader>
-                        <div className="flex justify-between items-center">
-                            <TabsList className="bg-muted p-1">
+                    <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3 px-4 sm:px-5">
+                        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                            <TabsList className="bg-emerald-50/50 p-1 border border-emerald-100/60 rounded-xl h-10 w-full sm:w-auto flex flex-wrap">
                                 {visibleTabs.map(tab => (
-                                    <TabsTrigger key={tab.id} value={tab.id} className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+                                    <TabsTrigger key={tab.id} value={tab.id} className="text-xs font-semibold rounded-lg data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-xs transition-all gap-1.5 px-3">
                                         {tab.icon} {tab.label}
                                     </TabsTrigger>
                                 ))}
                             </TabsList>
                             {!isVerified && (
-                                <div className="flex items-center gap-2">
-                                    {activeTab === 'nvrs' && (<Button asChild><Link href={`/site-details/${siteDetailId}/nvrs/new`}><PlusCircle className="mr-2 h-4 w-4" /> Add NVR</Link></Button>)}
+                                <div className="flex items-center gap-2 self-end sm:self-auto">
+                                    {activeTab === 'nvrs' && (
+                                        <Button asChild className="bg-[#52ab76] hover:bg-[#439663] text-white rounded-lg h-8 px-3 text-xs font-semibold shadow-xs">
+                                            <Link href={`/site-details/${siteDetailId}/nvrs/new`}><Plus className="mr-1.5 h-3.5 w-3.5" /> Add NVR</Link>
+                                        </Button>
+                                    )}
                                     {activeTab === 'cameras' && (
                                         <div className="flex items-center gap-2">
-                                            <Button asChild variant="outline">
+                                            <Button asChild variant="outline" className="h-8 text-xs font-semibold border-gray-200 hover:bg-emerald-50 rounded-lg">
                                                 <Link href={`/site-details/${siteDetailId}/cameras/import`}>
-                                                    <Upload className="mr-2 h-4 w-4" /> Import
+                                                    <Upload className="mr-1.5 h-3.5 w-3.5 text-[#52ab76]" /> Import
                                                 </Link>
                                             </Button>
-                                            <Button asChild>
+                                            <Button asChild className="bg-[#52ab76] hover:bg-[#439663] text-white rounded-lg h-8 px-3 text-xs font-semibold shadow-xs">
                                                 <Link href={`/site-details/${siteDetailId}/cameras/new`}>
-                                                    <PlusCircle className="mr-2 h-4 w-4" /> Add Camera
+                                                    <Plus className="mr-1.5 h-3.5 w-3.5" /> Add Camera
                                                 </Link>
                                             </Button>
                                         </div>
                                     )}
-                                    {activeTab === 'work-scopes' && (
-                                        <Button asChild>
-                                            <Link href={`/site-details/${siteDetailId}/work-scopes/new`}>
-                                                <PlusCircle className="mr-2 h-4 w-4" /> Add Work Scope
-                                            </Link>
+                                    {activeTab === 'network-devices' && (
+                                        <Button asChild className="bg-[#52ab76] hover:bg-[#439663] text-white rounded-lg h-8 px-3 text-xs font-semibold shadow-xs">
+                                            <Link href={`/site-details/${siteDetailId}/other-devices/new?type=network`}><Plus className="mr-1.5 h-3.5 w-3.5" /> Add Network Device</Link>
                                         </Button>
                                     )}
-                                    {activeTab === 'network-devices' && (<Button asChild><Link href={`/site-details/${siteDetailId}/other-devices/new?type=network`}><PlusCircle className="mr-2 h-4 w-4" /> Add Network Device</Link></Button>)}
-                                    {activeTab === 'other-devices' && (<Button asChild><Link href={`/site-details/${siteDetailId}/other-devices/new?type=other`}><PlusCircle className="mr-2 h-4 w-4" /> Add Other Device</Link></Button>)}
+                                    {activeTab === 'other-devices' && (
+                                        <Button asChild className="bg-[#52ab76] hover:bg-[#439663] text-white rounded-lg h-8 px-3 text-xs font-semibold shadow-xs">
+                                            <Link href={`/site-details/${siteDetailId}/other-devices/new?type=other`}><Plus className="mr-1.5 h-3.5 w-3.5" /> Add Other Device</Link>
+                                        </Button>
+                                    )}
                                 </div>
                             )}
                         </div>
                     </CardHeader>
-                    <CardContent>
-                        <TabsContent value="nvrs">
-                            <div className="flex items-center justify-between mb-2">
+                    <CardContent className="p-4 sm:p-5">
+                        <TabsContent value="nvrs" className="mt-0">
+                            <div className="flex items-center justify-between mb-3">
                                 <div/>
                                 <div className="flex items-center gap-2">
-                                    {numSelectedNvrs > 0 && !isVerified && (<Button variant="destructive" size="sm" onClick={() => setShowNvrBatchDeleteConfirm(true)}><Trash2 className="mr-2 h-4 w-4" /> Delete ({numSelectedNvrs})</Button>)}
+                                    {numSelectedNvrs > 0 && !isVerified && (
+                                        <Button variant="destructive" size="sm" onClick={() => setShowNvrBatchDeleteConfirm(true)} className="h-8 text-xs rounded-lg bg-rose-600 hover:bg-rose-700">
+                                            <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Delete ({numSelectedNvrs})
+                                        </Button>
+                                    )}
                                     <DropdownMenu>
-                                    <DropdownMenuTrigger asChild><Button variant="outline"><Columns className="mr-2 h-4 w-4" /> Columns</Button></DropdownMenuTrigger>
-                                    <DropdownMenuContent>
-                                        {Object.entries(nvrColumnVisibility).map(([key, value]) => (
-                                            <DropdownMenuCheckboxItem key={key} checked={value as boolean} onCheckedChange={(val) => handleNvrColumnVisibilityChange(key as keyof typeof nvrColumnVisibility, !!val)}>
-                                                {key.charAt(0).toUpperCase() + key.slice(1).replace(/([A-Z])/g, ' $1')}
-                                            </DropdownMenuCheckboxItem>
-                                        ))}
-                                    </DropdownMenuContent>
+                                        <DropdownMenuTrigger asChild>
+                                            <Button variant="outline" className="h-8 text-xs font-semibold border-gray-200 hover:bg-emerald-50 rounded-lg">
+                                                <Columns className="mr-1.5 h-3.5 w-3.5 text-gray-500" /> Columns
+                                            </Button>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent align="end" className="text-xs rounded-xl">
+                                            {Object.entries(nvrColumnVisibility).map(([key, value]) => (
+                                                <DropdownMenuCheckboxItem key={key} className="text-xs cursor-pointer" checked={value as boolean} onCheckedChange={(val) => handleNvrColumnVisibilityChange(key as keyof typeof nvrColumnVisibility, !!val)}>
+                                                    {key.charAt(0).toUpperCase() + key.slice(1).replace(/([A-Z])/g, ' $1')}
+                                                </DropdownMenuCheckboxItem>
+                                            ))}
+                                        </DropdownMenuContent>
                                     </DropdownMenu>
                                 </div>
                             </div>
-                            {areNvrsLoading ? <Skeleton className="h-48 w-full" /> : (
-                                <Table>
-                                    <TableHeader>
-                                        <TableRow>
-                                            {!isVerified && <TableHead className="w-[50px] px-4"><Checkbox checked={allNvrsSelected ? true : (areNvrsIndeterminate ? 'indeterminate' : false)} onCheckedChange={handleNvrSelectAll} /></TableHead>}
-                                            <TableHead><Button variant="ghost" className="p-0" onClick={() => requestNvrSort('nvrNumber')}>NVR Number {getSortIndicator('nvrNumber', nvrSortConfig)}</Button></TableHead>
-                                            {nvrColumnVisibility.totalChannels && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestNvrSort('totalChannels')}>Total Camera Number {getSortIndicator('totalChannels', nvrSortConfig)}</Button></TableHead>}
-                                            <TableHead><Button variant="ghost" className="p-0" onClick={() => requestNvrSort('brand')}>Brand {getSortIndicator('brand', nvrSortConfig)}</Button></TableHead>
-                                            {nvrColumnVisibility.model && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestNvrSort('model')}>Model {getSortIndicator('model', nvrSortConfig)}</Button></TableHead>}
-                                            {nvrColumnVisibility.ipAddress && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestNvrSort('ipAddress')}>IP Address {getSortIndicator('ipAddress', nvrSortConfig)}</Button></TableHead>}
-                                            <TableHead>Storage</TableHead>
-                                            {nvrColumnVisibility.firmwareVersion && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestNvrSort('firmwareVersion')}>Firmware {getSortIndicator('firmwareVersion', nvrSortConfig)}</Button></TableHead>}
-                                            {nvrColumnVisibility.username && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestNvrSort('username')}>Username {getSortIndicator('username', nvrSortConfig)}</Button></TableHead>}
-                                            {nvrColumnVisibility.password && <TableHead>Password</TableHead>}
-                                            <TableHead className="text-right">Actions</TableHead>
-                                        </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {sortedNvrs.length > 0 ? (sortedNvrs.map(nvr => (
-                                            <TableRow key={nvr.id}>
-                                                {!isVerified && <TableCell className="px-4"><Checkbox checked={selectedNvrIds.includes(nvr.id)} onCheckedChange={(checked) => handleNvrSelect(nvr.id, !!checked)} /></TableCell>}
-                                                <TableCell className="font-medium">{nvr.nvrNumber}</TableCell>
-                                                {nvrColumnVisibility.totalChannels && <TableCell>{nvr.totalChannels ?? '0'}</TableCell>}
-                                                <TableCell>{nvr.brand || 'N/A'}</TableCell>
-                                                {nvrColumnVisibility.model && <TableCell>{nvr.model || 'N/A'}</TableCell>}
-                                                {nvrColumnVisibility.ipAddress && <TableCell>{nvr.ipAddress}</TableCell>}
-                                                <TableCell>{nvr.hdds?.map(hdd => `${hdd.count}x${hdd.size}`).join(', ') || 'N/A'}</TableCell>
-                                                {nvrColumnVisibility.firmwareVersion && <TableCell>{nvr.firmwareVersion || 'N/A'}</TableCell>}
-                                                {nvrColumnVisibility.username && <TableCell>{nvr.username || 'N/A'}</TableCell>}
-                                                {nvrColumnVisibility.password && <TableCell>{nvr.password || 'N/A'}</TableCell>}
-                                                <TableCell className="text-right">
-                                                    <Button variant="ghost" size="icon" asChild>
-                                                        <Link href={`/site-details/${siteDetailId}/nvrs/${nvr.id}/edit`}>
-                                                            {isVerified ? <Eye className="h-4 w-4" /> : <Edit className="h-4 w-4" />}
-                                                        </Link>
-                                                    </Button>
-                                                </TableCell>
+                            {areNvrsLoading ? <Skeleton className="h-48 w-full rounded-xl" /> : (
+                                <div className="rounded-xl border border-gray-100 overflow-hidden">
+                                    <Table>
+                                        <TableHeader className="bg-[#edf6f0] border-b border-emerald-100/80">
+                                            <TableRow className="hover:bg-transparent border-none">
+                                                {!isVerified && <TableHead className="w-[44px] px-3.5 py-2.5"><Checkbox checked={allNvrsSelected ? true : (areNvrsIndeterminate ? 'indeterminate' : false)} onCheckedChange={handleNvrSelectAll} className="data-[state=checked]:bg-[#52ab76] data-[state=checked]:border-[#52ab76]" /></TableHead>}
+                                                <TableHead className="py-2.5"><button onClick={() => requestNvrSort('nvrNumber')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">NVR Number {getSortIndicator('nvrNumber', nvrSortConfig)}</button></TableHead>
+                                                {nvrColumnVisibility.totalChannels && <TableHead className="py-2.5"><button onClick={() => requestNvrSort('totalChannels')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Total Cameras {getSortIndicator('totalChannels', nvrSortConfig)}</button></TableHead>}
+                                                {nvrColumnVisibility.brand && <TableHead className="py-2.5"><button onClick={() => requestNvrSort('brand')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Brand {getSortIndicator('brand', nvrSortConfig)}</button></TableHead>}
+                                                {nvrColumnVisibility.model && <TableHead className="py-2.5"><button onClick={() => requestNvrSort('model')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Model {getSortIndicator('model', nvrSortConfig)}</button></TableHead>}
+                                                {nvrColumnVisibility.ipAddress && <TableHead className="py-2.5"><button onClick={() => requestNvrSort('ipAddress')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">IP Address {getSortIndicator('ipAddress', nvrSortConfig)}</button></TableHead>}
+                                                <TableHead className="py-2.5 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Storage</TableHead>
+                                                {nvrColumnVisibility.firmwareVersion && <TableHead className="py-2.5"><button onClick={() => requestNvrSort('firmwareVersion')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Firmware {getSortIndicator('firmwareVersion', nvrSortConfig)}</button></TableHead>}
+                                                {nvrColumnVisibility.username && <TableHead className="py-2.5"><button onClick={() => requestNvrSort('username')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Username {getSortIndicator('username', nvrSortConfig)}</button></TableHead>}
+                                                {nvrColumnVisibility.password && <TableHead className="py-2.5 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Password</TableHead>}
+                                                <TableHead className="py-2.5 text-right text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Actions</TableHead>
                                             </TableRow>
-                                        ))) : (<TableRow><TableCell colSpan={11} className="text-center h-24">No NVRs added to this site yet.</TableCell></TableRow>)}
-                                    </TableBody>
-                                </Table>
+                                        </TableHeader>
+                                        <TableBody>
+                                            {sortedNvrs.length > 0 ? (sortedNvrs.map(nvr => (
+                                                <TableRow key={nvr.id} className="hover:bg-[#f8fbf9] transition-colors border-b border-gray-100/80">
+                                                    {!isVerified && <TableCell className="px-3.5 py-3"><Checkbox checked={selectedNvrIds.includes(nvr.id)} onCheckedChange={(checked) => handleNvrSelect(nvr.id, !!checked)} className="data-[state=checked]:bg-[#52ab76] data-[state=checked]:border-[#52ab76]" /></TableCell>}
+                                                    <TableCell className="py-3 font-semibold text-xs text-gray-900">{nvr.nvrNumber}</TableCell>
+                                                    {nvrColumnVisibility.totalChannels && <TableCell className="py-3 text-xs text-gray-700">{nvrCameraCounts[nvr.nvrNumber] ?? nvr.totalChannels ?? '0'}</TableCell>}
+                                                    {nvrColumnVisibility.brand && <TableCell className="py-3 text-xs text-gray-700">{nvr.brand || 'N/A'}</TableCell>}
+                                                    {nvrColumnVisibility.model && <TableCell className="py-3 text-xs text-gray-600">{nvr.model || 'N/A'}</TableCell>}
+                                                    {nvrColumnVisibility.ipAddress && <TableCell className="py-3 text-xs font-mono text-gray-600">{nvr.ipAddress}</TableCell>}
+                                                    <TableCell className="py-3 text-xs text-gray-600">{nvr.hdds?.map(hdd => `${hdd.count}x${hdd.size}`).join(', ') || 'N/A'}</TableCell>
+                                                    {nvrColumnVisibility.firmwareVersion && <TableCell className="py-3 text-xs text-gray-500">{nvr.firmwareVersion || 'N/A'}</TableCell>}
+                                                    {nvrColumnVisibility.username && <TableCell className="py-3 text-xs text-gray-500">{nvr.username || 'N/A'}</TableCell>}
+                                                    {nvrColumnVisibility.password && <TableCell className="py-3 text-xs text-gray-500">{nvr.password || 'N/A'}</TableCell>}
+                                                    <TableCell className="py-3 text-right">
+                                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-gray-500 hover:text-[#52ab76] hover:bg-emerald-50 rounded-lg" asChild>
+                                                            <Link href={`/site-details/${siteDetailId}/nvrs/${nvr.id}/edit`}>
+                                                                {isVerified ? <Eye className="h-4 w-4" /> : <Edit className="h-4 w-4" />}
+                                                            </Link>
+                                                        </Button>
+                                                    </TableCell>
+                                                </TableRow>
+                                            ))) : (<TableRow><TableCell colSpan={11} className="text-center py-10 text-gray-400 text-xs italic">No NVRs added to this site yet.</TableCell></TableRow>)}
+                                        </TableBody>
+                                    </Table>
+                                </div>
                             )}
                         </TabsContent>
-                        <TabsContent value="cameras">
-                            <div className="flex items-center justify-between mb-4">
-                                <div className="flex items-center gap-2">
-                                    <div className="relative w-full max-w-xs">
-                                        <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                                        <Input placeholder="Search cameras..." value={cameraSearchTerm} onChange={(e) => setCameraSearchTerm(e.target.value)} className="pl-8" />
+                        <TabsContent value="cameras" className="mt-0">
+                            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 mb-3">
+                                <div className="flex flex-wrap items-center gap-2 flex-1">
+                                    <div className="relative flex-1 max-w-xs">
+                                        <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-gray-400" />
+                                        <Input placeholder="Search cameras..." value={cameraSearchTerm} onChange={(e) => setCameraSearchTerm(e.target.value)} className="pl-9 h-8 text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500 bg-white" />
                                     </div>
                                     <DropdownMenu>
                                         <DropdownMenuTrigger asChild>
-                                            <Button variant="outline" size="sm">
-                                                <PlusCircle className="mr-2 h-4 w-4" /> Add Filter
+                                            <Button variant="outline" className="h-8 text-xs font-semibold border-gray-200 hover:bg-emerald-50 rounded-lg">
+                                                <Filter className="mr-1.5 h-3.5 w-3.5 text-gray-500" /> Add Filter
                                             </Button>
                                         </DropdownMenuTrigger>
-                                        <DropdownMenuContent>
-                                            <DropdownMenuItem onSelect={() => setShowLevelFilter(true)} disabled={showLevelFilter || !siteHasLevelData}>Level</DropdownMenuItem>
-                                            <DropdownMenuItem onSelect={() => setShowNvrFilter(true)} disabled={showNvrFilter || !siteHasNvrData}>NVR</DropdownMenuItem>
-                                            <DropdownMenuItem onSelect={() => setShowBrandFilter(true)} disabled={showBrandFilter || !siteHasBrandData}>Brand</DropdownMenuItem>
-                                            <DropdownMenuItem onSelect={() => setShowModelFilter(true)} disabled={showModelFilter || !siteHasModelData}>Model</DropdownMenuItem>
-                                            <DropdownMenuItem onSelect={() => setShowEncodingFilter(true)} disabled={showEncodingFilter || !siteHasEncodingData}>Encoding</DropdownMenuItem>
-                                            <DropdownMenuItem onSelect={() => setShowResolutionFilter(true)} disabled={showResolutionFilter || !siteHasResolutionData}>Resolution</DropdownMenuItem>
-                                            <DropdownMenuItem onSelect={() => setShowDrawingNumberFilter(true)} disabled={showDrawingNumberFilter}>Drawing Number</DropdownMenuItem>
-                                            <DropdownMenuItem onSelect={() => setShowFrameRateFilter(true)} disabled={showFrameRateFilter}>Frame Rate</DropdownMenuItem>
+                                        <DropdownMenuContent align="start" className="text-xs rounded-xl">
+                                            <DropdownMenuItem onSelect={() => setShowLevelFilter(true)} disabled={showLevelFilter || !siteHasLevelData} className="text-xs cursor-pointer">Level</DropdownMenuItem>
+                                            <DropdownMenuItem onSelect={() => setShowNvrFilter(true)} disabled={showNvrFilter || !siteHasNvrData} className="text-xs cursor-pointer">NVR</DropdownMenuItem>
+                                            <DropdownMenuItem onSelect={() => setShowBrandFilter(true)} disabled={showBrandFilter || !siteHasBrandData} className="text-xs cursor-pointer">Brand</DropdownMenuItem>
+                                            <DropdownMenuItem onSelect={() => setShowModelFilter(true)} disabled={showModelFilter || !siteHasModelData} className="text-xs cursor-pointer">Model</DropdownMenuItem>
+                                            <DropdownMenuItem onSelect={() => setShowEncodingFilter(true)} disabled={showEncodingFilter || !siteHasEncodingData} className="text-xs cursor-pointer">Encoding</DropdownMenuItem>
+                                            <DropdownMenuItem onSelect={() => setShowResolutionFilter(true)} disabled={showResolutionFilter || !siteHasResolutionData} className="text-xs cursor-pointer">Resolution</DropdownMenuItem>
+                                            <DropdownMenuItem onSelect={() => setShowDrawingNumberFilter(true)} disabled={showDrawingNumberFilter} className="text-xs cursor-pointer">Drawing Number</DropdownMenuItem>
+                                            <DropdownMenuItem onSelect={() => setShowFrameRateFilter(true)} disabled={showFrameRateFilter} className="text-xs cursor-pointer">Frame Rate</DropdownMenuItem>
                                         </DropdownMenuContent>
                                     </DropdownMenu>
                                 </div>
-                                <div className="flex items-center gap-2">
-                                    {numSelectedCameras > 0 && !isVerified && (<Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)}><Trash2 className="mr-2 h-4 w-4" /> Delete ({numSelectedCameras})</Button>)}
+                                <div className="flex items-center gap-2 self-end sm:self-auto">
+                                    {numSelectedCameras > 0 && !isVerified && (
+                                        <Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)} className="h-8 text-xs rounded-lg bg-rose-600 hover:bg-rose-700">
+                                            <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Delete ({numSelectedCameras})
+                                        </Button>
+                                    )}
                                     <DropdownMenu>
-                                    <DropdownMenuTrigger asChild><Button variant="outline"><Columns className="mr-2 h-4 w-4" /> Columns</Button></DropdownMenuTrigger>
-                                    <DropdownMenuContent>
-                                        {Object.entries(cameraColumnVisibility).map(([key, value]) => (
-                                            <DropdownMenuCheckboxItem key={key} checked={value as boolean} onCheckedChange={(val) => handleCameraColumnVisibilityChange(key as keyof typeof cameraColumnVisibility, !!val)}>
-                                                {key.charAt(0).toUpperCase() + key.slice(1).replace(/([A-Z])/g, ' $1')}
-                                            </DropdownMenuCheckboxItem>
-                                        ))}
-                                    </DropdownMenuContent>
-                                    </DropdownMenu>
-                                </div>
-                            </div>
-                            <div className="flex items-center gap-2 flex-wrap mb-4">
-                                {showLevelFilter && (<div className="flex items-center gap-1 p-1 border rounded-md bg-background"><span className="text-sm font-medium text-muted-foreground pl-2">Level:</span><Select value={levelFilter} onValueChange={(value) => setLevelFilter(value === 'all' ? '' : value)}><SelectTrigger className="w-auto border-0 shadow-none focus:ring-0 h-8 py-0"><SelectValue placeholder="Any" /></SelectTrigger><SelectContent><SelectItem value="all">Any</SelectItem>{dynamicLevelOptions.map(level => <SelectItem key={level} value={level}>{level}</SelectItem>)}</SelectContent></Select><Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => { setShowLevelFilter(false); setLevelFilter(''); }}><X className="h-4 w-4" /></Button></div>)}
-                                {showNvrFilter && (<div className="flex items-center gap-1 p-1 border rounded-md bg-background"><span className="text-sm font-medium text-muted-foreground pl-2">NVR:</span><Select value={nvrFilter} onValueChange={(value) => setNvrFilter(value === 'all' ? '' : value)}><SelectTrigger className="w-auto border-0 shadow-none focus:ring-0 h-8 py-0"><SelectValue placeholder="Any" /></SelectTrigger><SelectContent><SelectItem value="all">Any</SelectItem>{dynamicNvrOptions.map(nvr => <SelectItem key={nvr} value={nvr}>{nvr}</SelectItem>)}</SelectContent></Select><Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => { setShowNvrFilter(false); setNvrFilter(''); }}><X className="h-4 w-4" /></Button></div>)}
-                                {showBrandFilter && (<div className="flex items-center gap-1 p-1 border rounded-md bg-background"><span className="text-sm font-medium text-muted-foreground pl-2">Brand:</span><Select value={brandFilter} onValueChange={(value) => setBrandFilter(value === 'all' ? '' : value)}><SelectTrigger className="w-auto border-0 shadow-none focus:ring-0 h-8 py-0"><SelectValue placeholder="Any" /></SelectTrigger><SelectContent><SelectItem value="all">Any</SelectItem>{dynamicBrandOptions.map(brand => <SelectItem key={brand} value={brand}>{brand}</SelectItem>)}</SelectContent></Select><Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => { setShowBrandFilter(false); setBrandFilter(''); }}><X className="h-4 w-4" /></Button></div>)}
-                                {showModelFilter && (<div className="flex items-center gap-1 p-1 border rounded-md bg-background"><span className="text-sm font-medium text-muted-foreground pl-2">Model:</span><Select value={modelFilter} onValueChange={(value) => setModelFilter(value === 'all' ? '' : value)}><SelectTrigger className="w-auto border-0 shadow-none focus:ring-0 h-8 py-0"><SelectValue placeholder="Any" /></SelectTrigger><SelectContent><SelectItem value="all">Any</SelectItem>{dynamicModelOptions.map(model => <SelectItem key={model} value={model}>{model}</SelectItem>)}</SelectContent></Select><Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => { setShowModelFilter(false); setModelFilter(''); }}><X className="h-4 w-4" /></Button></div>)}
-                                {showEncodingFilter && (<div className="flex items-center gap-1 p-1 border rounded-md bg-background"><span className="text-sm font-medium text-muted-foreground pl-2">Encoding:</span><Select value={encodingFilter} onValueChange={(value) => setEncodingFilter(value === 'all' ? '' : value)}><SelectTrigger className="w-auto border-0 shadow-none focus:ring-0 h-8 py-0"><SelectValue placeholder="Any" /></SelectTrigger><SelectContent><SelectItem value="all">Any</SelectItem>{dynamicEncodingOptions.map(encoding => <SelectItem key={encoding} value={encoding}>{encoding}</SelectItem>)}</SelectContent></Select><Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => { setShowEncodingFilter(false); setEncodingFilter(''); }}><X className="h-4 w-4" /></Button></div>)}
-                                {showResolutionFilter && (<div className="flex items-center gap-1 p-1 border rounded-md bg-background"><span className="text-sm font-medium text-muted-foreground pl-2">Resolution:</span><Select value={resolutionFilter} onValueChange={(value) => setResolutionFilter(value === 'all' ? '' : value)}><SelectTrigger className="w-auto border-0 shadow-none focus:ring-0 h-8 py-0"><SelectValue placeholder="Any" /></SelectTrigger><SelectContent><SelectItem value="all">Any</SelectItem>{dynamicResolutionOptions.map(res => <SelectItem key={res} value={res}>{res}</SelectItem>)}</SelectContent></Select><Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => { setShowResolutionFilter(false); setResolutionFilter(''); }}><X className="h-4 w-4" /></Button></div>)}
-                                {showDrawingNumberFilter && (<div className="flex items-center gap-1 p-1 border rounded-md bg-background"><span className="text-sm font-medium text-muted-foreground pl-2">Drawing No:</span><Input placeholder="Search..." value={drawingNumberFilter} onChange={(e) => setDrawingNumberFilter(e.target.value)} className="h-8" /><Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => { setShowDrawingNumberFilter(false); setDrawingNumberFilter(''); }}><X className="h-4 w-4" /></Button></div>)}
-                                {showFrameRateFilter && (<div className="flex items-center gap-1 p-1 border rounded-md bg-background"><span className="text-sm font-medium text-muted-foreground pl-2">Frame Rate:</span><Input type="number" placeholder="e.g. 25" value={frameRateFilter} onChange={(e) => setFrameRateFilter(e.target.value)} className="h-8 w-24" /><Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => { setShowFrameRateFilter(false); setFrameRateFilter(''); }}><X className="h-4 w-4" /></Button></div>)}
-                                {isAnyCameraFilterActive && (<Button variant="ghost" onClick={handleClearFilters}>Clear Filters</Button>)}
-                            </div>
-                            <CardDescription>Total cameras matching filters: {filteredAndSortedCameras.length}</CardDescription>
-                            {areCamerasLoading ? <Skeleton className="h-48 w-full mt-4" /> : (
-                                <Table>
-                                    <TableHeader><TableRow>
-                                        {!isVerified && <TableHead className="w-[50px] px-4"><Checkbox checked={allCamerasSelected ? true : (areCamerasIndeterminate ? 'indeterminate' : false)} onCheckedChange={handleCameraSelectAll} /></TableHead>}
-                                        <TableHead><Button variant="ghost" className="p-0" onClick={() => requestCameraSort('name')}>Name {getSortIndicator('name', cameraSortConfig)}</Button></TableHead>
-                                        {cameraColumnVisibility.level && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestCameraSort('level')}>Level {getSortIndicator('level', cameraSortConfig)}</Button></TableHead>}
-                                        {cameraColumnVisibility.brand && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestCameraSort('brand')}>Brand {getSortIndicator('brand', cameraSortConfig)}</Button></TableHead>}
-                                        {cameraColumnVisibility.model && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestCameraSort('model')}>Model {getSortIndicator('model', cameraSortConfig)}</Button></TableHead>}
-                                        {cameraColumnVisibility.drawingNumber && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestCameraSort('drawingNumber')}>Drawing No. {getSortIndicator('drawingNumber', cameraSortConfig)}</Button></TableHead>}
-                                        {cameraColumnVisibility.ipAddress && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestCameraSort('ipAddress')}>IP Address {getSortIndicator('ipAddress', cameraSortConfig)}</Button></TableHead>}
-                                        {cameraColumnVisibility.nvr && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestCameraSort('nvr')}>NVR {getSortIndicator('nvr', cameraSortConfig)}</Button></TableHead>}
-                                        {cameraColumnVisibility.frameRate && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestCameraSort('frameRate')}>Frame Rate {getSortIndicator('frameRate', cameraSortConfig)}</Button></TableHead>}
-                                        {cameraColumnVisibility.bitrate && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestCameraSort('bitrate')}>Bitrate (kbps) {getSortIndicator('bitrate', cameraSortConfig)}</Button></TableHead>}
-                                        {cameraColumnVisibility.encoding && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestCameraSort('encoding')}>Encoding {getSortIndicator('encoding', cameraSortConfig)}</Button></TableHead>}
-                                        {cameraColumnVisibility.resolution && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestCameraSort('resolution')}>Resolution {getSortIndicator('resolution', cameraSortConfig)}</Button></TableHead>}
-                                        {cameraColumnVisibility.location && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestCameraSort('location')}>Location {getSortIndicator('location', cameraSortConfig)}</Button></TableHead>}
-                                        {cameraColumnVisibility.username && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestCameraSort('username')}>Username {getSortIndicator('username', cameraSortConfig)}</Button></TableHead>}
-                                        {cameraColumnVisibility.password && <TableHead>Password</TableHead>}
-                                        <TableHead className="text-right">Actions</TableHead>
-                                    </TableRow></TableHeader>
-                                    <TableBody>{filteredAndSortedCameras.length > 0 ? (filteredAndSortedCameras.map(camera => (
-                                        <TableRow key={camera.id}>
-                                            {!isVerified && <TableCell className="px-4"><Checkbox checked={selectedCameraIds.includes(camera.id)} onCheckedChange={(checked) => handleCameraSelect(camera.id, !!checked)} /></TableCell>}
-                                            <TableCell className="font-medium">{camera.name}</TableCell>
-                                            {cameraColumnVisibility.level && <TableCell>{camera.level || 'N/A'}</TableCell>}
-                                            {cameraColumnVisibility.brand && <TableCell>{camera.brand || 'N/A'}</TableCell>}
-                                            {cameraColumnVisibility.model && <TableCell>{camera.model || 'N/A'}</TableCell>}
-                                            {cameraColumnVisibility.drawingNumber && <TableCell>{camera.drawingNumber || 'N/A'}</TableCell>}
-                                            {cameraColumnVisibility.ipAddress && <TableCell>{camera.ipAddress}</TableCell>}
-                                            {cameraColumnVisibility.nvr && <TableCell>{camera.nvr || 'N/A'}</TableCell>}
-                                            {cameraColumnVisibility.frameRate && <TableCell>{camera.frameRate ?? 'N/A'}</TableCell>}
-                                            {cameraColumnVisibility.bitrate && <TableCell>{camera.bitrate ?? 'N/A'}</TableCell>}
-                                            {cameraColumnVisibility.encoding && <TableCell>{camera.encoding || 'N/A'}</TableCell>}
-                                            {cameraColumnVisibility.resolution && <TableCell>{camera.resolution?.split('(')[0].trim() || 'N/A'}</TableCell>}
-                                            {cameraColumnVisibility.location && <TableCell>{camera.location || 'N/A'}</TableCell>}
-                                            {cameraColumnVisibility.username && <TableCell>{camera.username || 'N/A'}</TableCell>}
-                                            {cameraColumnVisibility.password && <TableCell>{camera.password || 'N/A'}</TableCell>}
-                                            <TableCell className="text-right">
-                                                <Button variant="ghost" size="icon" asChild>
-                                                    <Link href={`/site-details/${siteDetailId}/cameras/${camera.id}/edit`}>
-                                                        {isVerified ? <Eye className="h-4 w-4" /> : <Edit className="h-4 w-4" />}
-                                                    </Link>
-                                                </Button>
-                                            </TableCell>
-                                        </TableRow>
-                                    ))) : (<TableRow><TableCell colSpan={17} className="text-center h-24">{isAnyCameraFilterActive ? "No cameras match your filters." : "No cameras added to this site yet."}</TableCell></TableRow>)}
-                                    </TableBody>
-                                </Table>
-                            )}
-                        </TabsContent>
-                        <TabsContent value="work-scopes">
-                             <SiteWorkScopeList 
-                                siteDetail={siteDetail}
-                                onDeleteWorkScopes={handleDeleteWorkScopes}
-                                canManage={canManage}
-                             />
-                        </TabsContent>
-                        <TabsContent value="network-devices">
-                            <div className="flex items-center justify-between mb-2">
-                                <div/>
-                                <div className="flex items-center gap-2">
-                                    {numSelectedOtherDevices > 0 && !isVerified && (<Button variant="destructive" size="sm" onClick={() => setShowOtherDeviceBatchDeleteConfirm(true)}><Trash2 className="mr-2 h-4 w-4" /> Delete ({numSelectedOtherDevices})</Button>)}
-                                    <DropdownMenu>
-                                        <DropdownMenuTrigger asChild><Button variant="outline"><Columns className="mr-2 h-4 w-4" /> Columns</Button></DropdownMenuTrigger>
-                                        <DropdownMenuContent>
-                                            {Object.entries(otherDeviceColumnVisibility).map(([key, value]) => (
-                                                <DropdownMenuCheckboxItem key={key} checked={value as boolean} onCheckedChange={(val) => handleOtherDeviceColumnVisibilityChange(key as keyof typeof otherDeviceColumnVisibility, !!val)}>
+                                        <DropdownMenuTrigger asChild>
+                                            <Button variant="outline" className="h-8 text-xs font-semibold border-gray-200 hover:bg-emerald-50 rounded-lg">
+                                                <Columns className="mr-1.5 h-3.5 w-3.5 text-gray-500" /> Columns
+                                            </Button>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent align="end" className="text-xs rounded-xl">
+                                            {Object.entries(cameraColumnVisibility).map(([key, value]) => (
+                                                <DropdownMenuCheckboxItem key={key} className="text-xs cursor-pointer" checked={value as boolean} onCheckedChange={(val) => handleCameraColumnVisibilityChange(key as keyof typeof cameraColumnVisibility, !!val)}>
                                                     {key.charAt(0).toUpperCase() + key.slice(1).replace(/([A-Z])/g, ' $1')}
                                                 </DropdownMenuCheckboxItem>
                                             ))}
@@ -740,51 +745,91 @@ export default function SiteDetailPage() {
                                     </DropdownMenu>
                                 </div>
                             </div>
-                            {areOtherDevicesLoading ? <Skeleton className="h-48 w-full" /> : (
-                                <Table>
-                                    <TableHeader><TableRow>
-                                        {!isVerified && <TableHead className="w-[50px] px-4"><Checkbox checked={allOtherDevicesSelected ? true : (areOtherDevicesIndeterminate ? 'indeterminate' : false)} onCheckedChange={handleOtherDeviceSelectAll}/></TableHead>}
-                                        <TableHead><Button variant="ghost" className="p-0" onClick={() => requestOtherDeviceSort('device')}>Device {getSortIndicator('device', otherDeviceSortConfig)}</Button></TableHead>
-                                        {otherDeviceColumnVisibility.brand && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestOtherDeviceSort('brand')}>Brand {getSortIndicator('brand', otherDeviceSortConfig)}</Button></TableHead>}
-                                        <TableHead><Button variant="ghost" className="p-0" onClick={() => requestOtherDeviceSort('quantity')}>Quantity {getSortIndicator('quantity', otherDeviceSortConfig)}</Button></TableHead>
-                                        {otherDeviceColumnVisibility.model && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestOtherDeviceSort('model')}>Model {getSortIndicator('model', otherDeviceSortConfig)}</Button></TableHead>}
-                                        {otherDeviceColumnVisibility.firmware && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestOtherDeviceSort('firmware')}>Firmware/Size {getSortIndicator('firmware', otherDeviceSortConfig)}</Button></TableHead>}
-                                        {otherDeviceColumnVisibility.username && <TableHead>Username</TableHead>}
-                                        {otherDeviceColumnVisibility.password && <TableHead>Password</TableHead>}
-                                        <TableHead className="text-right">Actions</TableHead>
-                                    </TableRow></TableHeader>
-                                    <TableBody>{networkDevicesData.length > 0 ? (networkDevicesData.map(device => (
-                                        <TableRow key={device.id}>
-                                            {!isVerified && <TableCell className="px-4"><Checkbox checked={selectedOtherDeviceIds.includes(device.id)} onCheckedChange={(checked) => handleOtherDeviceSelect(device.id, !!checked)} /></TableCell>}
-                                            <TableCell className="font-medium">{device.device}</TableCell>
-                                            {otherDeviceColumnVisibility.brand && <TableCell>{device.brand || 'N/A'}</TableCell>}
-                                            <TableCell>{device.quantity ?? 'N/A'}</TableCell>
-                                            {otherDeviceColumnVisibility.model && <TableCell>{device.model || 'N/A'}</TableCell>}
-                                            {otherDeviceColumnVisibility.firmware && <TableCell>{device.device === 'Rack' && device.firmware ? `${device.firmware}U` : device.device === 'Screen' && device.firmware ? `${device.firmware}"` : device.firmware || 'N/A'}</TableCell>}
-                                            {otherDeviceColumnVisibility.username && <TableCell>{device.username || 'N/A'}</TableCell>}
-                                            {otherDeviceColumnVisibility.password && <TableCell>{device.password || 'N/A'}</TableCell>}
-                                            <TableCell className="text-right">
-                                                <Button variant="ghost" size="icon" asChild>
-                                                    <Link href={`/site-details/${siteDetailId}/other-devices/${device.id}/edit`}>
-                                                        {isVerified ? <Eye className="h-4 w-4" /> : <Edit className="h-4 w-4" />}
-                                                    </Link>
-                                                </Button>
-                                            </TableCell>
-                                        </TableRow>
-                                    ))) : (<TableRow><TableCell colSpan={9} className="text-center h-24">No network devices found.</TableCell></TableRow>)}</TableBody>
-                                </Table>
+                            <div className="flex items-center gap-2 flex-wrap mb-3">
+                                {showLevelFilter && (<div className="flex items-center gap-1.5 px-2 py-0.5 border border-emerald-100 rounded-lg bg-emerald-50/50 text-xs"><span className="font-semibold text-[#2e5b3e]">Level:</span><Select value={levelFilter} onValueChange={(value) => setLevelFilter(value === 'all' ? '' : value)}><SelectTrigger className="w-auto border-0 shadow-none focus:ring-0 h-7 py-0 text-xs bg-transparent"><SelectValue placeholder="Any" /></SelectTrigger><SelectContent className="text-xs rounded-xl"><SelectItem value="all">Any</SelectItem>{dynamicLevelOptions.map(level => <SelectItem key={level} value={level}>{level}</SelectItem>)}</SelectContent></Select><Button size="icon" variant="ghost" className="h-5 w-5 hover:bg-emerald-100 rounded" onClick={() => { setShowLevelFilter(false); setLevelFilter(''); }}><X className="h-3 w-3 text-emerald-800" /></Button></div>)}
+                                {showNvrFilter && (<div className="flex items-center gap-1.5 px-2 py-0.5 border border-emerald-100 rounded-lg bg-emerald-50/50 text-xs"><span className="font-semibold text-[#2e5b3e]">NVR:</span><Select value={nvrFilter} onValueChange={(value) => setNvrFilter(value === 'all' ? '' : value)}><SelectTrigger className="w-auto border-0 shadow-none focus:ring-0 h-7 py-0 text-xs bg-transparent"><SelectValue placeholder="Any" /></SelectTrigger><SelectContent className="text-xs rounded-xl"><SelectItem value="all">Any</SelectItem>{dynamicNvrOptions.map(nvr => <SelectItem key={nvr} value={nvr}>{nvr}</SelectItem>)}</SelectContent></Select><Button size="icon" variant="ghost" className="h-5 w-5 hover:bg-emerald-100 rounded" onClick={() => { setShowNvrFilter(false); setNvrFilter(''); }}><X className="h-3 w-3 text-emerald-800" /></Button></div>)}
+                                {showBrandFilter && (<div className="flex items-center gap-1.5 px-2 py-0.5 border border-emerald-100 rounded-lg bg-emerald-50/50 text-xs"><span className="font-semibold text-[#2e5b3e]">Brand:</span><Select value={brandFilter} onValueChange={(value) => setBrandFilter(value === 'all' ? '' : value)}><SelectTrigger className="w-auto border-0 shadow-none focus:ring-0 h-7 py-0 text-xs bg-transparent"><SelectValue placeholder="Any" /></SelectTrigger><SelectContent className="text-xs rounded-xl"><SelectItem value="all">Any</SelectItem>{dynamicBrandOptions.map(brand => <SelectItem key={brand} value={brand}>{brand}</SelectItem>)}</SelectContent></Select><Button size="icon" variant="ghost" className="h-5 w-5 hover:bg-emerald-100 rounded" onClick={() => { setShowBrandFilter(false); setBrandFilter(''); }}><X className="h-3 w-3 text-emerald-800" /></Button></div>)}
+                                {showModelFilter && (<div className="flex items-center gap-1.5 px-2 py-0.5 border border-emerald-100 rounded-lg bg-emerald-50/50 text-xs"><span className="font-semibold text-[#2e5b3e]">Model:</span><Select value={modelFilter} onValueChange={(value) => setModelFilter(value === 'all' ? '' : value)}><SelectTrigger className="w-auto border-0 shadow-none focus:ring-0 h-7 py-0 text-xs bg-transparent"><SelectValue placeholder="Any" /></SelectTrigger><SelectContent className="text-xs rounded-xl"><SelectItem value="all">Any</SelectItem>{dynamicModelOptions.map(model => <SelectItem key={model} value={model}>{model}</SelectItem>)}</SelectContent></Select><Button size="icon" variant="ghost" className="h-5 w-5 hover:bg-emerald-100 rounded" onClick={() => { setShowModelFilter(false); setModelFilter(''); }}><X className="h-3 w-3 text-emerald-800" /></Button></div>)}
+                                {showEncodingFilter && (<div className="flex items-center gap-1.5 px-2 py-0.5 border border-emerald-100 rounded-lg bg-emerald-50/50 text-xs"><span className="font-semibold text-[#2e5b3e]">Encoding:</span><Select value={encodingFilter} onValueChange={(value) => setEncodingFilter(value === 'all' ? '' : value)}><SelectTrigger className="w-auto border-0 shadow-none focus:ring-0 h-7 py-0 text-xs bg-transparent"><SelectValue placeholder="Any" /></SelectTrigger><SelectContent className="text-xs rounded-xl"><SelectItem value="all">Any</SelectItem>{dynamicEncodingOptions.map(encoding => <SelectItem key={encoding} value={encoding}>{encoding}</SelectItem>)}</SelectContent></Select><Button size="icon" variant="ghost" className="h-5 w-5 hover:bg-emerald-100 rounded" onClick={() => { setShowEncodingFilter(false); setEncodingFilter(''); }}><X className="h-3 w-3 text-emerald-800" /></Button></div>)}
+                                {showResolutionFilter && (<div className="flex items-center gap-1.5 px-2 py-0.5 border border-emerald-100 rounded-lg bg-emerald-50/50 text-xs"><span className="font-semibold text-[#2e5b3e]">Resolution:</span><Select value={resolutionFilter} onValueChange={(value) => setResolutionFilter(value === 'all' ? '' : value)}><SelectTrigger className="w-auto border-0 shadow-none focus:ring-0 h-7 py-0 text-xs bg-transparent"><SelectValue placeholder="Any" /></SelectTrigger><SelectContent className="text-xs rounded-xl"><SelectItem value="all">Any</SelectItem>{dynamicResolutionOptions.map(res => <SelectItem key={res} value={res}>{res}</SelectItem>)}</SelectContent></Select><Button size="icon" variant="ghost" className="h-5 w-5 hover:bg-emerald-100 rounded" onClick={() => { setShowResolutionFilter(false); setResolutionFilter(''); }}><X className="h-3 w-3 text-emerald-800" /></Button></div>)}
+                                {showDrawingNumberFilter && (<div className="flex items-center gap-1.5 px-2 py-0.5 border border-emerald-100 rounded-lg bg-emerald-50/50 text-xs"><span className="font-semibold text-[#2e5b3e]">Drawing No:</span><Input placeholder="Search..." value={drawingNumberFilter} onChange={(e) => setDrawingNumberFilter(e.target.value)} className="h-7 text-xs rounded border-gray-200" /><Button size="icon" variant="ghost" className="h-5 w-5 hover:bg-emerald-100 rounded" onClick={() => { setShowDrawingNumberFilter(false); setDrawingNumberFilter(''); }}><X className="h-3 w-3 text-emerald-800" /></Button></div>)}
+                                {showFrameRateFilter && (<div className="flex items-center gap-1.5 px-2 py-0.5 border border-emerald-100 rounded-lg bg-emerald-50/50 text-xs"><span className="font-semibold text-[#2e5b3e]">Frame Rate:</span><Input type="number" placeholder="e.g. 25" value={frameRateFilter} onChange={(e) => setFrameRateFilter(e.target.value)} className="h-7 w-20 text-xs rounded border-gray-200" /><Button size="icon" variant="ghost" className="h-5 w-5 hover:bg-emerald-100 rounded" onClick={() => { setShowFrameRateFilter(false); setFrameRateFilter(''); }}><X className="h-3 w-3 text-emerald-800" /></Button></div>)}
+                                {isAnyCameraFilterActive && (<Button variant="ghost" onClick={handleClearFilters} className="h-7 text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-lg">Clear Filters</Button>)}
+                            </div>
+                            <p className="text-[11px] text-gray-500 mb-2">Cameras matching filters: <span className="font-bold text-gray-900">{filteredAndSortedCameras.length}</span></p>
+                            {areCamerasLoading ? <Skeleton className="h-48 w-full rounded-xl" /> : (
+                                <div className="rounded-xl border border-gray-100 overflow-hidden">
+                                    <Table>
+                                        <TableHeader className="bg-[#edf6f0] border-b border-emerald-100/80">
+                                            <TableRow className="hover:bg-transparent border-none">
+                                                {!isVerified && <TableHead className="w-[44px] px-3.5 py-2.5"><Checkbox checked={allCamerasSelected ? true : (areCamerasIndeterminate ? 'indeterminate' : false)} onCheckedChange={handleCameraSelectAll} className="data-[state=checked]:bg-[#52ab76] data-[state=checked]:border-[#52ab76]" /></TableHead>}
+                                                <TableHead className="py-2.5"><button onClick={() => requestCameraSort('name')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Name {getSortIndicator('name', cameraSortConfig)}</button></TableHead>
+                                                {cameraColumnVisibility.level && <TableHead className="py-2.5"><button onClick={() => requestCameraSort('level')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Level {getSortIndicator('level', cameraSortConfig)}</button></TableHead>}
+                                                {cameraColumnVisibility.brand && <TableHead className="py-2.5"><button onClick={() => requestCameraSort('brand')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Brand {getSortIndicator('brand', cameraSortConfig)}</button></TableHead>}
+                                                {cameraColumnVisibility.model && <TableHead className="py-2.5"><button onClick={() => requestCameraSort('model')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Model {getSortIndicator('model', cameraSortConfig)}</button></TableHead>}
+                                                {cameraColumnVisibility.drawingNumber && <TableHead className="py-2.5"><button onClick={() => requestCameraSort('drawingNumber')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Drawing No. {getSortIndicator('drawingNumber', cameraSortConfig)}</button></TableHead>}
+                                                {cameraColumnVisibility.ipAddress && <TableHead className="py-2.5"><button onClick={() => requestCameraSort('ipAddress')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">IP Address {getSortIndicator('ipAddress', cameraSortConfig)}</button></TableHead>}
+                                                {cameraColumnVisibility.nvr && <TableHead className="py-2.5"><button onClick={() => requestCameraSort('nvr')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">NVR {getSortIndicator('nvr', cameraSortConfig)}</button></TableHead>}
+                                                {cameraColumnVisibility.frameRate && <TableHead className="py-2.5"><button onClick={() => requestCameraSort('frameRate')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Frame Rate {getSortIndicator('frameRate', cameraSortConfig)}</button></TableHead>}
+                                                {cameraColumnVisibility.bitrate && <TableHead className="py-2.5"><button onClick={() => requestCameraSort('bitrate')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Bitrate (kbps) {getSortIndicator('bitrate', cameraSortConfig)}</button></TableHead>}
+                                                {cameraColumnVisibility.encoding && <TableHead className="py-2.5"><button onClick={() => requestCameraSort('encoding')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Encoding {getSortIndicator('encoding', cameraSortConfig)}</button></TableHead>}
+                                                {cameraColumnVisibility.resolution && <TableHead className="py-2.5"><button onClick={() => requestCameraSort('resolution')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Resolution {getSortIndicator('resolution', cameraSortConfig)}</button></TableHead>}
+                                                {cameraColumnVisibility.location && <TableHead className="py-2.5"><button onClick={() => requestCameraSort('location')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Location {getSortIndicator('location', cameraSortConfig)}</button></TableHead>}
+                                                {cameraColumnVisibility.username && <TableHead className="py-2.5"><button onClick={() => requestCameraSort('username')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Username {getSortIndicator('username', cameraSortConfig)}</button></TableHead>}
+                                                {cameraColumnVisibility.password && <TableHead className="py-2.5 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Password</TableHead>}
+                                                <TableHead className="py-2.5 text-right text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Actions</TableHead>
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                            {filteredAndSortedCameras.length > 0 ? (filteredAndSortedCameras.map(camera => (
+                                                <TableRow key={camera.id} className="hover:bg-[#f8fbf9] transition-colors border-b border-gray-100/80">
+                                                    {!isVerified && <TableCell className="px-3.5 py-3"><Checkbox checked={selectedCameraIds.includes(camera.id)} onCheckedChange={(checked) => handleCameraSelect(camera.id, !!checked)} className="data-[state=checked]:bg-[#52ab76] data-[state=checked]:border-[#52ab76]" /></TableCell>}
+                                                    <TableCell className="py-3 font-semibold text-xs text-gray-900">{camera.name}</TableCell>
+                                                    {cameraColumnVisibility.level && <TableCell className="py-3 text-xs text-gray-700">{camera.level || 'N/A'}</TableCell>}
+                                                    {cameraColumnVisibility.brand && <TableCell className="py-3 text-xs text-gray-700">{camera.brand || 'N/A'}</TableCell>}
+                                                    {cameraColumnVisibility.model && <TableCell className="py-3 text-xs text-gray-600">{camera.model || 'N/A'}</TableCell>}
+                                                    {cameraColumnVisibility.drawingNumber && <TableCell className="py-3 text-xs text-gray-600">{camera.drawingNumber || 'N/A'}</TableCell>}
+                                                    {cameraColumnVisibility.ipAddress && <TableCell className="py-3 text-xs font-mono text-gray-600">{camera.ipAddress}</TableCell>}
+                                                    {cameraColumnVisibility.nvr && <TableCell className="py-3 text-xs text-gray-600">{camera.nvr || 'N/A'}</TableCell>}
+                                                    {cameraColumnVisibility.frameRate && <TableCell className="py-3 text-xs text-gray-500">{camera.frameRate ?? 'N/A'}</TableCell>}
+                                                    {cameraColumnVisibility.bitrate && <TableCell className="py-3 text-xs text-gray-500">{camera.bitrate ?? 'N/A'}</TableCell>}
+                                                    {cameraColumnVisibility.encoding && <TableCell className="py-3 text-xs text-gray-500">{camera.encoding || 'N/A'}</TableCell>}
+                                                    {cameraColumnVisibility.resolution && <TableCell className="py-3 text-xs text-gray-500">{camera.resolution?.split('(')[0].trim() || 'N/A'}</TableCell>}
+                                                    {cameraColumnVisibility.location && <TableCell className="py-3 text-xs text-gray-500">{camera.location || 'N/A'}</TableCell>}
+                                                    {cameraColumnVisibility.username && <TableCell className="py-3 text-xs text-gray-500">{camera.username || 'N/A'}</TableCell>}
+                                                    {cameraColumnVisibility.password && <TableCell className="py-3 text-xs text-gray-500">{camera.password || 'N/A'}</TableCell>}
+                                                    <TableCell className="py-3 text-right">
+                                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-gray-500 hover:text-[#52ab76] hover:bg-emerald-50 rounded-lg" asChild>
+                                                            <Link href={`/site-details/${siteDetailId}/cameras/${camera.id}/edit`}>
+                                                                {isVerified ? <Eye className="h-4 w-4" /> : <Edit className="h-4 w-4" />}
+                                                            </Link>
+                                                        </Button>
+                                                    </TableCell>
+                                                </TableRow>
+                                            ))) : (<TableRow><TableCell colSpan={17} className="text-center py-10 text-gray-400 text-xs italic">{isAnyCameraFilterActive ? "No cameras match your filters." : "No cameras added to this site yet."}</TableCell></TableRow>)}
+                                        </TableBody>
+                                    </Table>
+                                </div>
                             )}
                         </TabsContent>
-                        <TabsContent value="other-devices">
-                           <div className="flex items-center justify-between mb-2">
+                        <TabsContent value="network-devices" className="mt-0">
+                            <div className="flex items-center justify-between mb-3">
                                 <div/>
                                 <div className="flex items-center gap-2">
-                                    {numSelectedOtherDevices > 0 && !isVerified && (<Button variant="destructive" size="sm" onClick={() => setShowOtherDeviceBatchDeleteConfirm(true)}><Trash2 className="mr-2 h-4 w-4" /> Delete ({numSelectedOtherDevices})</Button>)}
+                                    {numSelectedOtherDevices > 0 && !isVerified && (
+                                        <Button variant="destructive" size="sm" onClick={() => setShowOtherDeviceBatchDeleteConfirm(true)} className="h-8 text-xs rounded-lg bg-rose-600 hover:bg-rose-700">
+                                            <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Delete ({numSelectedOtherDevices})
+                                        </Button>
+                                    )}
                                     <DropdownMenu>
-                                        <DropdownMenuTrigger asChild><Button variant="outline"><Columns className="mr-2 h-4 w-4" /> Columns</Button></DropdownMenuTrigger>
-                                        <DropdownMenuContent>
+                                        <DropdownMenuTrigger asChild>
+                                            <Button variant="outline" className="h-8 text-xs font-semibold border-gray-200 hover:bg-emerald-50 rounded-lg">
+                                                <Columns className="mr-1.5 h-3.5 w-3.5 text-gray-500" /> Columns
+                                            </Button>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent align="end" className="text-xs rounded-xl">
                                             {Object.entries(otherDeviceColumnVisibility).map(([key, value]) => (
-                                                <DropdownMenuCheckboxItem key={key} checked={value as boolean} onCheckedChange={(val) => handleOtherDeviceColumnVisibilityChange(key as keyof typeof otherDeviceColumnVisibility, !!val)}>
+                                                <DropdownMenuCheckboxItem key={key} className="text-xs cursor-pointer" checked={value as boolean} onCheckedChange={(val) => handleOtherDeviceColumnVisibilityChange(key as keyof typeof otherDeviceColumnVisibility, !!val)}>
                                                     {key.charAt(0).toUpperCase() + key.slice(1).replace(/([A-Z])/g, ' $1')}
                                                 </DropdownMenuCheckboxItem>
                                             ))}
@@ -792,51 +837,166 @@ export default function SiteDetailPage() {
                                     </DropdownMenu>
                                 </div>
                             </div>
-                            {areOtherDevicesLoading ? <Skeleton className="h-48 w-full" /> : (
-                                <Table>
-                                    <TableHeader><TableRow>
-                                        {!isVerified && <TableHead className="w-[50px] px-4"><Checkbox checked={allOtherDevicesSelected ? true : (areOtherDevicesIndeterminate ? 'indeterminate' : false)} onCheckedChange={handleOtherDeviceSelectAll}/></TableHead>}
-                                        <TableHead><Button variant="ghost" className="p-0" onClick={() => requestOtherDeviceSort('device')}>Device {getSortIndicator('device', otherDeviceSortConfig)}</Button></TableHead>
-                                        {otherDeviceColumnVisibility.brand && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestOtherDeviceSort('brand')}>Brand {getSortIndicator('brand', otherDeviceSortConfig)}</Button></TableHead>}
-                                        <TableHead><Button variant="ghost" className="p-0" onClick={() => requestOtherDeviceSort('quantity')}>Quantity {getSortIndicator('quantity', otherDeviceSortConfig)}</Button></TableHead>
-                                        {otherDeviceColumnVisibility.model && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestOtherDeviceSort('model')}>Model {getSortIndicator('model', otherDeviceSortConfig)}</Button></TableHead>}
-                                        {otherDeviceColumnVisibility.firmware && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestOtherDeviceSort('firmware')}>Firmware/Size {getSortIndicator('firmware', otherDeviceSortConfig)}</Button></TableHead>}
-                                        {otherDeviceColumnVisibility.username && <TableHead>Username</TableHead>}
-                                        {otherDeviceColumnVisibility.password && <TableHead>Password</TableHead>}
-                                        <TableHead className="text-right">Actions</TableHead>
-                                    </TableRow></TableHeader>
-                                    <TableBody>{miscOtherDevicesData.length > 0 ? (miscOtherDevicesData.map(device => (
-                                        <TableRow key={device.id}>
-                                            {!isVerified && <TableCell className="px-4"><Checkbox checked={selectedOtherDeviceIds.includes(device.id)} onCheckedChange={(checked) => handleOtherDeviceSelect(device.id, !!checked)} /></TableCell>}
-                                            <TableCell className="font-medium">{device.device}</TableCell>
-                                            {otherDeviceColumnVisibility.brand && <TableCell>{device.brand || 'N/A'}</TableCell>}
-                                            <TableCell>{device.quantity ?? 'N/A'}</TableCell>
-                                            {otherDeviceColumnVisibility.model && <TableCell>{device.model || 'N/A'}</TableCell>}
-                                            {otherDeviceColumnVisibility.firmware && <TableCell>{device.device === 'Rack' && device.firmware ? `${device.firmware}U` : device.device === 'Screen' && device.firmware ? `${device.firmware}"` : device.firmware || 'N/A'}</TableCell>}
-                                            {otherDeviceColumnVisibility.username && <TableCell>{device.username || 'N/A'}</TableCell>}
-                                            {otherDeviceColumnVisibility.password && <TableCell>{device.password || 'N/A'}</TableCell>}
-                                            <TableCell className="text-right">
-                                                <Button variant="ghost" size="icon" asChild>
-                                                    <Link href={`/site-details/${siteDetailId}/other-devices/${device.id}/edit`}>
-                                                        {isVerified ? <Eye className="h-4 w-4" /> : <Edit className="h-4 w-4" />}
-                                                    </Link>
-                                                </Button>
-                                            </TableCell>
-                                        </TableRow>
-                                    ))) : (<TableRow><TableCell colSpan={9} className="text-center h-24">No miscellaneous devices found.</TableCell></TableRow>)}</TableBody>
-                                </Table>
+                            {areOtherDevicesLoading ? <Skeleton className="h-48 w-full rounded-xl" /> : (
+                                <div className="rounded-xl border border-gray-100 overflow-hidden">
+                                    <Table>
+                                        <TableHeader className="bg-[#edf6f0] border-b border-emerald-100/80">
+                                            <TableRow className="hover:bg-transparent border-none">
+                                                {!isVerified && <TableHead className="w-[44px] px-3.5 py-2.5"><Checkbox checked={allOtherDevicesSelected ? true : (areOtherDevicesIndeterminate ? 'indeterminate' : false)} onCheckedChange={handleOtherDeviceSelectAll} className="data-[state=checked]:bg-[#52ab76] data-[state=checked]:border-[#52ab76]" /></TableHead>}
+                                                <TableHead className="py-2.5"><button onClick={() => requestOtherDeviceSort('device')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Device {getSortIndicator('device', otherDeviceSortConfig)}</button></TableHead>
+                                                {otherDeviceColumnVisibility.brand && <TableHead className="py-2.5"><button onClick={() => requestOtherDeviceSort('brand')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Brand {getSortIndicator('brand', otherDeviceSortConfig)}</button></TableHead>}
+                                                <TableHead className="py-2.5"><button onClick={() => requestOtherDeviceSort('quantity')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Quantity {getSortIndicator('quantity', otherDeviceSortConfig)}</button></TableHead>
+                                                {otherDeviceColumnVisibility.model && <TableHead className="py-2.5"><button onClick={() => requestOtherDeviceSort('model')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Model {getSortIndicator('model', otherDeviceSortConfig)}</button></TableHead>}
+                                                {otherDeviceColumnVisibility.firmware && <TableHead className="py-2.5"><button onClick={() => requestOtherDeviceSort('firmware')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Firmware/Size {getSortIndicator('firmware', otherDeviceSortConfig)}</button></TableHead>}
+                                                {otherDeviceColumnVisibility.username && <TableHead className="py-2.5 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Username</TableHead>}
+                                                {otherDeviceColumnVisibility.password && <TableHead className="py-2.5 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Password</TableHead>}
+                                                <TableHead className="py-2.5 text-right text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Actions</TableHead>
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                            {networkDevicesData.length > 0 ? (networkDevicesData.map(device => (
+                                                <TableRow key={device.id} className="hover:bg-[#f8fbf9] transition-colors border-b border-gray-100/80">
+                                                    {!isVerified && <TableCell className="px-3.5 py-3"><Checkbox checked={selectedOtherDeviceIds.includes(device.id)} onCheckedChange={(checked) => handleOtherDeviceSelect(device.id, !!checked)} className="data-[state=checked]:bg-[#52ab76] data-[state=checked]:border-[#52ab76]" /></TableCell>}
+                                                    <TableCell className="py-3 font-semibold text-xs text-gray-900">{device.device}</TableCell>
+                                                    {otherDeviceColumnVisibility.brand && <TableCell className="py-3 text-xs text-gray-700">{device.brand || 'N/A'}</TableCell>}
+                                                    <TableCell className="py-3 text-xs text-gray-700">{device.quantity ?? 'N/A'}</TableCell>
+                                                    {otherDeviceColumnVisibility.model && <TableCell className="py-3 text-xs text-gray-600">{device.model || 'N/A'}</TableCell>}
+                                                    {otherDeviceColumnVisibility.firmware && <TableCell className="py-3 text-xs text-gray-500">{device.device === 'Rack' && device.firmware ? `${device.firmware}U` : device.device === 'Screen' && device.firmware ? `${device.firmware}"` : device.firmware || 'N/A'}</TableCell>}
+                                                    {otherDeviceColumnVisibility.username && <TableCell className="py-3 text-xs text-gray-500">{device.username || 'N/A'}</TableCell>}
+                                                    {otherDeviceColumnVisibility.password && <TableCell className="py-3 text-xs text-gray-500">{device.password || 'N/A'}</TableCell>}
+                                                    <TableCell className="py-3 text-right">
+                                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-gray-500 hover:text-[#52ab76] hover:bg-emerald-50 rounded-lg" asChild>
+                                                            <Link href={`/site-details/${siteDetailId}/other-devices/${device.id}/edit`}>
+                                                                {isVerified ? <Eye className="h-4 w-4" /> : <Edit className="h-4 w-4" />}
+                                                            </Link>
+                                                        </Button>
+                                                    </TableCell>
+                                                </TableRow>
+                                            ))) : (<TableRow><TableCell colSpan={9} className="text-center py-10 text-gray-400 text-xs italic">No network devices found.</TableCell></TableRow>)}
+                                        </TableBody>
+                                    </Table>
+                                </div>
                             )}
                         </TabsContent>
-                        <TabsContent value="attachments">
+                        <TabsContent value="other-devices" className="mt-0">
+                           <div className="flex items-center justify-between mb-3">
+                                <div/>
+                                <div className="flex items-center gap-2">
+                                    {numSelectedOtherDevices > 0 && !isVerified && (
+                                        <Button variant="destructive" size="sm" onClick={() => setShowOtherDeviceBatchDeleteConfirm(true)} className="h-8 text-xs rounded-lg bg-rose-600 hover:bg-rose-700">
+                                            <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Delete ({numSelectedOtherDevices})
+                                        </Button>
+                                    )}
+                                    <DropdownMenu>
+                                        <DropdownMenuTrigger asChild>
+                                            <Button variant="outline" className="h-8 text-xs font-semibold border-gray-200 hover:bg-emerald-50 rounded-lg">
+                                                <Columns className="mr-1.5 h-3.5 w-3.5 text-gray-500" /> Columns
+                                            </Button>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent align="end" className="text-xs rounded-xl">
+                                            {Object.entries(otherDeviceColumnVisibility).map(([key, value]) => (
+                                                <DropdownMenuCheckboxItem key={key} className="text-xs cursor-pointer" checked={value as boolean} onCheckedChange={(val) => handleOtherDeviceColumnVisibilityChange(key as keyof typeof otherDeviceColumnVisibility, !!val)}>
+                                                    {key.charAt(0).toUpperCase() + key.slice(1).replace(/([A-Z])/g, ' $1')}
+                                                </DropdownMenuCheckboxItem>
+                                            ))}
+                                        </DropdownMenuContent>
+                                    </DropdownMenu>
+                                </div>
+                            </div>
+                            {areOtherDevicesLoading ? <Skeleton className="h-48 w-full rounded-xl" /> : (
+                                <div className="rounded-xl border border-gray-100 overflow-hidden">
+                                    <Table>
+                                        <TableHeader className="bg-[#edf6f0] border-b border-emerald-100/80">
+                                            <TableRow className="hover:bg-transparent border-none">
+                                                {!isVerified && <TableHead className="w-[44px] px-3.5 py-2.5"><Checkbox checked={allOtherDevicesSelected ? true : (areOtherDevicesIndeterminate ? 'indeterminate' : false)} onCheckedChange={handleOtherDeviceSelectAll} className="data-[state=checked]:bg-[#52ab76] data-[state=checked]:border-[#52ab76]" /></TableHead>}
+                                                <TableHead className="py-2.5"><button onClick={() => requestOtherDeviceSort('device')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Device {getSortIndicator('device', otherDeviceSortConfig)}</button></TableHead>
+                                                {otherDeviceColumnVisibility.brand && <TableHead className="py-2.5"><button onClick={() => requestOtherDeviceSort('brand')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Brand {getSortIndicator('brand', otherDeviceSortConfig)}</button></TableHead>}
+                                                <TableHead className="py-2.5"><button onClick={() => requestOtherDeviceSort('quantity')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Quantity {getSortIndicator('quantity', otherDeviceSortConfig)}</button></TableHead>
+                                                {otherDeviceColumnVisibility.model && <TableHead className="py-2.5"><button onClick={() => requestOtherDeviceSort('model')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Model {getSortIndicator('model', otherDeviceSortConfig)}</button></TableHead>}
+                                                {otherDeviceColumnVisibility.firmware && <TableHead className="py-2.5"><button onClick={() => requestOtherDeviceSort('firmware')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Firmware/Size {getSortIndicator('firmware', otherDeviceSortConfig)}</button></TableHead>}
+                                                {otherDeviceColumnVisibility.username && <TableHead className="py-2.5 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Username</TableHead>}
+                                                {otherDeviceColumnVisibility.password && <TableHead className="py-2.5 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Password</TableHead>}
+                                                <TableHead className="py-2.5 text-right text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Actions</TableHead>
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                            {miscOtherDevicesData.length > 0 ? (miscOtherDevicesData.map(device => (
+                                                <TableRow key={device.id} className="hover:bg-[#f8fbf9] transition-colors border-b border-gray-100/80">
+                                                    {!isVerified && <TableCell className="px-3.5 py-3"><Checkbox checked={selectedOtherDeviceIds.includes(device.id)} onCheckedChange={(checked) => handleOtherDeviceSelect(device.id, !!checked)} className="data-[state=checked]:bg-[#52ab76] data-[state=checked]:border-[#52ab76]" /></TableCell>}
+                                                    <TableCell className="py-3 font-semibold text-xs text-gray-900">{device.device}</TableCell>
+                                                    {otherDeviceColumnVisibility.brand && <TableCell className="py-3 text-xs text-gray-700">{device.brand || 'N/A'}</TableCell>}
+                                                    <TableCell className="py-3 text-xs text-gray-700">{device.quantity ?? 'N/A'}</TableCell>
+                                                    {otherDeviceColumnVisibility.model && <TableCell className="py-3 text-xs text-gray-600">{device.model || 'N/A'}</TableCell>}
+                                                    {otherDeviceColumnVisibility.firmware && <TableCell className="py-3 text-xs text-gray-500">{device.device === 'Rack' && device.firmware ? `${device.firmware}U` : device.device === 'Screen' && device.firmware ? `${device.firmware}"` : device.firmware || 'N/A'}</TableCell>}
+                                                    {otherDeviceColumnVisibility.username && <TableCell className="py-3 text-xs text-gray-500">{device.username || 'N/A'}</TableCell>}
+                                                    {otherDeviceColumnVisibility.password && <TableCell className="py-3 text-xs text-gray-500">{device.password || 'N/A'}</TableCell>}
+                                                    <TableCell className="py-3 text-right">
+                                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-gray-500 hover:text-[#52ab76] hover:bg-emerald-50 rounded-lg" asChild>
+                                                            <Link href={`/site-details/${siteDetailId}/other-devices/${device.id}/edit`}>
+                                                                {isVerified ? <Eye className="h-4 w-4" /> : <Edit className="h-4 w-4" />}
+                                                            </Link>
+                                                        </Button>
+                                                    </TableCell>
+                                                </TableRow>
+                                            ))) : (<TableRow><TableCell colSpan={9} className="text-center py-10 text-gray-400 text-xs italic">No miscellaneous devices found.</TableCell></TableRow>)}
+                                        </TableBody>
+                                    </Table>
+                                </div>
+                            )}
+                        </TabsContent>
+                        <TabsContent value="attachments" className="mt-0">
                             <SiteAttachments siteDetail={siteDetail} canManage={canManage} />
                         </TabsContent>
                     </CardContent>
                 </Tabs>
             </Card>
 
-            <AlertDialog open={showBatchDeleteConfirm} onOpenChange={setShowBatchDeleteConfirm}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Are you sure?</AlertDialogTitle><AlertDialogDescription>This will permanently delete {numSelectedCameras} camera(s). This action cannot be undone.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={async () => {if(await handleBatchDelete(selectedCameraIds, camerasCollectionRef, "camera")) setSelectedCameraIds([])}} className={buttonVariants({ variant: "destructive" })}>Delete</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
-            <AlertDialog open={showNvrBatchDeleteConfirm} onOpenChange={setShowNvrBatchDeleteConfirm}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Are you sure?</AlertDialogTitle><AlertDialogDescription>This will permanently delete {numSelectedNvrs} NVR(s). This action cannot be undone.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={async () => {if(await handleBatchDelete(selectedNvrIds, nvrsCollectionRef, "NVR")) setSelectedNvrIds([])}} className={buttonVariants({ variant: "destructive" })}>Delete</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
-            <AlertDialog open={showOtherDeviceBatchDeleteConfirm} onOpenChange={setShowOtherDeviceBatchDeleteConfirm}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Are you sure?</AlertDialogTitle><AlertDialogDescription>This will permanently delete {numSelectedOtherDevices} device(s). This action cannot be undone.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={async () => {if(await handleBatchDelete(selectedOtherDeviceIds, otherDevicesCollectionRef, "device")) setSelectedOtherDeviceIds([])}} className={buttonVariants({ variant: "destructive" })}>Delete</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
+            <AlertDialog open={showBatchDeleteConfirm} onOpenChange={setShowBatchDeleteConfirm}>
+                <AlertDialogContent className="rounded-xl max-w-md">
+                    <AlertDialogHeader>
+                        <AlertDialogTitle className="text-base font-bold text-gray-900">Are you sure?</AlertDialogTitle>
+                        <AlertDialogDescription className="text-xs text-gray-500">This will permanently delete {numSelectedCameras} camera(s). This action cannot be undone.</AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel className="h-8 text-xs font-semibold rounded-lg">Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={async () => {if(await handleBatchDelete(selectedCameraIds, camerasCollectionRef, "camera")) setSelectedCameraIds([])}} className={buttonVariants({ variant: "destructive", className: "h-8 text-xs font-semibold rounded-lg bg-rose-600 hover:bg-rose-700" })}>Delete</AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+            
+            <AlertDialog open={showNvrBatchDeleteConfirm} onOpenChange={setShowNvrBatchDeleteConfirm}>
+                <AlertDialogContent className="rounded-xl max-w-md">
+                    <AlertDialogHeader>
+                        <AlertDialogTitle className="text-base font-bold text-gray-900">Are you sure?</AlertDialogTitle>
+                        <AlertDialogDescription className="text-xs text-gray-500">This will permanently delete {numSelectedNvrs} NVR(s). This action cannot be undone.</AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel className="h-8 text-xs font-semibold rounded-lg">Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={async () => {if(await handleBatchDelete(selectedNvrIds, nvrsCollectionRef, "NVR")) setSelectedNvrIds([])}} className={buttonVariants({ variant: "destructive", className: "h-8 text-xs font-semibold rounded-lg bg-rose-600 hover:bg-rose-700" })}>Delete</AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+            
+            <AlertDialog open={showOtherDeviceBatchDeleteConfirm} onOpenChange={setShowOtherDeviceBatchDeleteConfirm}>
+                <AlertDialogContent className="rounded-xl max-w-md">
+                    <AlertDialogHeader>
+                        <AlertDialogTitle className="text-base font-bold text-gray-900">Are you sure?</AlertDialogTitle>
+                        <AlertDialogDescription className="text-xs text-gray-500">This will permanently delete {numSelectedOtherDevices} device(s). This action cannot be undone.</AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel className="h-8 text-xs font-semibold rounded-lg">Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={async () => {if(await handleBatchDelete(selectedOtherDeviceIds, otherDevicesCollectionRef, "device")) setSelectedOtherDeviceIds([])}} className={buttonVariants({ variant: "destructive", className: "h-8 text-xs font-semibold rounded-lg bg-rose-600 hover:bg-rose-700" })}>Delete</AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </div>
-    )
+    );
+}
+
+export default function SiteDetailPage() {
+    return (
+        <Suspense fallback={<Skeleton className="h-screen w-full" />}>
+            <SiteDetailContent />
+        </Suspense>
+    );
 }

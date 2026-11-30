@@ -26,7 +26,24 @@ export default function DailyUpdate({ project }: { project: Project }) {
   const [summary, setSummary] = useState<SummaryResult | null>(null);
   const { toast } = useToast();
 
-  const allTasks = useMemo(() => project.workScopes?.flatMap(ws => ws.tasks) || [], [project.workScopes]);
+function getSafeWorkScopes(wsData: any): any[] {
+  if (!wsData) return [];
+  if (Array.isArray(wsData)) return wsData;
+  if (typeof wsData === 'string') {
+    try {
+      const parsed = JSON.parse(wsData);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+  const allTasks = useMemo(() => {
+    const scopes = getSafeWorkScopes(project?.workScopes);
+    return scopes.flatMap(ws => (ws && Array.isArray(ws.tasks)) ? ws.tasks : []);
+  }, [project?.workScopes]);
 
   const handleGenerateSummary = () => {
     startTransition(async () => {

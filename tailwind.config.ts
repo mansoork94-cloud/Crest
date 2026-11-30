@@ -89,12 +89,12 @@ export default {
           },
         },
         'collapsible-down': {
-          from: { height: '0' },
-          to: { height: 'var(--radix-collapsible-content-height)' },
+          from: { height: '0', opacity: '0' },
+          to: { height: 'var(--radix-collapsible-content-height)', opacity: '1' },
         },
         'collapsible-up': {
-          from: { height: 'var(--radix-collapsible-content-height)' },
-          to: { height: '0' },
+          from: { height: 'var(--radix-collapsible-content-height)', opacity: '1' },
+          to: { height: '0', opacity: '0' },
         },
         marquee: {
           from: { transform: 'translateX(0)' },
@@ -121,10 +121,10 @@ export default {
         },
       },
       animation: {
-        'accordion-down': 'accordion-down 0.3s ease-in-out',
-        'accordion-up': 'accordion-up 0.3s ease-in-out',
-        'collapsible-down': 'collapsible-down 0.3s ease-in-out',
-        'collapsible-up': 'collapsible-up 0.3s ease-in-out',
+        'accordion-down': 'accordion-down 0.3s cubic-bezier(0.16, 1, 0.3, 1)',
+        'accordion-up': 'accordion-up 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
+        'collapsible-down': 'collapsible-down 0.35s cubic-bezier(0.16, 1, 0.3, 1)',
+        'collapsible-up': 'collapsible-up 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
         marquee: 'marquee 60s linear infinite',
         marquee2: 'marquee2 60s linear infinite',
         'marquee-up': 'marquee-up 40s linear infinite',

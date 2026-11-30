@@ -5,65 +5,83 @@ import { useParams, useRouter } from 'next/navigation';
 import { useProjects } from '@/context/projects-context';
 import type { Task, Project, WorkScope, WorkLog } from '@/lib/types';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { ArrowLeft, Edit } from 'lucide-react';
+import { Edit } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
-import Link from 'next/link';
 import { format } from 'date-fns';
-import { Separator } from '@/components/ui/separator';
 import { Progress } from '@/components/ui/progress';
 import EditTaskDialog from '@/components/tasks/edit-task-dialog';
 import { useAuth } from '@/firebase';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
-function WorkHistory({ workLogs }: { workLogs?: WorkLog[] }) {
-  if (!workLogs || workLogs.length === 0) {
-    return (
-      <div className="text-center text-sm text-muted-foreground py-4">
-        No work has been logged for this task yet.
-      </div>
-    );
+function parseSafeArray(val: any): any[] {
+  if (!val) return [];
+  if (Array.isArray(val)) return val;
+  if (typeof val === 'string') {
+    try {
+      const parsed = JSON.parse(val);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
   }
-
-  // Sort logs by date, most recent first
-  const sortedLogs = [...workLogs].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-
-  return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>Date</TableHead>
-          <TableHead>Hours</TableHead>
-          <TableHead>Users</TableHead>
-          <TableHead>Qty Done</TableHead>
-          <TableHead>Description</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {sortedLogs.map(log => (
-          <TableRow key={log.id}>
-            <TableCell>{format(new Date(log.date), 'MMM dd, yyyy')}</TableCell>
-            <TableCell>{log.hours.toFixed(2)}</TableCell>
-            <TableCell>{log.users.map(u => u.displayName).join(', ')}</TableCell>
-            <TableCell>{log.quantityDone}</TableCell>
-            <TableCell>{log.description}</TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
-  );
+  return [];
 }
 
+function WorkHistory({ workLogs }: { workLogs?: WorkLog[] }) {
+  const safeLogs = parseSafeArray(workLogs);
+
+  return (
+    <div className="rounded-lg border border-gray-100 overflow-hidden bg-white">
+      <Table>
+        <TableHeader>
+          <TableRow className="bg-[#edf6f0] hover:bg-[#edf6f0] border-b border-gray-100">
+            <TableHead className="text-[11px] font-semibold text-[#2e5b3e] h-7 py-1 px-3">Date</TableHead>
+            <TableHead className="text-[11px] font-semibold text-[#2e5b3e] h-7 py-1 px-3">Hours</TableHead>
+            <TableHead className="text-[11px] font-semibold text-[#2e5b3e] h-7 py-1 px-3">Users</TableHead>
+            <TableHead className="text-[11px] font-semibold text-[#2e5b3e] h-7 py-1 px-3">Qty Done</TableHead>
+            <TableHead className="text-[11px] font-semibold text-[#2e5b3e] h-7 py-1 px-3">Description</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {safeLogs.length === 0 ? (
+            <TableRow>
+              <TableCell colSpan={5} className="text-center text-xs text-muted-foreground py-3 px-3">
+                No work history entries logged for this task yet.
+              </TableCell>
+            </TableRow>
+          ) : (
+            [...safeLogs]
+              .sort((a, b) => new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime())
+              .map(log => {
+                const logUsers = parseSafeArray(log.users);
+                const userNames = logUsers.map((u: any) => u?.displayName || u?.name || u?.email).filter(Boolean).join(', ');
+                const logDate = log.date ? format(new Date(log.date), 'MMM dd, yyyy') : '-';
+                return (
+                  <TableRow key={log.id} className="border-b border-gray-100/80 hover:bg-gray-50/50">
+                    <TableCell className="text-xs font-medium text-gray-900 py-1.5 px-3">{logDate}</TableCell>
+                    <TableCell className="text-xs text-gray-700 py-1.5 px-3">{(Number(log.hours) || 0).toFixed(2)}</TableCell>
+                    <TableCell className="text-xs text-gray-700 py-1.5 px-3">{userNames || '-'}</TableCell>
+                    <TableCell className="text-xs text-gray-700 py-1.5 px-3">{log.quantityDone ?? '-'}</TableCell>
+                    <TableCell className="text-xs text-gray-600 py-1.5 px-3">{log.description || '-'}</TableCell>
+                  </TableRow>
+                );
+              })
+          )}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
 
 export default function TaskPage() {
   const params = useParams<{ projectId: string; workScopeId: string; taskId: string }>();
   const { projectId, workScopeId, taskId } = params;
   const router = useRouter();
   
-  const { projects, isLoading, updateProject } = useProjects();
+  const { projects, isLoading } = useProjects();
   const { profile } = useAuth();
 
   const [project, setProject] = useState<Project | null>(null);
@@ -88,143 +106,176 @@ export default function TaskPage() {
       }
     }
   }, [projects, projectId, workScopeId, taskId]);
-  
-  const handleTaskPropertyUpdate = (updatedTask: Task) => {
-    if (!project || !workScope) return;
-    
-    const taskWithStatusCheck = { ...updatedTask };
-
-    if (taskWithStatusCheck.quantity != null && (taskWithStatusCheck.quantityDone ?? 0) >= taskWithStatusCheck.quantity) {
-        taskWithStatusCheck.status = 'Done';
-    } else if ((taskWithStatusCheck.quantityDone ?? 0) > 0 && taskWithStatusCheck.status === 'To-do') {
-        taskWithStatusCheck.status = 'In Progress';
-    }
-    
-    const newTasks = workScope.tasks.map(t => t.id === taskWithStatusCheck.id ? taskWithStatusCheck : t);
-    const newWorkScope = { ...workScope, tasks: newTasks };
-    const newWorkScopes = project.workScopes.map(ws => ws.id === newWorkScope.id ? newWorkScope : ws);
-    const updatedProject = { ...project, workScopes: newWorkScopes, updatedAt: new Date().toISOString() };
-    updateProject(updatedProject);
-    setTask(taskWithStatusCheck); // update local state
-  };
 
   const isSystemManager = useMemo(() => profile?.role === 'admin' || profile?.role === 'manager', [profile]);
   const canEdit = isSystemManager;
 
   if (isLoading) {
-    return <Skeleton className="h-full w-full" />
+    return (
+      <div className="p-3 max-w-5xl mx-auto space-y-3">
+        <Skeleton className="h-5 w-28" />
+        <Skeleton className="h-56 w-full rounded-xl" />
+      </div>
+    );
   }
 
   if (!project || !workScope || !task) {
-      return <div>Task not found.</div>
+    return <div className="p-6 text-center text-muted-foreground text-sm">Task not found.</div>;
   }
 
   return (
-    <>
-      <Button variant="ghost" onClick={() => router.back()} className="mb-6">
-          <ArrowLeft className="mr-2 h-4 w-4" />
-          Back
-      </Button>
-      <Card>
-          <CardHeader>
-              <div className="flex justify-between items-start">
-                  <div>
-                      <CardTitle className="font-headline text-2xl">{task.name}</CardTitle>
-                      <CardDescription>
-                          View the task details.
-                      </CardDescription>
-                  </div>
-                  {canEdit && (
-                    <Button onClick={() => setIsEditTaskDialogOpen(true)}>
-                        <Edit />
-                        Edit Task
-                    </Button>
-                  )}
+    <div className="max-w-5xl mx-auto p-2.5 sm:p-4 space-y-3">
+      {/* Back Link */}
+      <div>
+        <button
+          onClick={() => router.back()}
+          className="inline-flex items-center text-xs font-medium text-gray-500 hover:text-gray-900 transition-colors"
+        >
+          ← Back to {workScope.name}
+        </button>
+      </div>
+
+      {/* Main Container */}
+      <div className="bg-white border border-gray-100 rounded-xl p-3.5 sm:p-4 shadow-sm space-y-4">
+        {/* Top Header Row */}
+        <div className="flex justify-between items-start">
+          <div>
+            <h1 className="text-lg sm:text-xl font-bold tracking-tight text-gray-900">{task.name}</h1>
+            <p className="text-[11px] text-muted-foreground mt-0.5">View the task details.</p>
+          </div>
+          {canEdit && (
+            <Button
+              onClick={() => setIsEditTaskDialogOpen(true)}
+              className="bg-[#52ab76] hover:bg-[#439663] text-white font-medium text-xs px-3 h-7.5 gap-1.5 shadow-sm rounded-md"
+            >
+              <Edit className="h-3 w-3" />
+              Edit Task
+            </Button>
+          )}
+        </div>
+
+        {/* Task Form Inputs */}
+        <div className="grid gap-2.5">
+          <div className="grid gap-1">
+            <Label htmlFor="task-name" className="text-[11px] font-semibold text-gray-700">Task Name</Label>
+            <Input
+              id="task-name"
+              value={task.name}
+              disabled
+              className="h-8 text-xs bg-white border-gray-200 text-gray-900 rounded-md px-2.5 disabled:opacity-100"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div className="grid gap-1">
+              <Label htmlFor="status" className="text-[11px] font-semibold text-gray-700">Status</Label>
+              <Input
+                id="status"
+                value={task.status}
+                disabled
+                className="h-8 text-xs bg-white border-gray-200 text-gray-900 rounded-md px-2.5 disabled:opacity-100"
+              />
+            </div>
+            <div className="grid gap-1">
+              <Label htmlFor="priority" className="text-[11px] font-semibold text-gray-700">Priority</Label>
+              <Input
+                id="priority"
+                value={task.priority}
+                disabled
+                className="h-8 text-xs bg-white border-gray-200 text-gray-900 rounded-md px-2.5 disabled:opacity-100"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div className="grid gap-1">
+              <Label htmlFor="start-date" className="text-[11px] font-semibold text-gray-700">Start Date</Label>
+              <Input
+                id="start-date"
+                type="text"
+                value={task.startDate ? format(new Date(task.startDate), 'MMM dd, yyyy') : 'Not started'}
+                disabled
+                className="h-8 text-xs bg-white border-gray-200 text-gray-900 rounded-md px-2.5 disabled:opacity-100"
+              />
+            </div>
+            <div className="grid gap-1">
+              <Label htmlFor="due-date" className="text-[11px] font-semibold text-gray-700">Due Date</Label>
+              <Input
+                id="due-date"
+                type="text"
+                value={task.dueDate || ''}
+                disabled
+                className="h-8 text-xs bg-white border-gray-200 text-gray-900 rounded-md px-2.5 disabled:opacity-100"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div className="grid gap-1">
+              <Label htmlFor="minutes-per-qty" className="text-[11px] font-semibold text-gray-700">Minutes/Qty</Label>
+              <Input
+                id="minutes-per-qty"
+                type="text"
+                value={task.minutesPerQty ?? ''}
+                disabled
+                className="h-8 text-xs bg-white border-gray-200 text-gray-900 rounded-md px-2.5 disabled:opacity-100"
+              />
+            </div>
+            <div className="grid gap-1">
+              <Label htmlFor="quantity" className="text-[11px] font-semibold text-gray-700">Quantity</Label>
+              <Input
+                id="quantity"
+                type="text"
+                value={task.quantity ?? ''}
+                placeholder="e.g. 1"
+                disabled
+                className="h-8 text-xs bg-white border-gray-200 text-gray-900 rounded-md px-2.5 disabled:opacity-100"
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-1">
+            <Label htmlFor="notes" className="text-[11px] font-semibold text-gray-700">Notes</Label>
+            <Textarea
+              id="notes"
+              placeholder="Add any notes about this task..."
+              value={task.notes || ''}
+              disabled
+              className="min-h-[55px] text-xs bg-white border-gray-200 text-gray-900 placeholder:text-gray-400 p-2.5 rounded-md disabled:opacity-100 resize-none"
+            />
+          </div>
+        </div>
+
+        {/* Progress Summary Section */}
+        <div className="pt-1">
+          <h3 className="text-xs sm:text-sm font-bold text-gray-900 mb-2">Progress Summary</h3>
+          <div className="rounded-lg border border-gray-100 bg-[#fcfdfc] p-3 space-y-2">
+            {task.quantity != null && (
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-medium text-gray-500">Quantity Done:</span>
+                  <span className="font-bold text-gray-900">{task.quantityDone || 0} / {task.quantity}</span>
+                </div>
+                <Progress
+                  value={task.quantity > 0 ? Math.min(100, ((task.quantityDone || 0) / task.quantity) * 100) : 0}
+                  className="h-1.5 bg-gray-200 [&>div]:bg-[#52ab76] rounded-full"
+                />
               </div>
-          </CardHeader>
-          <CardContent>
-              <div className="grid gap-6 py-6">
-                <div className="grid gap-2">
-                    <Label htmlFor="task-name">Task Name</Label>
-                    <Input id="task-name" value={task.name} disabled />
-                </div>
+            )}
+            <div className="flex items-center justify-between text-xs pt-0.5">
+              <span className="font-medium text-gray-500">Hours Logged:</span>
+              <span className="font-bold text-gray-900">{task.loggedHours?.toFixed(2) || '0.00'} hrs</span>
+            </div>
+          </div>
+        </div>
 
-                <div className="grid grid-cols-2 gap-4">
-                    <div className="grid gap-2">
-                        <Label htmlFor="status">Status</Label>
-                        <Input id="status" value={task.status} disabled />
-                    </div>
-                    <div className="grid gap-2">
-                        <Label htmlFor="priority">Priority</Label>
-                        <Input id="priority" value={task.priority} disabled />
-                    </div>
-                </div>
-                
-                <div className="grid grid-cols-2 gap-4">
-                    <div className="grid gap-2">
-                        <Label htmlFor="start-date">Start Date</Label>
-                        <Input id="start-date" type="text" value={task.startDate ? format(new Date(task.startDate), 'MMM dd, yyyy') : 'Not started'} disabled />
-                    </div>
-                    <div className="grid gap-2">
-                        <Label htmlFor="due-date">Due Date</Label>
-                        <Input id="due-date" type="date" value={task.dueDate} disabled/>
-                    </div>
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                    <div className="grid gap-2">
-                        <Label htmlFor="minutes-per-qty">Minutes/Qty</Label>
-                        <Input id="minutes-per-qty" type="number" value={task.minutesPerQty ?? ''} disabled/>
-                    </div>
-                    <div className="grid gap-2">
-                        <Label htmlFor="quantity">Quantity</Label>
-                        <Input 
-                            id="quantity" 
-                            type="number" 
-                            value={task.quantity ?? ''} 
-                            placeholder="e.g. 1"
-                            disabled
-                        />
-                    </div>
-                </div>
+        {/* Work History Section */}
+        <div className="pt-1">
+          <h3 className="text-xs sm:text-sm font-bold text-gray-900 mb-2">Work History</h3>
+          <WorkHistory workLogs={task.workLogs} />
+        </div>
+      </div>
 
-                <div className="grid gap-2">
-                    <Label htmlFor="notes">Notes</Label>
-                    <Textarea id="notes" placeholder="Add any notes about this task..." value={task.notes || ''} disabled/>
-                </div>
-
-                <Separator />
-                
-                <div>
-                    <h3 className="text-lg font-medium mb-4">Progress Summary</h3>
-                    <div className="rounded-lg border bg-muted/50 p-4 space-y-4">
-                        {task.quantity != null && (
-                            <div className="space-y-1">
-                                <div className="flex items-center justify-between">
-                                    <p className="text-sm text-muted-foreground">Quantity Done:</p>
-                                    <p className="font-bold text-sm text-foreground">{task.quantityDone || 0} / {task.quantity}</p>
-                                </div>
-                                <Progress value={task.quantity > 0 ? ((task.quantityDone || 0) / task.quantity) * 100 : 0} className="h-2" />
-                            </div>
-                        )}
-                         <div className="space-y-1">
-                            <div className="flex items-center justify-between">
-                                <p className="text-sm text-muted-foreground">Hours Logged:</p>
-                                <p className="font-bold text-sm text-foreground">{task.loggedHours?.toFixed(2) || '0.00'} hrs</p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <Separator />
-
-                <div>
-                    <h3 className="text-lg font-medium mb-4">Work History</h3>
-                    <WorkHistory workLogs={task.workLogs} />
-                </div>
-              </div>
-          </CardContent>
-      </Card>
-      
       <EditTaskDialog
         open={isEditTaskDialogOpen}
         onOpenChange={setIsEditTaskDialogOpen}
@@ -232,6 +283,6 @@ export default function TaskPage() {
         workScope={workScope}
         task={task}
       />
-    </>
+    </div>
   );
 }

@@ -1,0 +1,550 @@
+package com.crestsolutions.field
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.AccessTime
+import androidx.compose.material.icons.filled.AssignmentTurnedIn
+import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import com.crestsolutions.field.notifications.NotificationRouter
+import com.crestsolutions.field.ui.AttendanceScreen
+import com.crestsolutions.field.ui.CompanyLogo
+import com.crestsolutions.field.ui.DashboardScreen
+import com.crestsolutions.field.ui.FieldViewModel
+import com.crestsolutions.field.ui.GeneralTasksScreen
+import com.crestsolutions.field.ui.InspectionsScreen
+import com.crestsolutions.field.ui.LoginScreen
+import com.crestsolutions.field.ui.PpmScreen
+import com.crestsolutions.field.ui.ProjectsScreen
+import com.crestsolutions.field.ui.SiteVisitsScreen
+import com.crestsolutions.field.ui.TroubleshootingScreen
+import com.crestsolutions.field.ui.UserAvatar
+import com.crestsolutions.field.ui.theme.CrestForest
+import com.crestsolutions.field.ui.theme.CrestGreen
+import com.crestsolutions.field.ui.theme.CrestMintBg
+import com.crestsolutions.field.ui.theme.CrestSurface
+
+private data class FieldTab(
+    val title: String,
+    val icon: ImageVector
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
+    val state by viewModel.uiState.collectAsState()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
+    var showNotificationsDialog by remember { mutableStateOf(false) }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { }
+
+    @SuppressLint("BatteryLife")
+    fun requestIgnoreBatteryOptimization() {
+        val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
+        if (!pm.isIgnoringBatteryOptimizations(context.packageName)) {
+            runCatching {
+                val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                    data = Uri.parse("package:${context.packageName}")
+                }
+                context.startActivity(intent)
+            }
+        }
+    }
+
+    LaunchedEffect(state.user?.uid) {
+        if (state.user != null) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val granted = ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) == PackageManager.PERMISSION_GRANTED
+                if (!granted) {
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
+            requestIgnoreBatteryOptimization()
+        }
+    }
+
+    LaunchedEffect(state.statusMessage, state.errorMessage) {
+        val msg = state.statusMessage ?: state.errorMessage
+        if (!msg.isNullOrBlank() && state.user != null) {
+            snackbarHostState.showSnackbar(msg)
+            viewModel.clearMessages()
+        }
+    }
+
+    if (state.isBooting) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(color = CrestGreen)
+        }
+        return
+    }
+
+    val currentUser = state.user
+    if (currentUser == null) {
+        LoginScreen(
+            initialServerUrl = state.serverUrl,
+            companyName = state.companyProfile.name,
+            companyLogoUrl = state.companyProfile.logoUrl,
+            isLoading = state.isLoading,
+            errorMessage = state.errorMessage,
+            onLogin = { email, pass, url -> viewModel.login(email, pass, url) }
+        )
+        return
+    }
+
+    val tabs = remember {
+        listOf(
+            FieldTab("Home", Icons.Default.Dashboard),
+            FieldTab("Attend", Icons.Default.AccessTime),
+            FieldTab("Projects", Icons.Default.Folder),
+            FieldTab("Tasks", Icons.Default.Checklist),
+            FieldTab("Field", Icons.Default.AssignmentTurnedIn)
+        )
+    }
+    var selectedTab by remember { mutableIntStateOf(0) }
+    var tasksSubTab by remember { mutableIntStateOf(0) } // 0 = Troubleshooting, 1 = General Tasks
+    var fieldSubTab by remember { mutableIntStateOf(0) } // 0 = PPM, 1 = Site Visits, 2 = Inspections
+    var focusedItemId by remember { mutableStateOf<String?>(null) }
+    val pendingNotificationUrl by NotificationRouter.pendingUrl.collectAsState()
+
+    LaunchedEffect(pendingNotificationUrl, currentUser.uid) {
+        val url = pendingNotificationUrl
+        if (!url.isNullOrBlank()) {
+            val target = NotificationRouter.parseTarget(url)
+            selectedTab = target.tabIndex
+            if (target.tabIndex == 3) {
+                tasksSubTab = target.subTabIndex
+            } else if (target.tabIndex == 4) {
+                fieldSubTab = target.subTabIndex
+            }
+            focusedItemId = target.itemId
+            NotificationRouter.consume()
+            viewModel.refreshAll()
+        }
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, currentUser.uid) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.refreshSilently()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val unreadCount = state.notifications.count { !it.read }
+
+    Scaffold(
+        containerColor = CrestSurface,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        topBar = {
+            TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color.White,
+                    titleContentColor = CrestForest
+                ),
+                title = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        CompanyLogo(
+                            logoUrl = state.companyProfile.logoUrl,
+                            serverBaseUrl = state.serverUrl,
+                            size = 36.dp,
+                            cornerRadius = 9.dp
+                        )
+                        Column {
+                            Text(
+                                text = state.companyProfile.name.ifBlank { "CREST" },
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 15.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = tabs[selectedTab].title,
+                                fontSize = 11.sp,
+                                color = Color.Gray,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                },
+                actions = {
+                    if (selectedTab != 0) {
+                        Box(modifier = Modifier.padding(end = 4.dp)) {
+                            UserAvatar(
+                                photoUrl = currentUser.photoURL,
+                                displayName = currentUser.displayName,
+                                serverBaseUrl = state.serverUrl,
+                                size = 30.dp,
+                                borderColor = CrestGreen,
+                                borderWidth = 1.5.dp
+                            )
+                        }
+                    }
+                    IconButton(onClick = { showNotificationsDialog = true }) {
+                        BadgedBox(
+                            badge = {
+                                if (unreadCount > 0) {
+                                    Badge(containerColor = Color(0xFFDC2626)) {
+                                        Text(
+                                            text = if (unreadCount > 9) "9+" else unreadCount.toString(),
+                                            color = Color.White,
+                                            fontSize = 10.sp
+                                        )
+                                    }
+                                }
+                            }
+                        ) {
+                            Icon(Icons.Default.Notifications, contentDescription = "Notifications", tint = CrestForest)
+                        }
+                    }
+                    IconButton(onClick = { viewModel.refreshAll() }, enabled = !state.isLoading) {
+                        Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = CrestForest)
+                    }
+                    IconButton(onClick = { viewModel.logout() }) {
+                        Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = "Logout", tint = Color(0xFFDC2626))
+                    }
+                }
+            )
+        },
+        bottomBar = {
+            NavigationBar(containerColor = Color.White) {
+                tabs.forEachIndexed { index, tab ->
+                    NavigationBarItem(
+                        selected = selectedTab == index,
+                        onClick = { selectedTab = index },
+                        icon = { Icon(tab.icon, contentDescription = tab.title) },
+                        label = { Text(tab.title, fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = CrestForest,
+                            selectedTextColor = CrestForest,
+                            indicatorColor = CrestMintBg
+                        )
+                    )
+                }
+            }
+        }
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+        ) {
+            when (selectedTab) {
+                0 -> DashboardScreen(
+                    user = currentUser,
+                    serverBaseUrl = state.serverUrl,
+                    points = state.points,
+                    dailySchedule = state.dailySchedule,
+                    attendances = state.attendances,
+                    projects = state.projects,
+                    troubleshootingList = state.troubleshootingList,
+                    amcs = state.amcs,
+                    generalTasks = state.generalTasks,
+                    siteVisits = state.siteVisits,
+                    inspections = state.inspections,
+                    onOpenAttendance = { selectedTab = 1 },
+                    onOpenProject = { projId ->
+                        focusedItemId = projId
+                        selectedTab = 2
+                    },
+                    onOpenTroubleshooting = { tsId ->
+                        tasksSubTab = 0
+                        focusedItemId = tsId
+                        selectedTab = 3
+                    },
+                    onOpenGeneralTask = { taskId ->
+                        tasksSubTab = 1
+                        focusedItemId = taskId
+                        selectedTab = 3
+                    },
+                    onOpenAmc = { _ ->
+                        fieldSubTab = 0
+                        selectedTab = 4
+                    },
+                    onOpenSiteVisits = {
+                        fieldSubTab = 1
+                        selectedTab = 4
+                    },
+                    onOpenInspection = { inspId ->
+                        fieldSubTab = 2
+                        focusedItemId = inspId
+                        selectedTab = 4
+                    }
+                )
+                1 -> AttendanceScreen(
+                    attendances = state.attendances,
+                    isBusy = state.isActionBusy,
+                    onCheckIn = { lat, lng -> viewModel.checkIn(lat, lng) },
+                    onCheckOut = { id, lat, lng -> viewModel.checkOut(id, lat, lng) }
+                )
+                2 -> ProjectsScreen(
+                    projects = state.projects,
+                    currentUser = currentUser,
+                    staffUsers = state.staffUsers,
+                    isBusy = state.isActionBusy,
+                    focusedProjectId = if (selectedTab == 2) focusedItemId else null,
+                    onFocusConsumed = { focusedItemId = null },
+                    onLogWork = { pid, date, tin, tout, hrs, staff, tasks ->
+                        viewModel.logProjectWork(pid, date, tin, tout, hrs, staff, tasks)
+                    }
+                )
+                3 -> Column(modifier = Modifier.fillMaxSize()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilterChip(
+                            selected = tasksSubTab == 0,
+                            onClick = { tasksSubTab = 0 },
+                            label = { Text("Troubleshooting (${state.troubleshootingList.size})", fontSize = 12.sp) }
+                        )
+                        FilterChip(
+                            selected = tasksSubTab == 1,
+                            onClick = { tasksSubTab = 1 },
+                            label = { Text("General Tasks (${state.generalTasks.size})", fontSize = 12.sp) }
+                        )
+                    }
+                    Box(modifier = Modifier.weight(1f)) {
+                        if (tasksSubTab == 0) {
+                            TroubleshootingScreen(
+                                items = state.troubleshootingList,
+                                staffUsers = state.staffUsers,
+                                isBusy = state.isActionBusy,
+                                focusedTroubleshootingId = if (selectedTab == 3 && tasksSubTab == 0) focusedItemId else null,
+                                onFocusConsumed = { focusedItemId = null },
+                                onUpdateTroubleshooting = { id, status, timeIn, timeOut, summary, assistanceUids ->
+                                    viewModel.updateTroubleshooting(id, status, timeIn, timeOut, summary, assistanceUids)
+                                }
+                            )
+                        } else {
+                            GeneralTasksScreen(
+                                tasks = state.generalTasks,
+                                isBusy = state.isActionBusy,
+                                focusedTaskId = if (selectedTab == 3 && tasksSubTab == 1) focusedItemId else null,
+                                onFocusConsumed = { focusedItemId = null },
+                                onUpdateGeneralTask = { id, status, timeIn, timeOut, desc ->
+                                    viewModel.updateGeneralTask(id, status, timeIn, timeOut, desc)
+                                }
+                            )
+                        }
+                    }
+                }
+                4 -> Column(modifier = Modifier.fillMaxSize()) {
+                    val assignedPpmCount = state.amcs.sumOf { amc -> amc.ppmVisits.count { it.isAssignedToMe } }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilterChip(
+                            selected = fieldSubTab == 0,
+                            onClick = { fieldSubTab = 0 },
+                            label = { Text("PPM ($assignedPpmCount)", fontSize = 12.sp) }
+                        )
+                        FilterChip(
+                            selected = fieldSubTab == 1,
+                            onClick = { fieldSubTab = 1 },
+                            label = { Text("Site Visits (${state.siteVisits.size})", fontSize = 12.sp) }
+                        )
+                        FilterChip(
+                            selected = fieldSubTab == 2,
+                            onClick = { fieldSubTab = 2 },
+                            label = { Text("Inspections (${state.inspections.size})", fontSize = 12.sp) }
+                        )
+                    }
+                    Box(modifier = Modifier.weight(1f)) {
+                        when (fieldSubTab) {
+                            0 -> PpmScreen(
+                                amcs = state.amcs,
+                                isBusy = state.isActionBusy,
+                                onUpdatePpmVisit = { amcId, visitId, status, notes ->
+                                    viewModel.updatePpmVisit(amcId, visitId, status, notes)
+                                }
+                            )
+                            1 -> SiteVisitsScreen(
+                                visits = state.siteVisits,
+                                isBusy = state.isActionBusy,
+                                onUpdateStatus = { id, status -> viewModel.updateSiteVisitStatus(id, status) }
+                            )
+                            else -> InspectionsScreen(
+                                inspections = state.inspections,
+                                isBusy = state.isActionBusy,
+                                focusedInspectionId = if (selectedTab == 4 && fieldSubTab == 2) focusedItemId else null,
+                                onFocusConsumed = { focusedItemId = null },
+                                onUpdateInspection = { id, status, result, summary ->
+                                    viewModel.updateInspection(id, status, result, summary)
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showNotificationsDialog) {
+        AlertDialog(
+            onDismissRequest = { showNotificationsDialog = false },
+            title = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Notifications", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    Text("$unreadCount unread", fontSize = 12.sp, color = CrestForest)
+                }
+            },
+            text = {
+                if (state.notifications.isEmpty()) {
+                    Text(
+                        text = "No notifications yet. New assignments and updates will alert you automatically.",
+                        fontSize = 13.sp,
+                        color = Color.Gray
+                    )
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.heightIn(max = 320.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(state.notifications.take(20), key = { it.id }) { notif ->
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (!notif.read) CrestMintBg else Color(0xFFF9FAFB))
+                                    .clickable {
+                                        if (!notif.read) viewModel.markNotificationRead(notif.id)
+                                        if (!notif.url.isNullOrBlank()) {
+                                            showNotificationsDialog = false
+                                            NotificationRouter.open(notif.url)
+                                        }
+                                    }
+                                    .padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = notif.title,
+                                    fontWeight = if (!notif.read) FontWeight.Bold else FontWeight.SemiBold,
+                                    fontSize = 13.sp,
+                                    color = Color(0xFF111827)
+                                )
+                                Text(
+                                    text = notif.body,
+                                    fontSize = 12.sp,
+                                    color = Color.DarkGray
+                                )
+                            }
+                            HorizontalDivider(color = Color(0xFFE5E7EB))
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = state.notifications.isNotEmpty() && !state.isActionBusy,
+                    onClick = { viewModel.clearAllNotifications() },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626))
+                ) {
+                    Text("Clear All", fontSize = 12.sp)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showNotificationsDialog = false }) {
+                    Text("Close")
+                }
+            }
+        )
+    }
+}

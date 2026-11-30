@@ -31,8 +31,6 @@ export default function ManageProjectsPage() {
   const handleDelete = async () => {
     if (projectToDelete) {
         setIsDeleting(true);
-        // Artificial delay for Saving Progress visibility
-        await new Promise(resolve => setTimeout(resolve, 800));
         deleteProject(projectToDelete.id);
         setIsDeleting(false);
         setProjectToDelete(null);

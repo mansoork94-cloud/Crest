@@ -1,93 +1,185 @@
 'use client';
-    
-import { useState, useEffect } from 'react';
-import {
-  DocumentReference,
-  onSnapshot,
-  DocumentData,
-  FirestoreError,
-  DocumentSnapshot,
-} from 'firebase/firestore';
-import { errorEmitter } from '@/firebase/error-emitter';
-import { FirestorePermissionError } from '@/firebase/errors';
 
-/** Utility type to add an 'id' field to a given type T. */
-type WithId<T> = T & { id: string };
+import { useState, useEffect, useRef } from 'react';
 
-/**
- * Interface for the return value of the useDoc hook.
- * @template T Type of the document data.
- */
+type WithId<T> = T & { id: string; uid?: string };
+
 export interface UseDocResult<T> {
-  data: WithId<T> | null; // Document data with ID, or null.
-  isLoading: boolean;       // True if loading.
-  error: FirestoreError | Error | null; // Error object, or null.
+  data: WithId<T> | null;
+  isLoading: boolean;
+  error: Error | null;
 }
 
-/**
- * React hook to subscribe to a single Firestore document in real-time.
- * Handles nullable references.
- * 
- * IMPORTANT! YOU MUST MEMOIZE the inputted memoizedTargetRefOrQuery or BAD THINGS WILL HAPPEN
- * use useMemo to memoize it per React guidence.  Also make sure that it's dependencies are stable
- * references
- *
- *
- * @template T Optional type for document data. Defaults to any.
- * @param {DocumentReference<DocumentData> | null | undefined} docRef -
- * The Firestore DocumentReference. Waits if null/undefined.
- * @returns {UseDocResult<T>} Object with data, isLoading, error.
- */
-export function useDoc<T = any>(
-  memoizedDocRef: DocumentReference<DocumentData> | null | undefined,
-): UseDocResult<T> {
-  type StateDataType = WithId<T> | null;
+interface DocCacheEntry {
+  item: WithId<any> | null;
+  fetchedAt: number;
+}
 
-  const [data, setData] = useState<StateDataType>(null);
-  // Default to true if a ref is provided to prevent permission race conditions on first render
-  const [isLoading, setIsLoading] = useState<boolean>(!!memoizedDocRef);
-  const [error, setError] = useState<FirestoreError | Error | null>(null);
+const DOC_CACHE = new Map<string, DocCacheEntry>();
+const IN_FLIGHT_DOCS = new Map<string, Promise<WithId<any> | null>>();
+const DOC_CACHE_TTL_MS = 5_000;
+
+function extractDocPath(ref: any): string {
+  if (!ref) return '';
+  let path = '';
+  if (typeof ref === 'string') {
+    path = ref;
+  } else if (typeof ref.path === 'string') {
+    path = ref.path;
+  } else if (ref._path?.segments) {
+    path = ref._path.segments.join('/');
+  } else if (ref._key?.path?.segments) {
+    path = ref._key.path.segments.join('/');
+  }
+  return path.replace(/^\//, '').replace(/\/$/, '');
+}
+
+async function fetchDocDeduped(cleanPath: string, docId: string, force = false): Promise<WithId<any> | null> {
+  const now = Date.now();
+  const cached = DOC_CACHE.get(cleanPath);
+  if (!force && cached && now - cached.fetchedAt < DOC_CACHE_TTL_MS) {
+    return cached.item;
+  }
+
+  const existing = IN_FLIGHT_DOCS.get(cleanPath);
+  if (existing) {
+    return existing;
+  }
+
+  const promise = (async () => {
+    const response = await fetch(`/api/db/${cleanPath}`);
+    if (!response.ok) {
+      throw new Error(`Failed to fetch document ${docId} from ${cleanPath}`);
+    }
+    const json = await response.json();
+    const normalized = json.data
+      ? {
+          ...json.data,
+          id: json.data.id || json.data.uid || docId,
+          uid: json.data.uid || json.data.id || docId,
+        }
+      : null;
+    DOC_CACHE.set(cleanPath, { item: normalized, fetchedAt: Date.now() });
+    return normalized;
+  })().finally(() => {
+    IN_FLIGHT_DOCS.delete(cleanPath);
+  });
+
+  IN_FLIGHT_DOCS.set(cleanPath, promise);
+  return promise;
+}
+
+export function useDoc<T = any>(memoizedDocRef: any): UseDocResult<T> {
+  const cleanPath = extractDocPath(memoizedDocRef);
+  const initialCached = cleanPath ? DOC_CACHE.get(cleanPath) : undefined;
+
+  const [data, setData] = useState<WithId<T> | null>(
+    (initialCached?.item as WithId<T> | null) ?? null
+  );
+  const [isLoading, setIsLoading] = useState<boolean>(
+    Boolean(cleanPath) && !initialCached
+  );
+  const [error, setError] = useState<Error | null>(null);
+  const pathRef = useRef(cleanPath);
+  pathRef.current = cleanPath;
 
   useEffect(() => {
-    if (!memoizedDocRef) {
-      setData(null);
-      setIsLoading(false);
-      setError(null);
-      return;
-    }
+    let isMounted = true;
 
-    setIsLoading(true);
-    setError(null);
-
-    const unsubscribe = onSnapshot(
-      memoizedDocRef,
-      (snapshot: DocumentSnapshot<DocumentData>) => {
-        if (snapshot.exists()) {
-          setData({ ...(snapshot.data() as T), id: snapshot.id });
-        } else {
-          // Document does not exist
+    async function load(force = false, isBackground = false) {
+      if (!cleanPath) {
+        if (isMounted) {
+          setIsLoading(false);
           setData(null);
         }
-        setError(null); // Clear any previous error on successful snapshot (even if doc doesn't exist)
-        setIsLoading(false);
-      },
-      (error: FirestoreError) => {
-        const contextualError = new FirestorePermissionError({
-          operation: 'get',
-          path: memoizedDocRef.path,
-        })
-
-        setError(contextualError)
-        setData(null)
-        setIsLoading(false)
-
-        // trigger global error propagation
-        errorEmitter.emit('permission-error', contextualError);
+        return;
       }
-    );
 
-    return () => unsubscribe();
-  }, [memoizedDocRef]); // Re-run if the memoizedDocRef changes.
+      const segments = cleanPath.split('/').filter(Boolean);
+      if (segments.length === 0 || segments.length % 2 !== 0) {
+        if (isMounted) {
+          setIsLoading(false);
+          setData(null);
+        }
+        return;
+      }
+
+      const docId = segments[segments.length - 1];
+      const cached = DOC_CACHE.get(cleanPath);
+      if (cached && !isBackground) {
+        if (isMounted) {
+          setData(cached.item as WithId<T> | null);
+          setIsLoading(false);
+        }
+        if (!force && Date.now() - cached.fetchedAt < DOC_CACHE_TTL_MS) {
+          return;
+        }
+        isBackground = true;
+      }
+
+      if (!isBackground && isMounted) setIsLoading(true);
+      if (isMounted) setError(null);
+
+      try {
+        const normalized = await fetchDocDeduped(cleanPath, docId, force);
+        if (isMounted && pathRef.current === cleanPath) {
+          setData(normalized as WithId<T> | null);
+          setIsLoading(false);
+        }
+      } catch (err: any) {
+        if (isMounted && pathRef.current === cleanPath) {
+          setError(err);
+          if (!DOC_CACHE.has(cleanPath)) setData(null);
+          setIsLoading(false);
+        }
+      }
+    }
+
+    load(false, false);
+
+    function handleMutation(event: any) {
+      const { path: mutPath, action, data: mutData } = event.detail || {};
+      if (!mutPath || !cleanPath) return;
+
+      const normMut = mutPath.toLowerCase().replace(/^\//, '');
+      const normDoc = cleanPath.toLowerCase();
+
+      const mutSegs = normMut.split('/').filter(Boolean);
+      const docSegs = normDoc.split('/').filter(Boolean);
+
+      const mutId = mutSegs[mutSegs.length - 1];
+      const docId = docSegs[docSegs.length - 1];
+
+      if (normMut === normDoc || (mutId && docId && mutId === docId)) {
+        if (action === 'update' && mutData) {
+          setData(prev => {
+            const next = {
+              ...(prev || ({} as any)),
+              ...mutData,
+              id: mutData.id || prev?.id,
+              uid: mutData.uid || prev?.uid,
+            };
+            DOC_CACHE.set(cleanPath, { item: next, fetchedAt: 0 });
+            return next;
+          });
+        } else {
+          DOC_CACHE.delete(cleanPath);
+        }
+        load(true, true);
+      }
+    }
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('db-mutation', handleMutation);
+    }
+
+    return () => {
+      isMounted = false;
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('db-mutation', handleMutation);
+      }
+    };
+  }, [cleanPath]);
 
   return { data, isLoading, error };
 }

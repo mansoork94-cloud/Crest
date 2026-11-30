@@ -10,11 +10,46 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { UserCog, Shield, Briefcase, User as UserIcon, Check, X, Trash2, Search, Building, Columns, Clock, Users, Plane, ChevronDown, UserX, UserMinus, Building2 } from 'lucide-react';
+import { 
+  UserCog, 
+  Shield, 
+  Briefcase, 
+  User as UserIcon, 
+  Check, 
+  X, 
+  Trash2, 
+  Search, 
+  Building, 
+  Columns, 
+  Clock, 
+  Users, 
+  Plane, 
+  ChevronDown, 
+  UserX, 
+  UserMinus, 
+  Building2,
+  Plus,
+  Pencil,
+  Sparkles,
+  CheckCircle2,
+  KeyRound,
+  Eye,
+  EyeOff,
+  Loader2
+} from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useToast } from '@/hooks/use-toast';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -40,14 +75,15 @@ import { format } from 'date-fns';
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
+import Link from 'next/link';
 
 const roleIcons = {
-  admin: <Shield className="h-4 w-4 text-red-500" />,
-  manager: <UserCog className="h-4 w-4 text-blue-500" />,
-  'project staff': <Briefcase className="h-4 w-4 text-green-500" />,
-  sales: <UserIcon className="h-4 w-4 text-gray-500" />,
-  client: <Building className="h-4 w-4 text-purple-500" />,
-  'office-staff': <Building2 className="h-4 w-4 text-cyan-600" />,
+  admin: <Shield className="h-3.5 w-3.5 text-red-500" />,
+  manager: <UserCog className="h-3.5 w-3.5 text-blue-500" />,
+  'project staff': <Briefcase className="h-3.5 w-3.5 text-emerald-500" />,
+  sales: <UserIcon className="h-3.5 w-3.5 text-amber-500" />,
+  client: <Building className="h-3.5 w-3.5 text-purple-500" />,
+  'office-staff': <Building2 className="h-3.5 w-3.5 text-cyan-500" />,
 };
 
 export default function UsersPage() {
@@ -60,6 +96,16 @@ export default function UsersPage() {
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
   const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
   const [activeTab, setActiveTab] = useState('company');
+
+  // Set New Password modal state (single | selected | all)
+  const [passwordDialogMode, setPasswordDialogMode] = useState<'single' | 'selected' | 'all' | null>(null);
+  const [passwordTargetUser, setPasswordTargetUser] = useState<UserProfile | null>(null);
+  const [excludeSelf, setExcludeSelf] = useState(true);
+  const [excludeAdmins, setExcludeAdmins] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
   
   const [columnVisibility, setColumnVisibility] = useState({
     phoneNumber: true,
@@ -73,7 +119,16 @@ export default function UsersPage() {
     if (!firestore) return null;
     return collection(firestore, 'users');
   }, [firestore]);
-  const { data: users, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
+  const { data: rawUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
+
+  const users = useMemo(() => {
+    if (!rawUsers) return [];
+    return rawUsers.map((u: any) => ({
+      ...u,
+      uid: u.id || u.uid,
+      id: u.id || u.uid,
+    }));
+  }, [rawUsers]);
 
   const { companyUsers, clientUsers, vacationUsers, inactiveUsers } = useMemo(() => {
     if (!users) {
@@ -89,7 +144,7 @@ export default function UsersPage() {
       if (user.role === 'client') {
         client.push(user);
       } else {
-        const isUserInactive = user.jobType === 'Resigned' || user.jobType === 'Terminated';
+        const isUserInactive = user.status === 'inactive' || user.status === 'disabled' || user.jobType === 'Resigned' || user.jobType === 'Terminated';
         if (isUserInactive) {
             inactive.push(user);
         } else {
@@ -107,7 +162,7 @@ export default function UsersPage() {
       }
       const lowercasedFilter = searchTerm.toLowerCase();
       return userList.filter(user => {
-        const name = user.displayName || '';
+        const name = user.displayName || `${user.firstName || ''} ${user.lastName || ''}`.trim() || '';
         const email = user.email || '';
         const phone = user.phoneNumber || '';
         return (
@@ -129,10 +184,98 @@ export default function UsersPage() {
   const isLoading = isAuthLoading || isUsersLoading;
 
   useEffect(() => {
-    if (!isAuthLoading && currentUserProfile?.role !== 'admin') {
+    if (!isAuthLoading && currentUserProfile && currentUserProfile.role !== 'admin') {
       router.push('/dashboard');
     }
   }, [currentUserProfile, isAuthLoading, router]);
+
+  const openPasswordDialog = (user: UserProfile) => {
+    setPasswordTargetUser(user);
+    setPasswordDialogMode('single');
+    setNewPassword('');
+    setConfirmPassword('');
+    setShowNewPassword(false);
+  };
+
+  const openBulkPasswordDialog = (mode: 'selected' | 'all') => {
+    setPasswordTargetUser(null);
+    setPasswordDialogMode(mode);
+    setExcludeSelf(true);
+    setExcludeAdmins(false);
+    setNewPassword('');
+    setConfirmPassword('');
+    setShowNewPassword(false);
+  };
+
+  const closePasswordDialog = () => {
+    setPasswordDialogMode(null);
+    setPasswordTargetUser(null);
+    setNewPassword('');
+    setConfirmPassword('');
+    setShowNewPassword(false);
+  };
+
+  const handleSetUserPassword = async () => {
+    if (!passwordDialogMode) return;
+    if (newPassword.length < 6) {
+      toast({
+        variant: 'destructive',
+        title: 'Password Too Short',
+        description: 'New password must be at least 6 characters long.',
+      });
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      toast({
+        variant: 'destructive',
+        title: 'Passwords Do Not Match',
+        description: 'Please make sure both password fields match.',
+      });
+      return;
+    }
+
+    let requestBody: Record<string, any> = { newPassword };
+    if (passwordDialogMode === 'single') {
+      if (!passwordTargetUser) return;
+      requestBody.userId = passwordTargetUser.id || passwordTargetUser.uid;
+    } else if (passwordDialogMode === 'selected') {
+      if (selectedUserIds.length === 0) return;
+      requestBody.userIds = selectedUserIds;
+    } else if (passwordDialogMode === 'all') {
+      requestBody.applyToAll = true;
+      requestBody.excludeSelf = excludeSelf;
+      requestBody.excludeAdmins = excludeAdmins;
+    }
+
+    setIsUpdatingPassword(true);
+    try {
+      const res = await fetch('/api/auth/set-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(requestBody),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to update password.');
+      }
+      toast({
+        title: 'Password Updated',
+        description: data.message || 'Password updated successfully.',
+      });
+      if (passwordDialogMode === 'selected') {
+        setSelectedUserIds([]);
+      }
+      closePasswordDialog();
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Failed to Set Password',
+        description: error.message || 'An error occurred while updating the password.',
+      });
+    } finally {
+      setIsUpdatingPassword(false);
+    }
+  };
 
   const handleToggleDutyStatus = (uid: string, currentStatus: UserDutyStatus | undefined) => {
     if (!firestore) return;
@@ -174,8 +317,9 @@ export default function UsersPage() {
       if (!firestore || !currentUserProfile) return;
       
       const batch = writeBatch(firestore);
-      const usersToUpdate = selectedUserIds.filter(id => id !== currentUserProfile.uid);
-      const selfUpdateAttempt = selectedUserIds.some(id => id === currentUserProfile.uid);
+      const currentUid = currentUserProfile.uid || currentUserProfile.id;
+      const usersToUpdate = selectedUserIds.filter(id => id !== currentUid);
+      const selfUpdateAttempt = selectedUserIds.some(id => id === currentUid);
 
       if (selfUpdateAttempt && usersToUpdate.length < selectedUserIds.length) {
           toast({
@@ -192,14 +336,14 @@ export default function UsersPage() {
 
       usersToUpdate.forEach(userId => {
           const userDocRef = doc(firestore, 'users', userId);
-          batch.update(userDocRef, { status: status });
+          batch.update(userDocRef, { status });
       });
 
       try {
           await batch.commit();
           toast({
               title: 'Batch Update Successful',
-              description: `${usersToUpdate.length} user(s) have been set to ${status}.`
+              description: `${usersToUpdate.length} user(s) are now ${status}.`
           });
           setSelectedUserIds([]);
       } catch (error: any) {
@@ -212,21 +356,18 @@ export default function UsersPage() {
   };
 
   const handleBatchResign = async () => {
+    const currentUid = currentUserProfile?.uid || currentUserProfile?.id;
     if (!firestore || !currentUserProfile || selectedUserIds.length === 0) return;
     
     const batch = writeBatch(firestore);
-    const usersToUpdate = selectedUserIds.filter(id => id !== currentUserProfile.uid);
-    const selfResignAttempt = selectedUserIds.some(id => id === currentUserProfile.uid);
-
-    if (selfResignAttempt && usersToUpdate.length < selectedUserIds.length) {
-        toast({
-            variant: 'destructive',
-            title: 'Action Partially Forbidden',
-            description: 'You cannot mark yourself as resigned from this panel. Please use your profile settings.',
-        });
-    }
+    const usersToUpdate = selectedUserIds.filter(id => id !== currentUid);
 
     if (usersToUpdate.length === 0) {
+      toast({
+        variant: 'destructive',
+        title: 'Action Forbidden',
+        description: 'You cannot mark your own account as resigned.',
+      });
       setSelectedUserIds([]);
       return;
     }
@@ -244,7 +385,7 @@ export default function UsersPage() {
         await batch.commit();
         toast({
             title: 'Batch Action Successful',
-            description: `${usersToUpdate.length} user(s) have been marked as Resigned and their accounts disabled.`
+            description: `${usersToUpdate.length} user(s) marked as Resigned and accounts disabled.`
         });
         setSelectedUserIds([]);
     } catch (error: any) {
@@ -257,10 +398,11 @@ export default function UsersPage() {
   };
 
   const handleBatchTerminate = async () => {
+    const currentUid = currentUserProfile?.uid || currentUserProfile?.id;
     if (!firestore || !currentUserProfile || selectedUserIds.length === 0) return;
     
     const batch = writeBatch(firestore);
-    const usersToUpdate = selectedUserIds.filter(id => id !== currentUserProfile.uid);
+    const usersToUpdate = selectedUserIds.filter(id => id !== currentUid);
 
     if (usersToUpdate.length === 0) {
       toast({
@@ -285,7 +427,7 @@ export default function UsersPage() {
         await batch.commit();
         toast({
             title: 'Batch Action Successful',
-            description: `${usersToUpdate.length} user(s) have been terminated and access revoked.`
+            description: `${usersToUpdate.length} user(s) terminated and access revoked.`
         });
         setSelectedUserIds([]);
     } catch (error: any) {
@@ -298,11 +440,11 @@ export default function UsersPage() {
   };
 
   const handleBatchDelete = async () => {
-      if (!firestore || !currentUserProfile) return;
+      const currentUid = currentUserProfile?.uid || currentUserProfile?.id;
+      if (!currentUserProfile) return;
       
-      const batch = writeBatch(firestore);
-      const usersToDelete = selectedUserIds.filter(id => id !== currentUserProfile.uid);
-      const selfDeleteAttempt = selectedUserIds.some(id => id === currentUserProfile.uid);
+      const usersToDelete = selectedUserIds.filter(id => id !== currentUid);
+      const selfDeleteAttempt = selectedUserIds.some(id => id === currentUid);
 
       if (selfDeleteAttempt && usersToDelete.length < selectedUserIds.length) {
           toast({
@@ -318,16 +460,12 @@ export default function UsersPage() {
         return;
       }
 
-      usersToDelete.forEach(userId => {
-          const userDocRef = doc(firestore, 'users', userId);
-          batch.delete(userDocRef);
-      });
-
       try {
-          await batch.commit();
+          const { apiDeleteDoc } = await import('@/lib/api-mutations');
+          await Promise.all(usersToDelete.map(id => apiDeleteDoc(`users/${id}`)));
           toast({
               title: 'Batch Delete Successful',
-              description: `${usersToDelete.length} user profile(s) have been deleted.`
+              description: `${usersToDelete.length} user profile(s) deleted.`
           });
           setSelectedUserIds([]);
       } catch (error: any) {
@@ -338,17 +476,17 @@ export default function UsersPage() {
           });
       }
       setShowBatchDeleteConfirm(false);
-  }
+  };
 
   const usersForCurrentTab = activeTab === 'company' ? companyUsers : activeTab === 'client' ? clientUsers : activeTab === 'vacation' ? vacationUsers : inactiveUsers;
 
   const numSelected = selectedUserIds.length;
-  const allSelected = usersForCurrentTab.length > 0 && usersForCurrentTab.every(u => selectedUserIds.includes(u.uid));
+  const allSelected = usersForCurrentTab.length > 0 && usersForCurrentTab.every(u => selectedUserIds.includes(u.id || u.uid));
   const isIndeterminate = numSelected > 0 && !allSelected;
 
   const handleSelectAll = (checked: boolean | 'indeterminate') => {
     if (checked === true) {
-      setSelectedUserIds(usersForCurrentTab?.map(u => u.uid) || []);
+      setSelectedUserIds(usersForCurrentTab?.map(u => u.id || u.uid) || []);
     } else {
       setSelectedUserIds([]);
     }
@@ -361,7 +499,8 @@ export default function UsersPage() {
   };
 
   const handleColumnVisibilityChange = (key: keyof typeof columnVisibility, value: boolean) => {
-    if (!currentUserProfile || !firestore) return;
+    const currentUid = currentUserProfile?.uid || currentUserProfile?.id;
+    if (!currentUid || !firestore) return;
 
     const newVisibility = {
         ...columnVisibility,
@@ -369,7 +508,7 @@ export default function UsersPage() {
     };
     setColumnVisibility(newVisibility);
 
-    const userDocRef = doc(firestore, 'users', currentUserProfile.uid);
+    const userDocRef = doc(firestore, 'users', currentUid);
     updateDocumentNonBlocking(userDocRef, {
         'dashboardSettings.userColumns': newVisibility,
     });
@@ -377,264 +516,546 @@ export default function UsersPage() {
 
   const renderUserTable = (usersToRender: UserProfile[]) => {
     const visibleCols = Object.values(columnVisibility).filter(Boolean).length;
-    const colSpan = 2 + visibleCols;
+    const colSpan = 3 + visibleCols;
     return (
     <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead className="w-[50px] px-4">
+      <TableHeader className="bg-muted/15">
+        <TableRow className="border-border/60 hover:bg-transparent">
+          <TableHead className="w-[44px] pl-6">
             <Checkbox
               checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
               onCheckedChange={handleSelectAll}
               aria-label="Select all users"
             />
           </TableHead>
-          <TableHead>User</TableHead>
-          {columnVisibility.phoneNumber && <TableHead className="hidden md:table-cell">Phone Number</TableHead>}
-          {columnVisibility.role && <TableHead className="hidden md:table-cell">Role</TableHead>}
-          {columnVisibility.dutyStatus && (activeTab !== 'client' && activeTab !== 'inactive') && <TableHead>Duty Status</TableHead>}
-          {columnVisibility.status && <TableHead>Account</TableHead>}
-          {columnVisibility.lastLogin && <TableHead className="hidden sm:table-cell">Last Login</TableHead>}
+          <TableHead className="py-3.5 font-bold text-xs">User Profile</TableHead>
+          {columnVisibility.phoneNumber && <TableHead className="py-3.5 hidden md:table-cell font-bold text-xs">Phone Number</TableHead>}
+          {columnVisibility.role && <TableHead className="py-3.5 hidden md:table-cell font-bold text-xs">Role</TableHead>}
+          {columnVisibility.dutyStatus && (activeTab !== 'client' && activeTab !== 'inactive') && <TableHead className="py-3.5 font-bold text-xs">Duty Status</TableHead>}
+          {columnVisibility.status && <TableHead className="py-3.5 font-bold text-xs">Account Status</TableHead>}
+          {columnVisibility.lastLogin && <TableHead className="py-3.5 hidden sm:table-cell font-bold text-xs">Last Active</TableHead>}
+          <TableHead className="py-3.5 pr-6 text-right font-bold text-xs">Actions</TableHead>
         </TableRow>
       </TableHeader>
-      <TableBody>
+      <TableBody className="divide-y divide-border/40">
         {usersToRender && usersToRender.length > 0 ? (
           usersToRender.map(user => {
+            const userId = user.id || user.uid;
             const isInactive = user.jobType === 'Resigned' || user.jobType === 'Terminated';
+            const nameDisplay = user.displayName || `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email;
+            const initialLetter = nameDisplay ? nameDisplay.charAt(0).toUpperCase() : 'U';
+
             return (
             <TableRow 
-              key={user.uid} 
-              data-state={selectedUserIds.includes(user.uid) ? "selected" : ""}
-              onClick={() => router.push(`/users/${user.uid}/edit`)}
-              className="cursor-pointer"
+              key={userId} 
+              data-state={selectedUserIds.includes(userId) ? "selected" : ""}
+              onClick={() => router.push(`/users/${userId}/edit`)}
+              className="cursor-pointer hover:bg-muted/40 transition-colors group"
             >
-              <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
+              <TableCell className="pl-6 py-3.5" onClick={(e) => e.stopPropagation()}>
                 <Checkbox
-                  checked={selectedUserIds.includes(user.uid)}
-                  onCheckedChange={(checked) => handleSelect(user.uid, !!checked)}
-                  aria-label={`Select user ${user.displayName || user.email}`}
+                  checked={selectedUserIds.includes(userId)}
+                  onCheckedChange={(checked) => handleSelect(userId, !!checked)}
+                  aria-label={`Select user ${nameDisplay}`}
                 />
               </TableCell>
-              <TableCell>
+              <TableCell className="py-3.5">
                 <div className="flex items-center gap-3">
-                  <Avatar>
+                  <Avatar className="h-9 w-9 rounded-xl border border-border/60">
                     <AvatarImage src={user.photoURL || undefined} className="object-cover" />
-                    <AvatarFallback>
-                      {user.displayName?.charAt(0) || user.email.charAt(0)}
+                    <AvatarFallback className="text-xs font-bold bg-primary/10 text-primary">
+                      {initialLetter}
                     </AvatarFallback>
                   </Avatar>
                   <div>
                     <div className="flex items-center gap-2">
-                        <p className="font-medium">{user.displayName || 'No Name'}</p>
-                        {isInactive && (
-                          <Badge 
-                            variant="outline" 
-                            className={cn(
-                              "text-[8px] h-3.5 uppercase px-1",
-                              user.jobType === 'Terminated' ? "bg-red-50 text-red-600 border-red-200" : "bg-muted"
-                            )}
-                          >
-                            {user.jobType}
-                          </Badge>
-                        )}
+                      <span className="font-semibold text-sm text-foreground block group-hover:text-primary transition-colors">
+                        {nameDisplay}
+                      </span>
+                      {isInactive && (
+                        <Badge 
+                          variant="outline" 
+                          className={cn(
+                            "text-[9px] font-extrabold uppercase px-1.5 py-0 rounded-md tracking-wider",
+                            user.jobType === 'Terminated' ? "bg-red-500/10 text-red-500 border-red-500/20" : "bg-muted text-muted-foreground"
+                          )}
+                        >
+                          {user.jobType}
+                        </Badge>
+                      )}
                     </div>
-                    <p className="text-sm text-muted-foreground">{user.email}</p>
+                    <span className="text-xs text-muted-foreground">{user.email}</span>
                   </div>
                 </div>
               </TableCell>
-              {columnVisibility.phoneNumber && <TableCell className="hidden md:table-cell">{user.phoneNumber || 'N/A'}</TableCell>}
-              {columnVisibility.role && 
-                <TableCell className="hidden md:table-cell">
-                  <div className="flex items-center gap-2 capitalize">
-                    {roleIcons[user.role as keyof typeof roleIcons] || <UserIcon className="h-4 w-4 text-gray-500" />}
-                    {user.role === 'office-staff' ? 'Office staff' : (user.role || 'Unassigned')}
+              
+              {columnVisibility.phoneNumber && (
+                <TableCell className="py-3.5 hidden md:table-cell text-xs font-medium text-foreground/80">
+                  {user.phoneNumber || <span className="text-muted-foreground">—</span>}
+                </TableCell>
+              )}
+              
+              {columnVisibility.role && (
+                <TableCell className="py-3.5 hidden md:table-cell">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold capitalize text-foreground/90">
+                    {roleIcons[user.role as keyof typeof roleIcons] || <UserIcon className="h-3.5 w-3.5 text-muted-foreground" />}
+                    <span>{user.role === 'office-staff' ? 'Office Staff' : user.role === 'project staff' ? 'Project Staff' : (user.role || 'Unassigned')}</span>
                   </div>
                 </TableCell>
-              }
+              )}
+
               {columnVisibility.dutyStatus && (activeTab !== 'client' && activeTab !== 'inactive') && (
-                <TableCell onClick={(e) => e.stopPropagation()}>
-                    <div className="flex items-center gap-2">
-                        <Switch 
-                            checked={user.dutyStatus !== 'on-vacation'} 
-                            onCheckedChange={() => handleToggleDutyStatus(user.uid, user.dutyStatus)}
-                            disabled={isInactive}
-                        />
-                        <Badge variant="outline" className={cn(
-                            "text-[10px] h-5 uppercase font-bold px-1.5",
-                            isInactive ? "bg-muted text-muted-foreground border-muted" :
-                            user.dutyStatus === 'on-vacation' ? "bg-amber-100 text-amber-800 border-amber-200" : "bg-green-100 text-green-800 border-green-200"
-                        )}>
-                            {isInactive ? 'N/A' : (user.dutyStatus === 'on-vacation' ? 'Vacation' : 'Duty')}
-                        </Badge>
-                    </div>
+                <TableCell className="py-3.5" onClick={(e) => e.stopPropagation()}>
+                  <div className="flex items-center gap-2">
+                    <Switch 
+                      checked={user.dutyStatus !== 'on-vacation'} 
+                      onCheckedChange={() => handleToggleDutyStatus(userId, user.dutyStatus)}
+                      disabled={isInactive}
+                    />
+                    <Badge variant="outline" className={cn(
+                      "text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full tracking-wider border-none",
+                      isInactive ? "bg-muted text-muted-foreground" :
+                      user.dutyStatus === 'on-vacation' ? "bg-amber-500/15 text-amber-500 border border-amber-500/30" : "bg-emerald-500/15 text-emerald-500 border border-emerald-500/30"
+                    )}>
+                      {isInactive ? 'N/A' : (user.dutyStatus === 'on-vacation' ? 'Vacation' : 'On Duty')}
+                    </Badge>
+                  </div>
                 </TableCell>
               )}
-              {columnVisibility.status &&
-                <TableCell>
-                  <Badge variant={user.status === 'active' ? 'default' : 'destructive'} className="capitalize text-[10px] h-5">
-                    {user.status}
+
+              {columnVisibility.status && (
+                <TableCell className="py-3.5">
+                  <Badge 
+                    variant={user.status === 'active' ? 'default' : 'destructive'} 
+                    className={cn(
+                      "text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full tracking-wider gap-1 shadow-none",
+                      user.status === 'active' ? "bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 hover:bg-emerald-500/20" : ""
+                    )}
+                  >
+                    <span className={cn("w-1.5 h-1.5 rounded-full", user.status === 'active' ? "bg-emerald-500 animate-pulse" : "bg-destructive-foreground")} />
+                    {user.status || 'Active'}
                   </Badge>
                 </TableCell>
-              }
+              )}
+
               {columnVisibility.lastLogin && (
-                <TableCell className="hidden sm:table-cell">
-                    {user.lastLoginAt ? (
-                        <div className="flex items-center gap-2 text-xs">
-                            <Clock className="h-3 w-3 text-muted-foreground" />
-                            <span>{format(new Date(user.lastLoginAt), 'MMM dd, p')}</span>
-                        </div>
-                    ) : (
-                        <span className="text-xs text-muted-foreground italic">Never</span>
-                    )}
+                <TableCell className="py-3.5 hidden sm:table-cell">
+                  {user.lastLoginAt ? (
+                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <Clock className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                      <span>{format(new Date(user.lastLoginAt), 'MMM dd, p')}</span>
+                    </div>
+                  ) : (
+                    <span className="text-xs text-muted-foreground italic">Never</span>
+                  )}
                 </TableCell>
               )}
+
+              <TableCell className="py-3.5 pr-6 text-right" onClick={(e) => e.stopPropagation()}>
+                <div className="flex items-center justify-end gap-1">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8 rounded-xl opacity-80 group-hover:opacity-100 hover:bg-amber-500/10 hover:text-amber-600 transition-all"
+                    onClick={() => openPasswordDialog(user)}
+                    title="Set New Password"
+                  >
+                    <KeyRound className="h-3.5 w-3.5" />
+                  </Button>
+                  <Button 
+                    variant="ghost" 
+                    size="icon" 
+                    className="h-8 w-8 rounded-xl opacity-80 group-hover:opacity-100 hover:bg-primary/10 hover:text-primary transition-all"
+                    onClick={() => router.push(`/users/${userId}/edit`)}
+                    title="Edit User"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              </TableCell>
             </TableRow>
-          )})
-        ) : (
-          <TableRow>
-            <TableCell colSpan={colSpan} className="text-center h-24">
-              {searchTerm ? 'No users match your search.' : 'No users found.'}
-            </TableCell>
-          </TableRow>
-        )}
+          );
+        })
+      ) : (
+        <TableRow>
+          <TableCell colSpan={colSpan} className="text-center py-12">
+            <div className="flex flex-col items-center justify-center space-y-3">
+              <div className="p-3 rounded-full bg-muted">
+                <Users className="h-6 w-6 text-muted-foreground" />
+              </div>
+              <div className="space-y-1">
+                <p className="text-sm font-semibold">No users found</p>
+                <p className="text-xs text-muted-foreground">
+                  {searchTerm ? 'No user accounts match your search filter.' : 'No users currently registered under this category.'}
+                </p>
+              </div>
+            </div>
+          </TableCell>
+        </TableRow>
+      )}
       </TableBody>
     </Table>
-  )};
+    );
+  };
+
+  if (isLoading || currentUserProfile?.role !== 'admin') {
+    return (
+      <div className="space-y-6">
+        <div className="flex justify-between items-center">
+          <Skeleton className="h-9 w-48 rounded-xl" />
+          <Skeleton className="h-10 w-36 rounded-xl" />
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          {[1, 2, 3, 4].map(i => <Skeleton key={i} className="h-24 rounded-2xl" />)}
+        </div>
+        <Card className="rounded-2xl">
+          <CardHeader><Skeleton className="h-6 w-36" /></CardHeader>
+          <CardContent><Skeleton className="h-64 w-full rounded-xl" /></CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   return (
-    <div>
-      <div className="flex justify-between items-center mb-6">
-        <h1 className="text-3xl font-headline font-bold">User Management</h1>
+    <div className="space-y-6 pb-12">
+      {/* Top Header Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-2xl sm:text-3xl font-headline font-bold tracking-tight">User Management</h1>
+            <Badge variant="outline" className="rounded-full px-3 py-0.5 text-xs font-semibold bg-primary/5 text-primary border-primary/20">
+              {users.length} Total
+            </Badge>
+          </div>
+          <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
+            Manage user roles, duty statuses, security access, and organizational accounts.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => openBulkPasswordDialog('all')}
+            className="rounded-xl px-4 h-10 font-semibold border-amber-500/40 text-amber-700 hover:bg-amber-500/10 dark:text-amber-400"
+          >
+            <KeyRound className="mr-1.5 h-4 w-4" />
+            Change All Passwords
+          </Button>
+          <Button asChild className="rounded-xl px-5 h-10 font-semibold shadow-md shadow-primary/20 transition-all hover:scale-[1.02] active:scale-[0.98]">
+            <Link href="/signup">
+              <Plus className="mr-1.5 h-4 w-4" />
+              Add New User
+            </Link>
+          </Button>
+        </div>
       </div>
-      
-      {numSelected > 0 && (
-        <div className="flex items-center justify-between mb-4 bg-muted p-2 rounded-md border">
-            <span className="text-sm font-medium pl-2">{numSelected} user{numSelected > 1 ? 's' : ''} selected</span>
-            <div className="flex items-center gap-2">
-                <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        <Button variant="outline" size="sm" className="gap-2">
-                            Update Account <ChevronDown className="h-4 w-4" />
-                        </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                        <DropdownMenuLabel>Employment Status</DropdownMenuLabel>
-                        <DropdownMenuItem onClick={handleBatchResign}>
-                            <UserX className="mr-2 h-4 w-4 text-amber-600" /> Mark as Resigned
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={handleBatchTerminate} className="text-destructive">
-                            <UserMinus className="mr-2 h-4 w-4 text-destructive" /> Terminate Account
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuLabel>Duty Status</DropdownMenuLabel>
-                        <DropdownMenuItem onClick={() => handleBatchDutyUpdate('on-duty')}>
-                            <Briefcase className="mr-2 h-4 w-4 text-green-600" /> Set On Duty
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => handleBatchDutyUpdate('on-vacation')}>
-                            <Plane className="mr-2 h-4 w-4 text-amber-600" /> Set On Vacation
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuLabel>Access Status</DropdownMenuLabel>
-                        <DropdownMenuItem onClick={() => handleBatchStatusUpdate('active')}>
-                            <Check className="mr-2 h-4 w-4 text-green-600" /> Enable Account
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => handleBatchStatusUpdate('disabled')}>
-                            <X className="mr-2 h-4 w-4 text-amber-600" /> Disable Account
-                        </DropdownMenuItem>
-                    </DropdownMenuContent>
-                </DropdownMenu>
-                <Separator orientation="vertical" className="h-6 mx-1" />
-                 <Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)}>
-                    <Trash2 className="mr-2 h-4 w-4" />
-                    Delete
-                </Button>
+
+      {/* KPI Cards Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <Card className="rounded-2xl border-border/80 shadow-sm hover:border-primary/40 transition-colors">
+          <CardContent className="p-4 flex items-center justify-between">
+            <div className="space-y-1">
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Company Staff</p>
+              <p className="text-2xl font-bold font-headline">{companyUsers.length}</p>
             </div>
+            <div className="p-3 rounded-2xl bg-primary/10 text-primary">
+              <Briefcase className="h-5 w-5" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="rounded-2xl border-border/80 shadow-sm hover:border-amber-500/40 transition-colors">
+          <CardContent className="p-4 flex items-center justify-between">
+            <div className="space-y-1">
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">On Vacation</p>
+              <p className="text-2xl font-bold font-headline text-amber-500">{vacationUsers.length}</p>
+            </div>
+            <div className="p-3 rounded-2xl bg-amber-500/10 text-amber-500">
+              <Plane className="h-5 w-5" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="rounded-2xl border-border/80 shadow-sm hover:border-purple-500/40 transition-colors">
+          <CardContent className="p-4 flex items-center justify-between">
+            <div className="space-y-1">
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Client Users</p>
+              <p className="text-2xl font-bold font-headline text-purple-500">{clientUsers.length}</p>
+            </div>
+            <div className="p-3 rounded-2xl bg-purple-500/10 text-purple-500">
+              <Building2 className="h-5 w-5" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="rounded-2xl border-border/80 shadow-sm hover:border-red-500/40 transition-colors">
+          <CardContent className="p-4 flex items-center justify-between">
+            <div className="space-y-1">
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Inactive / Resigned</p>
+              <p className="text-2xl font-bold font-headline text-red-500">{inactiveUsers.length}</p>
+            </div>
+            <div className="p-3 rounded-2xl bg-red-500/10 text-red-500">
+              <UserX className="h-5 w-5" />
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Batch Actions Header */}
+      {numSelected > 0 && (
+        <div className="flex flex-wrap items-center justify-between bg-primary/10 border border-primary/30 p-3.5 rounded-2xl shadow-md gap-3">
+          <div className="flex items-center gap-2 pl-2">
+            <Shield className="h-5 w-5 text-primary" />
+            <span className="text-sm font-semibold">{numSelected} user{numSelected > 1 ? 's' : ''} selected</span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm" className="rounded-xl text-xs font-medium gap-1">
+                  Batch Actions <ChevronDown className="h-3.5 w-3.5" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="rounded-xl">
+                <DropdownMenuLabel className="text-xs">Update Status</DropdownMenuLabel>
+                <DropdownMenuItem className="text-xs rounded-lg cursor-pointer" onClick={() => handleBatchStatusUpdate('active')}>
+                  <Check className="mr-2 h-3.5 w-3.5 text-emerald-500" /> Enable Account Access
+                </DropdownMenuItem>
+                <DropdownMenuItem className="text-xs rounded-lg cursor-pointer" onClick={() => handleBatchStatusUpdate('disabled')}>
+                  <X className="mr-2 h-3.5 w-3.5 text-red-500" /> Disable Account Access
+                </DropdownMenuItem>
+                
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel className="text-xs">Duty Status</DropdownMenuLabel>
+                <DropdownMenuItem className="text-xs rounded-lg cursor-pointer" onClick={() => handleBatchDutyUpdate('on-duty')}>
+                  <CheckCircle2 className="mr-2 h-3.5 w-3.5 text-emerald-500" /> Mark On Duty
+                </DropdownMenuItem>
+                <DropdownMenuItem className="text-xs rounded-lg cursor-pointer" onClick={() => handleBatchDutyUpdate('on-vacation')}>
+                  <Plane className="mr-2 h-3.5 w-3.5 text-amber-500" /> Mark On Vacation
+                </DropdownMenuItem>
+
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel className="text-xs">Security</DropdownMenuLabel>
+                <DropdownMenuItem className="text-xs rounded-lg cursor-pointer text-amber-600" onClick={() => openBulkPasswordDialog('selected')}>
+                  <KeyRound className="mr-2 h-3.5 w-3.5" /> Set Password for Selected ({numSelected})
+                </DropdownMenuItem>
+
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel className="text-xs">Employment</DropdownMenuLabel>
+                <DropdownMenuItem className="text-xs rounded-lg cursor-pointer text-amber-600" onClick={handleBatchResign}>
+                  <UserMinus className="mr-2 h-3.5 w-3.5" /> Mark Resigned
+                </DropdownMenuItem>
+                <DropdownMenuItem className="text-xs rounded-lg cursor-pointer text-red-600" onClick={handleBatchTerminate}>
+                  <UserX className="mr-2 h-3.5 w-3.5" /> Terminate Employment
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+
+            <Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)} className="rounded-xl font-medium text-xs">
+              <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Delete
+            </Button>
+          </div>
         </div>
       )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>All Users</CardTitle>
-          <CardDescription>View and manage all users in the system.</CardDescription>
-        </CardHeader>
-        <CardContent>
-            <div className="flex items-center py-4">
-                <div className="relative w-full max-w-sm">
-                    <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                    <Input
-                        placeholder="Search by name, email, or phone..."
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                        className="pl-8"
-                    />
+      {/* Main Content Tabs & Table Container */}
+      <Card className="rounded-2xl border-border/80 shadow-sm overflow-hidden">
+        <Tabs value={activeTab} onValueChange={setActiveTab}>
+          <CardHeader className="bg-muted/30 border-b border-border/60 py-4 px-6">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <TabsList className="bg-muted/60 p-1 rounded-xl h-10 border border-border/40">
+                <TabsTrigger value="company" className="rounded-lg text-xs font-semibold px-4">
+                  Company Staff ({companyUsers.length})
+                </TabsTrigger>
+                <TabsTrigger value="vacation" className="rounded-lg text-xs font-semibold px-4">
+                  On Vacation ({vacationUsers.length})
+                </TabsTrigger>
+                <TabsTrigger value="client" className="rounded-lg text-xs font-semibold px-4">
+                  Clients ({clientUsers.length})
+                </TabsTrigger>
+                <TabsTrigger value="inactive" className="rounded-lg text-xs font-semibold px-4">
+                  Inactive ({inactiveUsers.length})
+                </TabsTrigger>
+              </TabsList>
+
+              <div className="flex items-center gap-3">
+                <div className="relative w-full sm:w-72">
+                  <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    placeholder="Search by name, email, phone..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="pl-9 h-9 rounded-xl text-xs bg-background"
+                  />
                 </div>
+
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline" size="sm" className="h-9 rounded-xl text-xs gap-1.5 shrink-0">
+                      <Columns className="h-3.5 w-3.5" /> Columns
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="rounded-xl">
+                    <DropdownMenuLabel className="text-xs">Toggle columns</DropdownMenuLabel>
+                    <DropdownMenuSeparator />
+                    {Object.keys(columnVisibility).map((key) => (
+                      <DropdownMenuCheckboxItem
+                        key={key}
+                        className="capitalize text-xs rounded-lg"
+                        checked={columnVisibility[key as keyof typeof columnVisibility]}
+                        onCheckedChange={(value) => handleColumnVisibilityChange(key as keyof typeof columnVisibility, !!value)}
+                      >
+                        {key === 'lastLogin' ? 'Last Active' : key === 'dutyStatus' ? 'Duty Status' : key.replace(/([A-Z])/g, ' $1')}
+                      </DropdownMenuCheckboxItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
             </div>
-            <Tabs value={activeTab} onValueChange={(value) => { setActiveTab(value); setSelectedUserIds([]); }}>
-                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-4">
-                    <TabsList className="grid w-full grid-cols-2 md:flex bg-muted p-1">
-                        <TabsTrigger value="company" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><Users className="h-4 w-4" /> Staff <Badge variant="secondary" className="ml-1 h-5 px-1 bg-background/20 text-inherit border-none">{companyUsers.length}</Badge></TabsTrigger>
-                        <TabsTrigger value="vacation" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><Plane className="h-4 w-4" /> Vacation <Badge variant="secondary" className="ml-1 h-5 px-1 bg-background/20 text-inherit border-none">{vacationUsers.length}</Badge></TabsTrigger>
-                        <TabsTrigger value="client" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><Building className="h-4 w-4" /> Clients <Badge variant="secondary" className="ml-1 h-5 px-1 bg-background/20 text-inherit border-none">{clientUsers.length}</Badge></TabsTrigger>
-                        <TabsTrigger value="inactive" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><UserX className="h-4 w-4" /> Inactive <Badge variant="secondary" className="ml-1 h-5 px-1 bg-background/20 text-inherit border-none">{inactiveUsers.length}</Badge></TabsTrigger>
-                    </TabsList>
-                    <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                            <Button variant="outline">
-                                <Columns className="mr-2 h-4 w-4" /> Columns
-                            </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                            <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
-                            <DropdownMenuSeparator />
-                            {Object.keys(columnVisibility).map((key) => (
-                                <DropdownMenuCheckboxItem
-                                    key={key}
-                                    className="capitalize"
-                                    checked={columnVisibility[key as keyof typeof columnVisibility]}
-                                    onCheckedChange={(value) => handleColumnVisibilityChange(key as keyof typeof columnVisibility, !!value)}
-                                >
-                                    {key.replace(/([A-Z])/g, ' $1')}
-                                </DropdownMenuCheckboxItem>
-                            ))}
-                        </DropdownMenuContent>
-                    </DropdownMenu>
-                </div>
-                <TabsContent value="company" className="mt-0">
-                    <div className="rounded-md border overflow-hidden">
-                        {renderUserTable(companyUsers)}
-                    </div>
-                </TabsContent>
-                <TabsContent value="vacation" className="mt-0">
-                    <div className="rounded-md border overflow-hidden">
-                        {renderUserTable(vacationUsers)}
-                    </div>
-                </TabsContent>
-                <TabsContent value="client" className="mt-0">
-                    <div className="rounded-md border overflow-hidden">
-                        {renderUserTable(clientUsers)}
-                    </div>
-                </TabsContent>
-                <TabsContent value="inactive" className="mt-0">
-                    <div className="rounded-md border overflow-hidden">
-                        {renderUserTable(inactiveUsers)}
-                    </div>
-                </TabsContent>
-            </Tabs>
-        </CardContent>
+          </CardHeader>
+
+          <CardContent className="p-0">
+            <TabsContent value="company" className="m-0">
+              {renderUserTable(companyUsers)}
+            </TabsContent>
+
+            <TabsContent value="vacation" className="m-0">
+              {renderUserTable(vacationUsers)}
+            </TabsContent>
+
+            <TabsContent value="client" className="m-0">
+              {renderUserTable(clientUsers)}
+            </TabsContent>
+
+            <TabsContent value="inactive" className="m-0">
+              {renderUserTable(inactiveUsers)}
+            </TabsContent>
+          </CardContent>
+        </Tabs>
       </Card>
 
+      {/* Set New Password Dialog (Single, Selected, or All Users) */}
+      <Dialog open={Boolean(passwordDialogMode)} onOpenChange={(open) => { if (!open) closePasswordDialog(); }}>
+        <DialogContent className="sm:max-w-md rounded-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <KeyRound className="h-5 w-5 text-primary" />
+              {passwordDialogMode === 'all'
+                ? 'Change All Users Password'
+                : passwordDialogMode === 'selected'
+                  ? `Set Password for ${selectedUserIds.length} Selected User${selectedUserIds.length > 1 ? 's' : ''}`
+                  : 'Set New Password'}
+            </DialogTitle>
+            <DialogDescription>
+              {passwordDialogMode === 'all' ? (
+                <>Set a new login password across all user accounts in the system ({users.length} total users).</>
+              ) : passwordDialogMode === 'selected' ? (
+                <>Set a new login password for the <strong className="text-foreground">{selectedUserIds.length}</strong> selected user account(s).</>
+              ) : (
+                <>
+                  Set a new login password for{' '}
+                  <strong className="text-foreground">
+                    {passwordTargetUser?.displayName || passwordTargetUser?.email}
+                  </strong>{' '}
+                  ({passwordTargetUser?.email}).
+                </>
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            {passwordDialogMode === 'all' && (
+              <div className="space-y-2.5 rounded-xl border bg-amber-500/5 border-amber-500/20 p-3">
+                <div className="flex items-center space-x-2">
+                  <Checkbox
+                    id="exclude-self-pw"
+                    checked={excludeSelf}
+                    onCheckedChange={(checked) => setExcludeSelf(Boolean(checked))}
+                  />
+                  <Label htmlFor="exclude-self-pw" className="text-xs font-medium cursor-pointer">
+                    Keep my own current admin password unchanged
+                  </Label>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <Checkbox
+                    id="exclude-admins-pw"
+                    checked={excludeAdmins}
+                    onCheckedChange={(checked) => setExcludeAdmins(Boolean(checked))}
+                  />
+                  <Label htmlFor="exclude-admins-pw" className="text-xs font-medium cursor-pointer">
+                    Skip all Admin accounts (update non-admin users only)
+                  </Label>
+                </div>
+              </div>
+            )}
+            <div className="space-y-2">
+              <Label htmlFor="dialog-new-password">New Password</Label>
+              <div className="relative">
+                <Input
+                  id="dialog-new-password"
+                  type={showNewPassword ? 'text' : 'password'}
+                  placeholder="Min. 6 characters"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  className="pr-9"
+                  autoComplete="new-password"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowNewPassword((prev) => !prev)}
+                  className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground"
+                  tabIndex={-1}
+                  aria-label={showNewPassword ? 'Hide password' : 'Show password'}
+                >
+                  {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="dialog-confirm-password">Confirm Password</Label>
+              <Input
+                id="dialog-confirm-password"
+                type={showNewPassword ? 'text' : 'password'}
+                placeholder="Re-enter new password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                autoComplete="new-password"
+              />
+            </div>
+          </div>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={closePasswordDialog} disabled={isUpdatingPassword} className="rounded-xl">
+              Cancel
+            </Button>
+            <Button
+              onClick={handleSetUserPassword}
+              disabled={isUpdatingPassword || !newPassword || !confirmPassword}
+              className="rounded-xl gap-2"
+            >
+              {isUpdatingPassword ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />}
+              {isUpdatingPassword
+                ? 'Updating...'
+                : passwordDialogMode === 'all'
+                  ? 'Update All Passwords'
+                  : 'Set New Password'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Batch Delete Confirmation Dialog */}
       <AlertDialog open={showBatchDeleteConfirm} onOpenChange={setShowBatchDeleteConfirm}>
-        <AlertDialogContent>
+        <AlertDialogContent className="rounded-2xl">
           <AlertDialogHeader>
-            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogTitle>Confirm Permanent Deletion</AlertDialogTitle>
             <AlertDialogDescription>
-                This will permanently delete the {numSelected} selected user profile(s). This action cannot be undone.
+              Are you sure you want to permanently delete {numSelected} user account(s)? This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleBatchDelete} className={buttonVariants({ variant: "destructive" })}>
-              Delete Profiles
+            <AlertDialogCancel className="rounded-xl">Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleBatchDelete} className={cn(buttonVariants({ variant: "destructive" }), "rounded-xl")}>
+              Delete Permanently
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -5,7 +5,6 @@ import type { SiteVisit, SiteVisitMember, UserProfile, SiteVisitRole } from '@/l
 import { useAuth } from '@/firebase/auth/auth-provider';
 import { useCollection, useFirestore, useMemoFirebase, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
-import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -25,7 +24,6 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
-
 
 interface SiteVisitMembersProps {
   siteVisit: SiteVisit;
@@ -118,7 +116,6 @@ export default function SiteVisitMembers({ siteVisit }: SiteVisitMembersProps) {
   };
   
   const handleRoleChange = (uid: string, role: SiteVisitRole) => {
-    // Prevent owner from demoting themselves if they are the only owner
     const member = members.find(m => m.uid === uid);
     if (member?.role === 'owner' && role !== 'owner') {
         const owners = members.filter(m => m.role === 'owner');
@@ -137,151 +134,152 @@ export default function SiteVisitMembers({ siteVisit }: SiteVisitMembersProps) {
   };
 
   return (
-    <>
-      <Card>
-        <CardHeader>
-          <CardTitle>Members</CardTitle>
-          <CardDescription>Manage who has access to this site visit.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {canManageMembers && (
-            <div className="flex gap-2 mb-4 p-4 border rounded-lg bg-muted/50">
-              <Popover open={openUserPopover} onOpenChange={setOpenUserPopover}>
-                <PopoverTrigger asChild>
-                    <Button
-                        variant="outline"
-                        role="combobox"
-                        type="button"
-                        className={cn("flex-1 justify-between h-9", !newMemberId && "text-muted-foreground")}
-                        disabled={isUsersLoading}
-                    >
-                        {newMemberId
-                            ? allUsers?.find((user) => user.uid === newMemberId)?.displayName || allUsers?.find((user) => user.uid === newMemberId)?.email
-                            : "Select a user to add"}
-                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                    </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                    <Command>
-                        <CommandInput placeholder="Search users..." />
-                        <CommandList>
-                            <CommandEmpty>No user found.</CommandEmpty>
-                            <CommandGroup>
-                                {potentialNewMembers.map((user) => (
-                                    <CommandItem
-                                        key={user.uid}
-                                        value={user.displayName || user.email || ''}
-                                        onSelect={() => {
-                                            setNewMemberId(user.uid);
-                                            setOpenUserPopover(false);
-                                        }}
-                                    >
-                                        <Check
-                                            className={cn(
-                                                "mr-2 h-4 w-4",
-                                                newMemberId === user.uid ? "opacity-100" : "opacity-0"
-                                            )}
-                                        />
-                                        {user.displayName || user.email}
-                                    </CommandItem>
-                                ))}
-                            </CommandGroup>
-                        </CommandList>
-                    </Command>
-                </PopoverContent>
-              </Popover>
-              <Select value={newMemberRole} onValueChange={(value: SiteVisitRole) => setNewMemberRole(value)}>
-                <SelectTrigger className="w-[120px]">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {siteVisitRoles.map(role => (
-                    <SelectItem key={role} value={role} className="capitalize">{role}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Button type="button" onClick={handleAddMember} disabled={!newMemberId}>
-                <UserPlus className="h-4 w-4 mr-2" /> Add
-              </Button>
-            </div>
-          )}
+    <div className="space-y-4">
+      {canManageMembers && (
+        <div className="flex items-center gap-2 p-3 rounded-lg border border-gray-100 bg-[#fafcfb]">
+          <Popover open={openUserPopover} onOpenChange={setOpenUserPopover}>
+            <PopoverTrigger asChild>
+                <Button
+                    variant="outline"
+                    role="combobox"
+                    type="button"
+                    className={cn("flex-1 h-9 text-xs rounded-lg border-gray-200 bg-white justify-between hover:bg-gray-50 focus:ring-emerald-500", !newMemberId && "text-gray-400")}
+                    disabled={isUsersLoading}
+                >
+                    {newMemberId
+                        ? allUsers?.find((user) => user.uid === newMemberId)?.displayName || allUsers?.find((user) => user.uid === newMemberId)?.email
+                        : "Select a staff member to add..."}
+                    <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 opacity-50" />
+                </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                <Command>
+                    <CommandInput placeholder="Search users..." className="h-8 text-xs" />
+                    <CommandList>
+                        <CommandEmpty className="text-xs py-2 text-center text-gray-500">No user found.</CommandEmpty>
+                        <CommandGroup>
+                            {potentialNewMembers.map((user) => (
+                                <CommandItem
+                                    key={user.uid}
+                                    value={user.displayName || user.email || ''}
+                                    onSelect={() => {
+                                        setNewMemberId(user.uid);
+                                        setOpenUserPopover(false);
+                                    }}
+                                    className="text-xs"
+                                >
+                                    <Check
+                                        className={cn(
+                                            "mr-2 h-3.5 w-3.5 text-[#52ab76]",
+                                            newMemberId === user.uid ? "opacity-100" : "opacity-0"
+                                        )}
+                                    />
+                                    {user.displayName || user.email}
+                                </CommandItem>
+                            ))}
+                        </CommandGroup>
+                    </CommandList>
+                </Command>
+            </PopoverContent>
+          </Popover>
+          <Select value={newMemberRole} onValueChange={(value: SiteVisitRole) => setNewMemberRole(value)}>
+            <SelectTrigger className="w-[120px] h-9 text-xs rounded-lg border-gray-200 bg-white capitalize">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {siteVisitRoles.map(role => (
+                <SelectItem key={role} value={role} className="text-xs capitalize">{role}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button type="button" onClick={handleAddMember} disabled={!newMemberId} className="h-9 px-4 text-xs font-bold rounded-lg bg-[#52ab76] hover:bg-[#439663] text-white transition-colors gap-1.5 shrink-0">
+            <UserPlus className="h-3.5 w-3.5" /> Add Member
+          </Button>
+        </div>
+      )}
 
-          <Table>
-            <TableHeader>
+      <div className="rounded-lg border border-gray-200/80 overflow-hidden bg-white">
+        <Table>
+          <TableHeader className="bg-gray-50/80">
+            <TableRow className="border-b border-gray-200/80 hover:bg-transparent">
+              <TableHead className="text-[11px] font-semibold text-gray-600 uppercase tracking-wider h-8">User</TableHead>
+              <TableHead className="text-[11px] font-semibold text-gray-600 uppercase tracking-wider h-8">Role</TableHead>
+              {canManageMembers && <TableHead className="text-[11px] font-semibold text-gray-600 uppercase tracking-wider h-8 text-right">Actions</TableHead>}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {members.length === 0 ? (
               <TableRow>
-                <TableHead>User</TableHead>
-                <TableHead>Role</TableHead>
-                {canManageMembers && <TableHead className="text-right">Actions</TableHead>}
+                <TableCell colSpan={canManageMembers ? 3 : 2} className="text-center py-4 text-xs text-gray-400">
+                  No team members assigned.
+                </TableCell>
               </TableRow>
-            </TableHeader>
-            <TableBody>
-              {members.map(member => (
-                <TableRow key={member.uid}>
-                  <TableCell>
-                    <div className="flex items-center gap-3">
-                      <Avatar>
+            ) : (
+              members.map(member => (
+                <TableRow key={member.uid} className="border-b border-gray-100 last:border-0 hover:bg-gray-50/50">
+                  <TableCell className="py-2">
+                    <div className="flex items-center gap-2">
+                      <Avatar className="h-7 w-7 text-[10px] bg-emerald-100 text-[#2e5b3e]">
                         <AvatarFallback>
                           {member.displayName?.charAt(0) || '?'}
                         </AvatarFallback>
                       </Avatar>
-                      <div>
-                        <p className="font-medium">{member.displayName || 'No Name'}</p>
-                      </div>
+                      <span className="font-medium text-xs text-gray-800">{member.displayName || 'No Name'}</span>
                     </div>
                   </TableCell>
-                  <TableCell>
-                     <Select
+                  <TableCell className="py-2">
+                    <Select
                         value={member.role}
                         onValueChange={(value: SiteVisitRole) => handleRoleChange(member.uid, value)}
                         disabled={!canManageMembers || (member.uid === currentUser?.uid && currentUserSiteVisitRole === 'owner')}
                     >
-                        <SelectTrigger className="w-[120px]">
+                        <SelectTrigger className="w-[110px] h-7 text-xs rounded-md border-gray-200 bg-white capitalize">
                             <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
                             {siteVisitRoles.map(role => (
-                                <SelectItem key={role} value={role} className="capitalize">{role}</SelectItem>
+                                <SelectItem key={role} value={role} className="text-xs capitalize">{role}</SelectItem>
                             ))}
                         </SelectContent>
                     </Select>
                   </TableCell>
                   {canManageMembers && (
-                    <TableCell className="text-right">
-                       <Button 
-                          type="button"
-                          variant="ghost" 
-                          size="icon" 
-                          onClick={() => setMemberToRemove(member)} 
-                          disabled={member.uid === currentUser?.uid}
-                          className="text-destructive hover:text-destructive"
-                        >
-                            <Trash2 className="h-4 w-4" />
-                        </Button>
+                    <TableCell className="py-2 text-right">
+                      <Button 
+                        type="button"
+                        variant="ghost" 
+                        size="icon" 
+                        onClick={() => setMemberToRemove(member)} 
+                        disabled={member.uid === currentUser?.uid}
+                        className="h-7 w-7 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-md"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
                     </TableCell>
                   )}
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+              ))
+            )}
+          </TableBody>
+        </Table>
+      </div>
       
       <AlertDialog open={!!memberToRemove} onOpenChange={() => setMemberToRemove(null)}>
-        <AlertDialogContent>
+        <AlertDialogContent className="rounded-xl">
           <AlertDialogHeader>
-            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This will remove "{memberToRemove?.displayName}" from the site visit.
+            <AlertDialogTitle className="text-base font-bold">Remove Team Member?</AlertDialogTitle>
+            <AlertDialogDescription className="text-xs text-gray-600">
+              This will remove "{memberToRemove?.displayName}" from the site visit assignment.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleRemoveMember}>
+            <AlertDialogCancel className="h-8 text-xs rounded-lg">Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleRemoveMember} className="h-8 text-xs rounded-lg bg-red-600 hover:bg-red-700 text-white">
               Remove
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </>
+    </div>
   );
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
+import { useState, useMemo, useEffect, useCallback, useRef, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -10,7 +10,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, setDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc, deleteDoc } from 'firebase/firestore';
 import type { Schedule, UserProfile, WorkLogUser, ProjectMember, PPMVisitMember, Project, UserDutyStatus } from '@/lib/types';
-import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList, ShieldQuestion, FolderKanban, Video, ClipboardCheck, Moon, RefreshCw, Replace, Info, Users, UserCheck, UserMinus, Search, Trash2, Clock, RotateCcw, ShieldAlert, Eraser, Building, Check, ChevronsUpDown, PlusCircle, X, LayoutGrid, Filter, ChevronRight } from 'lucide-react';
+import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList, ShieldQuestion, FolderKanban, Video, ClipboardCheck, Moon, RefreshCw, Replace, Info, Users, UserCheck, UserMinus, Search, Trash2, Clock, RotateCcw, ShieldAlert, Eraser, Building, Check, ChevronsUpDown, PlusCircle, X, LayoutGrid, Filter, ChevronRight, ArrowRightLeft } from 'lucide-react';
 import Link from 'next/link';
 import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
 import { useProjects } from '@/context/projects-context';
@@ -18,6 +18,7 @@ import { useScheduleReportData } from '@/hooks/use-schedule-report-data';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Badge } from '@/components/ui/badge';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
+import { apiDeleteDoc, apiUpdateDoc } from '@/lib/api-mutations';
 import { format } from 'date-fns';
 import { cn, formatTime12h } from '@/lib/utils';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetDescription } from '@/components/ui/sheet';
@@ -38,6 +39,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
+import { LeaveSwapDialog } from '@/components/schedule/leave-swap-dialog';
 
 /**
  * Isolated clock component to prevent the entire page from re-rendering every second.
@@ -108,19 +110,20 @@ function DebouncedInput({
     );
 }
 
-export default function CreateSchedulePage() {
+function CreateScheduleContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { toast } = useToast();
   const initialDate = searchParams.get('date');
   const [date, setDate] = useState(initialDate || new Date().toISOString().split('T')[0]);
   const firestore = useFirestore();
-  const { profile } = useAuth();
+  const { profile, user } = useAuth();
   const [searchTerm, setSearchTerm] = useState('');
   const [projectSearch, setProjectSearch] = useState('');
   const [activeView, setActiveView] = useState<'sites' | 'timeline'>('sites');
   const [includeAllRoles, setIncludeAllRoles] = useState(false);
   const [showOnlyAssigned, setShowOnlyAssigned] = useState(false);
+  const [showLeaveSwapModal, setShowLeaveSwapModal] = useState(false);
   
   // Accordion state
   const [accordionValue, setAccordionValue] = useState<string[]>([]);
@@ -328,24 +331,23 @@ export default function CreateSchedulePage() {
   }, [date]);
 
   const getBaseScheduleData = useCallback(() => {
-    if (!profile) return null;
     const nowStr = new Date().toISOString();
     const baseData: any = {
         date,
         updatedAt: nowStr,
         createdBy: {
-            uid: profile.uid,
-            displayName: profile.displayName || profile.email,
+            uid: profile?.uid || user?.uid || 'planner',
+            displayName: profile?.displayName || profile?.email || user?.displayName || user?.email || 'Planner',
         },
     };
     if (!scheduleForDate) {
         baseData.createdAt = nowStr;
     }
     return baseData;
-  }, [profile, date, scheduleForDate]);
+  }, [profile, user, date, scheduleForDate]);
 
   const updateScheduleAssignment = (category: string, entityId: string, memberIds: string[]) => {
-    if (!firestore || !profile || !date) return;
+    if (!firestore || !date) return;
     const scheduleRef = doc(firestore, 'schedules', date);
     const baseData = getBaseScheduleData();
     if (!baseData) return;
@@ -362,7 +364,7 @@ export default function CreateSchedulePage() {
   };
 
   const updateOffDays = (uids: string[]) => {
-    if (!firestore || !profile || !date) return;
+    if (!firestore || !date) return;
     const scheduleRef = doc(firestore, 'schedules', date);
     const baseData = getBaseScheduleData();
     if (!baseData) return;
@@ -370,7 +372,7 @@ export default function CreateSchedulePage() {
   };
 
   const updateDayInLieuUids = (uids: string[]) => {
-    if (!firestore || !profile || !date) return;
+    if (!firestore || !date) return;
     const scheduleRef = doc(firestore, 'schedules', date);
     const baseData = getBaseScheduleData();
     if (!baseData) return;
@@ -378,7 +380,7 @@ export default function CreateSchedulePage() {
   };
 
   const updateRestDaySwapUids = (uids: string[]) => {
-    if (!firestore || !profile || !date) return;
+    if (!firestore || !date) return;
     const scheduleRef = doc(firestore, 'schedules', date);
     const baseData = getBaseScheduleData();
     if (!baseData) return;
@@ -386,7 +388,7 @@ export default function CreateSchedulePage() {
   };
 
   const updateOffDayNote = (note: string) => {
-    if (!firestore || !profile || !date) return;
+    if (!firestore || !date) return;
     const scheduleRef = doc(firestore, 'schedules', date);
     const baseData = getBaseScheduleData();
     if (!baseData) return;
@@ -394,7 +396,7 @@ export default function CreateSchedulePage() {
   };
 
   const updateScheduleTime = (category: string, entityId: string, timeAtSite: string) => {
-    if (!firestore || !profile || !date) return;
+    if (!firestore || !date) return;
     const scheduleRef = doc(firestore, 'schedules', date);
     const baseData = getBaseScheduleData();
     if (!baseData) return;
@@ -411,7 +413,7 @@ export default function CreateSchedulePage() {
   };
 
   const updateScheduleNote = (category: string, entityId: string, note: string) => {
-    if (!firestore || !profile || !date) return;
+    if (!firestore || !date) return;
     const scheduleRef = doc(firestore, 'schedules', date);
     const baseData = getBaseScheduleData();
     if (!baseData) return;
@@ -526,7 +528,7 @@ export default function CreateSchedulePage() {
   };
 
   const handleWipeAllStaffAssignments = () => {
-    if (!firestore || !profile || !date) return;
+    if (!firestore || !date) return;
     const scheduleRef = doc(firestore, 'schedules', date);
     const baseData = getBaseScheduleData();
     if (!baseData) return;
@@ -564,79 +566,195 @@ export default function CreateSchedulePage() {
   };
 
   const handleClearAllAssignments = async () => {
-    if (!firestore || !date) return;
-    const scheduleRef = doc(firestore, 'schedules', date);
+    if (!date) return;
     try {
-        await deleteDoc(scheduleRef);
+        await apiDeleteDoc(`schedules/${encodeURIComponent(date)}`);
         toast({ title: 'Assignments Cleared', description: `All planning for ${date} has been reset.` });
     } catch (e: any) {
         toast({ variant: 'destructive', title: 'Error', description: e.message });
     }
   };
 
-  const handleSaveOrUpdate = () => {
+  const [isFinalizing, setIsFinalizing] = useState(false);
+
+  const handleSaveOrUpdate = async () => {
     if (!date) {
       toast({ variant: 'destructive', title: 'Error', description: 'Please select a date.' });
       return;
     }
-    toast({ title: 'Schedule Finalized', description: `All assignments for ${date} have been confirmed.` });
-    router.push('/schedule');
+    setIsFinalizing(true);
+    try {
+      const baseData = getBaseScheduleData();
+      await apiUpdateDoc(`schedules/${encodeURIComponent(date)}`, baseData);
+
+      let notifiedCount: number | null = null;
+      try {
+        const notifyRes = await fetch('/api/schedule/notify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ date }),
+        });
+        if (notifyRes.ok) {
+          const notifyJson = await notifyRes.json().catch(() => null);
+          if (typeof notifyJson?.notifiedCount === 'number') {
+            notifiedCount = notifyJson.notifiedCount;
+          }
+        }
+      } catch (notifyErr) {
+        console.warn('Daily schedule notify failed:', notifyErr);
+      }
+
+      toast({
+        title: 'Schedule Finalized',
+        description: notifiedCount !== null
+          ? `Schedule for ${date} saved and notification sent to ${notifiedCount} user(s).`
+          : `All assignments for ${date} have been saved.`,
+      });
+      router.push('/schedule');
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'Save Failed', description: err?.message || 'Could not save schedule.' });
+    } finally {
+      setIsFinalizing(false);
+    }
   };
 
   const assignmentBadgeStyles = "bg-primary/20 text-primary border-primary/30 hover:bg-primary/30 font-bold";
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6 pb-12 relative">
-      <Button variant="ghost" asChild className="mb-2">
-        <Link href="/schedule">
-          <ArrowLeft />
-          Back to Schedule
-        </Link>
-      </Button>
-      <Card className="shadow-sm">
-        <CardHeader className="pb-4 border-b">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div>
-              <CardTitle className="text-2xl font-headline font-bold text-foreground">{isEditing ? 'Daily Staff Plan' : 'New Schedule Plan'}</CardTitle>
-              <CardDescription>
-                {isEditing ? `Managing operational plan for ${date}.` : 'Select a date to begin planning assignments.'}
-              </CardDescription>
+    <div className="space-y-5 pb-16 max-w-7xl mx-auto p-3 sm:p-5">
+      {/* Top Header Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <Button variant="outline" size="sm" asChild className="rounded-lg h-8.5 text-xs font-bold border-gray-200">
+            <Link href="/schedule">
+              <ArrowLeft className="mr-1.5 h-3.5 w-3.5" /> Back
+            </Link>
+          </Button>
+          <div>
+            <div className="flex items-center gap-2">
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900">
+                {isEditing ? 'Daily Staff Plan' : 'New Schedule Plan'}
+              </h1>
+              <Badge variant="outline" className="rounded-full px-2.5 py-0.5 text-xs font-bold bg-emerald-50 text-[#2e5b3e] border border-emerald-200/80">
+                {date ? format(new Date(date), 'PPP') : 'Select Date'}
+              </Badge>
             </div>
-            <div className="flex items-center gap-4">
-                <div className="relative w-full md:w-64">
-                    <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                    <Input
-                        placeholder="Search items..."
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                        className="pl-8 h-9"
-                    />
-                </div>
-                <div className="grid gap-1.5 w-full md:w-auto">
-                    <Input id="date" type="date" value={date} onChange={e => setDate(e.target.value)} className="h-9 font-medium" />
+            <p className="text-xs text-gray-500 mt-0.5">
+              {isEditing ? `Managing personnel deployment and operational staffing for ${date}.` : 'Select a date to begin assigning technical teams to projects and visits.'}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <div className="grid gap-1.5 w-full sm:w-auto">
+            <Input id="date" type="date" value={date} onChange={e => setDate(e.target.value)} className="h-8.5 rounded-lg text-xs font-semibold bg-white border-gray-200 focus-visible:ring-emerald-500" />
+          </div>
+          <Button onClick={handleSaveOrUpdate} disabled={!date || isLoading || isFinalizing} className="rounded-lg px-4 h-8.5 text-xs font-bold bg-[#52ab76] hover:bg-[#439663] text-white shadow-xs transition-all">
+            <Check className="mr-1.5 h-3.5 w-3.5" />
+            {isFinalizing ? 'Saving & Notifying...' : (isEditing ? 'Confirm Staff Plan' : 'Save Daily Plan')}
+          </Button>
+        </div>
+      </div>
+
+      {/* KPI Summary Cards Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <Card className="rounded-xl border border-gray-100 shadow-2xs hover:border-emerald-200 transition-colors bg-white">
+          <CardContent className="p-3.5 flex items-center justify-between">
+            <div className="space-y-0.5">
+              <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Assigned Staff</p>
+              <p className="text-xl font-bold text-gray-900">{staffingSummary.assigned.length}</p>
+            </div>
+            <div className="p-2.5 rounded-xl bg-emerald-50 text-[#52ab76]">
+              <UserCheck className="h-4.5 w-4.5" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="rounded-xl border border-gray-100 shadow-2xs hover:border-emerald-200 transition-colors bg-white">
+          <CardContent className="p-3.5 flex items-center justify-between">
+            <div className="space-y-0.5">
+              <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Available Staff</p>
+              <p className="text-xl font-bold text-[#2e5b3e]">{staffingSummary.available.length}</p>
+            </div>
+            <div className="p-2.5 rounded-xl bg-[#edf6f0] text-[#2e5b3e]">
+              <Users className="h-4.5 w-4.5" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="rounded-xl border border-gray-100 shadow-2xs hover:border-cyan-200 transition-colors bg-white">
+          <CardContent className="p-3.5 flex items-center justify-between">
+            <div className="space-y-0.5">
+              <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Active Projects</p>
+              <p className="text-xl font-bold text-cyan-700">{projectsForSchedule.length}</p>
+            </div>
+            <div className="p-2.5 rounded-xl bg-cyan-50 text-cyan-600">
+              <FolderKanban className="h-4.5 w-4.5" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="rounded-xl border border-gray-100 shadow-2xs hover:border-amber-200 transition-colors bg-white">
+          <CardContent className="p-3.5 flex items-center justify-between">
+            <div className="space-y-0.5">
+              <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Absence / Swaps</p>
+              <p className="text-xl font-bold text-amber-700">{staffingSummary.offDuty.length}</p>
+            </div>
+            <div className="p-2.5 rounded-xl bg-amber-50 text-amber-600">
+              <Moon className="h-4.5 w-4.5" />
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Main Content Card */}
+      <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+        <Tabs value={activeView} onValueChange={(v: any) => setActiveView(v)}>
+          <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <TabsList className="bg-gray-100/70 p-1 rounded-xl h-9.5 border border-gray-200/50 w-full sm:w-auto">
+                <TabsTrigger value="sites" className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 gap-1.5 transition-all">
+                  <LayoutGrid className="h-3.5 w-3.5" />
+                  Site Assignments
+                </TabsTrigger>
+                <TabsTrigger value="timeline" className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 gap-1.5 transition-all">
+                  <Clock className="h-3.5 w-3.5" />
+                  Staff Timelines
+                </TabsTrigger>
+              </TabsList>
+
+              <div className="flex items-center gap-2.5">
+                <div className="relative w-full sm:w-64">
+                  <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-gray-400" />
+                  <Input
+                    placeholder="Search items, projects, clients..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="pl-8.5 h-8.5 rounded-lg text-xs bg-white border-gray-200 focus-visible:ring-emerald-500"
+                  />
                 </div>
                 <LiveClock />
+              </div>
             </div>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-6 pt-6">
-            
+          </CardHeader>
+
+          <CardContent className="p-4 sm:p-6 space-y-6">
             {/* MANAGEMENT TOOLBAR */}
-            <div className="flex flex-wrap items-center justify-between gap-4 p-4 border rounded-xl bg-muted/20 border-primary/10 shadow-inner mb-6">
-                <div className="flex flex-col gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-4 p-3.5 border rounded-xl bg-emerald-50/30 border-emerald-100/80 mb-6">
+                <div className="flex flex-col gap-1.5">
                     <div className="flex items-center gap-2">
-                        <ShieldAlert className="h-4 w-4 text-primary opacity-50" />
-                        <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Operational Configuration</span>
+                        <ShieldAlert className="h-3.5 w-3.5 text-[#52ab76]" />
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-gray-600">Operational Configuration</span>
                     </div>
-                    <div className="flex flex-wrap items-center gap-6 mt-1">
+                    <div className="flex flex-wrap items-center gap-6">
                         <div className="flex items-center space-x-2">
                             <Switch id="include-all-roles" checked={includeAllRoles} onCheckedChange={setIncludeAllRoles} />
-                            <Label htmlFor="include-all-roles" className="text-xs font-bold cursor-pointer">Include All Roles</Label>
+                            <Label htmlFor="include-all-roles" className="text-xs font-semibold cursor-pointer text-gray-700">Include All Roles</Label>
                         </div>
                         <div className="flex items-center space-x-2">
                             <Switch id="show-only-assigned" checked={showOnlyAssigned} onCheckedChange={setShowOnlyAssigned} />
-                            <Label htmlFor="show-only-assigned" className="text-xs font-bold cursor-pointer flex items-center gap-1.5">
-                                <Filter className="h-3 w-3" /> Show Only Assigned
+                            <Label htmlFor="show-only-assigned" className="text-xs font-semibold cursor-pointer flex items-center gap-1.5 text-gray-700">
+                                <Filter className="h-3 w-3 text-[#52ab76]" /> Show Only Assigned
                             </Label>
                         </div>
                     </div>
@@ -647,41 +765,41 @@ export default function CreateSchedulePage() {
                         <>
                             <AlertDialog>
                                 <AlertDialogTrigger asChild>
-                                    <Button variant="outline" size="sm" className="h-9 px-4 border-primary/20 text-primary bg-background hover:bg-primary/5 font-bold shadow-sm">
-                                        <RotateCcw className="h-4 w-4 mr-2" />
+                                    <Button variant="outline" size="sm" className="h-8 rounded-lg px-3 text-xs border-gray-200 text-gray-700 hover:bg-emerald-50/50 hover:text-[#2e5b3e] font-semibold">
+                                        <RotateCcw className="h-3.5 w-3.5 mr-1.5 text-[#52ab76]" />
                                         Revert to Defaults
                                     </Button>
                                 </AlertDialogTrigger>
-                                <AlertDialogContent>
-                                    <AlertDialogTitle>Reset Staff Assignments?</AlertDialogTitle>
-                                    <AlertDialogDescription>
+                                <AlertDialogContent className="rounded-2xl">
+                                    <AlertDialogTitle className="font-bold">Reset Staff Assignments?</AlertDialogTitle>
+                                    <AlertDialogDescription className="text-xs text-gray-500">
                                         This will clear all manual personnel overrides for {date}. 
                                         Every project, visit, and ticket will revert back to its pre-assigned technical team. 
                                         Notes and scheduled times will be preserved.
                                     </AlertDialogDescription>
                                     <AlertDialogFooter>
-                                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                        <AlertDialogAction onClick={handleResetStaffToDefaults} className="font-bold">Reset Staffing</AlertDialogAction>
+                                        <AlertDialogCancel className="rounded-xl text-xs font-bold">Cancel</AlertDialogCancel>
+                                        <AlertDialogAction onClick={handleResetStaffToDefaults} className="rounded-xl text-xs font-bold bg-[#52ab76] hover:bg-[#439663] text-white">Reset Staffing</AlertDialogAction>
                                     </AlertDialogFooter>
                                 </AlertDialogContent>
                             </AlertDialog>
 
                             <AlertDialog>
                                 <AlertDialogTrigger asChild>
-                                    <Button variant="outline" size="sm" className="h-9 px-4 border-destructive/20 text-destructive bg-background hover:bg-destructive/5 font-bold shadow-sm">
-                                        <Eraser className="h-4 w-4 mr-2" />
+                                    <Button variant="outline" size="sm" className="h-8 rounded-lg px-3 text-xs border-destructive/20 text-destructive hover:bg-destructive/10 font-semibold">
+                                        <Eraser className="h-3.5 w-3.5 mr-1.5 text-destructive" />
                                         Wipe All Staff
                                     </Button>
                                 </AlertDialogTrigger>
-                                <AlertDialogContent>
-                                    <AlertDialogTitle>Clear All Staff Assignments?</AlertDialogTitle>
-                                    <AlertDialogDescription>
+                                <AlertDialogContent className="rounded-2xl">
+                                    <AlertDialogTitle className="font-bold">Clear All Staff Assignments?</AlertDialogTitle>
+                                    <AlertDialogDescription className="text-xs text-gray-500">
                                         This will set every scheduled item for {date} to "Unassigned". 
                                         It clears both manual overrides AND ignores pre-assigned defaults for this specific date.
                                     </AlertDialogDescription>
                                     <AlertDialogFooter>
-                                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                        <AlertDialogAction onClick={handleWipeAllStaffAssignments} className="bg-destructive text-destructive-foreground hover:bg-destructive/90 font-bold">Wipe Staffing</AlertDialogAction>
+                                        <AlertDialogCancel className="rounded-xl text-xs font-bold">Cancel</AlertDialogCancel>
+                                        <AlertDialogAction onClick={handleWipeAllStaffAssignments} className="rounded-xl text-xs font-bold bg-destructive text-destructive-foreground hover:bg-destructive/90">Wipe Staffing</AlertDialogAction>
                                     </AlertDialogFooter>
                                 </AlertDialogContent>
                             </AlertDialog>
@@ -691,20 +809,20 @@ export default function CreateSchedulePage() {
                     {isEditing && (
                         <AlertDialog>
                             <AlertDialogTrigger asChild>
-                                <Button variant="ghost" size="sm" className="h-9 px-4 text-destructive hover:text-destructive hover:bg-destructive/10 font-bold">
-                                    <Trash2 className="h-4 w-4 mr-2" />
+                                <Button variant="ghost" size="sm" className="h-8 rounded-lg px-3 text-xs text-destructive hover:bg-destructive/10 font-semibold">
+                                    <Trash2 className="h-3.5 w-3.5 mr-1.5" />
                                     Clear Daily Plan
                                 </Button>
                             </AlertDialogTrigger>
-                            <AlertDialogContent>
-                                <AlertDialogTitle>Wipe Daily Plan?</AlertDialogTitle>
-                                <AlertDialogDescription>
+                            <AlertDialogContent className="rounded-2xl">
+                                <AlertDialogTitle className="font-bold">Wipe Daily Plan?</AlertDialogTitle>
+                                <AlertDialogDescription className="text-xs text-gray-500">
                                     This will permanently delete all assignments, notes, times, and off-day data for {date}. 
                                     This action cannot be undone.
                                 </AlertDialogDescription>
                                 <AlertDialogFooter>
-                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                    <AlertDialogAction onClick={handleClearAllAssignments} className="bg-destructive text-destructive-foreground hover:bg-destructive/90 font-bold">
+                                    <AlertDialogCancel className="rounded-xl text-xs font-bold">Cancel</AlertDialogCancel>
+                                    <AlertDialogAction onClick={handleClearAllAssignments} className="rounded-xl text-xs font-bold bg-destructive text-destructive-foreground hover:bg-destructive/90">
                                         Clear Everything
                                     </AlertDialogAction>
                                 </AlertDialogFooter>
@@ -714,32 +832,34 @@ export default function CreateSchedulePage() {
                 </div>
             </div>
 
-            <Tabs value={activeView} onValueChange={(v: any) => setActiveView(v)}>
-                <div className="flex justify-between items-center mb-4">
-                    <TabsList className="bg-muted p-1">
-                        <TabsTrigger value="sites" className="flex items-center gap-2 data-[state=active]:bg-background">
-                            <LayoutGrid className="h-4 w-4" />
-                            Site Assignments
-                        </TabsTrigger>
-                        <TabsTrigger value="timeline" className="flex items-center gap-2 data-[state=active]:bg-background">
-                            <Clock className="h-4 w-4" />
-                            Staff Timelines
-                        </TabsTrigger>
-                    </TabsList>
-                </div>
-
-                <TabsContent value="sites">
-                    <Accordion type="multiple" value={accordionValue} onValueChange={setAccordionValue} className="w-full space-y-4">
+            <TabsContent value="sites" className="m-0">
+                <Accordion type="multiple" value={accordionValue} onValueChange={setAccordionValue} className="w-full space-y-4">
                     {/* Off Day Section */}
-                    <AccordionItem value="off-day" className="border rounded-lg overflow-hidden bg-card">
-                        <AccordionTrigger className="px-4 py-3 text-sm font-bold hover:no-underline bg-muted/30 text-primary">
+                    <AccordionItem value="off-day" className="rounded-xl border border-gray-100 shadow-2xs overflow-hidden bg-white mb-3">
+                        <AccordionTrigger className="px-4 py-3 text-xs font-bold hover:no-underline bg-[#fafcfb] hover:bg-[#f2f7f4] text-[#2e5b3e] transition-colors border-b border-gray-100">
                         <div className="flex items-center gap-3">
-                            <Moon className="h-4 w-4 text-primary"/>
-                            <span>Absence & Day Swaps</span>
-                            <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{ (scheduleForDate?.offDayUids?.length || 0) + (scheduleForDate?.dayInLieuUids?.length || 0) + (scheduleForDate?.restDaySwapUids?.length || 0) }</Badge>
+                            <div className="h-7 w-7 rounded-lg bg-emerald-50 text-[#52ab76] flex items-center justify-center font-bold shrink-0">
+                                <Moon className="h-3.5 w-3.5 text-[#52ab76]"/>
+                            </div>
+                            <span className="text-sm font-bold text-gray-900">Absence & Day Swaps</span>
+                            <Badge variant="secondary" className="h-5 px-2 text-[10px] font-extrabold rounded-full bg-emerald-50 text-[#2e5b3e] border border-emerald-200/60">{ (scheduleForDate?.offDayUids?.length || 0) + (scheduleForDate?.dayInLieuUids?.length || 0) + (scheduleForDate?.restDaySwapUids?.length || 0) }</Badge>
                         </div>
                         </AccordionTrigger>
                         <AccordionContent className="px-4 py-4 space-y-6 border-t">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 bg-emerald-50/60 rounded-xl border border-emerald-200/80">
+                            <div className="space-y-0.5">
+                                <p className="text-xs font-bold text-[#2e5b3e] flex items-center gap-1.5">
+                                    <ArrowRightLeft className="h-3.5 w-3.5 text-[#52ab76]" /> Swap Particular Day Leave to Another Day
+                                </p>
+                                <p className="text-[11px] text-gray-600">
+                                    Shift a staff member's off-day/rest-day from a specific date to another date.
+                                </p>
+                            </div>
+                            <Button size="sm" type="button" onClick={() => setShowLeaveSwapModal(true)} className="rounded-lg text-xs font-bold bg-[#52ab76] hover:bg-[#439663] text-white shrink-0">
+                                <ArrowRightLeft className="mr-1.5 h-3.5 w-3.5" /> Manage Day Swap
+                            </Button>
+                        </div>
+
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                             <div className="space-y-1.5">
                                 <Label className="text-[10px] uppercase font-bold text-muted-foreground flex items-center gap-1.5">
@@ -826,22 +946,24 @@ export default function CreateSchedulePage() {
                     </AccordionItem>
 
                     {/* Category: PPM Visits */}
-                    <AccordionItem value="ppm-visits" className="border rounded-lg overflow-hidden bg-card">
-                        <AccordionTrigger className="px-4 py-3 text-sm font-bold hover:no-underline bg-muted/30 text-primary">
+                    <AccordionItem value="ppm-visits" className="rounded-xl border border-gray-100 shadow-2xs overflow-hidden bg-white mb-3">
+                        <AccordionTrigger className="px-4 py-3 text-xs font-bold hover:no-underline bg-[#fafcfb] hover:bg-[#f2f7f4] text-[#2e5b3e] transition-colors border-b border-gray-100">
                         <div className="flex items-center gap-3">
-                            <Wrench className="h-4 w-4 text-primary"/>
-                            <span>PPM Visits</span>
-                            <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{filteredVisits.length}</Badge>
+                            <div className="h-7 w-7 rounded-lg bg-emerald-50 text-[#52ab76] flex items-center justify-center font-bold shrink-0">
+                                <Wrench className="h-3.5 w-3.5 text-[#52ab76]"/>
+                            </div>
+                            <span className="text-sm font-bold text-gray-900">PPM Visits</span>
+                            <Badge variant="secondary" className="h-5 px-2 text-[10px] font-extrabold rounded-full bg-emerald-50 text-[#2e5b3e] border border-emerald-200/60">{filteredVisits.length}</Badge>
                         </div>
                         </AccordionTrigger>
                         <AccordionContent className="px-4 py-4 space-y-4 border-t">
                             {filteredVisits.length > 0 ? (
                                 filteredVisits.map(visit => (
-                                    <div key={visit.id} className="p-3 border rounded-md bg-muted/10 space-y-3">
+                                    <div key={visit.id} className="p-3.5 border border-gray-100 rounded-xl bg-[#fafcfb]/60 hover:bg-[#f2f7f4]/40 transition-colors space-y-3">
                                         <div className="flex flex-col md:flex-row gap-3 items-start">
                                             <div className="flex-1">
-                                                <p className="font-bold text-sm leading-tight">{visit.clientName}: {visit.title}</p>
-                                                <p className="text-[10px] text-muted-foreground uppercase mt-0.5">AMC Service</p>
+                                                <p className="font-bold text-sm leading-tight text-gray-900">{visit.clientName}: {visit.title}</p>
+                                                <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider mt-0.5">AMC Service</p>
                                             </div>
                                             <div className="flex gap-2 w-full md:w-auto">
                                                 <div className="flex-1 md:w-28">
@@ -883,26 +1005,28 @@ export default function CreateSchedulePage() {
                     </AccordionItem>
 
                     {/* Category: Meetings & Appointments */}
-                    <AccordionItem value="meetings" className="border rounded-lg overflow-hidden bg-card">
-                        <AccordionTrigger className="px-4 py-3 text-sm font-bold hover:no-underline bg-muted/30 text-primary">
+                    <AccordionItem value="meetings" className="rounded-xl border border-gray-100 shadow-2xs overflow-hidden bg-white mb-3">
+                        <AccordionTrigger className="px-4 py-3 text-xs font-bold hover:no-underline bg-[#fafcfb] hover:bg-[#f2f7f4] text-[#2e5b3e] transition-colors border-b border-gray-100">
                         <div className="flex items-center gap-3">
-                            <Video className="h-4 w-4 text-primary"/>
-                            <span>Meetings & Appointments</span>
-                            <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{filteredMeetings.length}</Badge>
+                            <div className="h-7 w-7 rounded-lg bg-emerald-50 text-[#52ab76] flex items-center justify-center font-bold shrink-0">
+                                <Video className="h-3.5 w-3.5 text-[#52ab76]"/>
+                            </div>
+                            <span className="text-sm font-bold text-gray-900">Meetings & Appointments</span>
+                            <Badge variant="secondary" className="h-5 px-2 text-[10px] font-extrabold rounded-full bg-emerald-50 text-[#2e5b3e] border border-emerald-200/60">{filteredMeetings.length}</Badge>
                         </div>
                         </AccordionTrigger>
                         <AccordionContent className="px-4 py-4 space-y-4 border-t">
                             {filteredMeetings.length > 0 ? (
                                 filteredMeetings.map(meeting => (
-                                    <div key={meeting.id} className="p-3 border rounded-md bg-muted/10 space-y-3">
+                                    <div key={meeting.id} className="p-3.5 border border-gray-100 rounded-xl bg-[#fafcfb]/60 hover:bg-[#f2f7f4]/40 transition-colors space-y-3">
                                         <div className="flex flex-col md:flex-row gap-3 items-start">
                                             <div className="flex-1">
-                                                <p className="font-bold text-sm leading-tight">
+                                                <p className="font-bold text-sm leading-tight text-gray-900">
                                                     <Link href={meeting.id.startsWith('meeting') ? `/meeting/${meeting.id}/edit` : `/appointment/${meeting.id}/edit`} className="hover:underline">
                                                         {meeting.title}
                                                     </Link>
                                                 </p>
-                                                <p className="text-[10px] text-muted-foreground uppercase mt-0.5">{meeting.clientName || 'Internal'}</p>
+                                                <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider mt-0.5">{meeting.clientName || 'Internal'}</p>
                                             </div>
                                             <div className="flex gap-2 w-full md:w-auto">
                                                 <div className="flex-1 md:w-28">
@@ -944,26 +1068,28 @@ export default function CreateSchedulePage() {
                     </AccordionItem>
 
                     {/* Category: Site Visits */}
-                    <AccordionItem value="site-visits" className="border rounded-lg overflow-hidden bg-card">
-                        <AccordionTrigger className="px-4 py-3 text-sm font-bold hover:no-underline bg-muted/30 text-primary">
+                    <AccordionItem value="site-visits" className="rounded-xl border border-gray-100 shadow-2xs overflow-hidden bg-white mb-3">
+                        <AccordionTrigger className="px-4 py-3 text-xs font-bold hover:no-underline bg-[#fafcfb] hover:bg-[#f2f7f4] text-[#2e5b3e] transition-colors border-b border-gray-100">
                         <div className="flex items-center gap-3">
-                            <MapPin className="h-4 w-4 text-primary"/>
-                            <span>Site Visits</span>
-                            <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{filteredSiteVisits.length}</Badge>
+                            <div className="h-7 w-7 rounded-lg bg-emerald-50 text-[#52ab76] flex items-center justify-center font-bold shrink-0">
+                                <MapPin className="h-3.5 w-3.5 text-[#52ab76]"/>
+                            </div>
+                            <span className="text-sm font-bold text-gray-900">Site Visits</span>
+                            <Badge variant="secondary" className="h-5 px-2 text-[10px] font-extrabold rounded-full bg-emerald-50 text-[#2e5b3e] border border-emerald-200/60">{filteredSiteVisits.length}</Badge>
                         </div>
                         </AccordionTrigger>
                         <AccordionContent className="px-4 py-4 space-y-4 border-t">
                             {filteredSiteVisits.length > 0 ? (
                                 filteredSiteVisits.map(visit => (
-                                    <div key={visit.id} className="p-3 border rounded-md bg-muted/10 space-y-3">
+                                    <div key={visit.id} className="p-3.5 border border-gray-100 rounded-xl bg-[#fafcfb]/60 hover:bg-[#f2f7f4]/40 transition-colors space-y-3">
                                         <div className="flex flex-col md:flex-row gap-3 items-start">
                                             <div className="flex-1">
-                                                <p className="font-bold text-sm leading-tight">
+                                                <p className="font-bold text-sm leading-tight text-gray-900">
                                                     <Link href={`/site-visit/${visit.id}/edit`} className="hover:underline">
                                                         {visit.title}
                                                     </Link>
                                                 </p>
-                                                <p className="text-[10px] text-muted-foreground uppercase mt-0.5">{visit.clientName || 'Internal'}</p>
+                                                <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider mt-0.5">{visit.clientName || 'Internal'}</p>
                                             </div>
                                             <div className="flex gap-2 w-full md:w-auto">
                                                 <div className="w-full md:w-32">
@@ -1001,12 +1127,14 @@ export default function CreateSchedulePage() {
                     </AccordionItem>
                     
                     {/* Category: Projects */}
-                    <AccordionItem value="projects" className="border rounded-lg overflow-hidden bg-card">
-                        <AccordionTrigger className="px-4 py-3 text-sm font-bold hover:no-underline bg-muted/30 text-primary">
+                    <AccordionItem value="projects" className="rounded-xl border border-gray-100 shadow-2xs overflow-hidden bg-white mb-3">
+                        <AccordionTrigger className="px-4 py-3 text-xs font-bold hover:no-underline bg-[#fafcfb] hover:bg-[#f2f7f4] text-[#2e5b3e] transition-colors border-b border-gray-100">
                         <div className="flex items-center gap-3">
-                            <FolderKanban className="h-4 w-4 text-primary"/>
-                            <span>Project Work</span>
-                            <Badge variant="secondary" className="ml-1 h-5 px-1.5 text-[10px]">{projectsForSchedule.length}</Badge>
+                            <div className="h-7 w-7 rounded-lg bg-emerald-50 text-[#52ab76] flex items-center justify-center font-bold shrink-0">
+                                <FolderKanban className="h-3.5 w-3.5 text-[#52ab76]"/>
+                            </div>
+                            <span className="text-sm font-bold text-gray-900">Project Work</span>
+                            <Badge variant="secondary" className="h-5 px-2 text-[10px] font-extrabold rounded-full bg-emerald-50 text-[#2e5b3e] border border-emerald-200/60">{projectsForSchedule.length}</Badge>
                         </div>
                         </AccordionTrigger>
                         <AccordionContent className="px-4 py-4 space-y-6 border-t">
@@ -1016,7 +1144,7 @@ export default function CreateSchedulePage() {
                                     placeholder="Filter projects or clients..."
                                     value={projectSearch}
                                     onChange={(e) => setProjectSearch(e.target.value)}
-                                    className="pl-8 h-9 bg-background"
+                                    className="pl-8 h-9 bg-[#fafcfb] border-gray-200 focus-visible:ring-[#52ab76]"
                                 />
                             </div>
 
@@ -1041,26 +1169,26 @@ export default function CreateSchedulePage() {
                                             : (scheduledTasksByProject[project.id]?.projectMembers.length || 0);
 
                                         return (
-                                            <AccordionItem key={project.id} value={project.id} className="border rounded-xl bg-card shadow-sm px-4 py-1 data-[state=open]:pb-4">
+                                            <AccordionItem key={project.id} value={project.id} className="rounded-xl border border-gray-100 bg-[#fafcfb]/60 shadow-2xs px-4 py-1 data-[state=open]:pb-4">
                                                 <AccordionTrigger className="hover:no-underline py-3">
                                                     <div className="flex flex-1 items-center justify-between pr-4">
                                                         <div className="text-left">
-                                                            <h3 className="font-headline text-base font-bold text-foreground leading-tight">{project.name}</h3>
-                                                            <div className="flex items-center gap-1.5 text-[9px] font-black uppercase text-primary tracking-widest mt-0.5">
+                                                            <h3 className="font-headline text-base font-bold text-gray-900 leading-tight">{project.name}</h3>
+                                                            <div className="flex items-center gap-1.5 text-[9px] font-black uppercase text-[#52ab76] tracking-widest mt-0.5">
                                                                 <Building className="h-2.5 w-2.5" /> {project.clientName}
                                                             </div>
                                                         </div>
                                                         <div className="flex items-center gap-2">
-                                                            {assignedCount > 0 && <Badge variant="default" className="h-5 px-1.5 text-[9px] font-black">{assignedCount} Assigned</Badge>}
-                                                            {isMultiSite && <Badge variant="outline" className="h-5 px-1.5 text-[9px] uppercase font-bold opacity-60">Partitioned</Badge>}
+                                                            {assignedCount > 0 && <Badge className="h-5 px-2 text-[9px] font-black bg-[#52ab76] text-white hover:bg-[#52ab76]">{assignedCount} Assigned</Badge>}
+                                                            {isMultiSite && <Badge variant="outline" className="h-5 px-1.5 text-[9px] uppercase font-bold border-gray-200 text-gray-600">Partitioned</Badge>}
                                                         </div>
                                                     </div>
                                                 </AccordionTrigger>
                                                 <AccordionContent className="pt-2">
-                                                    <div className="space-y-4 border-t border-dashed pt-4">
+                                                    <div className="space-y-4 border-t border-dashed border-gray-200 pt-4">
                                                         {isMultiSite && (
-                                                            <div className="flex items-center gap-3 bg-muted/50 p-2 rounded-lg border mb-2">
-                                                                <Label className="text-[10px] font-black uppercase text-muted-foreground whitespace-nowrap">Schedule Sites:</Label>
+                                                            <div className="flex items-center gap-3 bg-white p-2.5 rounded-xl border border-gray-100 shadow-2xs mb-2">
+                                                                <Label className="text-[10px] font-black uppercase text-[#2e5b3e] whitespace-nowrap">Schedule Sites:</Label>
                                                                 <MultiSelect
                                                                     options={siteOptions}
                                                                     selected={scheduledSiteIds}
@@ -1080,7 +1208,7 @@ export default function CreateSchedulePage() {
                                                                     }}
                                                                     placeholder="Select active sites..."
                                                                     className="w-full"
-                                                                    badgeClassName="bg-primary text-primary-foreground"
+                                                                    badgeClassName="bg-[#52ab76] text-white"
                                                                     disabled={showOnlyAssigned}
                                                                 />
                                                             </div>
@@ -1088,10 +1216,10 @@ export default function CreateSchedulePage() {
 
                                                         <div className="space-y-4">
                                                             {!isMultiSite ? (
-                                                                <div className="p-3 border rounded-lg bg-muted/10 space-y-3">
+                                                                <div className="p-3.5 border border-gray-100 rounded-xl bg-white space-y-3 shadow-2xs">
                                                                     <div className="flex justify-between items-start gap-4">
                                                                         <div className="flex-1">
-                                                                            <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Standard Deployment</p>
+                                                                            <p className="text-[10px] font-black uppercase tracking-widest text-[#2e5b3e]">Standard Deployment</p>
                                                                         </div>
                                                                         <div className="w-28">
                                                                             <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Time at Site</Label>
@@ -1130,12 +1258,12 @@ export default function CreateSchedulePage() {
                                                                         const site = project.projectSites?.find(ps => ps.id === sid);
                                                                         if (!site) return null;
                                                                         return (
-                                                                            <div key={sid} className="p-3 border rounded-lg bg-muted/5 space-y-3 relative group/site">
+                                                                            <div key={sid} className="p-3.5 border border-gray-100 rounded-xl bg-white space-y-3 relative group/site shadow-2xs">
                                                                                 <div className="flex justify-between items-start gap-4">
                                                                                     <div className="flex-1">
                                                                                         <div className="flex items-center gap-2">
-                                                                                            <LayoutGrid className="h-3 w-3 text-primary" />
-                                                                                            <p className="font-black text-xs uppercase tracking-tight">{site.name}</p>
+                                                                                            <LayoutGrid className="h-3 w-3 text-[#52ab76]" />
+                                                                                            <p className="font-bold text-xs uppercase tracking-tight text-gray-900">{site.name}</p>
                                                                                         </div>
                                                                                     </div>
                                                                                     <div className="w-24">
@@ -1182,9 +1310,9 @@ export default function CreateSchedulePage() {
                                                                         )
                                                                     })}
                                                                     {scheduledSiteIds.length === 0 && (
-                                                                        <div className="py-6 text-center border border-dashed rounded-lg opacity-40">
-                                                                            <p className="text-[10px] font-bold uppercase tracking-widest">No Sites Scheduled Today</p>
-                                                                            <p className="text-[9px] mt-1">Use the selector above to add buildings or phases.</p>
+                                                                        <div className="py-6 text-center border border-dashed border-gray-200 rounded-xl bg-gray-50/50">
+                                                                            <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">No Sites Scheduled Today</p>
+                                                                            <p className="text-[9px] mt-1 text-muted-foreground">Use the selector above to add buildings or phases.</p>
                                                                         </div>
                                                                     )}
                                                                 </div>
@@ -1203,24 +1331,26 @@ export default function CreateSchedulePage() {
                     </AccordionItem>
 
                     {/* Category: Tickets */}
-                    <AccordionItem value="tickets" className="border rounded-lg overflow-hidden bg-card">
-                        <AccordionTrigger className="px-4 py-3 text-sm font-bold hover:no-underline bg-muted/30 text-primary">
+                    <AccordionItem value="tickets" className="rounded-xl border border-gray-100 shadow-2xs overflow-hidden bg-white mb-3">
+                        <AccordionTrigger className="px-4 py-3 text-xs font-bold hover:no-underline bg-[#fafcfb] hover:bg-[#f2f7f4] text-[#2e5b3e] transition-colors border-b border-gray-100">
                         <div className="flex items-center gap-3">
-                            <LifeBuoy className="h-4 w-4 text-primary"/>
-                            <span>Tickets</span>
-                            <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{filteredTickets.length}</Badge>
+                            <div className="h-7 w-7 rounded-lg bg-emerald-50 text-[#52ab76] flex items-center justify-center font-bold shrink-0">
+                                <LifeBuoy className="h-3.5 w-3.5 text-[#52ab76]"/>
+                            </div>
+                            <span className="text-sm font-bold text-gray-900">Tickets</span>
+                            <Badge variant="secondary" className="h-5 px-2 text-[10px] font-extrabold rounded-full bg-emerald-50 text-[#2e5b3e] border border-emerald-200/60">{filteredTickets.length}</Badge>
                         </div>
                         </AccordionTrigger>
                         <AccordionContent className="px-4 py-4 space-y-4 border-t">
                             {filteredTickets.length > 0 ? (
                                 filteredTickets.map(ticket => (
-                                    <div key={ticket.id} className="p-3 border rounded-md bg-muted/10 space-y-3">
+                                    <div key={ticket.id} className="p-3.5 border border-gray-100 rounded-xl bg-[#fafcfb]/60 hover:bg-[#f2f7f4]/40 transition-colors space-y-3">
                                         <div className="flex flex-col md:flex-row gap-3 items-start">
                                             <div className="flex-1">
-                                                <p className="font-bold text-sm leading-tight">
+                                                <p className="font-bold text-sm leading-tight text-gray-900">
                                                     <Link href={`/tickets/${ticket.id}`} className="hover:underline">{ticket.title}</Link>
                                                 </p>
-                                                <p className="text-[10px] text-muted-foreground uppercase mt-0.5">{ticket.clientName}</p>
+                                                <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider mt-0.5">{ticket.clientName}</p>
                                             </div>
                                             <div className="flex gap-2 w-full md:w-auto">
                                                 <div className="flex-1 md:w-28">
@@ -1262,26 +1392,28 @@ export default function CreateSchedulePage() {
                     </AccordionItem>
 
                     {/* Category: Troubleshooting */}
-                    <AccordionItem value="troubleshooting" className="border rounded-lg overflow-hidden bg-card">
-                        <AccordionTrigger className="px-4 py-3 text-sm font-bold hover:no-underline bg-muted/30 text-primary">
+                    <AccordionItem value="troubleshooting" className="rounded-xl border border-gray-100 shadow-2xs overflow-hidden bg-white mb-3">
+                        <AccordionTrigger className="px-4 py-3 text-xs font-bold hover:no-underline bg-[#fafcfb] hover:bg-[#f2f7f4] text-[#2e5b3e] transition-colors border-b border-gray-100">
                         <div className="flex items-center gap-3">
-                            <ShieldQuestion className="h-4 w-4 text-primary" />
-                            <span>Troubleshooting</span>
-                            <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{filteredTroubleshootings.length}</Badge>
+                            <div className="h-7 w-7 rounded-lg bg-emerald-50 text-[#52ab76] flex items-center justify-center font-bold shrink-0">
+                                <ShieldQuestion className="h-3.5 w-3.5 text-[#52ab76]" />
+                            </div>
+                            <span className="text-sm font-bold text-gray-900">Troubleshooting</span>
+                            <Badge variant="secondary" className="h-5 px-2 text-[10px] font-extrabold rounded-full bg-emerald-50 text-[#2e5b3e] border border-emerald-200/60">{filteredTroubleshootings.length}</Badge>
                         </div>
                         </AccordionTrigger>
                         <AccordionContent className="px-4 py-4 space-y-4 border-t">
                             {filteredTroubleshootings.length > 0 ? (
                             filteredTroubleshootings.map(session => (
-                                <div key={session.id} className="p-3 border rounded-md bg-muted/10 space-y-3">
+                                <div key={session.id} className="p-3.5 border border-gray-100 rounded-xl bg-[#fafcfb]/60 hover:bg-[#f2f7f4]/40 transition-colors space-y-3">
                                     <div className="flex flex-col md:flex-row gap-3 items-start">
                                         <div className="flex-1">
-                                            <p className="font-bold text-sm leading-tight">
+                                            <p className="font-bold text-sm leading-tight text-gray-900">
                                                 <Link href={`/troubleshooting/${session.id}/edit`} className="hover:underline">
                                                     {session.title}
                                                 </Link>
                                             </p>
-                                            <p className="text-[10px] text-muted-foreground uppercase mt-0.5">{session.clientName || 'Internal'}</p>
+                                            <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider mt-0.5">{session.clientName || 'Internal'}</p>
                                         </div>
                                         <div className="flex gap-2 w-full md:w-auto">
                                             <div className="flex-1 md:w-28">
@@ -1323,25 +1455,27 @@ export default function CreateSchedulePage() {
                     </AccordionItem>
 
                     {/* Category: General Tasks */}
-                    <AccordionItem value="general-tasks" className="border rounded-lg overflow-hidden bg-card">
-                        <AccordionTrigger className="px-4 py-3 text-sm font-bold hover:no-underline bg-muted/30 text-primary">
+                    <AccordionItem value="general-tasks" className="rounded-xl border border-gray-100 shadow-2xs overflow-hidden bg-white mb-3">
+                        <AccordionTrigger className="px-4 py-3 text-xs font-bold hover:no-underline bg-[#fafcfb] hover:bg-[#f2f7f4] text-[#2e5b3e] transition-colors border-b border-gray-100">
                         <div className="flex items-center gap-3">
-                            <ClipboardList className="h-4 w-4 text-primary"/>
-                            <span>General Tasks</span>
-                            <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{filteredGeneralTasks.length}</Badge>
+                            <div className="h-7 w-7 rounded-lg bg-emerald-50 text-[#52ab76] flex items-center justify-center font-bold shrink-0">
+                                <ClipboardList className="h-3.5 w-3.5 text-[#52ab76]"/>
+                            </div>
+                            <span className="text-sm font-bold text-gray-900">General Tasks</span>
+                            <Badge variant="secondary" className="h-5 px-2 text-[10px] font-extrabold rounded-full bg-emerald-50 text-[#2e5b3e] border border-emerald-200/60">{filteredGeneralTasks.length}</Badge>
                         </div>
                         </AccordionTrigger>
                         <AccordionContent className="px-4 py-4 space-y-4 border-t">
                             {filteredGeneralTasks.length > 0 ? (
                                 filteredGeneralTasks.map(task => (
-                                    <div key={task.id} className="p-3 border rounded-md bg-muted/10 space-y-3">
+                                    <div key={task.id} className="p-3.5 border border-gray-100 rounded-xl bg-[#fafcfb]/60 hover:bg-[#f2f7f4]/40 transition-colors space-y-3">
                                         <div className="flex flex-col md:flex-row gap-3 items-start">
                                             <div className="flex-1">
                                                 <div className="flex items-center gap-2">
-                                                    <p className="font-bold text-sm leading-tight">{task.title}</p>
-                                                    <Badge variant="outline" className="text-[8px] h-4 uppercase">{task.priority}</Badge>
+                                                    <p className="font-bold text-sm leading-tight text-gray-900">{task.title}</p>
+                                                    <Badge variant="outline" className="text-[8px] h-4 uppercase font-bold border-gray-200">{task.priority}</Badge>
                                                 </div>
-                                                <p className="text-[10px] text-muted-foreground uppercase mt-0.5">Internal Task</p>
+                                                <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider mt-0.5">Internal Task</p>
                                             </div>
                                             <div className="flex gap-2 w-full md:w-auto">
                                                 <div className="flex-1 md:w-28">
@@ -1383,22 +1517,24 @@ export default function CreateSchedulePage() {
                     </AccordionItem>
 
                     {/* Category: Inspections */}
-                    <AccordionItem value="inspections" className="border rounded-lg overflow-hidden bg-card">
-                        <AccordionTrigger className="px-4 py-3 text-sm font-bold hover:no-underline bg-muted/30 text-primary">
+                    <AccordionItem value="inspections" className="rounded-xl border border-gray-100 shadow-2xs overflow-hidden bg-white mb-3">
+                        <AccordionTrigger className="px-4 py-3 text-xs font-bold hover:no-underline bg-[#fafcfb] hover:bg-[#f2f7f4] text-[#2e5b3e] transition-colors border-b border-gray-100">
                         <div className="flex items-center gap-3">
-                            <ClipboardCheck className="h-4 w-4 text-primary"/>
-                            <span>Inspections</span>
-                            <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{filteredInspections.length}</Badge>
+                            <div className="h-7 w-7 rounded-lg bg-emerald-50 text-[#52ab76] flex items-center justify-center font-bold shrink-0">
+                                <ClipboardCheck className="h-3.5 w-3.5 text-[#52ab76]"/>
+                            </div>
+                            <span className="text-sm font-bold text-gray-900">Inspections</span>
+                            <Badge variant="secondary" className="h-5 px-2 text-[10px] font-extrabold rounded-full bg-emerald-50 text-[#2e5b3e] border border-emerald-200/60">{filteredInspections.length}</Badge>
                         </div>
                         </AccordionTrigger>
                         <AccordionContent className="px-4 py-4 space-y-4 border-t">
                             {filteredInspections.length > 0 ? (
                                 filteredInspections.map(inspection => (
-                                    <div key={inspection.id} className="p-3 border rounded-md bg-muted/10 space-y-3">
+                                    <div key={inspection.id} className="p-3.5 border border-gray-100 rounded-xl bg-[#fafcfb]/60 hover:bg-[#f2f7f4]/40 transition-colors space-y-3">
                                         <div className="flex flex-col md:flex-row gap-3 items-start">
                                             <div className="flex-1">
-                                                <p className="font-bold text-sm leading-tight">{inspection.title}</p>
-                                                <p className="text-[10px] text-muted-foreground uppercase mt-0.5">{inspection.siteName}</p>
+                                                <p className="font-bold text-sm leading-tight text-gray-900">{inspection.title}</p>
+                                                <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider mt-0.5">{inspection.siteName}</p>
                                             </div>
                                             <div className="flex gap-2 w-full md:w-auto">
                                                 <div className="flex-1 md:w-28">
@@ -1443,42 +1579,42 @@ export default function CreateSchedulePage() {
                 </TabsContent>
 
                 <TabsContent value="timeline" className="mt-0">
-                    <div className="grid gap-6">
+                    <div className="grid gap-4">
                         {activitiesByMember.filter(m => !inactiveUids.has(m.userId)).map(staff => (
-                            <Card key={staff.userId} className="border shadow-none bg-muted/5">
-                                <CardHeader className="py-3 px-4 border-b bg-muted/20">
+                            <Card key={staff.userId} className="rounded-xl border border-gray-100 shadow-2xs overflow-hidden bg-white">
+                                <CardHeader className="py-3 px-4 border-b border-gray-100 bg-[#fafcfb]">
                                     <div className="flex items-center gap-3">
-                                        <Avatar className="h-8 w-8 border">
+                                        <Avatar className="h-8 w-8 border border-emerald-200/60">
                                             <AvatarImage src={staff.photoURL || undefined} />
-                                            <AvatarFallback>{staff.userName.charAt(0)}</AvatarFallback>
+                                            <AvatarFallback className="bg-emerald-50 text-[#2e5b3e] font-bold text-xs">{staff.userName.charAt(0)}</AvatarFallback>
                                         </Avatar>
                                         <div>
-                                            <CardTitle className="text-sm font-bold">{staff.userName}</CardTitle>
-                                            <p className="text-[10px] text-muted-foreground uppercase font-medium">Timeline View</p>
+                                            <CardTitle className="text-sm font-bold text-gray-900">{staff.userName}</CardTitle>
+                                            <p className="text-[10px] text-[#52ab76] uppercase font-bold tracking-wider">Timeline Schedule</p>
                                         </div>
                                     </div>
                                 </CardHeader>
                                 <CardContent className="p-4 space-y-4">
                                     {staff.activities.length > 0 ? (
-                                        <div className="relative pl-6 border-l-2 border-primary/20 space-y-6 print:space-y-1">
+                                        <div className="relative pl-6 border-l-2 border-emerald-200/80 space-y-5 print:space-y-1">
                                             {staff.activities.map((activity, idx) => (
                                                 <div key={idx} className="relative">
-                                                    <div className="absolute -left-[31px] top-1 h-4 w-4 rounded-full border-2 border-primary bg-background shadow-sm" />
+                                                    <div className="absolute -left-[31px] top-1 h-3.5 w-3.5 rounded-full border-2 border-[#52ab76] bg-white shadow-xs" />
                                                     <div className="flex flex-col gap-1">
                                                         <div className="flex items-center justify-between">
-                                                            <Badge variant="outline" className="text-[9px] h-4 uppercase font-black bg-primary/10 text-primary border-primary/10">
+                                                            <Badge variant="outline" className="text-[9px] h-4 uppercase font-extrabold bg-emerald-50 text-[#2e5b3e] border-emerald-200/60">
                                                                 {activity.type}
                                                             </Badge>
                                                             {activity.timeAtSite && (
-                                                                <span className="text-xs font-bold text-destructive">
-                                                                    <Clock className="inline h-3 w-3 mr-1" />
+                                                                <span className="text-xs font-bold text-[#52ab76] flex items-center gap-1">
+                                                                    <Clock className="h-3 w-3" />
                                                                     {formatTime12h(activity.timeAtSite)}
                                                                 </span>
                                                             )}
                                                         </div>
-                                                        <p className="font-bold text-sm leading-tight mt-1">{activity.title}</p>
+                                                        <p className="font-bold text-sm leading-tight text-gray-900 mt-1">{activity.title}</p>
                                                         {activity.note && (
-                                                            <p className="text-xs text-muted-foreground italic mt-1 pl-2 border-l-2 border-muted-foreground/20">
+                                                            <p className="text-xs text-muted-foreground italic mt-1 pl-2 border-l-2 border-gray-200">
                                                                 {activity.note}
                                                             </p>
                                                         )}
@@ -1487,7 +1623,7 @@ export default function CreateSchedulePage() {
                                             ))}
                                         </div>
                                     ) : (
-                                        <div className="text-center py-6 border border-dashed rounded bg-background">
+                                        <div className="text-center py-6 border border-dashed border-gray-200 rounded-xl bg-gray-50/50">
                                             <p className="text-xs text-muted-foreground italic">No specific activities assigned chronologically.</p>
                                         </div>
                                     )}
@@ -1495,20 +1631,21 @@ export default function CreateSchedulePage() {
                             </Card>
                         ))}
                         {activitiesByMember.filter(m => !inactiveUids.has(m.userId)).length === 0 && (
-                            <div className="text-center py-12 border border-dashed rounded-lg">
-                                <Users className="h-8 w-8 text-muted-foreground/30 mx-auto mb-2" />
-                                <p className="text-muted-foreground italic">No staff assigned to any activities yet.</p>
+                            <div className="text-center py-12 border border-dashed border-gray-200 rounded-xl bg-gray-50/30">
+                                <Users className="h-8 w-8 text-gray-300 mx-auto mb-2" />
+                                <p className="text-muted-foreground italic text-xs">No staff assigned to any activities yet.</p>
                             </div>
                         )}
                     </div>
                 </TabsContent>
-            </Tabs>
-        </CardContent>
-        <CardFooter className="justify-end bg-muted/10 border-t py-4">
-          <Button onClick={handleSaveOrUpdate} disabled={!date || isLoading} className="w-full md:w-auto">
-            {isEditing ? 'Confirm Staff Plan' : 'Save Daily Plan'}
-          </Button>
-        </CardFooter>
+            </CardContent>
+            <CardFooter className="justify-end bg-[#fafcfb] border-t border-gray-100 py-3.5 px-4 sm:px-5">
+              <Button onClick={handleSaveOrUpdate} disabled={!date || isLoading} className="rounded-lg px-6 h-9 text-xs font-bold bg-[#52ab76] hover:bg-[#439663] text-white shadow-xs transition-all">
+                <Check className="mr-1.5 h-3.5 w-3.5" />
+                {isEditing ? 'Confirm Staff Plan' : 'Save Daily Plan'}
+              </Button>
+            </CardFooter>
+          </Tabs>
       </Card>
 
       {/* Floating Staffing Summary Bubble */}
@@ -1516,13 +1653,12 @@ export default function CreateSchedulePage() {
         <SheetTrigger asChild>
             <Button 
                 size="lg" 
-                className="fixed bottom-6 right-6 h-14 w-14 rounded-full shadow-2xl z-50 p-0 group"
-                variant="default"
+                className="fixed bottom-6 right-6 h-14 w-14 rounded-full shadow-2xl z-50 p-0 group bg-[#52ab76] hover:bg-[#439663] text-white"
             >
                 <div className="relative">
                     <Users className="h-6 w-6" />
                     {staffingSummary.assigned.length > 0 && (
-                        <Badge className="absolute -top-3 -right-3 h-5 min-w-[1.25rem] flex items-center justify-center p-0 text-[10px] bg-white text-primary border-primary">
+                        <Badge className="absolute -top-3 -right-3 h-5 min-w-[1.25rem] flex items-center justify-center p-0 text-[10px] bg-white text-[#2e5b3e] border border-emerald-200 font-extrabold shadow-sm">
                             {staffingSummary.assigned.length}
                         </Badge>
                     )}
@@ -1531,52 +1667,54 @@ export default function CreateSchedulePage() {
             </Button>
         </SheetTrigger>
         <SheetContent side="right" className="w-full sm:max-w-md p-0 overflow-hidden flex flex-col">
-            <SheetHeader className="p-6 border-b bg-primary/5">
+            <SheetHeader className="p-6 border-b border-gray-100 bg-[#fafcfb]">
                 <div className="flex items-center gap-3">
-                    <Users className="h-6 w-6 text-primary" />
+                    <div className="h-9 w-9 rounded-xl bg-emerald-50 text-[#52ab76] flex items-center justify-center font-bold shrink-0">
+                        <Users className="h-5 w-5 text-[#52ab76]" />
+                    </div>
                     <div>
-                        <SheetTitle className="text-xl">Staffing Summary</SheetTitle>
-                        <SheetDescription>Operational overview for {format(new Date(date), 'MMM dd, yyyy')}</SheetDescription>
+                        <SheetTitle className="text-xl font-bold text-gray-900">Staffing Summary</SheetTitle>
+                        <SheetDescription className="text-xs text-gray-500">Operational overview for {format(new Date(date), 'MMM dd, yyyy')}</SheetDescription>
                     </div>
                 </div>
             </SheetHeader>
             
             <ScrollArea className="flex-1">
-                <div className="p-6 space-y-8">
+                <div className="p-6 space-y-6">
                     {/* 1. Assigned Staff */}
                     <section className="space-y-4">
                         <div className="flex items-center justify-between">
-                            <h3 className="text-sm font-black uppercase tracking-widest text-primary flex items-center gap-2">
-                                <UserCheck className="h-4 w-4" /> Assigned
+                            <h3 className="text-xs font-black uppercase tracking-widest text-[#2e5b3e] flex items-center gap-2">
+                                <UserCheck className="h-4 w-4 text-[#52ab76]" /> Assigned
                             </h3>
-                            <Badge variant="secondary" className="h-5">{staffingSummary.assigned.length}</Badge>
+                            <Badge variant="secondary" className="h-5 px-2 text-[10px] font-extrabold rounded-full bg-emerald-50 text-[#2e5b3e] border border-emerald-200/60">{staffingSummary.assigned.length}</Badge>
                         </div>
                         <div className="space-y-3">
                             {staffingSummary.assigned.map(staff => (
-                                <div key={staff.userId} className="p-3 border rounded-lg bg-card shadow-sm space-y-2">
+                                <div key={staff.userId} className="p-3 border border-gray-100 rounded-xl bg-white shadow-2xs space-y-2">
                                     <div className="flex items-center gap-3">
-                                        <Avatar className="h-8 w-8">
+                                        <Avatar className="h-8 w-8 border border-emerald-200/50">
                                             <AvatarImage src={staff.photoURL || undefined} className="object-cover" />
-                                            <AvatarFallback>{staff.userName.charAt(0)}</AvatarFallback>
+                                            <AvatarFallback className="bg-emerald-50 text-[#2e5b3e] text-xs font-bold">{staff.userName.charAt(0)}</AvatarFallback>
                                         </Avatar>
-                                        <span className="font-bold text-sm bg-primary/10 text-primary px-2 py-0.5 rounded">{staff.userName}</span>
+                                        <span className="font-bold text-xs bg-emerald-50 text-[#2e5b3e] px-2 py-0.5 rounded-md border border-emerald-200/50">{staff.userName}</span>
                                     </div>
                                     <div className="grid gap-1.5 pl-11">
                                         <ul className="space-y-2">
                                             {staff.activities.map((item, i) => (
                                                 <li key={i} className="text-[11px] leading-tight flex flex-col">
                                                     <div className="flex items-center gap-2 mb-0.5">
-                                                        <span className="text-[8px] font-black uppercase tracking-tighter text-muted-foreground/60">{item.type}</span>
-                                                        {item.timeAtSite && <span className="text-[9px] text-destructive font-black">@{formatTime12h(item.timeAtSite)}</span>}
+                                                        <span className="text-[8px] font-black uppercase tracking-tighter text-[#52ab76]">{item.type}</span>
+                                                        {item.timeAtSite && <span className="text-[9px] text-amber-600 font-black">@{formatTime12h(item.timeAtSite)}</span>}
                                                     </div>
-                                                    <span className="font-bold text-foreground/90">• {item.title}</span>
+                                                    <span className="font-bold text-gray-900">• {item.title}</span>
                                                 </li>
                                             ))}
                                         </ul>
                                     </div>
                                 </div>
                             ))}
-                            {staffingSummary.assigned.length === 0 && <p className="text-xs text-muted-foreground text-center py-4 italic border rounded-lg border-dashed">No staff assigned yet.</p>}
+                            {staffingSummary.assigned.length === 0 && <p className="text-xs text-muted-foreground text-center py-4 italic border rounded-xl border-dashed border-gray-200">No staff assigned yet.</p>}
                         </div>
                     </section>
 
@@ -1585,14 +1723,14 @@ export default function CreateSchedulePage() {
                     {/* 2. Off Duty Staff */}
                     <section className="space-y-4">
                         <div className="flex items-center justify-between">
-                            <h3 className="text-sm font-black uppercase tracking-widest text-destructive flex items-center gap-2">
+                            <h3 className="text-xs font-black uppercase tracking-widest text-destructive flex items-center gap-2">
                                 <Moon className="h-4 w-4" /> Off-Duty
                             </h3>
-                            <Badge variant="outline" className="h-5 border-destructive text-destructive">{staffingSummary.offDuty.length}</Badge>
+                            <Badge variant="outline" className="h-5 px-2 text-[10px] font-extrabold rounded-full border-destructive/30 text-destructive">{staffingSummary.offDuty.length}</Badge>
                         </div>
                         <div className="grid grid-cols-1 gap-2">
                             {staffingSummary.offDuty.map(staff => (
-                                <div key={staff.userId} className="flex items-center justify-between p-2.5 border rounded-md bg-destructive/5 border-destructive/10">
+                                <div key={staff.userId} className="flex items-center justify-between p-2.5 border rounded-xl bg-destructive/5 border-destructive/10">
                                     <div className="flex items-center gap-3">
                                         <Avatar className="h-7 w-7 border-destructive/20 border">
                                             <AvatarImage src={staff.photoURL || undefined} />
@@ -1614,28 +1752,39 @@ export default function CreateSchedulePage() {
                     {/* 3. Available Staff */}
                     <section className="space-y-4">
                         <div className="flex items-center justify-between">
-                            <h3 className="text-sm font-black uppercase tracking-widest text-muted-foreground flex items-center gap-2">
+                            <h3 className="text-xs font-black uppercase tracking-widest text-gray-500 flex items-center gap-2">
                                 <UserMinus className="h-4 w-4" /> Available
                             </h3>
-                            <Badge variant="secondary" className="h-5">{staffingSummary.available.length}</Badge>
+                            <Badge variant="secondary" className="h-5 px-2 text-[10px] font-extrabold rounded-full">{staffingSummary.available.length}</Badge>
                         </div>
-                        <div className="grid grid-cols-2 gap-3">
+                        <div className="grid grid-cols-2 gap-2.5">
                             {staffingSummary.available.map(staff => (
-                                <div key={staff.userId} className="flex items-center gap-2 p-2 border rounded-md bg-muted/30">
+                                <div key={staff.userId} className="flex items-center gap-2 p-2 border border-gray-100 rounded-xl bg-[#fafcfb]">
                                     <Avatar className="h-6 w-6">
                                         <AvatarImage src={staff.photoURL || undefined} />
                                         <AvatarFallback className="text-[9px]">{staff.userName.charAt(0)}</AvatarFallback>
                                     </Avatar>
-                                    <span className="text-[11px] font-medium truncate bg-primary/10 text-primary px-1 rounded">{staff.userName}</span>
+                                    <span className="text-[11px] font-bold truncate text-gray-700">{staff.userName}</span>
                                 </div>
                             ))}
-                            {staffingSummary.available.length === 0 && <p className="col-span-2 text-xs text-muted-foreground text-center py-4 italic border rounded-lg border-dashed">All staff fully utilized.</p>}
+                            {staffingSummary.available.length === 0 && <p className="col-span-2 text-xs text-muted-foreground text-center py-4 italic border rounded-xl border-dashed border-gray-200">All staff fully utilized.</p>}
                         </div>
                     </section>
                 </div>
             </ScrollArea>
         </SheetContent>
       </Sheet>
+
+      <LeaveSwapDialog open={showLeaveSwapModal} onOpenChange={setShowLeaveSwapModal} defaultOriginalDate={date} />
     </div>
   );
 }
+
+export default function CreateSchedulePage() {
+  return (
+    <Suspense fallback={<div className="p-6 text-center">Loading schedule...</div>}>
+      <CreateScheduleContent />
+    </Suspense>
+  );
+}
+

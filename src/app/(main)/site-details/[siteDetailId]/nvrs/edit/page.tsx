@@ -17,11 +17,11 @@ import { useFirestore, updateDocumentNonBlocking, useDoc, useMemoFirebase, useCo
 import { collection, doc, arrayUnion, addDoc, updateDoc } from 'firebase/firestore';
 import { useRouter, useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { ArrowLeft, Check, ChevronsUpDown, PlusCircle, Trash2 } from 'lucide-react';
+import { ArrowLeft, Check, ChevronsUpDown, Plus, PlusCircle, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { NVR, SiteDetail, NVRBrand } from '@/lib/types';
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useRef } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
@@ -37,6 +37,8 @@ import {
 } from '@/components/ui/dialog';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+
+import { apiAddDoc, apiUpdateDoc } from '@/lib/api-mutations';
 
 const hddSchema = z.object({
   size: z.string().min(1, 'Size is required'),
@@ -114,16 +116,36 @@ export default function EditNvrPage() {
   const selectedBrandName = form.watch('brand');
   const modelsForSelectedBrand = useMemo(() => {
     if (!selectedBrandName || !nvrBrands) return [];
-    const brand = nvrBrands.find(b => b.name === selectedBrandName);
-    return brand?.models || [];
+    const brand = nvrBrands.find(b => b?.name && b.name.trim().toLowerCase() === selectedBrandName.trim().toLowerCase());
+    if (!brand || !brand.models) return [];
+    if (Array.isArray(brand.models)) return brand.models;
+    if (typeof brand.models === 'string') {
+      try {
+        const parsed = JSON.parse(brand.models);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+    return [];
   }, [selectedBrandName, nvrBrands]);
 
+  // Ensure model is cleared when brand changes if current model doesn't belong to the new brand
+  const prevBrandRef = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (nvr && form.getValues('brand') !== selectedBrandName) {
-      form.setValue('model', '');
+    const currentBrand = (selectedBrandName || '').trim().toLowerCase();
+    if (prevBrandRef.current !== undefined && prevBrandRef.current !== currentBrand) {
+      const currentModel = form.getValues('model');
+      if (currentModel) {
+        const isModelValid = modelsForSelectedBrand.some(m => m.toLowerCase() === currentModel.toLowerCase());
+        if (!isModelValid) {
+          form.setValue('model', '');
+        }
+      }
     }
-  }, [selectedBrandName, form, nvr]);
-  
+    prevBrandRef.current = currentBrand;
+  }, [selectedBrandName, modelsForSelectedBrand, form]);
+
   useEffect(() => {
       if (nvr) {
           const hddData = (nvr as any).hdds || ( (nvr as any).hddSize && (nvr as any).hddCount ? [{ size: (nvr as any).hddSize, count: (nvr as any).hddCount }] : []);
@@ -140,20 +162,22 @@ export default function EditNvrPage() {
   }, [nvr, form]);
 
   const handleAddNewBrand = async () => {
-    if (!firestore || !newBrandName.trim()) return;
+    if (!newBrandName.trim()) return;
+    const name = newBrandName.trim();
     const newBrand = {
-      name: newBrandName.trim(),
+      name,
       models: [],
     };
     try {
-      await addDoc(collection(firestore, 'nvrBrands'), newBrand);
-      form.setValue('brand', newBrand.name);
-      toast({ title: 'Brand added' });
+      await apiAddDoc('nvrBrands', newBrand);
+      form.setValue('brand', name);
+      form.setValue('model', '');
+      toast({ title: 'Brand added', description: `Registered "${name}" in catalog.` });
     } catch (error: any) {
       toast({
         variant: 'destructive',
         title: 'Error adding brand',
-        description: error.message,
+        description: error.message || 'Could not add brand.',
       });
     } finally {
       setShowAddBrandDialog(false);
@@ -162,50 +186,88 @@ export default function EditNvrPage() {
   };
 
   const handleAddNewModel = async () => {
-    if (!firestore || !newModelName.trim() || !selectedBrandName || !nvrBrands) return;
-    const brandDoc = nvrBrands.find(b => b.name === selectedBrandName);
-    if (!brandDoc) {
+    if (!selectedBrandName || !selectedBrandName.trim()) {
       toast({
         variant: 'destructive',
-        title: 'Please wait',
-        description: 'The new brand is still being saved. Please try again in a moment.',
+        title: 'Brand Required',
+        description: 'Please select or enter a Brand first before adding a Model.',
       });
       return;
     }
-
-    const brandRef = doc(firestore, 'nvrBrands', brandDoc.id);
+    if (!newModelName.trim()) return;
+    const modelName = newModelName.trim();
+    const brandDoc = nvrBrands?.find(b => b?.name && b.name.trim().toLowerCase() === selectedBrandName.trim().toLowerCase());
+    
     try {
-      await updateDoc(brandRef, { models: arrayUnion(newModelName.trim()) });
-      form.setValue('model', newModelName.trim());
-      toast({ title: 'Model added' });
+      if (brandDoc) {
+        const existingModels = Array.isArray(brandDoc.models) ? brandDoc.models : (typeof brandDoc.models === 'string' ? JSON.parse(brandDoc.models || '[]') : []);
+        const updatedModels = Array.from(new Set([...existingModels, modelName]));
+        await apiUpdateDoc(`nvrBrands/${brandDoc.id}`, { models: updatedModels });
+      } else {
+        await apiAddDoc('nvrBrands', {
+          name: selectedBrandName.trim(),
+          models: [modelName],
+        });
+      }
+      form.setValue('model', modelName);
+      toast({ title: 'Model added', description: `Registered "${modelName}" for ${selectedBrandName}.` });
     } catch (error: any) {
       toast({
         variant: 'destructive',
         title: 'Error adding model',
-        description: error.message,
+        description: error.message || 'Could not add model.',
       });
     } finally {
-        setShowAddModelDialog(false);
-        setNewModelName('');
+      setShowAddModelDialog(false);
+      setNewModelName('');
     }
   };
 
-  function onSubmit(values: z.infer<typeof nvrSchema>) {
-    if (!firestore || !nvrRef) return;
+  async function onSubmit(values: z.infer<typeof nvrSchema>) {
+    if (!siteDetailId || !nvrId) return;
     
     const dataToSubmit = {
       ...values,
       totalChannels: values.totalChannels ?? null,
     };
 
-    updateDocumentNonBlocking(nvrRef, dataToSubmit);
-    
-    toast({
-      title: 'NVR Updated',
-      description: `The NVR details have been updated.`,
-    });
-    form.reset({}, { keepValues: true });
-    router.push(`/site-details/${siteDetailId}`);
+    try {
+      // Ensure brand and model are saved correspondingly to nvrBrands in database
+      const brandName = values.brand?.trim();
+      const modelName = values.model?.trim();
+      if (brandName) {
+        const brandDoc = nvrBrands?.find(b => b?.name && b.name.toLowerCase() === brandName.toLowerCase());
+        if (brandDoc) {
+          if (modelName) {
+            const existingModels = Array.isArray(brandDoc.models) ? brandDoc.models : [];
+            if (!existingModels.some(m => m.toLowerCase() === modelName.toLowerCase())) {
+              const updatedModels = [...existingModels, modelName];
+              await apiUpdateDoc(`nvrBrands/${brandDoc.id}`, { models: updatedModels });
+            }
+          }
+        } else {
+          await apiAddDoc('nvrBrands', {
+            name: brandName,
+            models: modelName ? [modelName] : [],
+          });
+        }
+      }
+
+      await apiUpdateDoc(`siteDetails/${siteDetailId}/nvrs/${nvrId}`, dataToSubmit);
+      
+      toast({
+        title: 'NVR Updated',
+        description: `The NVR details have been updated.`,
+      });
+      form.reset({}, { keepValues: true });
+      router.push(`/site-details/${siteDetailId}?tab=nvrs`);
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Error updating NVR',
+        description: err.message || 'Could not update NVR.',
+      });
+    }
   }
 
   const isLoading = isNvrLoading || isSiteDetailLoading || areNvrsLoading || areBrandsLoading;
@@ -306,30 +368,38 @@ export default function EditNvrPage() {
                                     <Popover open={openBrandPopover} onOpenChange={setOpenBrandPopover}>
                                         <PopoverTrigger asChild>
                                             <FormControl>
-                                                <Button
-                                                    variant="outline"
-                                                    role="combobox"
-                                                    className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
-                                                    disabled={areBrandsLoading}
-                                                >
-                                                    {field.value || (areBrandsLoading ? "Loading brands..." : "Select brand")}
-                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                                </Button>
+                                                <div className="relative w-full">
+                                                  <Input
+                                                    placeholder="Type or select brand (e.g. Hikvision)"
+                                                    value={field.value ?? ''}
+                                                    onChange={(e) => field.onChange(e.target.value)}
+                                                    className="h-9 text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500 bg-white pr-8"
+                                                  />
+                                                  <Button
+                                                    type="button"
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    onClick={() => setOpenBrandPopover(!openBrandPopover)}
+                                                    className="absolute right-0 top-0 h-9 w-8 p-0 text-gray-400 hover:text-gray-600"
+                                                  >
+                                                    <ChevronsUpDown className="h-3.5 w-3.5" />
+                                                  </Button>
+                                                </div>
                                             </FormControl>
                                         </PopoverTrigger>
-                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
                                             <Command>
-                                                <CommandInput placeholder="Search brand..." />
+                                                <CommandInput placeholder="Search catalog brand..." />
                                                 <CommandList>
-                                                    <CommandEmpty>No brand found.</CommandEmpty>
+                                                    <CommandEmpty>No matching catalog brand. You can type directly.</CommandEmpty>
                                                     <CommandGroup>
-                                                        {nvrBrands?.map((brand) => (
+                                                        {nvrBrands?.filter(brand => brand?.name)?.map((brand) => (
                                                             <CommandItem
                                                                 value={brand.name}
                                                                 key={brand.id}
                                                                 onSelect={() => {
-                                                                    form.setValue("brand", brand.name === field.value ? "" : brand.name)
-                                                                    setOpenBrandPopover(false)
+                                                                    form.setValue("brand", brand.name);
+                                                                    setOpenBrandPopover(false);
                                                                 }}
                                                             >
                                                                 <Check className={cn("mr-2 h-4 w-4", brand.name === field.value ? "opacity-100" : "opacity-0")} />
@@ -342,7 +412,7 @@ export default function EditNvrPage() {
                                         </PopoverContent>
                                     </Popover>
                                     <Button variant="outline" size="icon" type="button" onClick={() => setShowAddBrandDialog(true)}>
-                                        <PlusCircle className="h-4 w-4" />
+                                        <Plus className="h-4 w-4 text-[#52ab76]" />
                                     </Button>
                                 </div>
                                 <FormMessage />
@@ -359,30 +429,40 @@ export default function EditNvrPage() {
                                     <Popover open={openModelPopover} onOpenChange={setOpenModelPopover}>
                                         <PopoverTrigger asChild>
                                             <FormControl>
-                                                <Button
-                                                    variant="outline"
-                                                    role="combobox"
-                                                    className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
-                                                    disabled={!selectedBrandName}
-                                                >
-                                                    {field.value || "Select model"}
-                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                                </Button>
+                                                <div className="relative w-full">
+                                                  <Input
+                                                    placeholder="Type or select model (e.g. DS-7608NI-K2)"
+                                                    value={field.value ?? ''}
+                                                    onChange={(e) => field.onChange(e.target.value)}
+                                                    className="h-9 text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500 bg-white pr-8"
+                                                  />
+                                                  <Button
+                                                    type="button"
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    onClick={() => setOpenModelPopover(!openModelPopover)}
+                                                    className="absolute right-0 top-0 h-9 w-8 p-0 text-gray-400 hover:text-gray-600"
+                                                  >
+                                                    <ChevronsUpDown className="h-3.5 w-3.5" />
+                                                  </Button>
+                                                </div>
                                             </FormControl>
                                         </PopoverTrigger>
-                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
                                             <Command>
-                                                <CommandInput placeholder="Search model..." />
+                                                <CommandInput placeholder="Search catalog model..." />
                                                 <CommandList>
-                                                    <CommandEmpty>No model found for this brand.</CommandEmpty>
+                                                    <CommandEmpty>
+                                                      {selectedBrandName ? "No catalog model found for this brand. You can type directly." : "Type custom model directly."}
+                                                    </CommandEmpty>
                                                     <CommandGroup>
                                                         {modelsForSelectedBrand.map((model) => (
                                                             <CommandItem
                                                                 value={model}
                                                                 key={model}
                                                                 onSelect={() => {
-                                                                    form.setValue("model", model === field.value ? "" : model)
-                                                                    setOpenModelPopover(false)
+                                                                    form.setValue("model", model);
+                                                                    setOpenModelPopover(false);
                                                                 }}
                                                             >
                                                                 <Check className={cn("mr-2 h-4 w-4", model === field.value ? "opacity-100" : "opacity-0")} />
@@ -394,8 +474,8 @@ export default function EditNvrPage() {
                                             </Command>
                                         </PopoverContent>
                                     </Popover>
-                                    <Button variant="outline" size="icon" type="button" onClick={() => setShowAddModelDialog(true)} disabled={!selectedBrandName}>
-                                        <PlusCircle className="h-4 w-4" />
+                                    <Button variant="outline" size="icon" type="button" onClick={() => setShowAddModelDialog(true)}>
+                                        <Plus className="h-4 w-4 text-[#52ab76]" />
                                     </Button>
                                 </div>
                                 <FormMessage />

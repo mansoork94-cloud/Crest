@@ -106,8 +106,6 @@ export default function LeaveRequestDetailsPage() {
         }
 
         setIsSaving(true);
-        // Artificial delay for Saving Progress visibility
-        await new Promise(resolve => setTimeout(resolve, 800));
 
         const requestRef = doc(firestore, 'leave-requests', request.id);
         

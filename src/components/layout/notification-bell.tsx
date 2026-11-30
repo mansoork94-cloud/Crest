@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useEffect } from 'react';
 import { useAuth } from '@/firebase/auth/auth-provider';
-import { useCollection, useValue, useFirestore, useMemoFirebase } from '@/firebase';
+import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, query, where } from 'firebase/firestore';
 import type { Ticket, Appointment, SiteVisit, LeaveRequest } from '@/lib/types';
 import { Bell } from 'lucide-react';
@@ -23,94 +23,93 @@ export default function NotificationBell() {
   const { profile } = useAuth();
   const firestore = useFirestore();
   const [lastChecked, setLastChecked] = useState<Date | null>(null);
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
+    setMounted(true);
     const storedTimestamp = localStorage.getItem('lastNotificationCheck');
     if (storedTimestamp) {
       setLastChecked(new Date(parseInt(storedTimestamp, 10)));
     }
   }, []);
   
+  const profileUid = profile?.uid || (profile as any)?.id;
+
   const ticketsQuery = useMemoFirebase(() => {
-    if (!firestore || !profile || profile.role === 'client') return null;
-    return query(collection(firestore, 'tickets'), where('assignedToUids', 'array-contains', profile.uid));
-  }, [firestore, profile]);
+    if (!firestore || !profile || !profileUid || profile.role === 'client') return null;
+    return query(collection(firestore, 'tickets'), where('assignedToUids', 'array-contains', profileUid));
+  }, [firestore, profile, profileUid]);
   const { data: assignedTickets } = useCollection<Ticket>(ticketsQuery);
 
   const appointmentsQuery = useMemoFirebase(() => {
-    if (!firestore || !profile) return null;
-    return query(collection(firestore, 'appointments'), where('memberUids', 'array-contains', profile.uid));
-  }, [firestore, profile]);
-  const { data: userAppointments } = useCollection<Appointment>(appointmentsQuery);
+    if (!firestore || !profile || !profileUid || profile.role === 'client') return null;
+    return query(collection(firestore, 'appointments'), where('memberUids', 'array-contains', profileUid));
+  }, [firestore, profile, profileUid]);
+  const { data: assignedAppointments } = useCollection<Appointment>(appointmentsQuery);
 
   const siteVisitsQuery = useMemoFirebase(() => {
-    if (!firestore || !profile) return null;
-    return query(collection(firestore, 'site-visits'), where('memberUids', 'array-contains', profile.uid));
-  }, [firestore, profile]);
-  const { data: userSiteVisits } = useCollection<SiteVisit>(siteVisitsQuery);
+    if (!firestore || !profile || !profileUid || profile.role === 'client') return null;
+    return query(collection(firestore, 'siteVisits'), where('memberUids', 'array-contains', profileUid));
+  }, [firestore, profile, profileUid]);
+  const { data: assignedSiteVisits } = useCollection<SiteVisit>(siteVisitsQuery);
 
-  const leaveRequestsQuery = useMemoFirebase(() => {
-    if (!firestore || !profile) return null;
-    return query(collection(firestore, 'leave-requests'), where('userId', '==', profile.uid));
+  const leavesQuery = useMemoFirebase(() => {
+    if (!firestore || !profile || profile.role !== 'admin') return null;
+    return query(collection(firestore, 'leaveRequests'), where('status', '==', 'pending'));
   }, [firestore, profile]);
-  const { data: userLeaveRequests } = useCollection<LeaveRequest>(leaveRequestsQuery);
+  const { data: pendingLeaves } = useCollection<LeaveRequest>(leavesQuery);
 
   const notifications = useMemo(() => {
-    if (!profile) return [];
-    const allNotifications: any[] = [];
-    
-    // Ticket assignments
-    (assignedTickets || []).forEach(ticket => {
-        allNotifications.push({
-            id: `ticket-${ticket.id}`,
-            type: 'Ticket Assigned',
-            title: ticket.title,
-            description: `Assigned to you`,
-            createdAt: ticket.updatedAt || ticket.createdAt,
-            url: `/tickets/${ticket.id}`
-        });
+    const list: Array<{ id: string; title: string; description: string; createdAt: string; type: string; url: string }> = [];
+
+    assignedTickets?.forEach(t => {
+      list.push({
+        id: `ticket-${t.id}`,
+        title: t.title,
+        description: `Priority: ${t.priority} • Status: ${t.status}`,
+        createdAt: t.createdAt || new Date().toISOString(),
+        type: 'Ticket',
+        url: `/tickets`
+      });
     });
 
-    // Appointment invitations
-    (userAppointments || []).forEach(appt => {
-         allNotifications.push({
-            id: `appt-${appt.id}`,
-            type: 'Appointment',
-            title: appt.title,
-            description: `You were added to an appointment`,
-            createdAt: appt.createdAt,
-            url: `/appointment/${appt.id}/edit`
-        });
-    });
-    
-    // Site Visit invitations
-    (userSiteVisits || []).forEach(visit => {
-         allNotifications.push({
-            id: `visit-${visit.id}`,
-            type: 'Site Visit',
-            title: visit.title,
-            description: `You were added to a site visit`,
-            createdAt: visit.createdAt,
-            url: `/site-visit/${visit.id}/edit`
-        });
+    assignedAppointments?.forEach(a => {
+      list.push({
+        id: `appointment-${a.id}`,
+        title: a.title,
+        description: `Date: ${a.date} at ${a.time}`,
+        createdAt: a.createdAt || new Date().toISOString(),
+        type: 'Engagement',
+        url: `/appointment`
+      });
     });
 
-    // Leave request updates
-    (userLeaveRequests || []).forEach(req => {
-        if(req.updatedAt && req.updatedAt !== req.requestedAt) {
-            allNotifications.push({
-                id: `leave-${req.id}`,
-                type: 'Leave Request',
-                title: `Status updated to ${req.status}`,
-                description: `For leave from ${req.startDate} to ${req.endDate}`,
-                createdAt: req.updatedAt,
-                url: `/attendance/manage-leaves/${req.id}`
-            });
-        }
+    assignedSiteVisits?.forEach(v => {
+      list.push({
+        id: `visit-${v.id}`,
+        title: v.title,
+        description: `Date: ${v.date} at ${v.time}`,
+        createdAt: v.createdAt || new Date().toISOString(),
+        type: 'Site Visit',
+        url: `/site-visit`
+      });
     });
 
-    return allNotifications.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 10);
-  }, [assignedTickets, userAppointments, userSiteVisits, userLeaveRequests, profile]);
+    if (profile?.role === 'admin') {
+      pendingLeaves?.forEach(l => {
+        list.push({
+          id: `leave-${l.id}`,
+          title: `Leave Request: ${l.userName}`,
+          description: `${l.startDate} to ${l.endDate} (${l.reason})`,
+          createdAt: l.requestedAt || new Date().toISOString(),
+          type: 'Leave',
+          url: `/hr-leave`
+        });
+      });
+    }
+
+    return list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  }, [assignedTickets, assignedAppointments, assignedSiteVisits, pendingLeaves, profile]);
 
   const unreadCount = useMemo(() => {
     if (!lastChecked) return notifications.length;
@@ -118,21 +117,29 @@ export default function NotificationBell() {
   }, [notifications, lastChecked]);
 
   const handleOpenChange = (open: boolean) => {
-    if (!open && unreadCount > 0) {
+    if (open) {
       const newTimestamp = Date.now();
       localStorage.setItem('lastNotificationCheck', newTimestamp.toString());
       setLastChecked(new Date(newTimestamp));
     }
   };
 
-  // Only hide for clients
+  // Guard hydration and hide for clients
+  if (!mounted) {
+    return (
+      <Button variant="ghost" size="icon" className="relative h-8 w-8 hover:bg-primary/10 transition-colors opacity-50" disabled>
+        <Bell className="h-5 w-5 text-foreground/70" />
+      </Button>
+    );
+  }
+
   if (!profile || profile.role === 'client') {
-      return null;
+    return null;
   }
   
   return (
     <DropdownMenu onOpenChange={handleOpenChange}>
-      <DropdownMenuTrigger asChild>
+      <DropdownMenuTrigger asChild id="notification-bell-trigger">
         <Button variant="ghost" size="icon" className="relative h-8 w-8 hover:bg-primary/10 transition-colors">
           <Bell className="h-5 w-5 text-foreground/70" />
           {unreadCount > 0 && (

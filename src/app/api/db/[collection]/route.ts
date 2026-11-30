@@ -1,0 +1,53 @@
+import { NextResponse } from 'next/server';
+import { DataService } from '@/services/data-service';
+import { sendFcmPushToUser } from '@/lib/fcm';
+import { notifyAssignmentsOnCreate } from '@/lib/assignment-notifications';
+import { notifyPointsAchievedOnCreate } from '@/lib/points-notifications';
+
+export async function GET(
+  request: Request,
+  { params }: { params: Promise<{ collection: string }> }
+) {
+  try {
+    const { collection } = await params;
+    const items = await DataService.getCollection(collection);
+    return NextResponse.json({ data: items });
+  } catch (error: any) {
+    console.error(`Error fetching collection:`, error);
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+}
+
+export async function POST(
+  request: Request,
+  { params }: { params: Promise<{ collection: string }> }
+) {
+  try {
+    const { collection } = await params;
+    const body = await request.json();
+    const skipNotifications = request.headers.get('x-skip-notifications') === 'true';
+    const created = await DataService.createDoc(collection, body);
+    if (!created) {
+      return NextResponse.json(
+        { error: `Failed to save record in ${collection}`, data: null },
+        { status: 422 }
+      );
+    }
+    if (!skipNotifications) {
+      const lowerCol = collection.toLowerCase();
+      if (
+        (lowerCol === 'appnotifications' || lowerCol === 'appnotification' || lowerCol === 'notifications') &&
+        body?.userId
+      ) {
+        sendFcmPushToUser(body.userId, body.title || 'CREST Update', body.body || '', body.url).catch(() => {});
+      } else {
+        notifyAssignmentsOnCreate(collection, created || body).catch(() => {});
+      }
+      notifyPointsAchievedOnCreate(collection, created || body).catch(() => {});
+    }
+    return NextResponse.json({ data: created }, { status: 201 });
+  } catch (error: any) {
+    console.error(`Error creating document in ${collection}:`, error);
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+}

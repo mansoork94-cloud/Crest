@@ -1,0 +1,205 @@
+package com.crestsolutions.field.data
+
+data class UserSession(
+    val uid: String,
+    val email: String,
+    val displayName: String,
+    val role: String,
+    val status: String,
+    val photoURL: String? = null
+)
+
+data class CompanyProfileInfo(
+    val name: String = "CREST",
+    val logoUrl: String? = null
+)
+
+data class AttendanceRecord(
+    val id: String,
+    val userId: String,
+    val date: String,
+    val checkInTime: String,
+    val checkOutTime: String?,
+    val checkInLatitude: Double?,
+    val checkInLongitude: Double?,
+    val checkOutLatitude: Double?,
+    val checkOutLongitude: Double?
+)
+
+data class ProjectTaskItem(
+    val id: String,
+    val name: String,
+    val status: String,
+    val priority: String,
+    val quantity: Int?,
+    val quantityDone: Int?,
+    val dueDate: String
+)
+
+data class ProjectWorkScope(
+    val id: String,
+    val name: String,
+    val description: String,
+    val tasks: List<ProjectTaskItem>
+)
+
+data class GroupWorkLogItem(
+    val id: String,
+    val date: String,
+    val timeIn: String,
+    val timeOut: String,
+    val hours: Double,
+    val usersSummary: String,
+    val taskSummary: String
+)
+
+data class DailyTaskLogEntry(
+    val workScopeId: String,
+    val taskId: String,
+    val quantityDone: Int,
+    val logStatus: String = "Complete",
+    val showAgainInList: Boolean = false,
+    val note: String? = null
+)
+
+data class ProjectItem(
+    val id: String,
+    val name: String,
+    val clientName: String,
+    val category: String,
+    val description: String,
+    val startDate: String?,
+    val workScopes: List<ProjectWorkScope>,
+    val groupWorkLogs: List<GroupWorkLogItem>,
+    val progressPercent: Int
+)
+
+data class SiteVisitItem(
+    val id: String,
+    val title: String,
+    val clientName: String?,
+    val projectName: String?,
+    val date: String,
+    val time: String,
+    val status: String,
+    val notes: String?,
+    val mapLocation: String?,
+    val latitude: Double?,
+    val longitude: Double?
+)
+
+data class InspectionItemData(
+    val id: String,
+    val title: String,
+    val siteName: String,
+    val date: String,
+    val status: String,
+    val result: String?,
+    val inspectionType: String?,
+    val admccInspectorName: String?,
+    val admccInspectorMobile: String?,
+    val summary: String,
+    val itemsCount: Int
+)
+
+data class AppNotificationItem(
+    val id: String,
+    val userId: String,
+    val title: String,
+    val body: String,
+    val url: String?,
+    val read: Boolean,
+    val createdAt: String
+)
+
+data class StaffUser(
+    val uid: String,
+    val displayName: String,
+    val email: String,
+    val role: String,
+    val photoURL: String? = null
+)
+
+data class UserPointsSummary(
+    val isEnabled: Boolean = true,
+    val overallPoints: Int = 0,
+    val monthlyPoints: Int = 0
+)
+
+data class DailyScheduleEntry(
+    val category: String,
+    val itemId: String,
+    val title: String,
+    val subtitle: String,
+    val time: String?,
+    val note: String?,
+    val teammates: String
+)
+
+data class DailyScheduleSummary(
+    val date: String = "",
+    val isToday: Boolean = true,
+    val dayStatus: String? = null,
+    val offDayNote: String? = null,
+    val items: List<DailyScheduleEntry> = emptyList()
+)
+
+data class PpmVisitItem(
+    val id: String,
+    val scheduledDate: String,
+    val completionDate: String?,
+    val status: String,
+    val notes: String?,
+    val assignedNames: String,
+    val isAssignedToMe: Boolean = false
+)
+
+data class AmcItem(
+    val id: String,
+    val name: String,
+    val clientName: String,
+    val amcType: String,
+    val siteType: String?,
+    val mccId: String?,
+    val startDate: String,
+    val endDate: String,
+    val status: String,
+    val ppmFrequency: Int,
+    val totalCamera: Int?,
+    val totalNVR: Int?,
+    val ppmVisits: List<PpmVisitItem>
+)
+
+data class GeneralTaskItem(
+    val id: String,
+    val title: String,
+    val description: String,
+    val clientName: String?,
+    val projectName: String?,
+    val status: String,
+    val priority: String,
+    val taskDate: String,
+    val dueDate: String,
+    val timeIn: String,
+    val timeOut: String?,
+    val assignedNames: String
+)
+
+data class TroubleshootingItem(
+    val id: String,
+    val title: String,
+    val clientName: String?,
+    val projectName: String?,
+    val concernPerson: String?,
+    val contactNumber: String?,
+    val sessionDate: String,
+    val date: String,
+    val timeIn: String,
+    val timeOut: String?,
+    val status: String,
+    val supportType: String?,
+    val issueNotes: String?,
+    val resolvedSummary: String?,
+    val assignedNames: String,
+    val assistanceUids: List<String> = emptyList()
+)

@@ -59,7 +59,7 @@ const clientSchema = z.object({
   place: z.string().optional().or(z.literal('')),
   emirates: z.string().optional().or(z.literal('')),
   mapLocation: z.string().url({ message: 'Please enter a valid URL.' }).optional().or(z.literal('')),
-  amcType: z.enum(['ADMCC', 'non ADMCC']).optional(),
+  amcType: z.enum(['ADMCC', 'SIRA', 'NONE']).optional(),
   mccId: z.string().optional(),
 });
 
@@ -112,7 +112,7 @@ export default function EditClientPage() {
       place: '',
       emirates: '',
       mapLocation: '',
-      amcType: 'non ADMCC',
+      amcType: 'NONE',
       mccId: '',
     },
   });
@@ -130,7 +130,7 @@ export default function EditClientPage() {
         place: client.place || '',
         emirates: client.emirates || '',
         mapLocation: client.mapLocation || '',
-        amcType: client.amcType || 'non ADMCC',
+        amcType: client.amcType || 'NONE',
         mccId: client.mccId || '',
       });
     }
@@ -350,23 +350,8 @@ export default function EditClientPage() {
                                                 </Command>
                                             </PopoverContent>
                                         </Popover>
-                                        <AlertDialog open={showAddCompanyDialog} onOpenChange={setShowAddCompanyDialog}>
-                                            <AlertDialogTrigger asChild>
-                                                <Button variant="outline" size="icon" type="button"><PlusCircle className="h-4 w-4" /></Button>
-                                            </AlertDialogTrigger>
-                                            <AlertDialogContent>
-                                                <AlertDialogHeader>
-                                                    <AlertDialogTitle>Add New Company</AlertDialogTitle>
-                                                    <AlertDialogDescription>Enter the name of the new company.</AlertDialogDescription>
-                                                </AlertDialogHeader>
-                                                <Input value={newCompanyName} onChange={(e) => setNewCompanyName(e.target.value)} placeholder="New Company Name" />
-                                                <AlertDialogFooter>
-                                                    <AlertDialogCancel onClick={() => setNewCompanyName('')}>Cancel</AlertDialogCancel>
-                                                    <AlertDialogAction onClick={handleAddNewCompany}>Add</AlertDialogAction>
-                                                </AlertDialogFooter>
-                                            </AlertDialogContent>
-                                        </AlertDialog>
-                                    </div>
+                                         <Button variant="outline" size="icon" type="button" onClick={() => setShowAddCompanyDialog(true)}><PlusCircle className="h-4 w-4" /></Button>
+                                     </div>
                                     <FormMessage />
                                 </FormItem>
                                 )}
@@ -502,9 +487,15 @@ export default function EditClientPage() {
                                             </FormItem>
                                             <FormItem className="flex items-center space-x-2 space-y-0">
                                                 <FormControl>
-                                                    <RadioGroupItem value="non ADMCC" />
+                                                    <RadioGroupItem value="SIRA" />
                                                 </FormControl>
-                                                <FormLabel className="font-normal">Non ADMCC</FormLabel>
+                                                <FormLabel className="font-normal">SIRA</FormLabel>
+                                            </FormItem>
+                                            <FormItem className="flex items-center space-x-2 space-y-0">
+                                                <FormControl>
+                                                    <RadioGroupItem value="NONE" />
+                                                </FormControl>
+                                                <FormLabel className="font-normal">NONE</FormLabel>
                                             </FormItem>
                                         </RadioGroup>
                                     </FormControl>
@@ -538,30 +529,80 @@ export default function EditClientPage() {
                 </Form>
             </CardContent>
         </Card>
-        <AlertDialog open={!!companyToEdit} onOpenChange={(isOpen) => !isOpen && setCompanyToEdit(null)}>
-            <AlertDialogContent>
-                <AlertDialogHeader>
-                    <AlertDialogTitle>Rename Company</AlertDialogTitle>
-                    <AlertDialogDescription>
-                        This will update the company name for ALL clients currently associated with "{companyToEdit?.oldName}".
-                    </AlertDialogDescription>
-                </AlertDialogHeader>
-                <div className="py-4">
-                    <Label htmlFor="new-company-name-edit">New Company Name</Label>
-                    <Input
-                        id="new-company-name-edit"
-                        value={companyToEdit?.newName || ''}
-                        onChange={(e) => setCompanyToEdit(prev => prev ? ({ ...prev, newName: e.target.value }) : null)}
-                        placeholder="Enter new name"
-                        className="mt-2"
-                    />
-                </div>
-                <AlertDialogFooter>
-                    <AlertDialogCancel onClick={() => setCompanyToEdit(null)}>Cancel</AlertDialogCancel>
-                    <AlertDialogAction onClick={handleUpdateCompanyName}>Rename Globally</AlertDialogAction>
-                </AlertDialogFooter>
-            </AlertDialogContent>
-        </AlertDialog>
+        {showAddCompanyDialog && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 animate-in fade-in duration-200">
+            <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-6 shadow-2xl max-w-md w-full space-y-4 animate-in zoom-in-95 duration-150">
+              <div className="space-y-1">
+                <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100">Add New Company</h3>
+                <p className="text-xs text-gray-500">Enter the name of the new company.</p>
+              </div>
+              <Input
+                autoFocus
+                value={newCompanyName}
+                onChange={(e) => setNewCompanyName(e.target.value)}
+                placeholder="New Company Name"
+                className="rounded-xl text-sm"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleAddNewCompany();
+                  } else if (e.key === 'Escape') {
+                    setShowAddCompanyDialog(false);
+                    setNewCompanyName('');
+                  }
+                }}
+              />
+              <div className="flex justify-end gap-2 pt-2">
+                <Button variant="outline" type="button" className="rounded-xl" onClick={() => { setShowAddCompanyDialog(false); setNewCompanyName(''); }}>
+                  Cancel
+                </Button>
+                <Button className="bg-[#52ab76] hover:bg-[#449364] text-white rounded-xl" type="button" onClick={handleAddNewCompany}>
+                  Add
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {companyToEdit && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 animate-in fade-in duration-200">
+            <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-6 shadow-2xl max-w-md w-full space-y-4 animate-in zoom-in-95 duration-150">
+              <div className="space-y-1">
+                <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100">Rename Company</h3>
+                <p className="text-xs text-gray-500">
+                  This will update the company name for ALL clients currently associated with "{companyToEdit.oldName}".
+                </p>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="new-company-name-edit" className="text-xs font-semibold">New Company Name</Label>
+                <Input
+                  id="new-company-name-edit"
+                  autoFocus
+                  value={companyToEdit.newName}
+                  onChange={(e) => setCompanyToEdit(prev => prev ? ({ ...prev, newName: e.target.value }) : null)}
+                  placeholder="Enter new name"
+                  className="rounded-xl text-sm"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleUpdateCompanyName();
+                    } else if (e.key === 'Escape') {
+                      setCompanyToEdit(null);
+                    }
+                  }}
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <Button variant="outline" type="button" className="rounded-xl" onClick={() => setCompanyToEdit(null)}>
+                  Cancel
+                </Button>
+                <Button className="bg-[#52ab76] hover:bg-[#449364] text-white rounded-xl" type="button" onClick={handleUpdateCompanyName}>
+                  Rename Globally
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
     </div>
   );
 }

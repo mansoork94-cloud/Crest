@@ -1,0 +1,41 @@
+{
+  "expo": {
+    "name": "CREST",
+    "slug": "crest-field-ios",
+    "version": "4.7.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.crestsolutions.field",
+      "buildNumber": "35",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "CREST uses your location to record GPS coordinates during attendance check-in and check-out.",
+        "NSAppTransportSecurity": {
+          "NSAllowsArbitraryLoads": true
+        }
+      }
+    },
+    "android": {
+      "package": "com.crestsolutions.field",
+      "permissions": [
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION"
+      ]
+    },
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "CREST uses your location to record GPS coordinates during attendance check-in and check-out."
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "e4f0c30f-3f75-4851-aafe-88cc39622285"
+      }
+    },
+    "owner": "mansoor_crest"
+  }
+}

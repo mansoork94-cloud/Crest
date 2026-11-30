@@ -84,8 +84,6 @@ export default function ManageWorkScopesPage() {
   const handleFormSubmit = async (values: z.infer<typeof workScopeTemplateSchema>) => {
     if (!firestore) return;
     
-    // Artificial delay for Saving Progress visibility
-    await new Promise(resolve => setTimeout(resolve, 800));
 
     if (templateToEdit) {
       // Editing
@@ -113,8 +111,6 @@ export default function ManageWorkScopesPage() {
   const handleDeleteTemplate = async () => {
     if (!firestore || !templateToDelete) return;
     setIsDeleting(true);
-    // Artificial delay for Saving Progress visibility
-    await new Promise(resolve => setTimeout(resolve, 800));
     try {
       const templateRef = doc(firestore, 'workScopeTemplates', templateToDelete.id);
       await deleteDoc(templateRef);

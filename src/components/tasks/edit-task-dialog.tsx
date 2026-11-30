@@ -89,48 +89,111 @@ export default function EditTaskDialog({ open, onOpenChange, project, workScope,
     setFormData(prev => ({...prev, workLogs: newWorkLogs}));
   }
 
-  const handleSaveChanges = () => {
-    if (!project || !workScope || !task) return;
-
-    let updatedTask = { ...task, ...formData, updatedAt: new Date().toISOString() };
-    
-    // Recalculate logged hours and quantity done from workLogs
-    const totalLoggedHours = (updatedTask.workLogs || []).reduce((acc, log) => acc + (Number(log.hours) || 0), 0);
-    
-    // Quantity Done ONLY counts "Complete" work logs
-    const totalQuantityDone = (updatedTask.workLogs || [])
-        .filter(log => log.logStatus === 'Complete')
-        .reduce((acc, log) => acc + (Number(log.quantityDone) || 0), 0);
-    
-    updatedTask.loggedHours = totalLoggedHours;
-    updatedTask.quantityDone = totalQuantityDone;
-    
-    // Auto-update status logic
-    if ((updatedTask.workLogs || []).length === 0) {
-        updatedTask.status = 'To-do';
-        updatedTask.startDate = null;
-    } else if (updatedTask.quantity != null && updatedTask.quantityDone >= updatedTask.quantity) {
-        updatedTask.status = 'Done';
-    } else if ((updatedTask.workLogs || []).length > 0 && updatedTask.status === 'To-do') {
-        updatedTask.status = 'In Progress';
-        // Set start date to the earliest work log date if not already set
-        if (!updatedTask.startDate && updatedTask.workLogs && updatedTask.workLogs.length > 0) {
-            const earliestDate = updatedTask.workLogs.map(log => new Date(log.date)).reduce((a, b) => a < b ? a : b);
-            updatedTask.startDate = format(earliestDate, 'yyyy-MM-dd');
-        }
+function getSafeWorkScopes(wsData: any): any[] {
+  if (!wsData) return [];
+  if (Array.isArray(wsData)) return wsData;
+  if (typeof wsData === 'string') {
+    try {
+      const parsed = JSON.parse(wsData);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
     }
+  }
+  return [];
+}
 
-    const newTasks = workScope.tasks.map(t => t.id === updatedTask.id ? updatedTask : t);
-    const newWorkScope = { ...workScope, tasks: newTasks };
-    const newWorkScopes = project.workScopes.map(ws => ws.id === newWorkScope.id ? newWorkScope : ws);
-    const updatedProject = { ...project, workScopes: newWorkScopes, updatedAt: new Date().toISOString() };
-    
-    updateProject(updatedProject);
-    toast({
-      title: 'Task Updated',
-      description: 'The task has been saved.',
-    });
-    onOpenChange(false);
+  const [isSaving, setIsSaving] = useState(false);
+
+  const handleSaveChanges = async () => {
+    if (!project || !workScope || !task || isSaving) return;
+
+    try {
+      setIsSaving(true);
+      let updatedTask = { ...task, ...formData, updatedAt: new Date().toISOString() };
+      
+      const totalLoggedHours = (updatedTask.workLogs || []).reduce((acc, log) => acc + (Number(log.hours) || 0), 0);
+      
+      const totalQuantityDone = (updatedTask.workLogs || [])
+          .filter(log => log.logStatus === 'Complete')
+          .reduce((acc, log) => acc + (Number(log.quantityDone) || 0), 0);
+      
+      updatedTask.loggedHours = totalLoggedHours;
+      updatedTask.quantityDone = totalQuantityDone;
+      
+      if ((updatedTask.workLogs || []).length === 0) {
+          updatedTask.status = 'To-do';
+          updatedTask.startDate = null;
+      } else if (updatedTask.quantity != null && updatedTask.quantityDone >= updatedTask.quantity) {
+          updatedTask.status = 'Done';
+      } else if ((updatedTask.workLogs || []).length > 0 && updatedTask.status === 'To-do') {
+          updatedTask.status = 'In Progress';
+          if (!updatedTask.startDate && updatedTask.workLogs && updatedTask.workLogs.length > 0) {
+              const earliestDate = updatedTask.workLogs.map(log => new Date(log.date)).reduce((a, b) => a < b ? a : b);
+              updatedTask.startDate = format(earliestDate, 'yyyy-MM-dd');
+          }
+      }
+
+      // Sync groupWorkLogs if any work logs were removed
+      const originalLogs = task.workLogs || [];
+      const currentLogs = updatedTask.workLogs || [];
+      const removedWorkLogs = originalLogs.filter(orig => !currentLogs.some(curr => curr.id === orig.id));
+
+      let updatedGroupWorkLogs = getSafeWorkScopes(project.groupWorkLogs);
+
+      if (removedWorkLogs.length > 0) {
+        for (const remLog of removedWorkLogs) {
+          if (!remLog.groupWorkLogId) continue;
+          updatedGroupWorkLogs = updatedGroupWorkLogs.map(gl => {
+            if (gl.id !== remLog.groupWorkLogId) return gl;
+            const parsedLoggedTasks = getSafeWorkScopes(gl.loggedTasks);
+            const filteredTasks = parsedLoggedTasks.filter((lt: any) => lt.taskId !== task.id);
+            return { ...gl, loggedTasks: filteredTasks };
+          }).filter(gl => getSafeWorkScopes(gl.loggedTasks).length > 0);
+        }
+      }
+
+      let updatedProjectSites = project.projectSites ? [...project.projectSites] : undefined;
+      if (updatedProjectSites && removedWorkLogs.length > 0) {
+        updatedProjectSites = updatedProjectSites.map(site => {
+          let siteLogs = getSafeWorkScopes(site.groupWorkLogs);
+          for (const remLog of removedWorkLogs) {
+            if (!remLog.groupWorkLogId) continue;
+            siteLogs = siteLogs.map(gl => {
+              if (gl.id !== remLog.groupWorkLogId) return gl;
+              const parsedLoggedTasks = getSafeWorkScopes(gl.loggedTasks);
+              const filteredTasks = parsedLoggedTasks.filter((lt: any) => lt.taskId !== task.id);
+              return { ...gl, loggedTasks: filteredTasks };
+            }).filter(gl => getSafeWorkScopes(gl.loggedTasks).length > 0);
+          }
+          return { ...site, groupWorkLogs: siteLogs };
+        });
+      }
+
+      const newTasks = (workScope.tasks || []).map(t => t.id === updatedTask.id ? updatedTask : t);
+      const newWorkScope = { ...workScope, tasks: newTasks };
+      const existingScopes = getSafeWorkScopes(project.workScopes);
+      const newWorkScopes = existingScopes.map(ws => ws.id === newWorkScope.id ? newWorkScope : ws);
+      const updatedProject = {
+        ...project,
+        workScopes: newWorkScopes,
+        groupWorkLogs: updatedGroupWorkLogs,
+        ...(updatedProjectSites ? { projectSites: updatedProjectSites } : {}),
+        updatedAt: new Date().toISOString()
+      };
+      
+      await updateProject(updatedProject);
+      toast({
+        title: 'Task Updated',
+        description: 'The task has been saved.',
+      });
+      onOpenChange(false);
+    } catch (err: any) {
+      console.error('Failed to update task:', err);
+      toast({ variant: 'destructive', title: 'Save Failed', description: err?.message || 'Could not save task changes.' });
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleDeleteTask = () => {
@@ -284,7 +347,7 @@ export default function EditTaskDialog({ open, onOpenChange, project, workScope,
                                 </SelectContent>
                             </Select>
                         </div>
-                        <Button variant="ghost" size="icon" onClick={() => handleDeleteWorkLog(index)}><Trash2 className="text-destructive h-4 w-4"/></Button>
+                        <Button type="button" variant="ghost" size="icon" onClick={() => handleDeleteWorkLog(index)}><Trash2 className="text-destructive h-4 w-4"/></Button>
                     </div>
                 ))}
                 {(!formData.workLogs || formData.workLogs.length === 0) && (

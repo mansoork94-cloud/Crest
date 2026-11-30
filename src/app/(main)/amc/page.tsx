@@ -1,10 +1,29 @@
-
 'use client';
+
+import { isPrivilegedRole, getUserIdentity, listIncludesUser, safeArray } from '@/lib/access-filter';
 
 import { useState, useMemo, useEffect } from 'react';
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { PlusCircle, Trash2, Search, ArrowUp, ArrowDown, Columns, Wrench, History } from "lucide-react";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { 
+  Trash2, 
+  Search, 
+  ArrowUp, 
+  ArrowDown, 
+  Columns, 
+  Wrench, 
+  History,
+  Plus,
+  ShieldCheck,
+  Shield,
+  Building2,
+  Calendar,
+  Pencil,
+  Clock,
+  CheckCircle2,
+  Tag,
+  FileText
+} from "lucide-react";
 import Link from 'next/link';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc, writeBatch, query, where } from 'firebase/firestore';
@@ -42,7 +61,7 @@ export default function AmcPage() {
   const router = useRouter();
   const { toast } = useToast();
   const { profile, isLoading: isAuthLoading } = useAuth();
-  const [selectedAmcIds, setSelectedUserIds] = useState<string[]>([]);
+  const [selectedAmcIds, setSelectedAmcIds] = useState<string[]>([]);
   const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [activeTab, setActiveTab] = useState('active');
@@ -88,17 +107,28 @@ export default function AmcPage() {
 
   const amcCollection = useMemoFirebase(() => {
     if (!firestore || !profile) return null;
-
-    const baseQuery = collection(firestore, 'amcs');
-
-    if (profile.role === 'admin' || profile.role === 'manager') {
-        return baseQuery;
-    }
-
-    return query(baseQuery, where('memberUids', 'array-contains', profile.uid));
+    return collection(firestore, 'amcs');
   }, [firestore, profile]);
 
-  const { data: amcs, isLoading: isAmcsLoading } = useCollection<AMC>(amcCollection);
+  const { data: rawAmcs, isLoading: isAmcsLoading } = useCollection<AMC>(amcCollection);
+
+  const amcs = useMemo(() => {
+    if (!rawAmcs || !profile) return [];
+    if (isPrivilegedRole(profile.role)) return rawAmcs;
+    const { uid, email } = getUserIdentity(profile);
+    if ((profile.role || '').toLowerCase() === 'client') {
+      const cIds = safeArray(profile.clientIds);
+      const effectiveClientIds = cIds.length > 0 ? cIds : profile.clientId ? [profile.clientId] : [];
+      return rawAmcs.filter(amc => (amc.clientId && effectiveClientIds.includes(amc.clientId)) || listIncludesUser(amc.memberUids, uid, email));
+    }
+    return rawAmcs.filter(amc => {
+      if (listIncludesUser(amc.memberUids, uid, email)) return true;
+      const visits = safeArray(amc.ppmVisits);
+      return visits.some((v: any) =>
+        listIncludesUser(v?.members, uid, email) || listIncludesUser(v?.technicianUids, uid, email)
+      );
+    });
+  }, [rawAmcs, profile]);
   
   const filteredAmcs = useMemo(() => {
     if (!amcs) return [];
@@ -139,11 +169,16 @@ export default function AmcPage() {
     return sortableItems;
   }, [filteredAmcs, sortConfig]);
 
-  const { activeAmcs, historicalAmcs } = useMemo(() => {
+  const { activeAmcs, historicalAmcs, admccCount, siraCount } = useMemo(() => {
     const active: AMC[] = [];
     const historical: AMC[] = [];
+    let admcc = 0;
+    let sira = 0;
+
     sortedAmcs.forEach(amc => {
-      // Logic: AMC is active only if status is active AND it has at least one visit with status 'Scheduled'
+      if (amc.amcType === 'ADMCC') admcc++;
+      if (amc.amcType === 'SIRA') sira++;
+
       const hasScheduledVisits = (amc.ppmVisits || []).some(visit => visit.status === 'Scheduled');
       
       if (amc.status === 'active' && hasScheduledVisits) {
@@ -152,7 +187,7 @@ export default function AmcPage() {
         historical.push(amc);
       }
     });
-    return { activeAmcs: active, historicalAmcs: historical };
+    return { activeAmcs: active, historicalAmcs: historical, admccCount: admcc, siraCount: sira };
   }, [sortedAmcs]);
 
   const requestSort = (key: SortableKey) => {
@@ -167,8 +202,10 @@ export default function AmcPage() {
     if (!sortConfig || sortConfig.key !== key) {
         return null;
     }
-    return sortConfig.direction === 'ascending' ? <ArrowUp className="ml-2 h-4 w-4" /> : <ArrowDown className="ml-2 h-4 w-4" />;
-  }
+    return sortConfig.direction === 'ascending' 
+      ? <ArrowUp className="ml-1 h-3 w-3 text-[#52ab76]" /> 
+      : <ArrowDown className="ml-1 h-3 w-3 text-[#52ab76]" />;
+  };
 
   const isLoading = isAmcsLoading || isAuthLoading;
 
@@ -185,9 +222,9 @@ export default function AmcPage() {
         await batch.commit();
         toast({
             title: 'Batch Delete Successful',
-            description: `${selectedAmcIds.length} AMC(s) have been deleted.`
+            description: `${selectedAmcIds.length} AMC contract(s) deleted.`
         });
-        setSelectedUserIds([]);
+        setSelectedAmcIds([]);
     } catch (error: any) {
         toast({
             variant: 'destructive',
@@ -201,14 +238,14 @@ export default function AmcPage() {
   const handleSelectAllInTab = (list: AMC[]) => (checked: boolean | 'indeterminate') => {
     const ids = list.map(a => a.id);
     if (checked === true) {
-      setSelectedUserIds(prev => [...new Set([...prev, ...ids])]);
+      setSelectedAmcIds(prev => [...new Set([...prev, ...ids])]);
     } else {
-      setSelectedUserIds(prev => prev.filter(id => !ids.includes(id)));
+      setSelectedAmcIds(prev => prev.filter(id => !ids.includes(id)));
     }
   };
 
   const handleSelect = (amcId: string, checked: boolean) => {
-    setSelectedUserIds(prev =>
+    setSelectedAmcIds(prev =>
       checked ? [...prev, amcId] : prev.filter(id => id !== amcId)
     );
   };
@@ -217,209 +254,528 @@ export default function AmcPage() {
     const allInTabSelected = amcList.length > 0 && amcList.every(a => selectedAmcIds.includes(a.id));
     const isTabIndeterminate = amcList.some(a => selectedAmcIds.includes(a.id)) && !allInTabSelected;
     const visibleColumnsCount = Object.values(columnVisibility).filter(Boolean).length;
-    const colSpan = (canManage ? 1 : 0) + 2 + visibleColumnsCount;
+    const colSpan = (canManage ? 1 : 0) + 3 + visibleColumnsCount;
 
     return (
-      <Table>
-        <TableHeader>
-          <TableRow>
-            {canManage && (
-                <TableHead className="w-[50px] px-4">
-                <Checkbox
+      <div className="overflow-x-auto">
+        <Table>
+          <TableHeader className="bg-[#edf6f0] border-b border-emerald-100/80">
+            <TableRow className="hover:bg-transparent border-none">
+              {canManage && (
+                <TableHead className="w-[44px] pl-4">
+                  <Checkbox
                     checked={allInTabSelected ? true : isTabIndeterminate ? 'indeterminate' : false}
                     onCheckedChange={handleSelectAllInTab(amcList)}
                     aria-label="Select all AMCs in tab"
-                />
+                    className="border-gray-300 data-[state=checked]:bg-[#52ab76] data-[state=checked]:border-[#52ab76]"
+                  />
                 </TableHead>
-            )}
-            <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('name')}>AMC Name {getSortIndicator('name')}</Button></TableHead>
-            <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>
-            {columnVisibility.amcType && <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('amcType')}>AMC Type {getSortIndicator('amcType')}</Button></TableHead>}
-            {columnVisibility.siteType && <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('siteType')}>Site Type {getSortIndicator('siteType')}</Button></TableHead>}
-            {columnVisibility.mccId && <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('mccId')}>Entity ID {getSortIndicator('mccId')}</Button></TableHead>}
-            {columnVisibility.ppmLevel && <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('ppmFrequency')}>PPM Level {getSortIndicator('ppmFrequency')}</Button></TableHead>}
-            {columnVisibility.status && <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>}
-            {columnVisibility.entityStatus && <TableHead className="hidden lg:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('entityStatus')}>Entity Status {getSortIndicator('entityStatus')}</Button></TableHead>}
-            {columnVisibility.createdAt && <TableHead className="hidden xl:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('createdAt')}>Created At {getSortIndicator('createdAt')}</Button></TableHead>}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {amcList.length > 0 ? (
-            amcList.map(amc => (
-              <TableRow 
-                key={amc.id} 
-                data-state={selectedAmcIds.includes(amc.id) ? "selected" : ""}
-                onClick={() => router.push(`/amc/${amc.id}`)} 
-                className="cursor-pointer"
-              >
-                {canManage && (
-                    <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
-                    <Checkbox
-                        checked={selectedAmcIds.includes(amc.id)}
-                        onCheckedChange={(checked) => handleSelect(amc.id, !!checked)}
-                        aria-label={`Select AMC for ${amc.clientName}`}
-                    />
-                    </TableCell>
-                )}
-                <TableCell className="font-medium">{amc.name}</TableCell>
-                <TableCell className="font-medium">{amc.clientName}</TableCell>
-                {columnVisibility.amcType && <TableCell className="hidden md:table-cell">{amc.amcType}</TableCell>}
-                {columnVisibility.siteType && <TableCell className="hidden md:table-cell">{amc.siteType || 'N/A'}</TableCell>}
-                {columnVisibility.mccId && <TableCell className="hidden md:table-cell">{amc.mccId || 'N/A'}</TableCell>}
-                {columnVisibility.ppmLevel && <TableCell>
-                  {(() => {
-                    const totalPpm = amc.ppmVisits?.length || 0;
-                    const completedPpm = amc.ppmVisits?.filter(v => v.status === 'Completed').length || 0;
-                    return totalPpm > 0 ? `${completedPpm} / ${totalPpm}` : 'N/A';
-                  })()}
-                </TableCell>}
-                {columnVisibility.status &&
-                  <TableCell>
-                    <Badge variant={amc.status === 'active' ? 'default' : 'destructive'} className="capitalize">
-                      {amc.status}
-                    </Badge>
-                  </TableCell>
-                }
-                {columnVisibility.entityStatus && <TableCell className="hidden lg:table-cell">{amc.entityStatus || 'N/A'}</TableCell>}
-                {columnVisibility.createdAt && <TableCell className="hidden xl:table-cell text-xs">{amc.createdAt ? format(new Date(amc.createdAt), 'MMM dd, yyyy p') : 'N/A'}</TableCell>}
-              </TableRow>
-            ))
-          ) : (
-            <TableRow>
-              <TableCell colSpan={colSpan} className="text-center h-24">
-                {searchTerm ? 'No search results found.' : 'No AMCs found in this category.'}
-              </TableCell>
+              )}
+              <TableHead className="py-2.5 pl-4 h-9">
+                <Button 
+                  variant="ghost" 
+                  size="sm" 
+                  className="-ml-2 hover:bg-emerald-100/50 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-7 px-2" 
+                  onClick={() => requestSort('name')}
+                >
+                  AMC Name
+                  {getSortIndicator('name')}
+                </Button>
+              </TableHead>
+              <TableHead className="py-2.5 h-9">
+                <Button 
+                  variant="ghost" 
+                  size="sm" 
+                  className="-ml-2 hover:bg-emerald-100/50 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-7 px-2" 
+                  onClick={() => requestSort('clientName')}
+                >
+                  Client
+                  {getSortIndicator('clientName')}
+                </Button>
+              </TableHead>
+
+              {columnVisibility.amcType && (
+                <TableHead className="py-2.5 hidden md:table-cell h-9">
+                  <Button 
+                    variant="ghost" 
+                    size="sm" 
+                    className="-ml-2 hover:bg-emerald-100/50 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-7 px-2" 
+                    onClick={() => requestSort('amcType')}
+                  >
+                    AMC Type
+                    {getSortIndicator('amcType')}
+                  </Button>
+                </TableHead>
+              )}
+
+              {columnVisibility.siteType && (
+                <TableHead className="py-2.5 hidden md:table-cell h-9">
+                  <Button 
+                    variant="ghost" 
+                    size="sm" 
+                    className="-ml-2 hover:bg-emerald-100/50 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-7 px-2" 
+                    onClick={() => requestSort('siteType')}
+                  >
+                    Site Type
+                    {getSortIndicator('siteType')}
+                  </Button>
+                </TableHead>
+              )}
+
+              {columnVisibility.mccId && (
+                <TableHead className="py-2.5 hidden md:table-cell h-9">
+                  <Button 
+                    variant="ghost" 
+                    size="sm" 
+                    className="-ml-2 hover:bg-emerald-100/50 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-7 px-2" 
+                    onClick={() => requestSort('mccId')}
+                  >
+                    Entity ID
+                    {getSortIndicator('mccId')}
+                  </Button>
+                </TableHead>
+              )}
+
+              {columnVisibility.ppmLevel && (
+                <TableHead className="py-2.5 h-9">
+                  <Button 
+                    variant="ghost" 
+                    size="sm" 
+                    className="-ml-2 hover:bg-emerald-100/50 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-7 px-2" 
+                    onClick={() => requestSort('ppmFrequency')}
+                  >
+                    PPM Level
+                    {getSortIndicator('ppmFrequency')}
+                  </Button>
+                </TableHead>
+              )}
+
+              {columnVisibility.status && (
+                <TableHead className="py-2.5 h-9">
+                  <Button 
+                    variant="ghost" 
+                    size="sm" 
+                    className="-ml-2 hover:bg-emerald-100/50 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-7 px-2" 
+                    onClick={() => requestSort('status')}
+                  >
+                    Status
+                    {getSortIndicator('status')}
+                  </Button>
+                </TableHead>
+              )}
+
+              {columnVisibility.entityStatus && (
+                <TableHead className="py-2.5 hidden lg:table-cell h-9">
+                  <Button 
+                    variant="ghost" 
+                    size="sm" 
+                    className="-ml-2 hover:bg-emerald-100/50 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-7 px-2" 
+                    onClick={() => requestSort('entityStatus')}
+                  >
+                    Entity Status
+                    {getSortIndicator('entityStatus')}
+                  </Button>
+                </TableHead>
+              )}
+
+              {columnVisibility.createdAt && (
+                <TableHead className="py-2.5 hidden xl:table-cell h-9">
+                  <Button 
+                    variant="ghost" 
+                    size="sm" 
+                    className="-ml-2 hover:bg-emerald-100/50 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-7 px-2" 
+                    onClick={() => requestSort('createdAt')}
+                  >
+                    Created At
+                    {getSortIndicator('createdAt')}
+                  </Button>
+                </TableHead>
+              )}
+
+              <TableHead className="py-2.5 pr-5 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider text-right h-9">
+                Actions
+              </TableHead>
             </TableRow>
-          )}
-        </TableBody>
-      </Table>
+          </TableHeader>
+
+          <TableBody>
+            {amcList.length > 0 ? (
+              amcList.map(amc => {
+                const isSelected = selectedAmcIds.includes(amc.id);
+                const initialLetter = amc.name ? amc.name.charAt(0).toUpperCase() : 'A';
+                const totalPpm = amc.ppmVisits?.length || 0;
+                const completedPpm = amc.ppmVisits?.filter(v => v.status === 'Completed').length || 0;
+
+                return (
+                  <TableRow 
+                    key={amc.id} 
+                    data-state={isSelected ? "selected" : undefined}
+                    onClick={() => router.push(`/amc/${amc.id}`)}
+                    className="border-b border-gray-100/80 group transition-colors cursor-pointer hover:bg-[#f8fbf9]"
+                  >
+                    {canManage && (
+                      <TableCell className="py-3 pl-4" onClick={(e) => e.stopPropagation()}>
+                        <Checkbox
+                          checked={isSelected}
+                          onCheckedChange={(checked) => handleSelect(amc.id, !!checked)}
+                          aria-label={`Select AMC for ${amc.clientName}`}
+                          className="border-gray-300 data-[state=checked]:bg-[#52ab76] data-[state=checked]:border-[#52ab76]"
+                        />
+                      </TableCell>
+                    )}
+                    
+                    <TableCell className="py-3 pl-4">
+                      <div className="flex items-center gap-2.5">
+                        <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-[#52ab76] to-[#2e5b3e] text-white font-bold flex items-center justify-center text-xs shadow-xs shrink-0">
+                          {initialLetter}
+                        </div>
+                        <div>
+                          <span className="font-bold text-xs sm:text-sm text-gray-900 group-hover:text-[#52ab76] transition-colors block">
+                            {amc.name}
+                          </span>
+                          <span className="text-[10px] text-gray-400 md:hidden block truncate max-w-[160px]">
+                            {amc.clientName}
+                          </span>
+                        </div>
+                      </div>
+                    </TableCell>
+
+                    <TableCell className="py-3">
+                      <div className="flex items-center gap-1.5 text-xs font-semibold text-gray-800">
+                        <Building2 className="h-3.5 w-3.5 text-gray-400 shrink-0" />
+                        <span className="truncate max-w-[160px]">{amc.clientName}</span>
+                      </div>
+                    </TableCell>
+
+                    {columnVisibility.amcType && (
+                      <TableCell className="py-3 hidden md:table-cell">
+                        <Badge 
+                          variant="outline" 
+                          className={`text-[10px] font-bold border px-2.5 py-0.5 rounded-full uppercase tracking-wider ${
+                            amc.amcType === 'ADMCC' 
+                              ? 'bg-emerald-50 text-[#2e5b3e] border-emerald-200' 
+                              : amc.amcType === 'SIRA' 
+                              ? 'bg-indigo-50 text-indigo-700 border-indigo-200' 
+                              : 'bg-gray-50 text-gray-700 border-gray-200'
+                          }`}
+                        >
+                          {amc.amcType || 'NONE'}
+                        </Badge>
+                      </TableCell>
+                    )}
+
+                    {columnVisibility.siteType && (
+                      <TableCell className="py-3 hidden md:table-cell text-xs font-medium text-gray-600">
+                        {amc.siteType || <span className="text-gray-400">—</span>}
+                      </TableCell>
+                    )}
+
+                    {columnVisibility.mccId && (
+                      <TableCell className="py-3 hidden md:table-cell">
+                        {amc.mccId ? (
+                          <code className="text-[11px] font-mono font-bold bg-gray-100/80 text-gray-700 px-2 py-0.5 rounded-md border border-gray-200/60">
+                            {amc.mccId}
+                          </code>
+                        ) : (
+                          <span className="text-xs text-gray-400">—</span>
+                        )}
+                      </TableCell>
+                    )}
+
+                    {columnVisibility.ppmLevel && (
+                      <TableCell className="py-3">
+                        <Badge variant="outline" className="text-[10px] font-semibold border-gray-200 bg-gray-50 text-gray-700 px-2 py-0.5 rounded-md">
+                          {totalPpm > 0 ? `${completedPpm} / ${totalPpm} Visits` : 'N/A'}
+                        </Badge>
+                      </TableCell>
+                    )}
+
+                    {columnVisibility.status && (
+                      <TableCell className="py-3">
+                        <Badge 
+                          variant="outline" 
+                          className={`text-[10px] font-bold border px-2.5 py-0.5 rounded-full inline-flex items-center gap-1 ${
+                            amc.status === 'active'
+                              ? 'bg-emerald-50 text-[#2e5b3e] border-emerald-200/80'
+                              : 'bg-rose-50 text-rose-700 border-rose-200'
+                          }`}
+                        >
+                          <span className={`h-1.5 w-1.5 rounded-full ${amc.status === 'active' ? 'bg-[#52ab76]' : 'bg-rose-500'}`} />
+                          {amc.status === 'active' ? 'Active' : amc.status || 'Inactive'}
+                        </Badge>
+                      </TableCell>
+                    )}
+
+                    {columnVisibility.entityStatus && (
+                      <TableCell className="py-3 hidden lg:table-cell text-xs text-gray-600 font-medium">
+                        {amc.entityStatus || 'N/A'}
+                      </TableCell>
+                    )}
+
+                    {columnVisibility.createdAt && (
+                      <TableCell className="py-3 hidden xl:table-cell text-xs text-gray-500 font-medium">
+                        {amc.createdAt ? format(new Date(amc.createdAt), 'MMM dd, yyyy') : 'N/A'}
+                      </TableCell>
+                    )}
+
+                    <TableCell className="py-3 pr-5 text-right" onClick={(e) => e.stopPropagation()}>
+                      <Button 
+                        variant="ghost" 
+                        size="icon" 
+                        className="h-7 w-7 rounded-lg text-gray-400 hover:text-[#52ab76] hover:bg-emerald-50 opacity-80 group-hover:opacity-100 transition-all"
+                        onClick={() => router.push(`/amc/${amc.id}/edit`)}
+                        title="Edit AMC"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                );
+              })
+            ) : (
+              <TableRow>
+                <TableCell colSpan={colSpan} className="text-center py-10">
+                  <div className="flex flex-col items-center justify-center space-y-2.5">
+                    <div className="p-3 rounded-2xl bg-emerald-50 text-[#52ab76]">
+                      <Wrench className="h-5 w-5" />
+                    </div>
+                    <div className="space-y-0.5">
+                      <p className="text-sm font-bold text-gray-900">No maintenance contracts found</p>
+                      <p className="text-xs text-gray-500">
+                        {searchTerm ? 'No maintenance contracts match your search filter.' : 'No Annual Maintenance Contracts created yet.'}
+                      </p>
+                    </div>
+                    {canManage && !searchTerm && (
+                      <Button asChild size="sm" className="rounded-lg text-xs mt-1 bg-[#52ab76] hover:bg-[#439663] text-white">
+                        <Link href="/amc/new">
+                          <Plus className="mr-1 h-3.5 w-3.5" /> Add AMC
+                        </Link>
+                      </Button>
+                    )}
+                  </div>
+                </TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </div>
     );
   };
 
+  if (isLoading) {
+    return (
+      <div className="space-y-5 p-3 sm:p-5 max-w-7xl mx-auto">
+        <div className="flex justify-between items-center">
+          <Skeleton className="h-8 w-48 rounded-lg" />
+          <Skeleton className="h-9 w-36 rounded-lg" />
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {[1, 2, 3, 4].map(i => <Skeleton key={i} className="h-20 rounded-xl" />)}
+        </div>
+        <Card className="rounded-xl border border-gray-100">
+          <CardHeader className="py-4"><Skeleton className="h-6 w-36" /></CardHeader>
+          <CardContent><Skeleton className="h-64 w-full rounded-xl" /></CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  const numSelected = selectedAmcIds.length;
+
   return (
-    <div>
-      <div className="flex justify-between items-center mb-6">
-        <h1 className="text-3xl font-headline font-bold">AMC</h1>
-        <Button asChild>
-          <Link href="/amc/new">
-            <PlusCircle />
-            Add AMC
-          </Link>
-        </Button>
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+      {/* Top Header Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900">Annual Maintenance Contracts</h1>
+            <Badge variant="outline" className="rounded-full px-2.5 py-0.5 text-xs font-bold bg-emerald-50 text-[#2e5b3e] border border-emerald-200/80">
+              {amcs?.length || 0} Total
+            </Badge>
+          </div>
+          <p className="text-xs text-gray-500 mt-0.5">
+            Manage ADMCC and SIRA maintenance contracts, PPM visit schedules, and compliance IDs.
+          </p>
+        </div>
+
+        {canManage && (
+          <Button asChild className="rounded-lg px-4 h-8.5 text-xs font-bold bg-[#52ab76] hover:bg-[#439663] text-white shadow-xs transition-all">
+            <Link href="/amc/new">
+              <Plus className="mr-1.5 h-3.5 w-3.5" />
+              Add AMC
+            </Link>
+          </Button>
+        )}
       </div>
 
-      {canManage && selectedAmcIds.length > 0 && (
-        <div className="flex items-center justify-between mb-4 bg-muted p-2 rounded-md border">
-            <span className="text-sm font-medium pl-2">{selectedAmcIds.length} AMC{selectedAmcIds.length > 1 ? 's' : ''} selected</span>
-            <Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)}>
-                <Trash2 className="mr-2 h-4 w-4" />
-                Delete Selected
-            </Button>
+      {/* KPI Cards Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <Card className="rounded-xl border border-gray-100 shadow-2xs hover:border-emerald-200 transition-colors bg-white">
+          <CardContent className="p-3.5 flex items-center justify-between">
+            <div className="space-y-0.5">
+              <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Active Contracts</p>
+              <p className="text-xl font-bold text-gray-900">{activeAmcs.length}</p>
+            </div>
+            <div className="p-2.5 rounded-xl bg-blue-50 text-blue-600">
+              <Wrench className="h-4.5 w-4.5" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="rounded-xl border border-gray-100 shadow-2xs hover:border-emerald-200 transition-colors bg-white">
+          <CardContent className="p-3.5 flex items-center justify-between">
+            <div className="space-y-0.5">
+              <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">ADMCC Contracts</p>
+              <p className="text-xl font-bold text-[#2e5b3e]">{admccCount}</p>
+            </div>
+            <div className="p-2.5 rounded-xl bg-[#edf6f0] text-[#2e5b3e]">
+              <ShieldCheck className="h-4.5 w-4.5" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="rounded-xl border border-gray-100 shadow-2xs hover:border-indigo-200 transition-colors bg-white">
+          <CardContent className="p-3.5 flex items-center justify-between">
+            <div className="space-y-0.5">
+              <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">SIRA Contracts</p>
+              <p className="text-xl font-bold text-indigo-700">{siraCount}</p>
+            </div>
+            <div className="p-2.5 rounded-xl bg-indigo-50 text-indigo-600">
+              <Shield className="h-4.5 w-4.5" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="rounded-xl border border-gray-100 shadow-2xs hover:border-amber-200 transition-colors bg-white">
+          <CardContent className="p-3.5 flex items-center justify-between">
+            <div className="space-y-0.5">
+              <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Historical Records</p>
+              <p className="text-xl font-bold text-amber-700">{historicalAmcs.length}</p>
+            </div>
+            <div className="p-2.5 rounded-xl bg-amber-50 text-amber-600">
+              <History className="h-4.5 w-4.5" />
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Batch Action Toolbar */}
+      {canManage && numSelected > 0 && (
+        <div className="flex items-center justify-between bg-emerald-50/80 border border-emerald-200/80 px-4 py-2.5 rounded-xl shadow-2xs">
+          <div className="flex items-center gap-2">
+            <Badge className="bg-[#52ab76] text-white font-bold rounded-md px-2 py-0.5 text-xs">
+              {numSelected} Selected
+            </Badge>
+            <span className="text-xs font-semibold text-[#2e5b3e]">
+              AMC contract{numSelected > 1 ? 's' : ''} selected for batch management
+            </span>
+          </div>
+          <Button 
+            variant="destructive" 
+            size="sm" 
+            onClick={() => setShowBatchDeleteConfirm(true)}
+            className="h-8 text-xs font-bold rounded-lg px-3 gap-1.5 shadow-2xs"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            Delete Selected
+          </Button>
         </div>
       )}
 
-      <Card>
-        <CardHeader>
-          <div className="flex justify-between items-center">
-            <div>
-              <CardTitle>AMC Management</CardTitle>
-              <CardDescription>Manage all Annual Maintenance Contracts.</CardDescription>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent>
-          {isLoading ? (
-            <div className="space-y-2">
-              <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-10 w-full" />
-            </div>
-          ) : (
-            <>
-              <div className="flex items-center py-4">
-                  <div className="relative w-full max-w-sm">
-                      <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                      <Input
-                          placeholder="Search by name, client, type, or Entity ID..."
-                          value={searchTerm}
-                          onChange={(e) => setSearchTerm(e.target.value)}
-                          className="pl-8"
-                      />
-                  </div>
-              </div>
+      {/* Main Table Card */}
+      <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+        <Tabs value={activeTab} onValueChange={setActiveTab}>
+          <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <TabsList className="bg-gray-100/70 p-1 rounded-xl h-9.5 border border-gray-200/50 w-full sm:w-auto overflow-x-auto justify-start">
+                <TabsTrigger value="active" className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 gap-1.5 transition-all">
+                  <Wrench className="h-3.5 w-3.5" />
+                  Active Contracts
+                  <Badge variant="secondary" className="h-4.5 px-1.5 text-[10px] font-extrabold rounded-full bg-emerald-50 text-[#2e5b3e]">
+                    {activeAmcs.length}
+                  </Badge>
+                </TabsTrigger>
+                <TabsTrigger value="historical" className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 gap-1.5 transition-all">
+                  <History className="h-3.5 w-3.5" />
+                  Historical Records
+                  <Badge variant="secondary" className="h-4.5 px-1.5 text-[10px] font-extrabold rounded-full bg-amber-50 text-amber-700">
+                    {historicalAmcs.length}
+                  </Badge>
+                </TabsTrigger>
+                <TabsTrigger value="all" className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 gap-1.5 transition-all">
+                  <Tag className="h-3.5 w-3.5" />
+                  All Contracts
+                  <Badge variant="secondary" className="h-4.5 px-1.5 text-[10px] font-extrabold rounded-full bg-gray-100 text-gray-700">
+                    {sortedAmcs.length}
+                  </Badge>
+                </TabsTrigger>
+              </TabsList>
 
-              <Tabs value={activeTab} onValueChange={setActiveTab}>
-                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-4">
-                    <TabsList className="grid w-full grid-cols-2 max-w-[400px] bg-muted p-1">
-                        <TabsTrigger 
-                            value="active" 
-                            className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
-                        >
-                            <Wrench className="h-4 w-4" />
-                            Active
-                            <Badge variant="secondary" className="ml-1 h-5 px-1.5 bg-background/20 text-inherit border-none">{activeAmcs.length}</Badge>
-                        </TabsTrigger>
-                        <TabsTrigger 
-                            value="historical" 
-                            className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
-                        >
-                            <History className="h-4 w-4" />
-                            Historical
-                            <Badge variant="secondary" className="ml-1 h-5 px-1.5 bg-background/20 text-inherit border-none">{historicalAmcs.length}</Badge>
-                        </TabsTrigger>
-                    </TabsList>
-                    <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                        <Button variant="outline">
-                            <Columns className="mr-2 h-4 w-4" /> Columns
-                        </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                        <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
-                        <DropdownMenuSeparator />
-                        {Object.keys(columnVisibility).map((key) => (
-                            <DropdownMenuCheckboxItem
-                            key={key}
-                            className="capitalize"
-                            checked={columnVisibility[key as keyof typeof columnVisibility]}
-                            onCheckedChange={(value) =>
-                                handleColumnVisibilityChange(key as keyof typeof columnVisibility, !!value)
-                            }
-                            >
-                            {key === 'mccId' ? 'Entity ID' : key === 'createdAt' ? 'Created At' : key.replace(/([A-Z])/g, ' $1')}
-                            </DropdownMenuCheckboxItem>
-                        ))}
-                        </DropdownMenuContent>
-                    </DropdownMenu>
+              <div className="flex items-center gap-2.5">
+                <div className="relative w-full sm:w-64">
+                  <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-gray-400" />
+                  <Input
+                    placeholder="Search name, client, type, Entity ID..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="pl-8.5 h-8.5 rounded-lg text-xs bg-white border-gray-200 focus-visible:ring-emerald-500"
+                  />
                 </div>
-                <TabsContent value="active" className="mt-0">
-                  <div className="rounded-md border overflow-hidden">
-                    {renderAmcTable(activeAmcs)}
-                  </div>
-                </TabsContent>
-                <TabsContent value="historical" className="mt-0">
-                  <div className="rounded-md border overflow-hidden">
-                    {renderAmcTable(historicalAmcs)}
-                  </div>
-                </TabsContent>
-              </Tabs>
-            </>
-          )}
-        </CardContent>
+
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline" size="sm" className="h-8.5 rounded-lg text-xs gap-1.5 border-gray-200 font-medium shrink-0">
+                      <Columns className="h-3.5 w-3.5" /> Columns
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="rounded-xl">
+                    <DropdownMenuLabel className="text-xs font-bold">Toggle columns</DropdownMenuLabel>
+                    <DropdownMenuSeparator />
+                    {Object.keys(columnVisibility).map((key) => (
+                      <DropdownMenuCheckboxItem
+                        key={key}
+                        className="capitalize text-xs rounded-lg"
+                        checked={columnVisibility[key as keyof typeof columnVisibility]}
+                        onCheckedChange={(value) => handleColumnVisibilityChange(key as keyof typeof columnVisibility, !!value)}
+                      >
+                        {key === 'mccId' ? 'Entity ID' : key === 'createdAt' ? 'Created At' : key.replace(/([A-Z])/g, ' $1')}
+                      </DropdownMenuCheckboxItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            </div>
+          </CardHeader>
+
+          <CardContent className="p-0">
+            <TabsContent value="active" className="m-0">
+              {renderAmcTable(activeAmcs)}
+            </TabsContent>
+
+            <TabsContent value="historical" className="m-0">
+              {renderAmcTable(historicalAmcs)}
+            </TabsContent>
+
+            <TabsContent value="all" className="m-0">
+              {renderAmcTable(sortedAmcs)}
+            </TabsContent>
+          </CardContent>
+        </Tabs>
       </Card>
 
+      {/* Batch Delete Confirmation Modal */}
       <AlertDialog open={showBatchDeleteConfirm} onOpenChange={setShowBatchDeleteConfirm}>
-        <AlertDialogContent>
+        <AlertDialogContent className="rounded-2xl">
           <AlertDialogHeader>
-            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This will permanently delete the {selectedAmcIds.length} selected AMCs. This action cannot be undone.
+            <AlertDialogTitle className="text-lg font-bold text-gray-900">Confirm Batch Delete</AlertDialogTitle>
+            <AlertDialogDescription className="text-xs text-gray-500">
+              Are you sure you want to permanently delete {numSelected} selected AMC contract{numSelected > 1 ? 's' : ''}? This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleBatchDelete} className={buttonVariants({ variant: "destructive" })}>
-              Delete
+            <AlertDialogCancel className="rounded-lg text-xs font-semibold">Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleBatchDelete} className="rounded-lg text-xs font-bold bg-red-600 hover:bg-red-700 text-white">
+              Delete Contracts
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

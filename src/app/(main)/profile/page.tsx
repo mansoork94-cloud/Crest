@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Clock, Camera, FileImage, Trash2, Building, Trophy, Zap, MapPin } from 'lucide-react';
+import { ArrowLeft, Clock, Camera, FileImage, Trash2, Building, Trophy, Zap, MapPin, TrendingUp, Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { getAuth, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth';
@@ -368,13 +368,13 @@ export default function ProfilePage() {
   };
 
   const handleSaveChanges = async () => {
-    if (!firestore || !profile) return;
+    if (!profile) return;
     setIsSaving(true);
-    const userDocRef = doc(firestore, 'users', profile.uid);
     try {
+      const { apiUpdateDoc } = await import('@/lib/api-mutations');
       const displayName = `${firstName} ${lastName}`.trim();
       const dataToUpdate = { firstName, lastName, displayName, photoURL, signatureURL, phoneNumber, emiratesId, dateOfBirth, gender: gender || null, updatedAt: new Date().toISOString() };
-      await updateDoc(userDocRef, dataToUpdate);
+      await apiUpdateDoc(`users/${profile.uid}`, dataToUpdate);
       setProfile({ ...profile, ...dataToUpdate });
       toast({ title: 'Profile Updated' });
       router.push('/dashboard');
@@ -388,41 +388,45 @@ export default function ProfilePage() {
   const handlePasswordChange = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (newPassword !== confirmPassword) {
-      toast({ variant: 'destructive', title: 'Passwords do not match' });
+      toast({ variant: 'destructive', title: 'Passwords do not match', description: 'Please ensure New Password and Confirm Password match.' });
       return;
     }
     if (newPassword.length < 6) {
-        toast({ variant: 'destructive', title: 'Password too weak' });
-        return;
+      toast({ variant: 'destructive', title: 'Password too weak', description: 'Password must be at least 6 characters long.' });
+      return;
     }
-    if (!profile || !profile.email) return;
+    if (!profile || !profile.uid) {
+      toast({ variant: 'destructive', title: 'Error', description: 'User profile not found.' });
+      return;
+    }
+
     setIsChangingPassword(true);
-    const auth = getAuth();
-    const user = auth.currentUser;
-    if (user) {
-        try {
-            if (isAdmin) {
-                // Admins require old password for re-authentication
-                const credential = EmailAuthProvider.credential(user.email!, currentPassword);
-                await reauthenticateWithCredential(user, credential);
-            }
-            
-            await updatePassword(user, newPassword);
-            toast({ title: 'Password Changed' });
-            setCurrentPassword(''); setNewPassword(''); setConfirmPassword('');
-        } catch (error: any) {
-            if (error.code === 'auth/requires-recent-login') {
-                toast({ 
-                    variant: 'destructive', 
-                    title: 'Security Sync Required', 
-                    description: 'For security, please sign out and sign back in to complete this password change.' 
-                });
-            } else {
-                toast({ variant: 'destructive', title: 'Password Change Failed', description: error.message });
-            }
-        } finally {
-            setIsChangingPassword(false);
-        }
+    try {
+      const res = await fetch(`/api/db/users/${profile.uid}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: newPassword }),
+      });
+
+      if (!res.ok) {
+        throw new Error('Failed to update password');
+      }
+
+      toast({ 
+        title: 'Password Updated', 
+        description: 'Your account password has been updated successfully.' 
+      });
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+    } catch (error: any) {
+      toast({ 
+        variant: 'destructive', 
+        title: 'Password Update Failed', 
+        description: error?.message || 'Could not update password. Please try again.' 
+      });
+    } finally {
+      setIsChangingPassword(false);
     }
   };
 
@@ -505,18 +509,6 @@ export default function ProfilePage() {
                     <CardContent className="space-y-6">
                         <form onSubmit={handlePasswordChange} className="space-y-4">
                             <Label className="text-sm font-semibold">Change Password</Label>
-                            {isAdmin && (
-                                <div className="grid gap-2">
-                                    <Label htmlFor="currentPassword">Current Password</Label>
-                                    <Input 
-                                        id="currentPassword" 
-                                        type="password" 
-                                        value={currentPassword} 
-                                        onChange={(e) => setCurrentPassword(e.target.value)} 
-                                        required 
-                                    />
-                                </div>
-                            )}
                             <div className="grid gap-2">
                                 <Label htmlFor="newPassword">New Password</Label>
                                 <Input id="newPassword" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required />

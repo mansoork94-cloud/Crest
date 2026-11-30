@@ -45,9 +45,30 @@ function MultiSelect({
 }: MultiSelectProps) {
   const [open, setOpen] = React.useState(false);
 
+  // Optimistic local state synchronized with incoming prop
+  const [internalSelected, setInternalSelected] = React.useState<string[]>(
+    Array.isArray(selected) ? selected : []
+  );
+
+  React.useEffect(() => {
+    setInternalSelected(Array.isArray(selected) ? selected : []);
+  }, [selected]);
+
   const handleUnselect = (item: string) => {
     if (disabled) return;
-    onChange(selected.filter((i) => i !== item));
+    const next = internalSelected.filter((i) => i !== item);
+    setInternalSelected(next);
+    onChange(next);
+  };
+
+  const handleToggle = (val: string) => {
+    if (disabled) return;
+    const isSelected = internalSelected.includes(val);
+    const next = isSelected
+      ? internalSelected.filter((item) => item !== val)
+      : [...internalSelected, val];
+    setInternalSelected(next);
+    onChange(next);
   };
 
   return (
@@ -57,27 +78,26 @@ function MultiSelect({
           variant="outline"
           role="combobox"
           aria-expanded={open}
-          className={cn('w-full justify-between', selected.length > 0 ? 'h-full' : 'h-10', className)}
-          onClick={() => setOpen(!open)}
+          className={cn('w-full justify-between min-h-10 text-left font-normal', internalSelected.length > 0 ? 'h-auto py-1.5' : 'h-10', className)}
           disabled={disabled}
         >
-          <div className="flex gap-1 flex-wrap">
-            {selected.length > 0 ? (
-              selected.map((val) => {
+          <div className="flex gap-1 flex-wrap items-center">
+            {internalSelected.length > 0 ? (
+              internalSelected.map((val) => {
                 const option = options.find((o) => o.value === val);
                 return (
                   <Badge
                     variant="secondary"
                     key={val}
-                    className={cn("mr-1", badgeClassName)}
+                    className={cn("mr-1 text-xs py-0.5 px-2 font-medium", badgeClassName)}
                     onClick={(e) => {
                       e.stopPropagation();
                       handleUnselect(val);
                     }}
                   >
-                    {option?.label || `Unknown (${val.substring(0, 5)})`}
+                    {option?.label || `Unknown (${val ? String(val).substring(0, 5) : ''})`}
                     <X
-                      className="ml-1 h-3 w-3 text-muted-foreground hover:text-foreground"
+                      className="ml-1 h-3 w-3 text-muted-foreground hover:text-foreground inline-block cursor-pointer"
                       onClick={(e) => {
                         e.stopPropagation();
                         handleUnselect(val);
@@ -87,40 +107,41 @@ function MultiSelect({
                 );
               })
             ) : (
-              <span>{placeholder || 'Select...'}</span>
+              <span className="text-muted-foreground text-xs">{placeholder || 'Select...'}</span>
             )}
           </div>
-          <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
+          <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50 ml-2" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-full p-0">
+      <PopoverContent className="w-[--radix-popover-trigger-width] min-w-[220px] p-0" align="start">
         <Command>
           <CommandInput placeholder="Search ..." />
-          <CommandList>
+          <CommandList className="max-h-60 overflow-y-auto">
             <CommandEmpty>No item found.</CommandEmpty>
             <CommandGroup>
-              {options.map((option) => (
-                <CommandItem
-                  key={option.value}
-                  onSelect={() => {
-                    onChange(
-                      selected.includes(option.value)
-                        ? selected.filter((item) => item !== option.value)
-                        : [...selected, option.value]
-                    );
-                  }}
-                >
-                  <Check
-                    className={cn(
-                      'mr-2 h-4 w-4',
-                      selected.includes(option.value)
-                        ? 'opacity-100'
-                        : 'opacity-0'
-                    )}
-                  />
-                  {option.label}
-                </CommandItem>
-              ))}
+              {options.map((option) => {
+                const isSelected = internalSelected.includes(option.value);
+                return (
+                  <CommandItem
+                    key={option.value}
+                    value={option.label ? `${option.label} ${option.value}` : option.value}
+                    onSelect={() => {
+                      handleToggle(option.value);
+                    }}
+                    className="cursor-pointer flex items-center justify-between"
+                  >
+                    <div className="flex items-center gap-2">
+                      <Check
+                        className={cn(
+                          'h-4 w-4 text-[#52ab76]',
+                          isSelected ? 'opacity-100' : 'opacity-0'
+                        )}
+                      />
+                      <span>{option.label}</span>
+                    </div>
+                  </CommandItem>
+                );
+              })}
             </CommandGroup>
           </CommandList>
         </Command>

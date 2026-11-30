@@ -4,7 +4,7 @@ import { useMemo, useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button, buttonVariants } from '@/components/ui/button';
 import Link from 'next/link';
-import { ArrowLeft, Trash2, ArrowUp, ArrowDown } from 'lucide-react';
+import { ArrowLeft, Trash2, ArrowUp, ArrowDown, FileText, Search, Building2, Calendar, ShieldCheck, Wrench } from 'lucide-react';
 import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
 import type { PPMReport, AMC } from '@/lib/types';
@@ -13,6 +13,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { format } from 'date-fns';
 import { useRouter } from 'next/navigation';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -32,6 +34,7 @@ export default function AmcReportsPage() {
     const { profile, isLoading: isAuthLoading } = useAuth();
     const [selectedReportIds, setSelectedReportIds] = useState<string[]>([]);
     const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
+    const [searchTerm, setSearchTerm] = useState('');
 
     useEffect(() => {
         if (!isAuthLoading && profile && !['admin', 'manager'].includes(profile.role)) {
@@ -76,8 +79,19 @@ export default function AmcReportsPage() {
             })
             .filter((item): item is NonNullable<typeof item> => item !== null);
 
+        const filtered = enriched.filter(report => {
+            if (!searchTerm) return true;
+            const term = searchTerm.toLowerCase();
+            return (
+                report.amcName?.toLowerCase().includes(term) ||
+                report.clientName?.toLowerCase().includes(term) ||
+                report.mccId?.toLowerCase().includes(term) ||
+                report.technicians?.toLowerCase().includes(term)
+            );
+        });
+
         if (sortConfig !== null) {
-          enriched.sort((a, b) => {
+          filtered.sort((a, b) => {
             const aValue = a[sortConfig.key] || '';
             const bValue = b[sortConfig.key] || '';
             if (aValue < bValue) return sortConfig.direction === 'ascending' ? -1 : 1;
@@ -86,8 +100,8 @@ export default function AmcReportsPage() {
           });
         }
 
-        return enriched;
-    }, [reports, amcs, sortConfig]);
+        return filtered;
+    }, [reports, amcs, sortConfig, searchTerm]);
 
     const requestSort = (key: SortableKey) => {
       let direction: 'ascending' | 'descending' = 'ascending';
@@ -99,7 +113,7 @@ export default function AmcReportsPage() {
 
     const getSortIndicator = (key: SortableKey) => {
       if (!sortConfig || sortConfig.key !== key) return null;
-      return sortConfig.direction === 'ascending' ? <ArrowUp className="ml-2 h-4 w-4" /> : <ArrowDown className="ml-2 h-4 w-4" />;
+      return sortConfig.direction === 'ascending' ? <ArrowUp className="ml-1 h-3 w-3 text-[#52ab76]" /> : <ArrowDown className="ml-1 h-3 w-3 text-[#52ab76]" />;
     }
 
     const handleBatchDelete = async () => {
@@ -148,17 +162,16 @@ export default function AmcReportsPage() {
 
     if (isLoading || (profile && !['admin', 'manager'].includes(profile.role))) {
         return (
-            <div>
-                <Skeleton className="h-8 w-36 mb-6" />
-                <Card>
-                    <CardHeader>
-                        <Skeleton className="h-7 w-48" />
-                        <Skeleton className="h-4 w-64 mt-2" />
+            <div className="space-y-5 p-3 sm:p-5 max-w-7xl mx-auto">
+                <Skeleton className="h-8 w-48 rounded-lg" />
+                <Card className="rounded-xl border border-gray-100">
+                    <CardHeader className="py-4">
+                        <Skeleton className="h-7 w-48 rounded-md" />
+                        <Skeleton className="h-4 w-64 mt-2 rounded-md" />
                     </CardHeader>
-                    <CardContent className="space-y-4 pt-6">
-                        <Skeleton className="h-12 w-full" />
-                        <Skeleton className="h-12 w-full" />
-                        <Skeleton className="h-12 w-full" />
+                    <CardContent className="space-y-4 pt-4">
+                        <Skeleton className="h-12 w-full rounded-lg" />
+                        <Skeleton className="h-12 w-full rounded-lg" />
                     </CardContent>
                 </Card>
             </div>
@@ -166,101 +179,198 @@ export default function AmcReportsPage() {
     }
     
     return (
-        <div>
-            <Button variant="ghost" asChild className="mb-6">
-                <Link href="/reports">
-                    <ArrowLeft />
-                    Back to Reports
-                </Link>
-            </Button>
+        <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+            {/* Top Navigation Bar */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <Button 
+                        variant="ghost" 
+                        size="sm" 
+                        asChild 
+                        className="text-gray-600 hover:text-[#52ab76] font-semibold gap-1.5 hover:bg-emerald-50 rounded-lg h-8 px-2.5 transition-colors mb-2"
+                    >
+                        <Link href="/reports">
+                            <ArrowLeft className="h-4 w-4" />
+                            Back to All Reports
+                        </Link>
+                    </Button>
+                    <div className="flex items-center gap-2">
+                        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900">AMC Maintenance Reports</h1>
+                        <Badge variant="outline" className="rounded-full px-2.5 py-0.5 text-xs font-bold bg-emerald-50 text-[#2e5b3e] border border-emerald-200/80">
+                            {reports?.length || 0} Total
+                        </Badge>
+                    </div>
+                    <p className="text-xs text-gray-500 mt-0.5">
+                        View, export, and manage completed PPM visit service reports across all AMC contracts.
+                    </p>
+                </div>
+            </div>
 
-             {canManage && numSelected > 0 && (
-                <div className="flex items-center justify-between mb-4 bg-muted p-2 rounded-md border">
-                    <span className="text-sm font-medium pl-2">{numSelected} report{numSelected > 1 ? 's' : ''} selected</span>
-                    <Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)}>
-                        <Trash2 className="mr-2 h-4 w-4" />
+            {/* Batch Action Toolbar */}
+            {canManage && numSelected > 0 && (
+                <div className="flex items-center justify-between bg-emerald-50/80 border border-emerald-200/80 px-4 py-2.5 rounded-xl shadow-2xs">
+                    <div className="flex items-center gap-2">
+                        <Badge className="bg-[#52ab76] text-white font-bold rounded-md px-2 py-0.5 text-xs">
+                            {numSelected} Selected
+                        </Badge>
+                        <span className="text-xs font-semibold text-[#2e5b3e]">
+                            Report{numSelected > 1 ? 's' : ''} selected for deletion
+                        </span>
+                    </div>
+                    <Button 
+                        variant="destructive" 
+                        size="sm" 
+                        onClick={() => setShowBatchDeleteConfirm(true)}
+                        className="h-8 text-xs font-bold rounded-lg px-3 gap-1.5 shadow-2xs"
+                    >
+                        <Trash2 className="h-3.5 w-3.5" />
                         Delete Selected
                     </Button>
                 </div>
             )}
 
-            <Card>
-                <CardHeader>
-                    <CardTitle>AMC Reports</CardTitle>
-                    <CardDescription>A list of all generated PPM reports.</CardDescription>
+            {/* Main Table Card */}
+            <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <CardTitle className="text-base font-bold text-gray-900 flex items-center gap-2">
+                            <div className="p-1.5 rounded-lg bg-emerald-50 text-[#52ab76]">
+                                <FileText className="h-4.5 w-4.5" />
+                            </div>
+                            Generated PPM Reports
+                        </CardTitle>
+
+                        <div className="relative w-full sm:w-64">
+                            <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-gray-400" />
+                            <Input
+                                placeholder="Search AMC, client, Entity ID..."
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                                className="pl-8.5 h-8.5 rounded-lg text-xs bg-white border-gray-200 focus-visible:ring-emerald-500"
+                            />
+                        </div>
+                    </div>
                 </CardHeader>
-                <CardContent>
-                   <Table>
-                        <TableHeader>
-                            <TableRow>
-                                {canManage && (
-                                    <TableHead className="w-[50px] px-4">
-                                        <Checkbox
-                                            checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
-                                            onCheckedChange={handleSelectAll}
-                                            aria-label="Select all reports"
-                                        />
+                <CardContent className="p-0">
+                   <div className="overflow-x-auto">
+                       <Table>
+                            <TableHeader className="bg-[#edf6f0] border-b border-emerald-100/80">
+                                <TableRow className="hover:bg-transparent border-none">
+                                    {canManage && (
+                                        <TableHead className="w-[44px] pl-4">
+                                            <Checkbox
+                                                checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
+                                                onCheckedChange={handleSelectAll}
+                                                aria-label="Select all reports"
+                                                className="border-gray-300 data-[state=checked]:bg-[#52ab76] data-[state=checked]:border-[#52ab76]"
+                                            />
+                                        </TableHead>
+                                    )}
+                                    <TableHead className="py-2.5 pl-4 h-9">
+                                        <Button variant="ghost" size="sm" className="-ml-2 hover:bg-emerald-100/50 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-7 px-2" onClick={() => requestSort('createdAt')}>
+                                            Report Date {getSortIndicator('createdAt')}
+                                        </Button>
                                     </TableHead>
-                                )}
-                                <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('createdAt')}>Report Date {getSortIndicator('createdAt')}</Button></TableHead>
-                                <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('amcName')}>AMC Name {getSortIndicator('amcName')}</Button></TableHead>
-                                <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('clientName')}>Client Name {getSortIndicator('clientName')}</Button></TableHead>
-                                <TableHead>Entity ID</TableHead>
-                                <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('visitDate')}>Visit Date {getSortIndicator('visitDate')}</Button></TableHead>
-                                <TableHead>Technicians</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {enrichedReports.length > 0 ? (
-                                enrichedReports.map(report => (
-                                    <TableRow 
-                                        key={report.id}
-                                        data-state={selectedReportIds.includes(report.id) ? "selected" : ""}
-                                        className="cursor-pointer"
-                                    >
-                                        {canManage && (
-                                            <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
-                                                <Checkbox
-                                                    checked={selectedReportIds.includes(report.id)}
-                                                    onCheckedChange={(checked) => handleSelect(report.id, !!checked)}
-                                                    aria-label={`Select report for ${report.amcName}`}
-                                                />
-                                            </TableCell>
-                                        )}
-                                        <TableCell onClick={() => router.push(`/amc/${report.amcId}/ppm/${report.visitId}/report/${report.id}`)}>{format(new Date(report.createdAt), 'PPP')}</TableCell>
-                                        <TableCell onClick={() => router.push(`/amc/${report.amcId}/ppm/${report.visitId}/report/${report.id}`)} className="font-medium">{report.amcName}</TableCell>
-                                        <TableCell onClick={() => router.push(`/amc/${report.amcId}/ppm/${report.visitId}/report/${report.id}`)}>{report.clientName}</TableCell>
-                                        <TableCell onClick={() => router.push(`/amc/${report.amcId}/ppm/${report.visitId}/report/${report.id}`)}>{report.mccId || 'N/A'}</TableCell>
-                                        <TableCell onClick={() => router.push(`/amc/${report.amcId}/ppm/${report.visitId}/report/${report.id}`)}>{format(new Date(report.visitDate), 'PPP')}</TableCell>
-                                        <TableCell onClick={() => router.push(`/amc/${report.amcId}/ppm/${report.visitId}/report/${report.id}`)}>{report.technicians}</TableCell>
-                                    </TableRow>
-                                ))
-                            ) : (
-                                <TableRow>
-                                    <TableCell colSpan={canManage ? 7 : 6} className="text-center h-24">No PPM reports found.</TableCell>
+                                    <TableHead className="py-2.5 h-9">
+                                        <Button variant="ghost" size="sm" className="-ml-2 hover:bg-emerald-100/50 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-7 px-2" onClick={() => requestSort('amcName')}>
+                                            AMC Name {getSortIndicator('amcName')}
+                                        </Button>
+                                    </TableHead>
+                                    <TableHead className="py-2.5 h-9">
+                                        <Button variant="ghost" size="sm" className="-ml-2 hover:bg-emerald-100/50 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-7 px-2" onClick={() => requestSort('clientName')}>
+                                            Client Name {getSortIndicator('clientName')}
+                                        </Button>
+                                    </TableHead>
+                                    <TableHead className="py-2.5 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Entity ID</TableHead>
+                                    <TableHead className="py-2.5 h-9">
+                                        <Button variant="ghost" size="sm" className="-ml-2 hover:bg-emerald-100/50 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-7 px-2" onClick={() => requestSort('visitDate')}>
+                                            Visit Date {getSortIndicator('visitDate')}
+                                        </Button>
+                                    </TableHead>
+                                    <TableHead className="py-2.5 pr-5 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Technicians</TableHead>
                                 </TableRow>
-                            )}
-                        </TableBody>
-                   </Table>
+                            </TableHeader>
+                            <TableBody>
+                                {enrichedReports.length > 0 ? (
+                                    enrichedReports.map(report => (
+                                        <TableRow 
+                                            key={report.id}
+                                            data-state={selectedReportIds.includes(report.id) ? "selected" : ""}
+                                            onClick={() => router.push(`/amc/${report.amcId}/ppm/${report.visitId}/report/${report.id}`)}
+                                            className="border-b border-gray-100/80 group transition-colors cursor-pointer hover:bg-[#f8fbf9]"
+                                        >
+                                            {canManage && (
+                                                <TableCell className="py-3 pl-4" onClick={(e) => e.stopPropagation()}>
+                                                    <Checkbox
+                                                        checked={selectedReportIds.includes(report.id)}
+                                                        onCheckedChange={(checked) => handleSelect(report.id, !!checked)}
+                                                        aria-label={`Select report for ${report.amcName}`}
+                                                        className="border-gray-300 data-[state=checked]:bg-[#52ab76] data-[state=checked]:border-[#52ab76]"
+                                                    />
+                                                </TableCell>
+                                            )}
+                                            <TableCell className="py-3 pl-4 text-xs font-semibold text-gray-900">
+                                                {format(new Date(report.createdAt), 'MMM dd, yyyy')}
+                                            </TableCell>
+                                            <TableCell className="py-3 text-xs font-bold text-gray-900 group-hover:text-[#52ab76] transition-colors">
+                                                {report.amcName}
+                                            </TableCell>
+                                            <TableCell className="py-3 text-xs text-gray-700 font-medium">
+                                                {report.clientName}
+                                            </TableCell>
+                                            <TableCell className="py-3">
+                                                {report.mccId ? (
+                                                    <code className="text-[11px] font-mono font-bold bg-gray-100/80 text-gray-700 px-2 py-0.5 rounded-md border border-gray-200/60">
+                                                        {report.mccId}
+                                                    </code>
+                                                ) : (
+                                                    <span className="text-xs text-gray-400">—</span>
+                                                )}
+                                            </TableCell>
+                                            <TableCell className="py-3 text-xs text-gray-600 font-medium">
+                                                {format(new Date(report.visitDate), 'MMM dd, yyyy')}
+                                            </TableCell>
+                                            <TableCell className="py-3 pr-5 text-xs text-gray-600 font-medium">
+                                                {report.technicians}
+                                            </TableCell>
+                                        </TableRow>
+                                    ))
+                                ) : (
+                                    <TableRow>
+                                        <TableCell colSpan={canManage ? 7 : 6} className="text-center py-10">
+                                            <div className="flex flex-col items-center justify-center space-y-2">
+                                                <FileText className="h-6 w-6 text-gray-300" />
+                                                <p className="text-xs font-bold text-gray-700">No PPM reports found</p>
+                                                <p className="text-[11px] text-gray-400">
+                                                    {searchTerm ? 'No reports match your search query.' : 'No maintenance visit reports have been filed yet.'}
+                                                </p>
+                                            </div>
+                                        </TableCell>
+                                    </TableRow>
+                                )}
+                            </TableBody>
+                       </Table>
+                   </div>
                 </CardContent>
             </Card>
 
-             <AlertDialog open={showBatchDeleteConfirm} onOpenChange={setShowBatchDeleteConfirm}>
-                <AlertDialogContent>
-                <AlertDialogHeader>
-                    <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                    <AlertDialogDescription>
-                    This will permanently delete the {numSelected} selected reports. This action cannot be undone.
-                    </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                    <AlertDialogAction onClick={handleBatchDelete} className={buttonVariants({ variant: "destructive" })}>
-                    Delete
-                    </AlertDialogAction>
-                </AlertDialogFooter>
+            <AlertDialog open={showBatchDeleteConfirm} onOpenChange={setShowBatchDeleteConfirm}>
+                <AlertDialogContent className="rounded-2xl">
+                    <AlertDialogHeader>
+                        <AlertDialogTitle className="text-lg font-bold text-gray-900">Confirm Batch Delete</AlertDialogTitle>
+                        <AlertDialogDescription className="text-xs text-gray-500">
+                            This will permanently delete the {numSelected} selected report{numSelected > 1 ? 's' : ''}. This action cannot be undone.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel className="rounded-lg text-xs font-semibold">Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleBatchDelete} className="rounded-lg text-xs font-bold bg-red-600 hover:bg-red-700 text-white">
+                            Delete Reports
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
         </div>
     );
 }
+

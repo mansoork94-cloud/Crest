@@ -68,8 +68,8 @@ const taskSchema = z.object({
   id: z.string().optional(),
   name: z.string().min(1, 'Task name is required.'),
   priority: z.enum(priorities),
-  dueDate: z.string().min(1, 'Due date is required.'),
-  minutesPerQty: z.coerce.number().min(0, 'Must be a non-negative number.'),
+  dueDate: z.string().optional().default(''),
+  minutesPerQty: z.coerce.number().min(0, 'Must be a non-negative number.').default(0),
   quantity: z.coerce.number().min(0).optional(),
   notes: z.string().optional(),
   status: z.enum(statuses).optional(),
@@ -231,61 +231,91 @@ export default function EditWorkScopePage() {
     setNewScopeName('');
   };
 
-  function onSubmit(values: z.infer<typeof workScopeSchema>) {
-    if (!project || !workScope) return;
-
-    const deletedTaskIds = workScope.tasks
-      .filter(oldTask => !values.tasks.some(newTask => newTask.id === oldTask.id))
-      .map(t => t.id);
-
-    const updatedTasks = values.tasks.map(taskData => {
-        const existingTask = workScope.tasks.find(t => t.id === taskData.id);
-        if (existingTask) {
-            return {
-                ...existingTask,
-                ...taskData,
-                updatedAt: new Date().toISOString(),
-            };
-        } else {
-            return {
-                id: `task-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
-                status: 'To-do' as TaskStatus,
-                quantityDone: 0,
-                ...taskData,
-                updatedAt: new Date().toISOString(),
-            };
-        }
-    });
-
-    const updatedWorkScope: WorkScope = {
-      ...workScope,
-      name: values.name,
-      description: values.description || '',
-      tasks: updatedTasks,
-    };
-
-    const updatedWorkScopes = project.workScopes.map(ws => ws.id === workScopeId ? updatedWorkScope : ws);
-    
-    let updatedGroupWorkLogs = project.groupWorkLogs || [];
-    if (deletedTaskIds.length > 0) {
-      updatedGroupWorkLogs = updatedGroupWorkLogs.map(log => ({
-        ...log,
-        loggedTasks: log.loggedTasks.filter(lt => !deletedTaskIds.includes(lt.taskId))
-      }));
+function getSafeWorkScopes(wsData: any): any[] {
+  if (!wsData) return [];
+  if (Array.isArray(wsData)) return wsData;
+  if (typeof wsData === 'string') {
+    try {
+      const parsed = JSON.parse(wsData);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
     }
+  }
+  return [];
+}
 
-    updateProject({ 
-      ...project, 
-      workScopes: updatedWorkScopes, 
-      groupWorkLogs: updatedGroupWorkLogs,
-      updatedAt: new Date().toISOString() 
-    });
-    
-    toast({
-      title: 'Work Scope Updated',
-      description: `The work scope "${values.name}" has been updated.`,
-    });
-    router.push(`/projects/${projectId}`);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  async function onSubmit(values: z.infer<typeof workScopeSchema>) {
+    if (!project || !workScope || isSubmitting) return;
+
+    try {
+      setIsSubmitting(true);
+
+      const deletedTaskIds = workScope.tasks
+        .filter(oldTask => !values.tasks.some(newTask => newTask.id === oldTask.id))
+        .map(t => t.id);
+
+      const updatedTasks = values.tasks.map(taskData => {
+          const existingTask = workScope.tasks.find(t => t.id === taskData.id);
+          if (existingTask) {
+              return {
+                  ...existingTask,
+                  ...taskData,
+                  updatedAt: new Date().toISOString(),
+              };
+          } else {
+              return {
+                  id: `task-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
+                  status: 'To-do' as TaskStatus,
+                  quantityDone: 0,
+                  ...taskData,
+                  updatedAt: new Date().toISOString(),
+              };
+          }
+      });
+
+      const updatedWorkScope: WorkScope = {
+        ...workScope,
+        name: values.name,
+        description: values.description || '',
+        tasks: updatedTasks,
+      };
+
+      const existingScopes = getSafeWorkScopes(project.workScopes);
+      const updatedWorkScopes = existingScopes.map(ws => ws.id === workScopeId ? updatedWorkScope : ws);
+      
+      let updatedGroupWorkLogs = project.groupWorkLogs || [];
+      if (deletedTaskIds.length > 0) {
+        updatedGroupWorkLogs = updatedGroupWorkLogs.map(log => ({
+          ...log,
+          loggedTasks: log.loggedTasks.filter(lt => !deletedTaskIds.includes(lt.taskId))
+        }));
+      }
+
+      await updateProject({ 
+        ...project, 
+        workScopes: updatedWorkScopes, 
+        groupWorkLogs: updatedGroupWorkLogs,
+        updatedAt: new Date().toISOString() 
+      });
+      
+      toast({
+        title: 'Work Scope Updated',
+        description: `The work scope "${values.name}" has been updated.`,
+      });
+      router.push(`/projects/${projectId}`);
+    } catch (err: any) {
+      console.error('Failed to update work scope:', err);
+      toast({
+        variant: 'destructive',
+        title: 'Save Failed',
+        description: err.message || 'Could not save work scope changes.',
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   }
   
   if (isLoading) return <div className="p-8"><Loader2 className="animate-spin h-8 w-8 mx-auto" /></div>;
@@ -449,8 +479,8 @@ export default function EditWorkScopePage() {
             </Card>
             
             <div className="flex justify-end pt-4">
-                <Button type="submit" disabled={form.formState.isSubmitting}>
-                    {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                <Button type="submit" disabled={form.formState.isSubmitting || isSubmitting} className="rounded-xl h-11 px-8 font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-500/20">
+                    {(form.formState.isSubmitting || isSubmitting) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     Save Changes
                 </Button>
             </div>

@@ -80,7 +80,7 @@ export function useScheduleReportData(date: string | null, includeAllRoles = fal
   const scheduledVisitsForDate = useMemo(() => {
     if (!amcs || !date || !allUsers) return [];
     
-    let visitsForDate: (AMC['ppmVisits'][0] & {amcId: string, clientName: string, title: string, timeAtSite?: string, note?: string})[] = [];
+    let visitsForDate: (PPMVisit & {amcId: string, clientName: string, title: string, timeAtSite?: string, note?: string})[] = [];
     amcs.forEach(amc => {
         const sortedAmcVisits = (amc.ppmVisits || []).sort((a, b) => new Date(a.scheduledDate).getTime() - new Date(b.scheduledDate).getTime());
         
@@ -101,7 +101,7 @@ export function useScheduleReportData(date: string | null, includeAllRoles = fal
                         .map(uid => {
                             const user = allUsers.find(u => u.uid === uid);
                             if (!isEligibleStaff(user, includeAllRoles)) return null;
-                            return { uid, displayName: user?.displayName || user?.email || '', role: 'viewer' as const };
+                            return { uid, displayName: user?.displayName || user?.email || '', role: 'viewer' as PPMVisitRole };
                         }).filter((m): m is PPMVisitMember => !!m && !!m.displayName);
                 } else {
                     membersToShow = (visit.members || [])
@@ -408,6 +408,20 @@ export function useScheduleReportData(date: string | null, includeAllRoles = fal
     return inspectionsForDate;
   }, [inspections, date, allUsers, filterUnassigned, scheduleForDate, offDayUids, includeAllRoles]);
 
+function getSafeWorkScopes(wsData: any): any[] {
+  if (!wsData) return [];
+  if (Array.isArray(wsData)) return wsData;
+  if (typeof wsData === 'string') {
+    try {
+      const parsed = JSON.parse(wsData);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
   const activeProjects = useMemo(() => {
     if (!projects) return [];
     return projects.filter(project => {
@@ -415,7 +429,7 @@ export function useScheduleReportData(date: string | null, includeAllRoles = fal
         if (hasAssignmentOnThisDate) return true;
 
         if (!project.allowMultipleSites) {
-            const allTasks = (project.workScopes || []).flatMap(ws => ws.tasks || []);
+            const allTasks = getSafeWorkScopes(project.workScopes).flatMap(ws => (ws && Array.isArray(ws.tasks)) ? ws.tasks : []);
             if (allTasks.length === 0) return true;
             const totalQty = allTasks.reduce((acc, t) => acc + (t.quantity || 0), 0);
             if (totalQty > 0) {
@@ -427,7 +441,7 @@ export function useScheduleReportData(date: string | null, includeAllRoles = fal
             const sites = project.projectSites || [];
             if (sites.length === 0) return true;
             return sites.some(site => {
-                const tasks = (site.workScopes || []).flatMap(ws => ws.tasks || []);
+                const tasks = getSafeWorkScopes(site.workScopes).flatMap(ws => (ws && Array.isArray(ws.tasks)) ? ws.tasks : []);
                 if (tasks.length === 0) return true;
                 const totalQty = tasks.reduce((acc, t) => acc + (t.quantity || 0), 0);
                 if (totalQty > 0) {
@@ -446,7 +460,7 @@ export function useScheduleReportData(date: string | null, includeAllRoles = fal
     activeProjects.forEach(project => {
       if (project.allowMultipleSites && project.projectSites && project.projectSites.length > 0) {
         project.projectSites.forEach(site => {
-            const allSiteTasks = (site.workScopes || []).flatMap(ws => ws.tasks || []);
+            const allSiteTasks = getSafeWorkScopes(site.workScopes).flatMap(ws => (ws && Array.isArray(ws.tasks)) ? ws.tasks : []);
             const isSiteDone = allSiteTasks.length > 0 && allSiteTasks.every(t => t.status === 'Done');
             if (!isSiteDone) {
                 items.push({
@@ -480,9 +494,13 @@ export function useScheduleReportData(date: string | null, includeAllRoles = fal
       const isSite = item.type === 'site';
       const assignmentCategory = isSite ? 'projectSites' : 'projects';
 
-      const assignedUids = scheduleForDate?.assignments?.[assignmentCategory]?.[itemId];
-      const timeAtSite = scheduleForDate?.times?.[assignmentCategory]?.[itemId];
-      const note = scheduleForDate?.notes?.[assignmentCategory]?.[itemId];
+      const assignments = scheduleForDate?.assignments as any;
+      const times = scheduleForDate?.times as any;
+      const notes = scheduleForDate?.notes as any;
+
+      const assignedUids: string[] | undefined = assignments?.[assignmentCategory]?.[itemId];
+      const timeAtSite: string | undefined = times?.[assignmentCategory]?.[itemId];
+      const note: string | undefined = notes?.[assignmentCategory]?.[itemId];
       
       const defaultUids = (item.members || [])
         .filter((m: any) => m.role !== 'owner')
@@ -492,11 +510,11 @@ export function useScheduleReportData(date: string | null, includeAllRoles = fal
         })
         .map((m: any) => m.uid);
 
-      const effectiveIds = (assignedUids || defaultUids).filter(uid => !offDayUids.includes(uid));
+      const effectiveIds: string[] = (assignedUids || defaultUids).filter((uid: string) => !offDayUids.includes(uid));
 
-      const membersToShow = effectiveIds.map(uid => {
+      const membersToShow = effectiveIds.map((uid: string) => {
           const user = allUsers.find(u => u.uid === uid);
-          if (!isEligibleStaff(user, includeAllRoles)) return null;
+          if (!user || !isEligibleStaff(user, includeAllRoles)) return null;
           return { uid: user.uid, email: user.email, displayName: user.displayName || user.email, role: 'viewer' as const } as ProjectMember;
       }).filter((m): m is ProjectMember => m !== null);
 
@@ -518,11 +536,11 @@ export function useScheduleReportData(date: string | null, includeAllRoles = fal
 
   const scheduledTasksByClient = useMemo(() => {
     const clients: Record<string, { projectMembers: ProjectMember[], tasks: any[], timeAtSite: string, note: string }> = {};
-    Object.values(scheduledTasksByProject).forEach(projectData => {
+    Object.values(scheduledTasksByProject).forEach((projectData: any) => {
         if (!clients[projectData.clientName]) {
             clients[projectData.clientName] = { projectMembers: [], tasks: [], timeAtSite: projectData.timeAtSite || '', note: projectData.note || '' };
         }
-        projectData.projectMembers.forEach(m => {
+        projectData.projectMembers.forEach((m: any) => {
             if (!clients[projectData.clientName].projectMembers.find(pm => pm.uid === m.uid)) {
                 clients[projectData.clientName].projectMembers.push(m);
             }
@@ -561,9 +579,9 @@ export function useScheduleReportData(date: string | null, includeAllRoles = fal
         });
         scheduledGeneralTasksForDate.forEach(t => t.assignedTo?.forEach(a => addUserActivity(a.uid, a.displayName, 'General Task', t.title, t.timeAtSite, t.note)));
         scheduledInspectionsForDate.forEach(i => i.inspectors?.forEach(ins => addUserActivity(ins.uid, ins.displayName, 'Inspection', `${i.siteName}: ${i.title}`, i.timeAtSite, i.note)));
-        Object.values(scheduledTasksByProject).forEach(d => {
+        Object.values(scheduledTasksByProject).forEach((d: any) => {
             const title = d.type === 'site' ? `${d.projectName} (${d.siteName})` : d.projectName;
-            d.projectMembers.forEach(m => addUserActivity(m.uid, m.displayName || '', 'Project Work', title, d.timeAtSite, d.note));
+            d.projectMembers.forEach((m: any) => addUserActivity(m.uid, m.displayName || '', 'Project Work', title, d.timeAtSite, d.note));
         });
 
         const memberList = Object.values(members).map(m => {

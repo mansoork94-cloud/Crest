@@ -21,7 +21,7 @@ import { ArrowLeft, Check, ChevronsUpDown, PlusCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { Camera, SiteDetail, CameraBrand } from '@/lib/types';
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useRef } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
@@ -116,15 +116,35 @@ export default function EditCameraPage() {
   const selectedBrandName = form.watch('brand');
   const modelsForSelectedBrand = useMemo(() => {
     if (!selectedBrandName || !cameraBrands) return [];
-    const brand = cameraBrands.find(b => b.name === selectedBrandName);
-    return brand?.models || [];
+    const brand = cameraBrands.find(b => b?.name && b.name.trim().toLowerCase() === selectedBrandName.trim().toLowerCase());
+    if (!brand || !brand.models) return [];
+    if (Array.isArray(brand.models)) return brand.models;
+    if (typeof brand.models === 'string') {
+      try {
+        const parsed = JSON.parse(brand.models);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+    return [];
   }, [selectedBrandName, cameraBrands]);
 
+  // Ensure model is cleared when brand changes if current model doesn't belong to the new brand
+  const prevBrandRef = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (camera && form.getValues('brand') !== selectedBrandName) {
-      form.setValue('model', '');
+    const currentBrand = (selectedBrandName || '').trim().toLowerCase();
+    if (prevBrandRef.current !== undefined && prevBrandRef.current !== currentBrand) {
+      const currentModel = form.getValues('model');
+      if (currentModel) {
+        const isModelValid = modelsForSelectedBrand.some(m => m.toLowerCase() === currentModel.toLowerCase());
+        if (!isModelValid) {
+          form.setValue('model', '');
+        }
+      }
     }
-  }, [selectedBrandName, form, camera]);
+    prevBrandRef.current = currentBrand;
+  }, [selectedBrandName, modelsForSelectedBrand, form]);
 
   useEffect(() => {
       if (camera) {
@@ -148,20 +168,22 @@ export default function EditCameraPage() {
   }, [camera, form]);
 
   const handleAddNewBrand = async () => {
-    if (!firestore || !newBrandName.trim()) return;
+    if (!newBrandName.trim()) return;
+    const name = newBrandName.trim();
     const newBrand = {
-      name: newBrandName.trim(),
+      name,
       models: [],
     };
     try {
-      await addDoc(collection(firestore, 'cameraBrands'), newBrand);
-      form.setValue('brand', newBrand.name);
-      toast({ title: 'Brand added' });
+      await apiAddDoc('cameraBrands', newBrand);
+      form.setValue('brand', name);
+      form.setValue('model', '');
+      toast({ title: 'Brand added', description: `Registered "${name}" in catalog.` });
     } catch (error: any) {
       toast({
         variant: 'destructive',
         title: 'Error adding brand',
-        description: error.message,
+        description: error.message || 'Could not add brand.',
       });
     } finally {
       setShowAddBrandDialog(false);
@@ -170,36 +192,45 @@ export default function EditCameraPage() {
   };
 
   const handleAddNewModel = async () => {
-    if (!firestore || !newModelName.trim() || !selectedBrandName || !cameraBrands) return;
-    const brandDoc = cameraBrands.find(b => b.name === selectedBrandName);
-    if (!brandDoc) {
+    if (!selectedBrandName || !selectedBrandName.trim()) {
       toast({
         variant: 'destructive',
-        title: 'Please wait',
-        description: 'The new brand is still being saved. Please try again in a moment.',
+        title: 'Brand Required',
+        description: 'Please select or enter a Brand first before adding a Model.',
       });
       return;
     }
-
-    const brandRef = doc(firestore, 'cameraBrands', brandDoc.id);
+    if (!newModelName.trim()) return;
+    const modelName = newModelName.trim();
+    const brandDoc = cameraBrands?.find(b => b?.name && b.name.trim().toLowerCase() === selectedBrandName.trim().toLowerCase());
+    
     try {
-      await updateDoc(brandRef, { models: arrayUnion(newModelName.trim()) });
-      form.setValue('model', newModelName.trim());
-      toast({ title: 'Model added' });
+      if (brandDoc) {
+        const existingModels = Array.isArray(brandDoc.models) ? brandDoc.models : (typeof brandDoc.models === 'string' ? JSON.parse(brandDoc.models || '[]') : []);
+        const updatedModels = Array.from(new Set([...existingModels, modelName]));
+        await apiUpdateDoc(`cameraBrands/${brandDoc.id}`, { models: updatedModels });
+      } else {
+        await apiAddDoc('cameraBrands', {
+          name: selectedBrandName.trim(),
+          models: [modelName],
+        });
+      }
+      form.setValue('model', modelName);
+      toast({ title: 'Model added', description: `Registered "${modelName}" for ${selectedBrandName}.` });
     } catch (error: any) {
       toast({
         variant: 'destructive',
         title: 'Error adding model',
-        description: error.message,
+        description: error.message || 'Could not add model.',
       });
     } finally {
-        setShowAddModelDialog(false);
-        setNewModelName('');
+      setShowAddModelDialog(false);
+      setNewModelName('');
     }
   };
 
-  function onSubmit(values: z.infer<typeof cameraSchema>) {
-    if (!firestore || !cameraRef) return;
+  async function onSubmit(values: z.infer<typeof cameraSchema>) {
+    if (!siteDetailId || !cameraId) return;
     
     if (existingCameras?.some(c => c.id !== cameraId && c.name.toLowerCase() === values.name.toLowerCase())) {
       toast({
@@ -227,13 +258,43 @@ export default function EditCameraPage() {
       }).filter(([_, v]) => v !== undefined)
     );
 
-    updateDocumentNonBlocking(cameraRef, dataToSubmit);
-    toast({
-      title: 'Camera Updated',
-      description: `The camera details have been updated.`,
-    });
-    form.reset({}, { keepValues: true });
-    router.push(`/site-details/${siteDetailId}?tab=cameras`);
+    try {
+      // Ensure brand and model are saved correspondingly to cameraBrands in database
+      const brandName = values.brand?.trim();
+      const modelName = values.model?.trim();
+      if (brandName) {
+        const brandDoc = cameraBrands?.find(b => b?.name && b.name.trim().toLowerCase() === brandName.toLowerCase());
+        if (brandDoc) {
+          if (modelName) {
+            const existingModels = Array.isArray(brandDoc.models) ? brandDoc.models : (typeof brandDoc.models === 'string' ? JSON.parse(brandDoc.models || '[]') : []);
+            if (!existingModels.some((m: string) => m.toLowerCase() === modelName.toLowerCase())) {
+              const updatedModels = [...existingModels, modelName];
+              await apiUpdateDoc(`cameraBrands/${brandDoc.id}`, { models: updatedModels });
+            }
+          }
+        } else {
+          await apiAddDoc('cameraBrands', {
+            name: brandName,
+            models: modelName ? [modelName] : [],
+          });
+        }
+      }
+
+      await apiUpdateDoc(`siteDetails/${siteDetailId}/cameras/${cameraId}`, dataToSubmit);
+
+      toast({
+        title: 'Camera Updated',
+        description: `The camera details have been updated.`,
+      });
+      form.reset({}, { keepValues: true });
+      router.push(`/site-details/${siteDetailId}?tab=cameras`);
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Error updating camera',
+        description: error.message || 'Could not update camera.',
+      });
+    }
   }
 
   const isLoading = isCameraLoading || isSiteDetailLoading || areBrandsLoading || areCamerasLoading;

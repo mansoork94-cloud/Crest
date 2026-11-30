@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm, useFieldArray } from 'react-hook-form';
@@ -19,11 +18,11 @@ import { useFirestore, updateDocumentNonBlocking, useDoc, useMemoFirebase, useCo
 import { collection, doc, arrayUnion, addDoc, updateDoc } from 'firebase/firestore';
 import { useRouter, useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { ArrowLeft, Check, ChevronsUpDown, PlusCircle, Trash2, Lock } from 'lucide-react';
+import { ArrowLeft, Check, ChevronsUpDown, Plus, PlusCircle, Trash2, Lock, HardDrive } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { NVR, SiteDetail, NVRBrand } from '@/lib/types';
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useRef } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
@@ -40,6 +39,8 @@ import {
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
+
+import { apiAddDoc, apiUpdateDoc } from '@/lib/api-mutations';
 
 const hddSchema = z.object({
   size: z.string().min(1, 'Size is required'),
@@ -119,16 +120,36 @@ export default function EditNvrPage() {
   const selectedBrandName = form.watch('brand');
   const modelsForSelectedBrand = useMemo(() => {
     if (!selectedBrandName || !nvrBrands) return [];
-    const brand = nvrBrands.find(b => b.name === selectedBrandName);
-    return brand?.models || [];
+    const brand = nvrBrands.find(b => b?.name && b.name.trim().toLowerCase() === selectedBrandName.trim().toLowerCase());
+    if (!brand || !brand.models) return [];
+    if (Array.isArray(brand.models)) return brand.models;
+    if (typeof brand.models === 'string') {
+      try {
+        const parsed = JSON.parse(brand.models);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+    return [];
   }, [selectedBrandName, nvrBrands]);
 
+  // Ensure model is cleared when brand changes if current model doesn't belong to the new brand
+  const prevBrandRef = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (nvr && form.getValues('brand') !== selectedBrandName) {
-      form.setValue('model', '');
+    const currentBrand = (selectedBrandName || '').trim().toLowerCase();
+    if (prevBrandRef.current !== undefined && prevBrandRef.current !== currentBrand) {
+      const currentModel = form.getValues('model');
+      if (currentModel) {
+        const isModelValid = modelsForSelectedBrand.some(m => m.toLowerCase() === currentModel.toLowerCase());
+        if (!isModelValid) {
+          form.setValue('model', '');
+        }
+      }
     }
-  }, [selectedBrandName, form, nvr]);
-  
+    prevBrandRef.current = currentBrand;
+  }, [selectedBrandName, modelsForSelectedBrand, form]);
+
   useEffect(() => {
       if (nvr) {
           const hddData = (nvr as any).hdds || ( (nvr as any).hddSize && (nvr as any).hddCount ? [{ size: (nvr as any).hddSize, count: (nvr as any).hddCount }] : []);
@@ -145,20 +166,22 @@ export default function EditNvrPage() {
   }, [nvr, form]);
 
   const handleAddNewBrand = async () => {
-    if (!firestore || !newBrandName.trim()) return;
+    if (!newBrandName.trim()) return;
+    const name = newBrandName.trim();
     const newBrand = {
-      name: newBrandName.trim(),
+      name,
       models: [],
     };
     try {
-      await addDoc(collection(firestore, 'nvrBrands'), newBrand);
-      form.setValue('brand', newBrand.name);
-      toast({ title: 'Brand added' });
+      await apiAddDoc('nvrBrands', newBrand);
+      form.setValue('brand', name);
+      form.setValue('model', '');
+      toast({ title: 'Brand added', description: `Registered "${name}" in catalog.` });
     } catch (error: any) {
       toast({
         variant: 'destructive',
         title: 'Error adding brand',
-        description: error.message,
+        description: error.message || 'Could not add brand.',
       });
     } finally {
       setShowAddBrandDialog(false);
@@ -167,411 +190,628 @@ export default function EditNvrPage() {
   };
 
   const handleAddNewModel = async () => {
-    if (!firestore || !newModelName.trim() || !selectedBrandName || !nvrBrands) return;
-    const brandDoc = nvrBrands.find(b => b.name === selectedBrandName);
-    if (!brandDoc) {
+    if (!selectedBrandName || !selectedBrandName.trim()) {
       toast({
         variant: 'destructive',
-        title: 'Please wait',
-        description: 'The new brand is still being saved. Please try again in a moment.',
+        title: 'Brand Required',
+        description: 'Please select or enter a Brand first before adding a Model.',
       });
       return;
     }
-
-    const brandRef = doc(firestore, 'nvrBrands', brandDoc.id);
+    if (!newModelName.trim()) return;
+    const modelName = newModelName.trim();
+    const brandDoc = nvrBrands?.find(b => b?.name && b.name.trim().toLowerCase() === selectedBrandName.trim().toLowerCase());
+    
     try {
-      await updateDoc(brandRef, { models: arrayUnion(newModelName.trim()) });
-      form.setValue('model', newModelName.trim());
-      toast({ title: 'Model added' });
+      if (brandDoc) {
+        const existingModels = Array.isArray(brandDoc.models) ? brandDoc.models : (typeof brandDoc.models === 'string' ? JSON.parse(brandDoc.models || '[]') : []);
+        const updatedModels = Array.from(new Set([...existingModels, modelName]));
+        await apiUpdateDoc(`nvrBrands/${brandDoc.id}`, { models: updatedModels });
+      } else {
+        await apiAddDoc('nvrBrands', {
+          name: selectedBrandName.trim(),
+          models: [modelName],
+        });
+      }
+      form.setValue('model', modelName);
+      toast({ title: 'Model added', description: `Registered "${modelName}" for ${selectedBrandName}.` });
     } catch (error: any) {
       toast({
         variant: 'destructive',
         title: 'Error adding model',
-        description: error.message,
+        description: error.message || 'Could not add model.',
       });
     } finally {
-        setShowAddModelDialog(false);
-        setNewModelName('');
+      setShowAddModelDialog(false);
+      setNewModelName('');
     }
   };
 
-  function onSubmit(values: z.infer<typeof nvrSchema>) {
-    if (!firestore || !nvrRef || isVerified) return;
+  async function onSubmit(values: z.infer<typeof nvrSchema>) {
+    if (!siteDetailId || !nvrId || isVerified) return;
     
     const dataToSubmit = {
       ...values,
       totalChannels: values.totalChannels ?? null,
     };
 
-    updateDocumentNonBlocking(nvrRef, dataToSubmit);
-    
-    toast({
-      title: 'NVR Updated',
-      description: `The NVR details have been updated.`,
-    });
-    form.reset({}, { keepValues: true });
-    router.push(`/site-details/${siteDetailId}?tab=nvrs`);
+    try {
+      // Ensure brand and model are saved correspondingly to nvrBrands in database
+      const brandName = values.brand?.trim();
+      const modelName = values.model?.trim();
+      if (brandName) {
+        const brandDoc = nvrBrands?.find(b => b?.name && b.name.toLowerCase() === brandName.toLowerCase());
+        if (brandDoc) {
+          if (modelName) {
+            const existingModels = Array.isArray(brandDoc.models) ? brandDoc.models : [];
+            if (!existingModels.some(m => m.toLowerCase() === modelName.toLowerCase())) {
+              const updatedModels = [...existingModels, modelName];
+              await apiUpdateDoc(`nvrBrands/${brandDoc.id}`, { models: updatedModels });
+            }
+          }
+        } else {
+          await apiAddDoc('nvrBrands', {
+            name: brandName,
+            models: modelName ? [modelName] : [],
+          });
+        }
+      }
+
+      await apiUpdateDoc(`siteDetails/${siteDetailId}/nvrs/${nvrId}`, dataToSubmit);
+      
+      toast({
+        title: 'NVR Updated',
+        description: `The NVR details have been updated.`,
+      });
+      form.reset({}, { keepValues: true });
+      router.push(`/site-details/${siteDetailId}?tab=nvrs`);
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Error updating NVR',
+        description: err.message || 'Could not update NVR.',
+      });
+    }
   }
 
   const isLoading = isNvrLoading || isSiteDetailLoading || areNvrsLoading || areBrandsLoading;
 
   if (isLoading) {
-      return <Skeleton className="h-screen w-full" />
+    return (
+      <div className="max-w-4xl mx-auto space-y-5 p-3 sm:p-5">
+        <Skeleton className="h-8 w-32 rounded-lg" />
+        <Card className="rounded-xl border border-gray-100 shadow-sm bg-white">
+          <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-4 px-5">
+            <Skeleton className="h-6 w-48" />
+          </CardHeader>
+          <CardContent className="p-6 space-y-4">
+            <Skeleton className="h-10 w-full rounded-lg" />
+            <Skeleton className="h-10 w-full rounded-lg" />
+          </CardContent>
+        </Card>
+      </div>
+    );
   }
 
   if (!nvr) {
-      return <div>NVR not found</div>
+    return <div className="p-6 text-center text-xs text-gray-500">NVR not found</div>;
   }
 
   return (
-    <>
-    <Form {...form}>
-        <Button variant="ghost" asChild className="mb-6">
-            <Link href={`/site-details/${siteDetailId}`}>
-                <ArrowLeft />
-                Back to Site Detail
-            </Link>
-        </Button>
-        <Card>
-            <CardHeader>
-                <div className="flex justify-between items-center">
-                    <div>
-                        <CardTitle className="font-headline text-2xl">{isVerified ? "View NVR" : "Edit NVR"}</CardTitle>
-                        <CardDescription>
-                            {isVerified ? "Details for the verified NVR record." : `Update details for ${nvr.nvrNumber}.`}
-                        </CardDescription>
-                    </div>
-                    {isVerified && (
-                        <Badge variant="destructive" className="gap-1.5 uppercase font-black text-[10px] tracking-widest">
-                            <Lock className="h-3 w-3" /> Locked - Verified
-                        </Badge>
-                    )}
-                </div>
-            </CardHeader>
-            <CardContent>
-                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
-                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                        <FormField
-                            control={form.control}
-                            name="nvrNumber"
-                            render={({ field }) => (
-                            <FormItem className="flex flex-col">
-                                <FormLabel>NVR Number</FormLabel>
-                                <Popover open={openNvrNumberPopover} onOpenChange={setOpenNvrNumberPopover}>
-                                    <PopoverTrigger asChild>
-                                        <FormControl>
-                                            <Button
-                                                variant="outline"
-                                                role="combobox"
-                                                className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
-                                                disabled={nvrOptions.length === 0 || isVerified}
-                                            >
-                                                {field.value || (nvrOptions.length > 0 ? "Select NVR Number" : "No NVRs available")}
-                                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                            </Button>
-                                        </FormControl>
-                                    </PopoverTrigger>
-                                    <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                                        <Command>
-                                            <CommandInput placeholder="Search NVR..." />
-                                            <CommandList>
-                                                <CommandEmpty>No NVR number found.</CommandEmpty>
-                                                <CommandGroup>
-                                                    {nvrOptions.map((option) => (
-                                                        <CommandItem
-                                                            value={option}
-                                                            key={option}
-                                                            onSelect={() => {
-                                                                form.setValue("nvrNumber", option === field.value ? "" : option)
-                                                                setOpenNvrNumberPopover(false)
-                                                            }}
-                                                        >
-                                                            <Check className={cn("mr-2 h-4 w-4", option === field.value ? "opacity-100" : "opacity-0")} />
-                                                            {option}
-                                                        </CommandItem>
-                                                    ))}
-                                                </CommandGroup>
-                                            </CommandList>
-                                        </Command>
-                                    </PopoverContent>
-                                </Popover>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                         <FormField control={form.control} name="totalChannels" render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Total Camera Number</FormLabel>
-                                <FormControl>
-                                    <Input type="number" {...field} value={field.value ?? ''} readOnly className="bg-muted" />
-                                </FormControl>
-                                <FormDescription>This field is automatically calculated based on the assigned cameras.</FormDescription>
-                                <FormMessage />
-                            </FormItem>
-                        )} />
-                        <FormField control={form.control} name="ipAddress" render={({ field }) => (
-                            <FormItem><FormLabel>IP Address</FormLabel><FormControl><Input {...field} disabled={isVerified} /></FormControl><FormMessage /></FormItem>
-                        )} />
-                        <FormField control={form.control} name="firmwareVersion" render={({ field }) => (
-                            <FormItem><FormLabel>Firmware Version</FormLabel><FormControl><Input {...field} value={field.value ?? ''} disabled={isVerified} /></FormControl><FormMessage /></FormItem>
-                        )} />
-                    </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <FormField
-                            control={form.control}
-                            name="brand"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Brand</FormLabel>
-                                <div className="flex items-center gap-2">
-                                    <Popover open={openBrandPopover} onOpenChange={setOpenBrandPopover}>
-                                        <PopoverTrigger asChild>
-                                            <FormControl>
-                                                <Button
-                                                    variant="outline"
-                                                    role="combobox"
-                                                    className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
-                                                    disabled={areBrandsLoading || isVerified}
-                                                >
-                                                    {field.value || (areBrandsLoading ? "Loading brands..." : "Select brand")}
-                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                                </Button>
-                                            </FormControl>
-                                        </PopoverTrigger>
-                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                                            <Command>
-                                                <CommandInput placeholder="Search brand..." />
-                                                <CommandList>
-                                                    <CommandEmpty>No brand found.</CommandEmpty>
-                                                    <CommandGroup>
-                                                        {nvrBrands?.map((brand) => (
-                                                            <CommandItem
-                                                                value={brand.name}
-                                                                key={brand.id}
-                                                                onSelect={() => {
-                                                                    form.setValue("brand", brand.name === field.value ? "" : brand.name)
-                                                                    setOpenBrandPopover(false)
-                                                                }}
-                                                            >
-                                                                <Check className={cn("mr-2 h-4 w-4", brand.name === field.value ? "opacity-100" : "opacity-0")} />
-                                                                {brand.name}
-                                                            </CommandItem>
-                                                        ))}
-                                                    </CommandGroup>
-                                                </CommandList>
-                                            </Command>
-                                        </PopoverContent>
-                                    </Popover>
-                                    {!isVerified && (
-                                        <Button variant="outline" size="icon" type="button" onClick={() => setShowAddBrandDialog(true)}>
-                                            <PlusCircle className="h-4 w-4" />
-                                        </Button>
-                                    )}
-                                </div>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                        <FormField
-                            control={form.control}
-                            name="model"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Model</FormLabel>
-                                <div className="flex items-center gap-2">
-                                    <Popover open={openModelPopover} onOpenChange={setOpenModelPopover}>
-                                        <PopoverTrigger asChild>
-                                            <FormControl>
-                                                <Button
-                                                    variant="outline"
-                                                    role="combobox"
-                                                    className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
-                                                    disabled={!selectedBrandName || isVerified}
-                                                >
-                                                    {field.value || "Select model"}
-                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                                </Button>
-                                            </FormControl>
-                                        </PopoverTrigger>
-                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                                            <Command>
-                                                <CommandInput placeholder="Search model..." />
-                                                <CommandList>
-                                                    <CommandEmpty>No model found for this brand.</CommandEmpty>
-                                                    <CommandGroup>
-                                                        {modelsForSelectedBrand.map((model) => (
-                                                            <CommandItem
-                                                                value={model}
-                                                                key={model}
-                                                                onSelect={() => {
-                                                                    form.setValue("model", model === field.value ? "" : model)
-                                                                    setOpenModelPopover(false)
-                                                                }}
-                                                            >
-                                                                <Check className={cn("mr-2 h-4 w-4", model === field.value ? "opacity-100" : "opacity-0")} />
-                                                                {model}
-                                                            </CommandItem>
-                                                        ))}
-                                                    </CommandGroup>
-                                                </CommandList>
-                                            </Command>
-                                        </PopoverContent>
-                                    </Popover>
-                                    {!isVerified && (
-                                        <Button variant="outline" size="icon" type="button" onClick={() => setShowAddModelDialog(true)} disabled={!selectedBrandName}>
-                                            <PlusCircle className="h-4 w-4" />
-                                        </Button>
-                                    )}
-                                </div>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                    </div>
-                    <Card>
-                        <CardHeader>
-                            <div className="flex justify-between items-center">
-                                <CardTitle className="text-lg">Storage</CardTitle>
-                                {!isVerified && (
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={() => append({ size: '', count: 1 })}
-                                    >
-                                        <PlusCircle className="mr-2 h-4 w-4" /> Add HDD
-                                    </Button>
-                                )}
-                            </div>
-                        </CardHeader>
-                        <CardContent>
-                            {fields.length > 0 && (
-                                <Table>
-                                    <TableHeader>
-                                        <TableRow>
-                                            <TableHead>HDD Size (TB)</TableHead>
-                                            <TableHead>Count</TableHead>
-                                            <TableHead>Total</TableHead>
-                                            <TableHead>Usable</TableHead>
-                                            {!isVerified && <TableHead className="w-[50px]"></TableHead>}
-                                        </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {fields.map((field, index) => {
-                                            const size = form.watch(`hdds.${index}.size`) || '';
-                                            const count = form.watch(`hdds.${index}.count`) || 0;
-                                            const rowTotal = (parseInt(size) || 0) * count;
-                                            const usableTotal = rowTotal * 0.9;
-                                            return (
-                                                <TableRow key={field.id}>
-                                                    <TableCell>
-                                                        <FormField
-                                                            control={form.control}
-                                                            name={`hdds.${index}.size`}
-                                                            render={({ field }) => (
-                                                                <FormItem><FormControl><Input placeholder="e.g. 4" {...field} disabled={isVerified} /></FormControl><FormMessage /></FormItem>
-                                                            )}
-                                                        />
-                                                    </TableCell>
-                                                    <TableCell>
-                                                        <FormField
-                                                            control={form.control}
-                                                            name={`hdds.${index}.count`}
-                                                            render={({ field }) => (
-                                                                <FormItem><FormControl><Input type="number" {...field} className="w-24" disabled={isVerified} /></FormControl><FormMessage /></FormItem>
-                                                            )}
-                                                        />
-                                                    </TableCell>
-                                                    <TableCell>
-                                                        <span className="font-medium">{rowTotal} TB</span>
-                                                    </TableCell>
-                                                    <TableCell>
-                                                        <span className="font-medium">{usableTotal.toFixed(2)} TB</span>
-                                                    </TableCell>
-                                                    {!isVerified && (
-                                                        <TableCell>
-                                                            <Button variant="ghost" size="icon" type="button" onClick={() => remove(index)}>
-                                                                <Trash2 className="h-4 w-4 text-destructive" />
-                                                            </Button>
-                                                        </TableCell>
-                                                    )}
-                                                </TableRow>
-                                            );
-                                        })}
-                                    </TableBody>
-                                </Table>
-                            )}
-                            {fields.length > 0 && (
-                                <div className="text-right mt-4 pr-4 space-y-1">
-                                    <p className="font-bold text-lg">
-                                        Total Storage: {
-                                            fields.reduce((acc, _, index) => {
-                                                const size = form.watch(`hdds.${index}.size`) || '';
-                                                const count = form.watch(`hdds.${index}.count`) || 0;
-                                                return acc + ((parseInt(size) || 0) * count);
-                                            }, 0)
-                                        } TB
-                                    </p>
-                                    <p className="font-semibold text-muted-foreground text-sm">
-                                        Total Usable Storage: {(
-                                            fields.reduce((acc, _, index) => {
-                                                const size = form.watch(`hdds.${index}.size`) || '';
-                                                const count = form.watch(`hdds.${index}.count`) || 0;
-                                                return acc + ((parseInt(size) || 0) * count);
-                                            }, 0) * 0.9
-                                        ).toFixed(2)} TB
-                                    </p>
-                                </div>
-                            )}
-                            {fields.length === 0 && <p className="text-sm text-muted-foreground text-center py-4">No HDDs added.</p>}
-                        </CardContent>
-                    </Card>
-                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <FormField control={form.control} name="username" render={({ field }) => (
-                            <FormItem><FormLabel>Username</FormLabel><FormControl><Input {...field} value={field.value ?? ''} disabled={isVerified} /></FormControl><FormMessage /></FormItem>
-                        )} />
-                        <FormField control={form.control} name="password" render={({ field }) => (
-                            <FormItem><FormLabel>Password</FormLabel><FormControl><Input type="text" {...field} value={field.value ?? ''} disabled={isVerified} /></FormControl><FormMessage /></FormItem>
-                        )} />
-                    </div>
-                    {!isVerified && (
-                        <div className="flex justify-end pt-4">
-                            <Button type="submit" disabled={form.formState.isSubmitting}>
-                                {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
-                            </Button>
-                        </div>
-                    )}
-                </form>
-            </CardContent>
-        </Card>
-    </Form>
-    <Dialog open={showAddBrandDialog} onOpenChange={setShowAddBrandDialog}>
-        <DialogContent>
-            <DialogHeader>
-                <DialogTitle>Add New NVR Brand</DialogTitle>
-                <DialogDescription>Enter the name of the new NVR brand.</DialogDescription>
-            </DialogHeader>
-            <Input value={newBrandName} onChange={(e) => setNewBrandName(e.target.value)} placeholder="Brand Name" />
-            <DialogFooter>
-                <DialogClose asChild><Button variant="outline" type="button" onClick={() => setNewBrandName('')}>Cancel</Button></DialogClose>
-                <Button type="button" onClick={handleAddNewBrand}>Add Brand</Button>
-            </DialogFooter>
-        </DialogContent>
-    </Dialog>
+    <div className="max-w-4xl mx-auto space-y-5 p-3 sm:p-5 pb-12">
+      {/* Back Button */}
+      <Button
+        variant="ghost"
+        onClick={() => router.back()}
+        className="text-gray-600 hover:text-[#52ab76] font-semibold gap-1.5 hover:bg-emerald-50 rounded-lg h-8 px-2.5 transition-colors mb-2"
+      >
+        <ArrowLeft className="h-4 w-4" />
+        Back to Site Detail
+      </Button>
 
-    <Dialog open={showAddModelDialog} onOpenChange={setShowAddModelDialog}>
-        <DialogContent>
-            <DialogHeader>
-                <DialogTitle>Add New Model for {selectedBrandName}</DialogTitle>
-                <DialogDescription>Enter the new model number.</DialogDescription>
-            </DialogHeader>
-            <Input value={newModelName} onChange={(e) => setNewModelName(e.target.value)} placeholder="Model Number" />
-            <DialogFooter>
-                <DialogClose asChild><Button variant="outline" type="button" onClick={() => setNewModelName('')}>Cancel</Button></DialogClose>
-                <Button type="button" onClick={handleAddNewModel}>Add Model</Button>
-            </DialogFooter>
+      <Form {...form}>
+        <form onSubmit={form.handleSubmit(onSubmit)}>
+          <Card className="rounded-xl border border-gray-100 shadow-sm bg-white overflow-hidden">
+            {/* Header */}
+            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-4 px-5 sm:px-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <div className="p-1.5 rounded-lg bg-emerald-50 text-[#52ab76]">
+                    <HardDrive className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <CardTitle className="text-lg font-bold text-gray-900">{isVerified ? "View NVR" : "Edit NVR"}</CardTitle>
+                      {isVerified && (
+                        <Badge variant="destructive" className="gap-1 uppercase font-bold text-[9px] tracking-wider rounded-full px-2 py-0.5">
+                          <Lock className="h-3 w-3" /> Locked - Verified
+                        </Badge>
+                      )}
+                    </div>
+                    <CardDescription className="text-xs text-gray-500">
+                      {isVerified ? "Details for the verified NVR record." : `Update NVR parameters and storage for ${nvr.nvrNumber}.`}
+                    </CardDescription>
+                  </div>
+                </div>
+              </div>
+            </CardHeader>
+
+            <CardContent className="p-5 sm:p-6 space-y-6">
+              {/* Section 1: General NVR Settings */}
+              <div className="space-y-4">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[#2e5b3e] flex items-center gap-2 border-b border-gray-100 pb-2">
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100 text-[10px] text-[#2e5b3e] font-bold">1</span>
+                  General NVR Settings
+                </h3>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="nvrNumber"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs font-semibold text-gray-700">NVR Number *</FormLabel>
+                        <Popover open={openNvrNumberPopover} onOpenChange={setOpenNvrNumberPopover}>
+                          <PopoverTrigger asChild>
+                            <FormControl>
+                              <Button
+                                variant="outline"
+                                role="combobox"
+                                className={cn("w-full justify-between h-9 text-xs rounded-lg border-gray-200 bg-white font-normal", !field.value && "text-muted-foreground")}
+                                disabled={nvrOptions.length === 0 || isVerified}
+                              >
+                                {field.value || (nvrOptions.length > 0 ? "Select NVR Number" : "No NVRs available")}
+                                <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 opacity-50" />
+                              </Button>
+                            </FormControl>
+                          </PopoverTrigger>
+                          <PopoverContent className="w-[--radix-popover-trigger-width] p-0 text-xs rounded-xl">
+                            <Command>
+                              <CommandInput placeholder="Search NVR..." className="text-xs" />
+                              <CommandList>
+                                <CommandEmpty className="text-xs py-2 text-center text-gray-500">No NVR number found.</CommandEmpty>
+                                <CommandGroup>
+                                  {nvrOptions.map((option) => (
+                                    <CommandItem
+                                      value={option}
+                                      key={option}
+                                      className="text-xs cursor-pointer"
+                                      onSelect={() => {
+                                        form.setValue("nvrNumber", option === field.value ? "" : option)
+                                        setOpenNvrNumberPopover(false)
+                                      }}
+                                    >
+                                      <Check className={cn("mr-2 h-3.5 w-3.5 text-[#52ab76]", option === field.value ? "opacity-100" : "opacity-0")} />
+                                      {option}
+                                    </CommandItem>
+                                  ))}
+                                </CommandGroup>
+                              </CommandList>
+                            </Command>
+                          </PopoverContent>
+                        </Popover>
+                        <FormMessage className="text-[11px]" />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField 
+                    control={form.control} 
+                    name="totalChannels" 
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs font-semibold text-gray-700">Total Cameras</FormLabel>
+                        <FormControl>
+                          <Input type="number" {...field} value={field.value ?? ''} readOnly className="h-9 text-xs rounded-lg border-gray-200 bg-gray-50 text-gray-500" />
+                        </FormControl>
+                        <FormDescription className="text-[11px] text-gray-400">Calculated from assigned cameras.</FormDescription>
+                        <FormMessage className="text-[11px]" />
+                      </FormItem>
+                    )} 
+                  />
+
+                  <FormField 
+                    control={form.control} 
+                    name="ipAddress" 
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs font-semibold text-gray-700">IP Address *</FormLabel>
+                        <FormControl>
+                          <Input {...field} disabled={isVerified} className="h-9 text-xs font-mono rounded-lg border-gray-200 focus-visible:ring-emerald-500 bg-white" />
+                        </FormControl>
+                        <FormMessage className="text-[11px]" />
+                      </FormItem>
+                    )} 
+                  />
+
+                  <FormField 
+                    control={form.control} 
+                    name="firmwareVersion" 
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs font-semibold text-gray-700">Firmware Version</FormLabel>
+                        <FormControl>
+                          <Input {...field} value={field.value ?? ''} disabled={isVerified} className="h-9 text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500 bg-white" />
+                        </FormControl>
+                        <FormMessage className="text-[11px]" />
+                      </FormItem>
+                    )} 
+                  />
+                </div>
+              </div>
+
+              {/* Section 2: Brand & Model Information */}
+              <div className="space-y-4 pt-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[#2e5b3e] flex items-center gap-2 border-b border-gray-100 pb-2">
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100 text-[10px] text-[#2e5b3e] font-bold">2</span>
+                  Brand & Model Information
+                </h3>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="brand"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs font-semibold text-gray-700">Brand</FormLabel>
+                        <div className="flex items-center gap-2">
+                          <Popover open={openBrandPopover} onOpenChange={setOpenBrandPopover}>
+                            <PopoverTrigger asChild>
+                              <FormControl>
+                                <div className="relative w-full">
+                                  <Input
+                                    placeholder="Type or select brand (e.g. Hikvision)"
+                                    value={field.value ?? ''}
+                                    onChange={(e) => field.onChange(e.target.value)}
+                                    disabled={isVerified}
+                                    className="h-9 text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500 bg-white pr-8"
+                                  />
+                                  {!isVerified && (
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="sm"
+                                      onClick={() => setOpenBrandPopover(!openBrandPopover)}
+                                      className="absolute right-0 top-0 h-9 w-8 p-0 text-gray-400 hover:text-gray-600"
+                                    >
+                                      <ChevronsUpDown className="h-3.5 w-3.5" />
+                                    </Button>
+                                  )}
+                                </div>
+                              </FormControl>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0 text-xs rounded-xl" align="start">
+                              <Command>
+                                <CommandInput placeholder="Search catalog brands..." className="text-xs" />
+                                <CommandList>
+                                  <CommandEmpty className="text-xs py-2 text-center text-gray-500">
+                                    No matching catalog brand. You can type directly in the field.
+                                  </CommandEmpty>
+                                  <CommandGroup>
+                                    {nvrBrands?.filter(brand => brand?.name)?.map((brand) => (
+                                      <CommandItem
+                                        value={brand.name}
+                                        key={brand.id}
+                                        className="text-xs cursor-pointer"
+                                        onSelect={() => {
+                                          form.setValue("brand", brand.name);
+                                          setOpenBrandPopover(false);
+                                        }}
+                                      >
+                                        <Check className={cn("mr-2 h-3.5 w-3.5 text-[#52ab76]", brand.name === field.value ? "opacity-100" : "opacity-0")} />
+                                        {brand.name}
+                                      </CommandItem>
+                                    ))}
+                                  </CommandGroup>
+                                </CommandList>
+                              </Command>
+                            </PopoverContent>
+                          </Popover>
+                          {!isVerified && (
+                            <Button 
+                              variant="outline" 
+                              size="icon" 
+                              type="button" 
+                              onClick={() => setShowAddBrandDialog(true)} 
+                              title="Add new brand to catalog"
+                              className="h-9 w-9 shrink-0 border-gray-200 hover:bg-emerald-50 rounded-lg"
+                            >
+                              <Plus className="h-4 w-4 text-[#52ab76]" />
+                            </Button>
+                          )}
+                        </div>
+                        <FormMessage className="text-[11px]" />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="model"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs font-semibold text-gray-700">Model</FormLabel>
+                        <div className="flex items-center gap-2">
+                          <Popover open={openModelPopover} onOpenChange={setOpenModelPopover}>
+                            <PopoverTrigger asChild>
+                              <FormControl>
+                                <div className="relative w-full">
+                                  <Input
+                                    placeholder="Type or select model (e.g. DS-7608NI-K2)"
+                                    value={field.value ?? ''}
+                                    onChange={(e) => field.onChange(e.target.value)}
+                                    disabled={isVerified}
+                                    className="h-9 text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500 bg-white pr-8"
+                                  />
+                                  {!isVerified && (
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="sm"
+                                      onClick={() => setOpenModelPopover(!openModelPopover)}
+                                      className="absolute right-0 top-0 h-9 w-8 p-0 text-gray-400 hover:text-gray-600"
+                                    >
+                                      <ChevronsUpDown className="h-3.5 w-3.5" />
+                                    </Button>
+                                  )}
+                                </div>
+                              </FormControl>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0 text-xs rounded-xl" align="start">
+                              <Command>
+                                <CommandInput placeholder="Search catalog models..." className="text-xs" />
+                                <CommandList>
+                                  <CommandEmpty className="text-xs py-2 text-center text-gray-500">
+                                    {selectedBrandName ? "No catalog model found for this brand. You can type directly." : "Type custom model directly."}
+                                  </CommandEmpty>
+                                  <CommandGroup>
+                                    {modelsForSelectedBrand.map((model) => (
+                                      <CommandItem
+                                        value={model}
+                                        key={model}
+                                        className="text-xs cursor-pointer"
+                                        onSelect={() => {
+                                          form.setValue("model", model);
+                                          setOpenModelPopover(false);
+                                        }}
+                                      >
+                                        <Check className={cn("mr-2 h-3.5 w-3.5 text-[#52ab76]", model === field.value ? "opacity-100" : "opacity-0")} />
+                                        {model}
+                                      </CommandItem>
+                                    ))}
+                                  </CommandGroup>
+                                </CommandList>
+                              </Command>
+                            </PopoverContent>
+                          </Popover>
+                          {!isVerified && (
+                            <Button 
+                              variant="outline" 
+                              size="icon" 
+                              type="button" 
+                              onClick={() => setShowAddModelDialog(true)} 
+                              title="Add model to catalog"
+                              className="h-9 w-9 shrink-0 border-gray-200 hover:bg-emerald-50 rounded-lg"
+                            >
+                              <Plus className="h-4 w-4 text-[#52ab76]" />
+                            </Button>
+                          )}
+                        </div>
+                        <FormMessage className="text-[11px]" />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              </div>
+
+              {/* Section 3: Storage Configurations (HDDs) */}
+              <div className="space-y-4 pt-2">
+                <div className="flex items-center justify-between border-b border-gray-100 pb-2">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#2e5b3e] flex items-center gap-2">
+                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100 text-[10px] text-[#2e5b3e] font-bold">3</span>
+                    Storage Configurations (HDDs)
+                  </h3>
+                  {!isVerified && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => append({ size: '', count: 1 })}
+                      className="h-8 text-xs font-semibold border-gray-200 hover:bg-emerald-50 hover:text-[#52ab76] rounded-lg"
+                    >
+                      <Plus className="mr-1.5 h-3.5 w-3.5 text-[#52ab76]" /> Add HDD
+                    </Button>
+                  )}
+                </div>
+
+                <div className="rounded-xl border border-gray-100 overflow-hidden bg-white shadow-xs">
+                  {fields.length > 0 ? (
+                    <Table>
+                      <TableHeader className="bg-[#edf6f0] border-b border-emerald-100/80">
+                        <TableRow className="hover:bg-transparent border-none">
+                          <TableHead className="py-2.5 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">HDD Size (TB)</TableHead>
+                          <TableHead className="py-2.5 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Count</TableHead>
+                          <TableHead className="py-2.5 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Total</TableHead>
+                          <TableHead className="py-2.5 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Usable (90%)</TableHead>
+                          {!isVerified && <TableHead className="py-2.5 w-[50px] text-right text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Action</TableHead>}
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {fields.map((field, index) => {
+                          const size = form.watch(`hdds.${index}.size`) || '';
+                          const count = form.watch(`hdds.${index}.count`) || 0;
+                          const rowTotal = (parseInt(size) || 0) * count;
+                          const usableTotal = rowTotal * 0.9;
+                          return (
+                            <TableRow key={field.id} className="hover:bg-[#f8fbf9] transition-colors border-b border-gray-100/80">
+                              <TableCell className="py-2">
+                                <FormField
+                                  control={form.control}
+                                  name={`hdds.${index}.size`}
+                                  render={({ field }) => (
+                                    <FormItem className="space-y-0">
+                                      <FormControl>
+                                        <Input placeholder="e.g. 4" {...field} disabled={isVerified} className="h-8 text-xs rounded-lg border-gray-200 bg-white max-w-[120px]" />
+                                      </FormControl>
+                                      <FormMessage className="text-[10px]" />
+                                    </FormItem>
+                                  )}
+                                />
+                              </TableCell>
+                              <TableCell className="py-2">
+                                <FormField
+                                  control={form.control}
+                                  name={`hdds.${index}.count`}
+                                  render={({ field }) => (
+                                    <FormItem className="space-y-0">
+                                      <FormControl>
+                                        <Input type="number" min="1" {...field} disabled={isVerified} className="h-8 text-xs rounded-lg border-gray-200 bg-white w-20" />
+                                      </FormControl>
+                                      <FormMessage className="text-[10px]" />
+                                    </FormItem>
+                                  )}
+                                />
+                              </TableCell>
+                              <TableCell className="py-2 text-xs font-semibold text-gray-900">
+                                {rowTotal} TB
+                              </TableCell>
+                              <TableCell className="py-2 text-xs font-semibold text-[#52ab76]">
+                                {usableTotal.toFixed(2)} TB
+                              </TableCell>
+                              {!isVerified && (
+                                <TableCell className="py-2 text-right">
+                                  <Button variant="ghost" size="icon" type="button" onClick={() => remove(index)} className="h-7 w-7 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg">
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </Button>
+                                </TableCell>
+                              )}
+                            </TableRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  ) : (
+                    <div className="text-center py-6 text-xs text-gray-400 italic">No HDDs added.</div>
+                  )}
+
+                  {fields.length > 0 && (
+                    <div className="bg-[#fafcfb] p-3 border-t border-gray-100 flex items-center justify-between text-xs px-4">
+                      <span className="font-semibold text-gray-500">Storage Summary</span>
+                      <div className="flex items-center gap-4">
+                        <span className="font-bold text-gray-900">
+                          Total: {
+                            fields.reduce((acc, _, index) => {
+                              const size = form.watch(`hdds.${index}.size`) || '';
+                              const count = form.watch(`hdds.${index}.count`) || 0;
+                              return acc + ((parseInt(size) || 0) * count);
+                            }, 0)
+                          } TB
+                        </span>
+                        <span className="font-bold text-[#52ab76]">
+                          Usable: {(
+                            fields.reduce((acc, _, index) => {
+                              const size = form.watch(`hdds.${index}.size`) || '';
+                              const count = form.watch(`hdds.${index}.count`) || 0;
+                              return acc + ((parseInt(size) || 0) * count);
+                            }, 0) * 0.9
+                          ).toFixed(2)} TB
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Section 4: Network & Authentication */}
+              <div className="space-y-4 pt-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[#2e5b3e] flex items-center gap-2 border-b border-gray-100 pb-2">
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100 text-[10px] text-[#2e5b3e] font-bold">4</span>
+                  Network & Authentication (Optional)
+                </h3>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <FormField 
+                    control={form.control} 
+                    name="username" 
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs font-semibold text-gray-700">Username</FormLabel>
+                        <FormControl>
+                          <Input placeholder="admin" {...field} value={field.value ?? ''} disabled={isVerified} className="h-9 text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500 bg-white" />
+                        </FormControl>
+                        <FormMessage className="text-[11px]" />
+                      </FormItem>
+                    )} 
+                  />
+
+                  <FormField 
+                    control={form.control} 
+                    name="password" 
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs font-semibold text-gray-700">Password</FormLabel>
+                        <FormControl>
+                          <Input type="text" placeholder="••••••••" {...field} value={field.value ?? ''} disabled={isVerified} className="h-9 text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500 bg-white" />
+                        </FormControl>
+                        <FormMessage className="text-[11px]" />
+                      </FormItem>
+                    )} 
+                  />
+                </div>
+              </div>
+
+              {/* Action Buttons */}
+              {!isVerified && (
+                <div className="flex items-center justify-end gap-3 pt-4 border-t border-gray-100">
+                  <Button 
+                    type="button" 
+                    variant="outline" 
+                    onClick={() => router.back()}
+                    className="h-9 text-xs font-semibold rounded-lg border-gray-200 hover:bg-gray-50"
+                  >
+                    Cancel
+                  </Button>
+                  <Button 
+                    type="submit" 
+                    disabled={form.formState.isSubmitting}
+                    className="bg-[#52ab76] hover:bg-[#439663] text-white rounded-lg h-9 px-6 text-xs font-bold shadow-xs transition-colors"
+                  >
+                    {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
+                  </Button>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </form>
+      </Form>
+
+      {/* Dialogs for Add Brand & Model */}
+      <Dialog open={showAddBrandDialog} onOpenChange={setShowAddBrandDialog}>
+        <DialogContent className="rounded-xl max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold text-gray-900">Add New NVR Brand</DialogTitle>
+            <DialogDescription className="text-xs text-gray-500">Enter the name of the new NVR brand to register.</DialogDescription>
+          </DialogHeader>
+          <Input value={newBrandName} onChange={(e) => setNewBrandName(e.target.value)} placeholder="e.g. Hikvision" className="h-9 text-xs rounded-lg border-gray-200" />
+          <DialogFooter>
+            <DialogClose asChild><Button variant="outline" type="button" onClick={() => setNewBrandName('')} className="h-8 text-xs font-semibold rounded-lg">Cancel</Button></DialogClose>
+            <Button type="button" onClick={handleAddNewBrand} className="h-8 text-xs font-bold rounded-lg bg-[#52ab76] hover:bg-[#439663] text-white">Add Brand</Button>
+          </DialogFooter>
         </DialogContent>
-    </Dialog>
-    </>
+      </Dialog>
+
+      <Dialog open={showAddModelDialog} onOpenChange={setShowAddModelDialog}>
+        <DialogContent className="rounded-xl max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold text-gray-900">Add New Model for {selectedBrandName}</DialogTitle>
+            <DialogDescription className="text-xs text-gray-500">Enter the new model number for this brand.</DialogDescription>
+          </DialogHeader>
+          <Input value={newModelName} onChange={(e) => setNewModelName(e.target.value)} placeholder="e.g. DS-7608NI-K2" className="h-9 text-xs rounded-lg border-gray-200" />
+          <DialogFooter>
+            <DialogClose asChild><Button variant="outline" type="button" onClick={() => setNewModelName('')} className="h-8 text-xs font-semibold rounded-lg">Cancel</Button></DialogClose>
+            <Button type="button" onClick={handleAddNewModel} className="h-8 text-xs font-bold rounded-lg bg-[#52ab76] hover:bg-[#439663] text-white">Add Model</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
   );
 }

@@ -1,113 +1,276 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import {
-  Query,
-  onSnapshot,
-  DocumentData,
-  FirestoreError,
-  QuerySnapshot,
-  CollectionReference,
-} from 'firebase/firestore';
-import { errorEmitter } from '@/firebase/error-emitter';
-import { FirestorePermissionError } from '@/firebase/errors';
+import { useState, useEffect, useRef, useMemo } from 'react';
 
-/** Utility type to add an 'id' field to a given type T. */
-export type WithId<T> = T & { id: string };
+export type WithId<T> = T & { id: string; uid?: string };
 
-/**
- * Interface for the return value of the useCollection hook.
- * @template T Type of the document data.
- */
 export interface UseCollectionResult<T> {
-  data: WithId<T>[] | null; // Document data with ID, or null.
-  isLoading: boolean;       // True if loading.
-  error: FirestoreError | Error | null; // Error object, or null.
+  data: WithId<T>[] | null;
+  isLoading: boolean;
+  error: Error | null;
 }
 
-/* Internal implementation of Query:
-  https://github.com/firebase/firebase-js-sdk/blob/c5f08a9bc5da0d2b0207802c972d53724ccef055/packages/firestore/src/lite-api/reference.ts#L143
-*/
-export interface InternalQuery extends Query<DocumentData> {
-  _query: {
-    path: {
-      canonicalString(): string;
-      toString(): string;
+interface CacheEntry {
+  items: WithId<any>[];
+  fetchedAt: number;
+}
+
+const COLLECTION_CACHE = new Map<string, CacheEntry>();
+const IN_FLIGHT_COLLECTIONS = new Map<string, Promise<WithId<any>[]>>();
+const CACHE_TTL_MS = 5_000;
+
+function extractCollectionName(target: any): string {
+  if (!target) return '';
+  if (typeof target === 'string') return target.replace(/^\//, '').replace(/\/$/, '');
+  if (typeof target.path === 'string') return target.path.replace(/^\//, '').replace(/\/$/, '');
+  if (target._path?.segments) return target._path.segments.join('/');
+  if (target._query?.path?.segments) return target._query.path.segments.join('/');
+  if (typeof target._query?.path?.canonicalString === 'function') {
+    return target._query.path.canonicalString().replace(/^\//, '').replace(/\/$/, '');
+  }
+  return '';
+}
+
+function parseArrayIfString(val: any): any[] | null {
+  if (Array.isArray(val)) return val;
+  if (typeof val === 'string') {
+    const trimmed = val.trim();
+    if (trimmed.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        return Array.isArray(parsed) ? parsed : null;
+      } catch {
+        return null;
+      }
     }
   }
+  return null;
 }
 
-/**
- * React hook to subscribe to a Firestore collection or query in real-time.
- * Handles nullable references/queries.
- * 
- *
- * IMPORTANT! YOU MUST MEMOIZE the inputted memoizedTargetRefOrQuery or BAD THINGS WILL HAPPEN
- * use useMemo to memoize it per React guidence.  Also make sure that it's dependencies are stable
- * references
- *  
- * @template T Optional type for document data. Defaults to any.
- * @param {CollectionReference<DocumentData> | Query<DocumentData> | null | undefined} targetRefOrQuery -
- * The Firestore CollectionReference or Query. Waits if null/undefined.
- * @returns {UseCollectionResult<T>} Object with data, isLoading, error.
- */
-export function useCollection<T = any>(
-    memoizedTargetRefOrQuery: CollectionReference<DocumentData> | Query<DocumentData>  | null | undefined,
-): UseCollectionResult<T> {
-  type ResultItemType = WithId<T>;
-  type StateDataType = ResultItemType[] | null;
+function applyConstraints(items: WithId<any>[], constraints: any[] = []): WithId<any>[] {
+  if (!Array.isArray(constraints) || constraints.length === 0) return items;
+  let result = [...items];
+  for (const c of constraints) {
+    if (!c) continue;
+    if (c.type === 'where' && c.field) {
+      const f = c.field;
+      result = result.filter((item) => {
+        const v = item?.[f];
+        switch (c.op) {
+          case '==':
+            return v === c.value;
+          case '!=':
+            return v !== c.value;
+          case 'array-contains': {
+            const arr = parseArrayIfString(v);
+            return arr ? arr.includes(c.value) : false;
+          }
+          case 'array-contains-any': {
+            const arr = parseArrayIfString(v);
+            return arr && Array.isArray(c.value) ? c.value.some((val: any) => arr.includes(val)) : false;
+          }
+          case 'in':
+            return Array.isArray(c.value) && c.value.includes(v);
+          case 'not-in':
+            return Array.isArray(c.value) && !c.value.includes(v);
+          case '>':
+            return v > c.value;
+          case '>=':
+            return v >= c.value;
+          case '<':
+            return v < c.value;
+          case '<=':
+            return v <= c.value;
+          default:
+            return true;
+        }
+      });
+    } else if (c.type === 'orderBy' && c.field) {
+      const f = c.field;
+      const dir = c.direction === 'desc' ? -1 : 1;
+      result.sort((a, b) => {
+        const av = a?.[f] ?? '';
+        const bv = b?.[f] ?? '';
+        if (av < bv) return -1 * dir;
+        if (av > bv) return 1 * dir;
+        return 0;
+      });
+    } else if (c.type === 'limit' && typeof c.count === 'number') {
+      result = result.slice(0, c.count);
+    }
+  }
+  return result;
+}
 
-  const [data, setData] = useState<StateDataType>(null);
-  // Default to true if a ref is provided to prevent permission race conditions on first render
-  const [isLoading, setIsLoading] = useState<boolean>(!!memoizedTargetRefOrQuery);
-  const [error, setError] = useState<FirestoreError | Error | null>(null);
+async function fetchCollectionDeduped(collectionName: string, force = false): Promise<WithId<any>[]> {
+  const now = Date.now();
+  const cached = COLLECTION_CACHE.get(collectionName);
+  if (!force && cached && now - cached.fetchedAt < CACHE_TTL_MS) {
+    return cached.items;
+  }
+
+  const existingPromise = IN_FLIGHT_COLLECTIONS.get(collectionName);
+  if (existingPromise) {
+    return existingPromise;
+  }
+
+  const promise = (async () => {
+    const response = await fetch(`/api/db/${collectionName}`);
+    if (!response.ok) {
+      throw new Error(`Failed to fetch ${collectionName}`);
+    }
+    const json = await response.json();
+    const rawItems = json.data || [];
+    const normalizedItems = rawItems.map((item: any) => ({
+      ...item,
+      id: item.id || item.uid,
+      uid: item.uid || item.id,
+    }));
+    COLLECTION_CACHE.set(collectionName, { items: normalizedItems, fetchedAt: Date.now() });
+    return normalizedItems;
+  })().finally(() => {
+    IN_FLIGHT_COLLECTIONS.delete(collectionName);
+  });
+
+  IN_FLIGHT_COLLECTIONS.set(collectionName, promise);
+  return promise;
+}
+
+export function useCollection<T = any>(
+  memoizedTargetRefOrQuery: any
+): UseCollectionResult<T> {
+  const collectionName = extractCollectionName(memoizedTargetRefOrQuery);
+  const constraints: any[] = Array.isArray(memoizedTargetRefOrQuery?._constraints)
+    ? memoizedTargetRefOrQuery._constraints
+    : [];
+  const constraintsKey = constraints.length > 0 ? JSON.stringify(constraints) : '';
+  const initialCached = collectionName ? COLLECTION_CACHE.get(collectionName)?.items : null;
+
+  const [rawData, setRawData] = useState<WithId<T>[] | null>(
+    (initialCached as WithId<T>[] | undefined) ?? []
+  );
+  const [isLoading, setIsLoading] = useState<boolean>(
+    Boolean(collectionName) && !initialCached
+  );
+  const [error, setError] = useState<Error | null>(null);
+  const collectionRef = useRef(collectionName);
+  collectionRef.current = collectionName;
 
   useEffect(() => {
-    if (!memoizedTargetRefOrQuery) {
-      setData(null);
-      setIsLoading(false);
-      setError(null);
-      return;
+    let isMounted = true;
+
+    async function load(force = false, isBackground = false) {
+      if (!collectionName) {
+        if (isMounted) {
+          setRawData([]);
+          setIsLoading(false);
+          setError(null);
+        }
+        return;
+      }
+
+      const cached = COLLECTION_CACHE.get(collectionName);
+      if (cached && !isBackground) {
+        if (isMounted) {
+          setRawData(cached.items as WithId<T>[]);
+          setIsLoading(false);
+        }
+        // If cache is still fresh, skip redundant network call
+        if (!force && Date.now() - cached.fetchedAt < CACHE_TTL_MS) {
+          return;
+        }
+        isBackground = true;
+      }
+
+      if (!isBackground && isMounted) {
+        setIsLoading(true);
+      }
+      if (isMounted) setError(null);
+
+      try {
+        const normalizedItems = await fetchCollectionDeduped(collectionName, force);
+        if (isMounted && collectionRef.current === collectionName) {
+          setRawData(normalizedItems as WithId<T>[]);
+          setIsLoading(false);
+        }
+      } catch (err: any) {
+        if (isMounted && collectionRef.current === collectionName) {
+          setError(err);
+          if (!COLLECTION_CACHE.has(collectionName)) {
+            setRawData([]);
+          }
+          setIsLoading(false);
+        }
+      }
     }
 
-    setIsLoading(true);
-    setError(null);
+    load(false, false);
 
-    // Directly use memoizedTargetRefOrQuery as it's assumed to be the final query
-    const unsubscribe = onSnapshot(
-      memoizedTargetRefOrQuery,
-      (snapshot: QuerySnapshot<DocumentData>) => {
-        const results: ResultItemType[] = [];
-        for (const doc of snapshot.docs) {
-          results.push({ ...(doc.data() as T), id: doc.id });
+    function handleMutation(event: any) {
+      const { path, action, data: mutData } = event.detail || {};
+      if (!path || !collectionName) return;
+
+      const normPath = path.toLowerCase().replace(/^\//, '');
+      const normCol = collectionName.toLowerCase().replace(/^\//, '');
+
+      const pSegs = normPath.split('/').filter(Boolean);
+      const cSegs = normCol.split('/').filter(Boolean);
+
+      const pBase = (pSegs[0] || '').replace(/s$/, '');
+      const cBase = (cSegs[0] || '').replace(/s$/, '');
+
+      if (pBase === cBase) {
+        if (action === 'delete') {
+          const deletedId = pSegs[pSegs.length - 1];
+          setRawData(prev => {
+            const next = prev ? prev.filter(item => item.id !== deletedId && item.uid !== deletedId) : [];
+            COLLECTION_CACHE.set(collectionName, { items: next, fetchedAt: 0 });
+            return next;
+          });
+        } else if (action === 'add' && mutData) {
+          setRawData(prev => {
+            const newItem = { ...mutData, id: mutData.id || mutData.uid, uid: mutData.uid || mutData.id };
+            const base = prev || [];
+            const exists = base.some(item => item.id === newItem.id || item.uid === newItem.uid);
+            const next = exists
+              ? base.map(item => (item.id === newItem.id || item.uid === newItem.uid) ? { ...item, ...newItem } : item)
+              : [newItem, ...base];
+            COLLECTION_CACHE.set(collectionName, { items: next, fetchedAt: 0 });
+            return next;
+          });
+        } else if (action === 'update' && mutData) {
+          setRawData(prev => {
+            if (!prev) return null;
+            const targetId = mutData.id || mutData.uid;
+            const next = prev.map(item => (item.id === targetId || item.uid === targetId) ? { ...item, ...mutData } : item);
+            COLLECTION_CACHE.set(collectionName, { items: next, fetchedAt: 0 });
+            return next;
+          });
+        } else {
+          COLLECTION_CACHE.delete(collectionName);
         }
-        setData(results);
-        setError(null);
-        setIsLoading(false);
-      },
-      (error: FirestoreError) => {
-        // This logic extracts the path from either a ref or a query
-        const path: string =
-          memoizedTargetRefOrQuery.type === 'collection'
-            ? (memoizedTargetRefOrQuery as CollectionReference).path
-            : (memoizedTargetRefOrQuery as unknown as InternalQuery)._query.path.canonicalString()
-
-        const contextualError = new FirestorePermissionError({
-          operation: 'list',
-          path,
-        })
-
-        setError(contextualError)
-        setData(null)
-        setIsLoading(false)
-
-        // trigger global error propagation
-        errorEmitter.emit('permission-error', contextualError);
+        load(true, true);
       }
-    );
+    }
 
-    return () => unsubscribe();
-  }, [memoizedTargetRefOrQuery]); // Re-run if the target query/reference changes.
-  
+    if (typeof window !== 'undefined') {
+      window.addEventListener('db-mutation', handleMutation);
+    }
+
+    return () => {
+      isMounted = false;
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('db-mutation', handleMutation);
+      }
+    };
+  }, [collectionName]);
+
+  const data = useMemo(() => {
+    if (!rawData) return null;
+    if (!constraintsKey) return rawData;
+    return applyConstraints(rawData, constraints) as WithId<T>[];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rawData, constraintsKey]);
+
   return { data, isLoading, error };
 }

@@ -83,7 +83,6 @@ export default function EditTaskPage() {
     if (!project || !workScope || !task) return;
 
     setIsSaving(true);
-    await new Promise(resolve => setTimeout(resolve, 800));
 
     const updatedTask = { ...task, ...formData, updatedAt: new Date().toISOString() };
     

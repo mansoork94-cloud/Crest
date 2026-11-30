@@ -2,13 +2,29 @@
 
 import { useState, useMemo, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
-import { PlusCircle, Search, Columns, ArrowUp, ArrowDown, FolderKanban, CheckCircle2, FileCheck } from 'lucide-react';
+import { 
+  PlusCircle, 
+  Search, 
+  Columns, 
+  ArrowUp, 
+  ArrowDown, 
+  FolderKanban, 
+  CheckCircle2, 
+  FileCheck,
+  Plus,
+  Users,
+  Building2,
+  ListTodo,
+  Sparkles,
+  Clock,
+  ChevronRight
+} from 'lucide-react';
 import { useProjects } from '@/context/projects-context';
 import Link from 'next/link';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { useAuth, useCollection, useValue, useFirestore, useMemoFirebase, updateDocumentNonBlocking } from '@/firebase';
+import { useAuth, useCollection, useFirestore, useMemoFirebase, updateDocumentNonBlocking } from '@/firebase';
 import { Progress } from '@/components/ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { collection, doc } from 'firebase/firestore';
@@ -25,6 +41,21 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { cn } from '@/lib/utils';
+
+function getSafeWorkScopes(wsData: any): any[] {
+  if (!wsData) return [];
+  if (Array.isArray(wsData)) return wsData;
+  if (typeof wsData === 'string') {
+    try {
+      const parsed = JSON.parse(wsData);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
 
 export default function ProjectsPage() {
   const { projects, isLoading: isProjectsLoading } = useProjects();
@@ -99,7 +130,7 @@ export default function ProjectsPage() {
 
   const getSortIndicator = (key: SortableKey) => {
     if (!sortConfig || sortConfig.key !== key) return null;
-    return sortConfig.direction === 'ascending' ? <ArrowUp className="ml-2 h-4 w-4" /> : <ArrowDown className="ml-2 h-4 w-4" />;
+    return sortConfig.direction === 'ascending' ? <ArrowUp className="ml-1 h-3 w-3 text-[#2e5b3e]" /> : <ArrowDown className="ml-1 h-3 w-3 text-[#2e5b3e]" />;
   };
 
   const filteredProjects = useMemo(() => {
@@ -135,25 +166,27 @@ export default function ProjectsPage() {
       let isAccomplishedByProgress = false;
       
       if (!project.allowMultipleSites) {
-        const allTasks = project.workScopes.flatMap(ws => ws.tasks || []);
+        const workScopes = getSafeWorkScopes(project.workScopes);
+        const allTasks = workScopes.flatMap(ws => (ws && Array.isArray(ws.tasks)) ? ws.tasks : []);
         if (allTasks.length > 0) {
-            const totalQty = allTasks.reduce((acc, t) => acc + (t.quantity || 0), 0);
-            const doneQty = allTasks.reduce((acc, t) => acc + (t.quantityDone || 0), 0);
+            const totalQty = allTasks.reduce((acc, t) => acc + (t?.quantity || 0), 0);
+            const doneQty = allTasks.reduce((acc, t) => acc + (t?.quantityDone || 0), 0);
             if (totalQty > 0) {
                 if ((doneQty / totalQty) * 100 >= 100) isAccomplishedByProgress = true;
             } else {
-                if (allTasks.every(t => t.status === 'Done')) isAccomplishedByProgress = true;
+                if (allTasks.every(t => t?.status === 'Done')) isAccomplishedByProgress = true;
             }
         }
       } else {
         const sites = project.projectSites || [];
         if (sites.length > 0) {
             const siteProgresses = sites.map(s => {
-                const tasks = (s.workScopes || []).flatMap(ws => ws.tasks || []);
-                const totalQty = tasks.reduce((acc, t) => acc + (t.quantity || 0), 0);
-                const doneQty = tasks.reduce((acc, t) => acc + (t.quantityDone || 0), 0);
+                const siteScopes = getSafeWorkScopes(s?.workScopes);
+                const tasks = siteScopes.flatMap(ws => (ws && Array.isArray(ws.tasks)) ? ws.tasks : []);
+                const totalQty = tasks.reduce((acc, t) => acc + (t?.quantity || 0), 0);
+                const doneQty = tasks.reduce((acc, t) => acc + (t?.quantityDone || 0), 0);
                 if (totalQty > 0) return (doneQty / totalQty) * 100;
-                return tasks.length > 0 && tasks.every(t => t.status === 'Done') ? 100 : 0;
+                return tasks.length > 0 && tasks.every(t => t?.status === 'Done') ? 100 : 0;
             });
             const avgProgress = siteProgresses.reduce((acc, val) => acc + val, 0) / siteProgresses.length;
             if (avgProgress >= 100) isAccomplishedByProgress = true;
@@ -178,31 +211,21 @@ export default function ProjectsPage() {
 
   if (isLoading) {
     return (
-      <div>
-        <div className="flex justify-between items-center mb-6">
-          <Skeleton className="h-9 w-48" />
-          <Skeleton className="h-10 w-36" />
+      <div className="space-y-4 max-w-7xl mx-auto p-4 sm:p-6">
+        <div className="flex justify-between items-center">
+          <Skeleton className="h-8 w-44 rounded-xl" />
+          <Skeleton className="h-9 w-32 rounded-xl" />
         </div>
-        <Card>
-          <CardHeader>
-            <CardTitle>
-                <Skeleton className="h-7 w-36" />
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-2">
-              <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-10 w-full" />
-            </div>
-          </CardContent>
-        </Card>
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-3.5">
+          {[1, 2, 3, 4].map(i => <Skeleton key={i} className="h-20 rounded-xl" />)}
+        </div>
+        <Skeleton className="h-80 w-full rounded-2xl" />
       </div>
-    )
+    );
   }
 
   const renderProjectTable = (projectList: Project[]) => {
-    let colSpan = 2; // Always includes Name and Progress
+    let colSpan = 2;
     if (isSystemManager && columnVisibility.members) colSpan++;
     if (columnVisibility.category) colSpan++;
     if (isSystemManager && columnVisibility.client) colSpan++;
@@ -212,245 +235,404 @@ export default function ProjectsPage() {
     if (isSystemManager && columnVisibility.tasks) colSpan++;
 
     return (
-    <Table>
-        <TableHeader>
-            <TableRow>
-            <TableHead>
-                <Button variant="ghost" onClick={() => requestSort('name')} className="-ml-4 hover:bg-transparent font-bold">
-                    Name
-                    {getSortIndicator('name')}
-                </Button>
-            </TableHead>
-            {isSystemManager && columnVisibility.members && <TableHead className="hidden md:table-cell font-bold">Technical Team</TableHead>}
-            {columnVisibility.category && (
-                <TableHead className="hidden md:table-cell">
-                    <Button variant="ghost" onClick={() => requestSort('category')} className="-ml-4 hover:bg-transparent font-bold">
-                        Category
-                        {getSortIndicator('category')}
-                    </Button>
-                </TableHead>
-            )}
-            {isSystemManager && columnVisibility.client && (
-                <TableHead>
-                    <Button variant="ghost" onClick={() => requestSort('clientName')} className="-ml-4 hover:bg-transparent font-bold">
-                        Client
-                        {getSortIndicator('clientName')}
-                    </Button>
-                </TableHead>
-            )}
-            {isSystemManager && columnVisibility.createdAt && (
-                <TableHead className="hidden md:table-cell font-bold">
-                    <Button variant="ghost" onClick={() => requestSort('createdAt')} className="-ml-4 hover:bg-transparent font-bold">
-                        Created At
-                        {getSortIndicator('createdAt')}
-                    </Button>
-                </TableHead>
-            )}
-            {isSystemManager && columnVisibility.startDate && (
-                <TableHead className="hidden md:table-cell font-bold">
-                    <Button variant="ghost" onClick={() => requestSort('startDate')} className="-ml-4 hover:bg-transparent font-bold">
-                        Start Date
-                        {getSortIndicator('startDate')}
-                    </Button>
-                </TableHead>
-            )}
-            {isSystemManager && columnVisibility.workScopes && <TableHead className="hidden lg:table-cell font-bold">Work Scopes</TableHead>}
-            {isSystemManager && columnVisibility.tasks && <TableHead className="hidden lg:table-cell font-bold">Tasks</TableHead>}
-            <TableHead className="font-bold">Progress</TableHead>
-            </TableRow>
-        </TableHeader>
-        <TableBody>
-            {projectList.length > 0 ? projectList.map(project => {
-                const techMembers = (project.members || []).filter(m => {
-                  const userProfile = allUsers?.find(u => u.uid === m.uid);
-                  return userProfile?.role !== 'client';
-                });
-                
-                let completionPercentage = 0;
-                let totalTasksCount = 0;
-                let totalScopesCount = 0;
+    <div className="overflow-x-auto">
+      <Table>
+          <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
+              <TableRow className="hover:bg-transparent border-none">
+              <TableHead className="py-2.5 pl-5 h-9">
+                  <Button variant="ghost" size="sm" onClick={() => requestSort('name')} className="-ml-2 hover:bg-emerald-100/50 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-7 px-2">
+                      Project Name
+                      {getSortIndicator('name')}
+                  </Button>
+              </TableHead>
 
-                if (!project.allowMultipleSites) {
-                    const allTasks = project.workScopes.flatMap(ws => ws.tasks || []);
-                    totalTasksCount = allTasks.length;
-                    totalScopesCount = project.workScopes.length;
-                    const totalQty = allTasks.reduce((acc, t) => acc + (t.quantity || 0), 0);
-                    const doneQty = allTasks.reduce((acc, t) => acc + (t.quantityDone || 0), 0);
-                    if (totalQty > 0) {
-                        completionPercentage = (doneQty / totalQty) * 100;
-                    } else {
-                        completionPercentage = allTasks.length > 0 && allTasks.every(t => t.status === 'Done') ? 100 : 0;
-                    }
-                } else {
-                    const sites = project.projectSites || [];
-                    totalScopesCount = sites.reduce((acc, s) => acc + (s.workScopes?.length || 0), 0);
-                    totalTasksCount = sites.reduce((acc, s) => acc + (s.workScopes?.flatMap(ws => ws.tasks || []).length || 0), 0);
-                    
-                    if (sites.length > 0) {
-                        const siteProgresses = sites.map(s => {
-                            const tasks = (s.workScopes || []).flatMap(ws => ws.tasks || []);
-                            const totalQty = tasks.reduce((acc, t) => acc + (t.quantity || 0), 0);
-                            const doneQty = tasks.reduce((acc, t) => acc + (t.quantityDone || 0), 0);
-                            if (totalQty > 0) return (doneQty / totalQty) * 100;
-                            return tasks.length > 0 && tasks.every(t => t.status === 'Done') ? 100 : 0;
-                        });
-                        completionPercentage = siteProgresses.reduce((acc, val) => acc + val, 0) / siteProgresses.length;
-                    }
-                }
+              {isSystemManager && columnVisibility.members && (
+                <TableHead className="py-2.5 hidden md:table-cell text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Technical Team</TableHead>
+              )}
 
-                return (
-                    <TableRow 
-                        key={project.id}
-                        onClick={() => router.push(`/projects/${project.id}`)}
-                        className="cursor-pointer"
-                    >
-                        <TableCell className="font-medium">
-                            {project.name}
-                        </TableCell>
-                        {isSystemManager && columnVisibility.members && (
-                          <TableCell className="text-sm text-muted-foreground max-w-xs truncate hidden md:table-cell">
-                              {techMembers.length > 0 ? techMembers.map(m => m.displayName).join(', ') : 'Unassigned'}
-                          </TableCell>
-                        )}
-                        {columnVisibility.category && <TableCell className="hidden md:table-cell">{project.category}</TableCell>}
-                        {isSystemManager && columnVisibility.client && <TableCell>{project.clientName || 'N/A'}</TableCell>}
-                        {isSystemManager && columnVisibility.createdAt && <TableCell className="hidden md:table-cell">{project.createdAt ? format(new Date(project.createdAt), 'MMM dd, yyyy') : 'N/A'}</TableCell>}
-                        {isSystemManager && columnVisibility.startDate && <TableCell className="hidden md:table-cell">{project.startDate ? format(new Date(project.startDate), 'MMM dd, yyyy') : 'N/A'}</TableCell>}
-                        {isSystemManager && columnVisibility.workScopes && 
-                          <TableCell className="text-sm text-muted-foreground max-w-xs truncate hidden lg:table-cell">
-                              {totalScopesCount > 0 ? `${totalScopesCount} scopes` : 'No scopes'}
-                          </TableCell>
-                        }
-                        {isSystemManager && columnVisibility.tasks && 
-                          <TableCell className="hidden lg:table-cell">
-                              {totalTasksCount}
-                          </TableCell>
-                        }
-                        <TableCell>
-                          <div className="flex items-center gap-2">
-                              <Progress value={completionPercentage} className="h-2 w-24" />
-                              <span className="text-xs font-semibold">{completionPercentage.toFixed(0)}%</span>
-                          </div>
-                        </TableCell>
-                    </TableRow>
-                );
-            }) : (
-              <TableRow>
-                <TableCell colSpan={colSpan} className="h-24 text-center">
-                  No projects found.
-                </TableCell>
+              {columnVisibility.category && (
+                  <TableHead className="py-2.5 hidden md:table-cell h-9">
+                      <Button variant="ghost" size="sm" onClick={() => requestSort('category')} className="-ml-2 hover:bg-emerald-100/50 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-7 px-2">
+                          Category
+                          {getSortIndicator('category')}
+                      </Button>
+                  </TableHead>
+              )}
+
+              {isSystemManager && columnVisibility.client && (
+                  <TableHead className="py-2.5 h-9">
+                      <Button variant="ghost" size="sm" onClick={() => requestSort('clientName')} className="-ml-2 hover:bg-emerald-100/50 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-7 px-2">
+                          Client
+                          {getSortIndicator('clientName')}
+                      </Button>
+                  </TableHead>
+              )}
+
+              {isSystemManager && columnVisibility.createdAt && (
+                  <TableHead className="py-2.5 hidden md:table-cell h-9">
+                      <Button variant="ghost" size="sm" onClick={() => requestSort('createdAt')} className="-ml-2 hover:bg-emerald-100/50 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-7 px-2">
+                          Created At
+                          {getSortIndicator('createdAt')}
+                      </Button>
+                  </TableHead>
+              )}
+
+              {isSystemManager && columnVisibility.startDate && (
+                  <TableHead className="py-2.5 hidden md:table-cell h-9">
+                      <Button variant="ghost" size="sm" onClick={() => requestSort('startDate')} className="-ml-2 hover:bg-emerald-100/50 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-7 px-2">
+                          Start Date
+                          {getSortIndicator('startDate')}
+                      </Button>
+                  </TableHead>
+              )}
+
+              {isSystemManager && columnVisibility.workScopes && (
+                <TableHead className="py-2.5 hidden lg:table-cell text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Work Scopes</TableHead>
+              )}
+
+              {isSystemManager && columnVisibility.tasks && (
+                <TableHead className="py-2.5 hidden lg:table-cell text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Tasks</TableHead>
+              )}
+
+              <TableHead className="py-2.5 pr-5 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider text-right h-9">Overall Progress</TableHead>
               </TableRow>
-            )}
-        </TableBody>
-    </Table>
+          </TableHeader>
+
+          <TableBody>
+              {projectList.length > 0 ? projectList.map(project => {
+                  const membersList = Array.isArray(project.members) ? project.members : [];
+                  const techMembers = membersList.filter(m => {
+                    const userProfile = allUsers?.find(u => u.uid === m?.uid || (u as any)?.id === m?.uid || u?.email === m?.email);
+                    const roleLower = (userProfile?.role || '').toLowerCase();
+                    const nameLower = (m?.displayName || userProfile?.displayName || '').toLowerCase();
+                    const emailLower = (m?.email || userProfile?.email || '').toLowerCase();
+                    if (roleLower === 'admin' || roleLower === 'administrator' || nameLower.includes('admin') || emailLower.includes('admin')) {
+                      return false;
+                    }
+                    return roleLower !== 'client';
+                  });
+                  
+                  let completionPercentage = 0;
+                  let totalTasksCount = 0;
+                  let totalScopesCount = 0;
+
+                  if (!project.allowMultipleSites) {
+                      const workScopes = getSafeWorkScopes(project.workScopes);
+                      const allTasks = workScopes.flatMap(ws => (ws && Array.isArray(ws.tasks)) ? ws.tasks : []);
+                      totalTasksCount = allTasks.length;
+                      totalScopesCount = workScopes.length;
+
+                      if (allTasks.length > 0) {
+                          const totalQty = allTasks.reduce((acc, t) => acc + (t?.quantity || 0), 0);
+                          const doneQty = allTasks.reduce((acc, t) => acc + (t?.quantityDone || 0), 0);
+
+                          if (totalQty > 0) {
+                              completionPercentage = Math.min(100, (doneQty / totalQty) * 100);
+                          } else {
+                              const doneCount = allTasks.filter(t => t?.status === 'Done').length;
+                              completionPercentage = Math.min(100, (doneCount / allTasks.length) * 100);
+                          }
+                      }
+                  } else {
+                      const sites = project.projectSites || [];
+                      if (sites.length > 0) {
+                          let totalProjectTasks = 0;
+                          let totalProjectScopes = 0;
+                          const siteProgresses = sites.map(s => {
+                              const siteScopes = getSafeWorkScopes(s?.workScopes);
+                              totalProjectScopes += siteScopes.length;
+                              const tasks = siteScopes.flatMap(ws => (ws && Array.isArray(ws.tasks)) ? ws.tasks : []);
+                              totalProjectTasks += tasks.length;
+                              const totalQty = tasks.reduce((acc, t) => acc + (t?.quantity || 0), 0);
+                              const doneQty = tasks.reduce((acc, t) => acc + (t?.quantityDone || 0), 0);
+                              if (totalQty > 0) return (doneQty / totalQty) * 100;
+                              return tasks.length > 0 && tasks.every(t => t?.status === 'Done') ? 100 : 0;
+                          });
+                          totalTasksCount = totalProjectTasks;
+                          totalScopesCount = totalProjectScopes;
+                          completionPercentage = Math.min(100, siteProgresses.reduce((acc, val) => acc + val, 0) / siteProgresses.length);
+                      }
+                  }
+
+                  const initialLetter = project.name ? project.name.charAt(0).toUpperCase() : 'P';
+
+                  return (
+                      <TableRow 
+                          key={project.id}
+                          onClick={() => router.push(`/projects/${project.id}`)}
+                          className="cursor-pointer hover:bg-[#f8fbf9] transition-colors border-b border-gray-100/80 group"
+                      >
+                          <TableCell className="py-3 pl-5">
+                              <div className="flex items-center gap-2.5">
+                                <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-[#52ab76] to-[#2e5b3e] text-white font-bold flex items-center justify-center text-xs shadow-xs shrink-0">
+                                  {initialLetter}
+                                </div>
+                                <div>
+                                  <span className="font-bold text-xs sm:text-sm text-gray-900 group-hover:text-[#52ab76] transition-colors block">
+                                    {project.name}
+                                  </span>
+                                  {project.category && (
+                                    <span className="text-[10px] text-gray-400 md:hidden block">
+                                      {project.category}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                          </TableCell>
+
+                          {isSystemManager && columnVisibility.members && (
+                            <TableCell className="py-3 text-xs text-gray-700 max-w-xs truncate hidden md:table-cell font-medium">
+                              {techMembers.length > 0 ? (
+                                <div className="flex items-center gap-1.5">
+                                  <Users className="h-3.5 w-3.5 text-[#52ab76] shrink-0" />
+                                  <span className="truncate">{techMembers.map(m => m?.displayName || m?.email).join(', ')}</span>
+                                </div>
+                              ) : (
+                                <span className="italic text-gray-400 text-xs">Unassigned</span>
+                              )}
+                            </TableCell>
+                          )}
+
+                          {columnVisibility.category && (
+                            <TableCell className="py-3 hidden md:table-cell">
+                              <Badge variant="outline" className="text-[10px] font-semibold bg-emerald-50/80 text-emerald-800 border border-emerald-200/60 px-2.5 py-0.5 rounded-full">
+                                {project.category || 'General'}
+                              </Badge>
+                            </TableCell>
+                          )}
+
+                          {isSystemManager && columnVisibility.client && (
+                            <TableCell className="py-3 text-xs font-semibold text-gray-800">
+                              {project.clientName ? (
+                                <div className="flex items-center gap-1.5">
+                                  <Building2 className="h-3.5 w-3.5 text-gray-400 shrink-0" />
+                                  <span>{project.clientName}</span>
+                                </div>
+                              ) : (
+                                <span className="text-gray-400">—</span>
+                              )}
+                            </TableCell>
+                          )}
+
+                          {isSystemManager && columnVisibility.createdAt && (
+                            <TableCell className="py-3 hidden md:table-cell text-xs text-gray-500 font-medium">
+                              {project.createdAt ? format(new Date(project.createdAt), 'MMM dd, yyyy') : 'N/A'}
+                            </TableCell>
+                          )}
+
+                          {isSystemManager && columnVisibility.startDate && (
+                            <TableCell className="py-3 hidden md:table-cell text-xs text-gray-500 font-medium">
+                              {project.startDate ? format(new Date(project.startDate), 'MMM dd, yyyy') : 'N/A'}
+                            </TableCell>
+                          )}
+
+                          {isSystemManager && columnVisibility.workScopes && (
+                            <TableCell className="py-3 text-xs text-gray-600 font-medium hidden lg:table-cell">
+                              {totalScopesCount > 0 ? `${totalScopesCount} scopes` : 'No scopes'}
+                            </TableCell>
+                          )}
+
+                          {isSystemManager && columnVisibility.tasks && (
+                            <TableCell className="py-3 hidden lg:table-cell text-xs font-bold text-gray-900">
+                              {totalTasksCount} tasks
+                            </TableCell>
+                          )}
+
+                          <TableCell className="py-3 pr-5 text-right">
+                            <div className="flex items-center justify-end gap-2.5">
+                              <Progress value={completionPercentage} className="h-2 w-20 sm:w-24 bg-gray-100 [&>div]:bg-[#52ab76] rounded-full" />
+                              <span className="text-[11px] font-extrabold text-[#2e5b3e] bg-[#edf6f0] px-2 py-0.5 rounded-md min-w-[36px] text-center">
+                                {completionPercentage.toFixed(0)}%
+                              </span>
+                            </div>
+                          </TableCell>
+                      </TableRow>
+                  );
+              }) : (
+                <TableRow>
+                  <TableCell colSpan={colSpan} className="text-center py-10">
+                    <div className="flex flex-col items-center justify-center space-y-2.5">
+                      <div className="p-3 rounded-2xl bg-emerald-50 text-[#52ab76]">
+                        <FolderKanban className="h-5 w-5" />
+                      </div>
+                      <div className="space-y-0.5">
+                        <p className="text-sm font-bold text-gray-900">No projects found</p>
+                        <p className="text-xs text-gray-500">
+                          {searchTerm ? 'No projects match your search criteria.' : 'Get started by creating your first technical project.'}
+                        </p>
+                      </div>
+                      {isSystemManager && !searchTerm && (
+                        <Button asChild size="sm" className="rounded-lg text-xs mt-1 bg-[#52ab76] hover:bg-[#439663] text-white">
+                          <Link href="/projects/new">
+                            <Plus className="mr-1 h-3.5 w-3.5" /> Create Project
+                          </Link>
+                        </Button>
+                      )}
+                    </div>
+                  </TableCell>
+                </TableRow>
+              )}
+          </TableBody>
+      </Table>
+    </div>
   )};
 
   return (
-    <div>
-      <div className="flex justify-between items-center mb-6">
-        <h1 className="text-3xl font-headline font-bold">Projects</h1>
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+      {/* Top Header Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900">Projects Matrix</h1>
+            <Badge variant="outline" className="rounded-full px-2.5 py-0.5 text-xs font-bold bg-emerald-50 text-[#2e5b3e] border border-emerald-200/80">
+              {projects.length} Total
+            </Badge>
+          </div>
+          <p className="text-xs text-gray-500 mt-0.5">
+            {isClient ? 'Real-time overview of your registered projects and milestones.' : 'Manage, schedule, and track technical project delivery.'}
+          </p>
+        </div>
+
         {isSystemManager && (
-          <Button asChild>
+          <Button asChild className="rounded-lg px-4 h-8.5 text-xs font-bold bg-[#52ab76] hover:bg-[#439663] text-white shadow-xs transition-all">
             <Link href="/projects/new">
-              <PlusCircle />
+              <Plus className="mr-1.5 h-3.5 w-3.5" />
               Create Project
             </Link>
           </Button>
         )}
       </div>
 
-      <Card>
-        <CardHeader>
-          <div className="flex justify-between items-center">
-            <div>
-              <CardTitle>Project Matrix</CardTitle>
-              <CardDescription>{isClient ? 'Overview of your registered projects and their real-time progress.' : 'Manage and monitor technical project delivery.'}</CardDescription>
+      {/* KPI Cards Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <Card className="rounded-xl border border-gray-100 shadow-2xs hover:border-emerald-200 transition-colors bg-white">
+          <CardContent className="p-3.5 flex items-center justify-between">
+            <div className="space-y-0.5">
+              <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Active Projects</p>
+              <p className="text-xl font-bold text-gray-900">{activeProjects.length}</p>
             </div>
-            {isSystemManager && (
-                <DropdownMenu>
+            <div className="p-2.5 rounded-xl bg-emerald-50 text-[#52ab76]">
+              <FolderKanban className="h-4.5 w-4.5" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="rounded-xl border border-gray-100 shadow-2xs hover:border-emerald-200 transition-colors bg-white">
+          <CardContent className="p-3.5 flex items-center justify-between">
+            <div className="space-y-0.5">
+              <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Accomplished</p>
+              <p className="text-xl font-bold text-[#2e5b3e]">{accomplishedProjects.length}</p>
+            </div>
+            <div className="p-2.5 rounded-xl bg-[#edf6f0] text-[#2e5b3e]">
+              <CheckCircle2 className="h-4.5 w-4.5" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="rounded-xl border border-gray-100 shadow-2xs hover:border-cyan-200 transition-colors bg-white">
+          <CardContent className="p-3.5 flex items-center justify-between">
+            <div className="space-y-0.5">
+              <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">{isClient ? 'Delivered' : 'In Handover'}</p>
+              <p className="text-xl font-bold text-cyan-700">{handoverProjects.length}</p>
+            </div>
+            <div className="p-2.5 rounded-xl bg-cyan-50 text-cyan-600">
+              <FileCheck className="h-4.5 w-4.5" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="rounded-xl border border-gray-100 shadow-2xs hover:border-indigo-200 transition-colors bg-white">
+          <CardContent className="p-3.5 flex items-center justify-between">
+            <div className="space-y-0.5">
+              <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Total Scopes</p>
+              <p className="text-xl font-bold text-indigo-700">
+                {projects.reduce((acc, p) => acc + getSafeWorkScopes(p.workScopes).length, 0)}
+              </p>
+            </div>
+            <div className="p-2.5 rounded-xl bg-indigo-50 text-indigo-600">
+              <ListTodo className="h-4.5 w-4.5" />
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Main Table Card */}
+      <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+        <Tabs defaultValue="active">
+          <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <TabsList className="bg-gray-100/70 p-1 rounded-xl h-9.5 border border-gray-200/50 w-full sm:w-auto">
+                <TabsTrigger value="active" className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 gap-1.5 transition-all">
+                  <FolderKanban className="h-3.5 w-3.5" />
+                  Active
+                  <Badge variant="secondary" className="h-4.5 px-1.5 text-[10px] font-extrabold rounded-full bg-emerald-50 text-[#2e5b3e]">{activeProjects.length}</Badge>
+                </TabsTrigger>
+                <TabsTrigger value="accomplished" className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 gap-1.5 transition-all">
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  Accomplished
+                  <Badge variant="secondary" className="h-4.5 px-1.5 text-[10px] font-extrabold rounded-full bg-emerald-50 text-[#2e5b3e]">{accomplishedProjects.length}</Badge>
+                </TabsTrigger>
+                <TabsTrigger value="handover" className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 gap-1.5 transition-all">
+                  <FileCheck className="h-3.5 w-3.5" />
+                  {isClient ? 'Delivered' : 'Handover'}
+                  <Badge variant="secondary" className="h-4.5 px-1.5 text-[10px] font-extrabold rounded-full bg-emerald-50 text-[#2e5b3e]">{handoverProjects.length}</Badge>
+                </TabsTrigger>
+              </TabsList>
+
+              <div className="flex items-center gap-2.5">
+                <div className="relative w-full sm:w-64">
+                  <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-gray-400" />
+                  <Input
+                    placeholder="Search by project, client, category..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="pl-8.5 h-8.5 rounded-lg text-xs bg-white border-gray-200 focus-visible:ring-emerald-500"
+                  />
+                </div>
+
+                {isSystemManager && (
+                  <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                        <Button variant="outline">
-                            <Columns className="mr-2 h-4 w-4" /> Columns
-                        </Button>
+                      <Button variant="outline" size="sm" className="h-8.5 rounded-lg text-xs gap-1.5 border-gray-200 font-medium shrink-0">
+                        <Columns className="h-3.5 w-3.5" /> Columns
+                      </Button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                        <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
-                        <DropdownMenuSeparator />
-                        {Object.keys(columnVisibility).map((key) => (
-                            <DropdownMenuCheckboxItem
-                                key={key}
-                                className="capitalize"
-                                checked={columnVisibility[key as keyof typeof columnVisibility]}
-                                onCheckedChange={(value) =>
-                                    handleColumnVisibilityChange(key as keyof typeof columnVisibility, !!value)
-                                }
-                            >
-                                {key.replace(/([A-Z])/g, ' $1')}
-                            </DropdownMenuCheckboxItem>
-                        ))}
+                    <DropdownMenuContent align="end" className="rounded-xl">
+                      <DropdownMenuLabel className="text-xs font-bold">Toggle columns</DropdownMenuLabel>
+                      <DropdownMenuSeparator />
+                      {Object.keys(columnVisibility).map((key) => (
+                        <DropdownMenuCheckboxItem
+                          key={key}
+                          className="capitalize text-xs rounded-lg"
+                          checked={columnVisibility[key as keyof typeof columnVisibility]}
+                          onCheckedChange={(value) =>
+                            handleColumnVisibilityChange(key as keyof typeof columnVisibility, !!value)
+                          }
+                        >
+                          {key.replace(/([A-Z])/g, ' $1')}
+                        </DropdownMenuCheckboxItem>
+                      ))}
                     </DropdownMenuContent>
-                </DropdownMenu>
-            )}
-          </div>
-        </CardHeader>
-        <CardContent>
-          <div className="flex items-center justify-between py-4">
-            <div className="relative w-full max-w-sm">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="Search projects..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-8"
-              />
+                  </DropdownMenu>
+                )}
+              </div>
             </div>
-          </div>
-          <Tabs defaultValue="active">
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-4">
-                <TabsList className="grid w-full grid-cols-3 max-w-[600px] bg-muted p-1">
-                    <TabsTrigger 
-                        value="active" 
-                        className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
-                    >
-                        <FolderKanban className="h-4 w-4" />
-                        Active
-                        <Badge variant="secondary" className="ml-1 h-5 px-1.5 bg-background/20 text-inherit border-none">{activeProjects.length}</Badge>
-                    </TabsTrigger>
-                    <TabsTrigger 
-                        value="accomplished" 
-                        className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
-                    >
-                        <CheckCircle2 className="h-4 w-4" />
-                        Accomplished
-                        <Badge variant="secondary" className="ml-1 h-5 px-1.5 bg-background/20 text-inherit border-none">{accomplishedProjects.length}</Badge>
-                    </TabsTrigger>
-                    <TabsTrigger 
-                        value="handover" 
-                        className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
-                    >
-                        <FileCheck className="h-4 w-4" />
-                        {isClient ? 'Delivered' : 'Handover'}
-                        <Badge variant="secondary" className="ml-1 h-5 px-1.5 bg-background/20 text-inherit border-none">{handoverProjects.length}</Badge>
-                    </TabsTrigger>
-                </TabsList>
-            </div>
-            <TabsContent value="active">
-              <div className="mt-4 rounded-md border overflow-hidden">
-                {renderProjectTable(activeProjects)}
-              </div>
+          </CardHeader>
+
+          <CardContent className="p-0">
+            <TabsContent value="active" className="m-0">
+              {renderProjectTable(activeProjects)}
             </TabsContent>
-            <TabsContent value="accomplished">
-              <div className="mt-4 rounded-md border overflow-hidden">
-                {renderProjectTable(accomplishedProjects)}
-              </div>
+
+            <TabsContent value="accomplished" className="m-0">
+              {renderProjectTable(accomplishedProjects)}
             </TabsContent>
-            <TabsContent value="handover">
-              <div className="mt-4 rounded-md border overflow-hidden">
-                {renderProjectTable(handoverProjects)}
-              </div>
+
+            <TabsContent value="handover" className="m-0">
+              {renderProjectTable(handoverProjects)}
             </TabsContent>
-          </Tabs>
-        </CardContent>
+          </CardContent>
+        </Tabs>
       </Card>
     </div>
   );

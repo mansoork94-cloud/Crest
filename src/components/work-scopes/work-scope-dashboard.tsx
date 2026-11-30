@@ -24,6 +24,7 @@ import { cn } from '@/lib/utils';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import { Form, FormControl, FormField, FormItem, FormMessage } from '@/components/ui/form';
+import { apiAddDoc } from '@/lib/api-mutations';
 
 // Drag and Drop Imports
 import {
@@ -55,16 +56,16 @@ const statuses: TaskStatus[] = ['To-do', 'In Progress', 'Done'];
 
 const taskSchema = z.object({
   id: z.string().optional(),
-  name: z.string().min(1, 'Task name is required.'),
-  priority: z.enum(priorities),
-  dueDate: z.string().min(1, 'Due date is required.'),
-  minutesPerQty: z.coerce.number().min(0, 'Must be a positive number.'),
-  quantity: z.coerce.number().optional(),
-  notes: z.string().optional(),
-  status: z.enum(statuses).optional(),
-  quantityDone: z.coerce.number().optional(),
-  loggedHours: z.coerce.number().optional(),
-  updatedAt: z.string().optional(),
+  name: z.any().optional(),
+  priority: z.any().optional(),
+  dueDate: z.any().optional(),
+  minutesPerQty: z.any().optional(),
+  quantity: z.any().optional(),
+  notes: z.any().optional(),
+  status: z.any().optional(),
+  quantityDone: z.any().optional(),
+  loggedHours: z.any().optional(),
+  updatedAt: z.any().optional(),
   workLogs: z.any().optional(),
 });
 
@@ -131,48 +132,57 @@ function SortableTaskRow({
                 )}
                 {isRowDisabled && <Lock className="h-3 w-3 text-muted-foreground mx-auto" />}
             </TableCell>
-            <TableCell>
+            <TableCell className="min-w-[220px]">
                 <FormField
                     control={form.control}
                     name={`tasks.${index}.name`}
                     render={({ field: taskField }) => (
                         <FormItem>
-                            <Popover open={openTaskPopovers[index]} onOpenChange={(open) => !isRowDisabled && setOpenTaskPopovers(prev => ({...prev, [index]: open}))}>
-                            <PopoverTrigger asChild>
+                          {isExistingTask || isRowDisabled ? (
+                            <div className="flex items-center justify-between gap-2 h-9 px-3 rounded-xl bg-muted/40 border border-border/60">
+                              <span className="font-semibold text-xs text-foreground truncate">{taskField.value || "Task"}</span>
+                              <Lock className="h-3.5 w-3.5 text-muted-foreground shrink-0 opacity-60" />
+                            </div>
+                          ) : (
+                            <Popover open={openTaskPopovers[index]} onOpenChange={(open) => setOpenTaskPopovers(prev => ({...prev, [index]: open}))}>
+                              <PopoverTrigger asChild>
                                 <FormControl>
-                                <Button
+                                  <Button
                                     variant="outline"
                                     role="combobox"
-                                    className={cn("w-full lg:w-[200px] justify-between h-9", !taskField.value && "text-muted-foreground")}
-                                    disabled={isRowDisabled}
-                                >
-                                    <span className="truncate">{taskField.value || "Select task"}</span>
-                                    {!isRowDisabled && <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />}
-                                </Button>
+                                    className={cn("w-full justify-between h-9 text-xs font-semibold rounded-xl bg-background", !taskField.value && "text-muted-foreground")}
+                                  >
+                                    <span className="truncate">{taskField.value || "Select task from droplist"}</span>
+                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                  </Button>
                                 </FormControl>
-                            </PopoverTrigger>
-                            <PopoverContent className="w-[200px] p-0">
+                              </PopoverTrigger>
+                              <PopoverContent className="w-[240px] p-0 rounded-xl" align="start">
                                 <Command>
-                                <CommandInput placeholder="Search task..." />
-                                <CommandList>
-                                    <CommandEmpty>No task template found.</CommandEmpty>
-                                    <CommandGroup>
-                                    {taskTemplates?.map(template => (
+                                  <CommandInput placeholder="Search task name..." className="text-xs" />
+                                  <CommandList>
+                                    <CommandEmpty className="p-2.5 text-xs text-center space-y-2">
+                                      <p className="text-muted-foreground text-[11px]">Task template not found.</p>
+                                    </CommandEmpty>
+                                    <CommandGroup heading="Task Templates">
+                                      {taskTemplates?.map(template => (
                                         <CommandItem
-                                        key={template.id}
-                                        value={template.name}
-                                        onSelect={() => handleTaskTemplateSelect(index, template)}
+                                          key={template.id}
+                                          value={template.name}
+                                          onSelect={() => handleTaskTemplateSelect(index, template)}
+                                          className="text-xs rounded-lg"
                                         >
-                                        <Check className={cn("mr-2 h-4 w-4", template.name === taskField.value ? "opacity-100" : "opacity-0")} />
-                                        {template.name}
+                                          <Check className={cn("mr-2 h-3.5 w-3.5 text-primary", template.name === taskField.value ? "opacity-100" : "opacity-0")} />
+                                          {template.name}
                                         </CommandItem>
-                                    ))}
+                                      ))}
                                     </CommandGroup>
-                                </CommandList>
+                                  </CommandList>
                                 </Command>
-                            </PopoverContent>
+                              </PopoverContent>
                             </Popover>
-                            <FormMessage />
+                          )}
+                          <FormMessage />
                         </FormItem>
                     )}
                 />
@@ -269,12 +279,23 @@ export default function WorkScopeDashboard({ project, workScope, onUpdate }: Wor
 
   useLeavePrompt(form.formState.isDirty);
   
-  const isSystemManager = profile?.role === 'admin' || profile?.role === 'manager';
-  const currentUserProjectRole = (Array.isArray(project.members) ? project.members : []).find(m => m.uid === profile?.uid)?.role;
-  const isProjectStaff = currentUserProjectRole === 'owner' || currentUserProjectRole === 'editor';
+  function getSafeMembers(membersData: any): any[] {
+    if (!membersData) return [];
+    if (Array.isArray(membersData)) return membersData;
+    if (typeof membersData === 'string') {
+      try {
+        const parsed = JSON.parse(membersData);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+    return [];
+  }
 
-  const canEditStructure = isSystemManager;
-  const canAddTask = isSystemManager || isProjectStaff;
+  const isClient = profile?.role === 'client';
+  const canEditStructure = !isClient;
+  const canAddTask = !isClient;
 
   const sensors = useSensors(
     useSensor(PointerSensor),
@@ -283,12 +304,45 @@ export default function WorkScopeDashboard({ project, workScope, onUpdate }: Wor
     })
   );
 
-  const handleDragEnd = (event: DragEndEvent) => {
+  const handleDragEnd = async (event: DragEndEvent) => {
     const { active, over } = event;
     if (over && active.id !== over.id) {
         const oldIndex = fields.findIndex((item) => item.id === active.id);
         const newIndex = fields.findIndex((item) => item.id === over.id);
+        
         move(oldIndex, newIndex);
+
+        if (project && workScope) {
+          try {
+            const currentTasks = form.getValues('tasks') || [];
+            const reorderedTasks = arrayMove(currentTasks, oldIndex, newIndex);
+
+            const updatedWorkScope: WorkScope = {
+              ...workScope,
+              tasks: reorderedTasks.map(t => ({
+                ...t,
+                updatedAt: new Date().toISOString(),
+              })),
+            };
+
+            const existingScopes = getSafeWorkScopes(project.workScopes);
+            const updatedWorkScopes = existingScopes.map(ws => ws.id === workScope.id ? updatedWorkScope : ws);
+            const handleUpdate = onUpdate || updateProject;
+
+            await handleUpdate({
+              ...project,
+              workScopes: updatedWorkScopes,
+              updatedAt: new Date().toISOString()
+            });
+
+            toast({
+              title: 'Order Saved',
+              description: 'Task arrangement saved to database.',
+            });
+          } catch (err: any) {
+            console.error('Failed to auto-save task arrangement:', err);
+          }
+        }
     }
   };
 
@@ -309,87 +363,128 @@ export default function WorkScopeDashboard({ project, workScope, onUpdate }: Wor
   };
 
   const handleAddNewTaskTemplate = async () => {
-      if (!firestore || !newTaskTemplateName.trim()) return;
-       if (!newTemplateWorkScope) {
-        toast({ variant: 'destructive', title: 'Error', description: 'Please select a work scope for the template.' });
+      const taskName = newTaskTemplateName.trim();
+      if (!taskName) return;
+      if (!newTemplateWorkScope) {
+        toast({ variant: 'destructive', title: 'Error', description: 'Please select a work scope.' });
         return;
       }
       try {
-        const newTemplate = { name: newTaskTemplateName.trim(), defaultMinutesPerQty: newTaskTemplateMins, workScopeTemplateName: newTemplateWorkScope };
-        await addDoc(collection(firestore, 'taskTemplates'), newTemplate);
+        const newTemplate = { 
+          name: taskName, 
+          defaultMinutesPerQty: Number(newTaskTemplateMins) || 0, 
+          workScopeTemplateName: newTemplateWorkScope 
+        };
         
-        const latestTaskIndex = fields.length - 1;
-        if (latestTaskIndex >= 0 && form.getValues(`tasks.${latestTaskIndex}.name`) === '') {
-            form.setValue(`tasks.${latestTaskIndex}.name`, newTemplate.name);
-            form.setValue(`tasks.${latestTaskIndex}.minutesPerQty`, newTemplate.defaultMinutesPerQty);
-        }
+        await apiAddDoc('taskTemplates', newTemplate);
+        
+        // Append a new task row with the newly created task name pre-selected
+        append({
+          name: newTemplate.name,
+          priority: 'Medium',
+          dueDate: '',
+          minutesPerQty: newTemplate.defaultMinutesPerQty,
+          quantity: undefined,
+        });
 
-        toast({ title: 'Task template added.' });
+        toast({ title: 'Task Added to Database', description: `Task "${taskName}" created and added to table.` });
         setShowAddTaskTemplateDialog(false);
         setNewTaskTemplateName('');
         setNewTaskTemplateMins(0);
         setNewTemplateWorkScope('');
       } catch (e: any) {
-        toast({ variant: 'destructive', title: 'Error', description: e.message });
+        toast({ variant: 'destructive', title: 'Error', description: e.message || 'Failed to add task.' });
       }
   };
   
-  const onSubmit = async (values: z.infer<typeof workScopeSchema>) => {
-    await new Promise(resolve => setTimeout(resolve, 800));
-
-    const deletedTaskIds = workScope.tasks
-      .filter(oldTask => !values.tasks.some(newTask => newTask.id === oldTask.id))
-      .map(t => t.id);
-
-    const updatedTasks = values.tasks.map(taskData => {
-        const existingTask = workScope.tasks.find(t => t.id === taskData.id);
-        if (existingTask) {
-            return {
-                ...existingTask,
-                ...taskData,
-                updatedAt: new Date().toISOString(),
-            };
-        }
-        return {
-            id: `task-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
-            status: 'To-do' as TaskStatus,
-            quantityDone: 0,
-            ...taskData,
-            updatedAt: new Date().toISOString(),
-        };
-    });
-
-    const updatedWorkScope: WorkScope = {
-      ...workScope,
-      tasks: updatedTasks,
-    };
-
-    const updatedWorkScopes = project.workScopes.map(ws => ws.id === workScope.id ? updatedWorkScope : ws);
-    
-    let updatedGroupWorkLogs = project.groupWorkLogs || [];
-    if (deletedTaskIds.length > 0) {
-      updatedGroupWorkLogs = updatedGroupWorkLogs.map(log => ({
-        ...log,
-        loggedTasks: log.loggedTasks.filter(lt => !deletedTaskIds.includes(lt.taskId))
-      }));
+function getSafeWorkScopes(wsData: any): any[] {
+  if (!wsData) return [];
+  if (Array.isArray(wsData)) return wsData;
+  if (typeof wsData === 'string') {
+    try {
+      const parsed = JSON.parse(wsData);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
     }
+  }
+  return [];
+}
 
-    const handleUpdate = onUpdate || updateProject;
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-    handleUpdate({ 
-      ...project, 
-      workScopes: updatedWorkScopes, 
-      groupWorkLogs: updatedGroupWorkLogs,
-      updatedAt: new Date().toISOString() 
-    });
-    
-    toast({
-      title: 'Tasks Updated',
-      description: `Tasks for "${workScope.name}" have been updated.`,
-    });
-    
-    form.reset(values);
-    router.push(`/projects/${project.id}`);
+  const onSubmit = async (values: z.infer<typeof workScopeSchema>) => {
+    if (!project || !workScope || isSubmitting) return;
+
+    try {
+      setIsSubmitting(true);
+
+      const validTasksInput = values.tasks.filter(t => t.name && t.name.trim().length > 0);
+
+      const deletedTaskIds = (workScope.tasks || [])
+        .filter(oldTask => !validTasksInput.some(newTask => newTask.id === oldTask.id))
+        .map(t => t.id);
+
+      const updatedTasks = validTasksInput.map(taskData => {
+          const existingTask = (workScope.tasks || []).find(t => t.id === taskData.id);
+          if (existingTask) {
+              return {
+                  ...existingTask,
+                  ...taskData,
+                  updatedAt: new Date().toISOString(),
+              };
+          }
+          return {
+              id: `task-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
+              status: 'To-do' as TaskStatus,
+              quantityDone: 0,
+              ...taskData,
+              updatedAt: new Date().toISOString(),
+          };
+      });
+
+      const updatedWorkScope: WorkScope = {
+        ...workScope,
+        tasks: updatedTasks,
+      };
+
+      const existingScopes = getSafeWorkScopes(project.workScopes);
+      const updatedWorkScopes = existingScopes.map(ws => ws.id === workScope.id ? updatedWorkScope : ws);
+      
+      let updatedGroupWorkLogs = project.groupWorkLogs || [];
+      if (deletedTaskIds.length > 0) {
+        updatedGroupWorkLogs = updatedGroupWorkLogs.map(log => ({
+          ...log,
+          loggedTasks: (log.loggedTasks || []).filter(lt => !deletedTaskIds.includes(lt.taskId))
+        }));
+      }
+
+      const handleUpdate = onUpdate || updateProject;
+
+      await handleUpdate({ 
+        ...project, 
+        workScopes: updatedWorkScopes, 
+        groupWorkLogs: updatedGroupWorkLogs,
+        updatedAt: new Date().toISOString() 
+      });
+      
+      toast({
+        title: 'Tasks Updated',
+        description: `Tasks for "${workScope.name}" have been updated.`,
+      });
+      
+      form.reset(values);
+      router.push(`/projects/${project.id}`);
+    } catch (err: any) {
+      console.error('Failed to update scope tasks:', err);
+      toast({
+        variant: 'destructive',
+        title: 'Save Failed',
+        description: err?.message || 'Could not save work scope changes.',
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   if (!project || !workScope) {
@@ -475,50 +570,61 @@ export default function WorkScopeDashboard({ project, workScope, onUpdate }: Wor
                             </DndContext>
                         </div>
                          {canAddTask && (
-                            <div className="flex items-center gap-2 mt-4 ml-4 pb-4">
+                             <div className="flex items-center gap-2.5 mt-4 ml-4 pb-4">
                                 <Button
                                     type="button"
                                     variant="outline"
+                                    size="sm"
                                     onClick={() => append({ name: '', priority: 'Medium', dueDate: '', minutesPerQty: 0 })}
+                                    className="rounded-xl text-xs font-semibold gap-1.5 hover:bg-muted"
                                 >
-                                    <PlusCircle className="mr-2 h-4 w-4" />
+                                    <PlusCircle className="h-4 w-4 text-emerald-600" />
                                     Add Task Row
                                 </Button>
                                 <Dialog open={showAddTaskTemplateDialog} onOpenChange={setShowAddTaskTemplateDialog}>
                                     <DialogTrigger asChild>
-                                        <Button variant="outline" size="sm" type="button" disabled={!workScope.name}><PlusCircle className="mr-2 h-4 w-4"/> New Template</Button>
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            type="button"
+                                            disabled={!workScope.name}
+                                            className="rounded-xl text-xs font-semibold gap-1.5 hover:bg-muted"
+                                        >
+                                          <PlusCircle className="h-4 w-4 text-emerald-600"/>
+                                          Add Task
+                                        </Button>
                                     </DialogTrigger>
-                                    <DialogContent>
+                                    <DialogContent className="rounded-2xl">
                                         <DialogHeader>
-                                            <DialogTitle>Add New Task Template</DialogTitle>
-                                            <DialogDescription>Create a new reusable task template.</DialogDescription>
+                                            <DialogTitle>Add New Task</DialogTitle>
+                                            <DialogDescription className="text-xs">Create a new task name in the database and add it to scope "{workScope.name}".</DialogDescription>
                                         </DialogHeader>
                                         <div className="space-y-4 py-2">
                                             <div className="grid gap-2">
-                                                <Label>Work Scope</Label>
+                                                <Label className="text-xs font-semibold">Work Scope</Label>
                                                 <Select value={newTemplateWorkScope} onValueChange={setNewTemplateWorkScope}>
-                                                    <SelectTrigger>
+                                                    <SelectTrigger className="rounded-xl text-xs">
                                                         <SelectValue placeholder="Select a work scope" />
                                                     </SelectTrigger>
-                                                    <SelectContent>
+                                                    <SelectContent className="rounded-xl text-xs">
                                                         {workScopeTemplates?.map(template => (
-                                                            <SelectItem key={template.id} value={template.name}>{template.name}</SelectItem>
+                                                            <SelectItem key={template.id} value={template.name} className="text-xs">{template.name}</SelectItem>
                                                         ))}
                                                     </SelectContent>
                                                 </Select>
                                             </div>
                                           <div className="grid gap-2">
-                                            <Label>Task Name</Label>
-                                            <Input value={newTaskTemplateName} onChange={(e) => setNewTaskTemplateName(e.target.value)} placeholder="e.g. Install Camera" />
+                                            <Label className="text-xs font-semibold">Task Name</Label>
+                                            <Input value={newTaskTemplateName} onChange={(e) => setNewTaskTemplateName(e.target.value)} placeholder="e.g. Cable Termination & Testing" className="rounded-xl text-xs" />
                                           </div>
                                           <div className="grid gap-2">
-                                            <Label>Default Minutes per Quantity</Label>
-                                            <Input type="number" value={newTaskTemplateMins} onChange={(e) => setNewTaskTemplateMins(Number(e.target.value))} placeholder="e.g. 30" />
+                                            <Label className="text-xs font-semibold">Default Minutes per Quantity</Label>
+                                            <Input type="number" value={newTaskTemplateMins} onChange={(e) => setNewTaskTemplateMins(Number(e.target.value))} placeholder="e.g. 30" className="rounded-xl text-xs" />
                                           </div>
                                         </div>
                                         <DialogFooter>
-                                            <DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose>
-                                            <Button onClick={handleAddNewTaskTemplate}>Add Template</Button>
+                                            <DialogClose asChild><Button variant="outline" className="rounded-xl text-xs font-semibold">Cancel</Button></DialogClose>
+                                            <Button onClick={handleAddNewTaskTemplate} className="rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white">Add Task</Button>
                                         </DialogFooter>
                                     </DialogContent>
                                 </Dialog>
@@ -528,9 +634,9 @@ export default function WorkScopeDashboard({ project, workScope, onUpdate }: Wor
                     </Card>
                      {canAddTask && (
                       <div className="flex justify-end mt-6">
-                        <Button type="submit" disabled={!form.formState.isDirty || form.formState.isSubmitting}>
-                            {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                            {form.formState.isSubmitting ? 'Saving Progress...' : 'Save Changes'}
+                        <Button type="submit" disabled={form.formState.isSubmitting || isSubmitting} className="w-full sm:w-auto rounded-xl h-11 px-8 font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-500/20">
+                            {(form.formState.isSubmitting || isSubmitting) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            {(form.formState.isSubmitting || isSubmitting) ? 'Saving Changes...' : 'Save Changes'}
                         </Button>
                       </div>
                     )}

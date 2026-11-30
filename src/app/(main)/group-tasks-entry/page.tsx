@@ -8,12 +8,13 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Loader2 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, Suspense } from 'react';
 import { Card } from '@/components/ui/card';
 import type { Project } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
+import { Badge } from '@/components/ui/badge';
 
-export default function GroupTasksEntryPage() {
+function GroupTasksEntryContent() {
   const searchParams = useSearchParams();
   const { projects, isLoading, updateProject } = useProjects();
   const { toast } = useToast();
@@ -176,3 +177,12 @@ export default function GroupTasksEntryPage() {
     </div>
   );
 }
+
+export default function GroupTasksEntryPage() {
+  return (
+    <Suspense fallback={<div className="p-6 text-center">Loading entry page...</div>}>
+      <GroupTasksEntryContent />
+    </Suspense>
+  );
+}
+

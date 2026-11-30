@@ -13,10 +13,9 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Check, ChevronsUpDown, Clock, Calendar, FileImage, Trash2, Camera, Loader2, UserX, UserMinus, Trophy, Zap, BellRing, TrendingUp } from 'lucide-react';
+import { ArrowLeft, Check, ChevronsUpDown, Clock, Calendar, FileImage, Trash2, Camera, Loader2, UserX, UserMinus, Trophy, Zap, BellRing, TrendingUp, KeyRound, Eye, EyeOff } from 'lucide-react';
 import Link from 'next/link';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { getAuth, sendPasswordResetEmail } from 'firebase/auth';
 import { Separator } from '@/components/ui/separator';
 import { useProjects } from '@/context/projects-context';
 import { MultiSelect } from '@/components/ui/multi-select';
@@ -48,7 +47,7 @@ import {
 } from '@/components/ui/alert-dialog';
 
 const roles: UserRole[] = ['admin', 'manager', 'project staff', 'sales', 'client', 'office-staff'];
-const statuses: UserStatus[] = ['active', 'disabled'];
+const statuses: UserStatus[] = ['active', 'disabled', 'inactive'];
 const genders: UserGender[] = ['Male', 'Female', 'Other', 'Prefer not to say'];
 const jobTypes: UserJobType[] = ['Full-time', 'Part-time', 'Contract', 'Resigned', 'Terminated'];
 const jobTitles: UserJobTitle[] = ['Project Manager', 'Engineer', 'Designer', 'Technician', 'Accountant', 'Supervisor'];
@@ -120,6 +119,12 @@ export default function EditUserPage() {
   const [isSendingTest, setIsSendingTest] = useState(false);
   const [showResignConfirm, setShowResignConfirm] = useState(false);
   const [showTerminateConfirm, setShowTerminateConfirm] = useState(false);
+
+  // Admin password reset states
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
 
   // Camera states
   const [showCamera, setShowCamera] = useState(false);
@@ -299,11 +304,31 @@ export default function EditUserPage() {
 
   const isDirty = useMemo(() => {
     if (!userToEdit) return false;
-    const initialProjectIds = userToEdit.projectIds || [];
-    const initialClientIds = userToEdit.clientIds || (userToEdit.clientId ? [userToEdit.clientId] : []);
+    const safeProjectIds = Array.isArray(projectIds) ? projectIds : [];
+    const safeClientIds = Array.isArray(clientIds) ? clientIds : [];
+
+    let initialProjectIds: string[] = [];
+    if (Array.isArray(userToEdit.projectIds)) {
+      initialProjectIds = userToEdit.projectIds;
+    } else if (typeof userToEdit.projectIds === 'string') {
+      try { initialProjectIds = JSON.parse(userToEdit.projectIds); } catch { initialProjectIds = []; }
+    }
+
+    let initialClientIds: string[] = [];
+    if (Array.isArray(userToEdit.clientIds)) {
+      initialClientIds = userToEdit.clientIds;
+    } else if (typeof userToEdit.clientIds === 'string') {
+      try { initialClientIds = JSON.parse(userToEdit.clientIds); } catch { initialClientIds = []; }
+    }
+    if (initialClientIds.length === 0 && userToEdit.clientId) {
+      initialClientIds = [userToEdit.clientId];
+    }
+
+    const safeInitProjects = Array.isArray(initialProjectIds) ? initialProjectIds : [];
+    const safeInitClients = Array.isArray(initialClientIds) ? initialClientIds : [];
     
-    const projectIdsChanged = projectIds.length !== initialProjectIds.length || projectIds.some(id => !initialProjectIds.includes(id)) || initialProjectIds.some(id => !projectIds.includes(id));
-    const clientIdsChanged = clientIds.length !== initialClientIds.length || clientIds.some(id => !initialClientIds.includes(id)) || initialClientIds.some(id => !clientIds.includes(id));
+    const projectIdsChanged = safeProjectIds.length !== safeInitProjects.length || safeProjectIds.some(id => !safeInitProjects.includes(id)) || safeInitProjects.some(id => !safeProjectIds.includes(id));
+    const clientIdsChanged = safeClientIds.length !== safeInitClients.length || safeClientIds.some(id => !safeInitClients.includes(id)) || safeInitClients.some(id => !safeClientIds.includes(id));
     
     return (
       firstName !== (userToEdit.firstName || '') ||
@@ -346,8 +371,25 @@ export default function EditUserPage() {
       setStatus(userToEdit.status);
       setDutyStatus(userToEdit.dutyStatus || 'on-duty');
       setClientId(userToEdit.clientId || '');
-      setClientIds(userToEdit.clientIds || (userToEdit.clientId ? [userToEdit.clientId] : []));
-      setProjectIds(userToEdit.projectIds || []);
+
+      let pIds: string[] = [];
+      if (Array.isArray(userToEdit.projectIds)) {
+        pIds = userToEdit.projectIds;
+      } else if (typeof userToEdit.projectIds === 'string') {
+        try { pIds = JSON.parse(userToEdit.projectIds); } catch { pIds = []; }
+      }
+      setProjectIds(Array.isArray(pIds) ? pIds : []);
+
+      let cIds: string[] = [];
+      if (Array.isArray(userToEdit.clientIds)) {
+        cIds = userToEdit.clientIds;
+      } else if (typeof userToEdit.clientIds === 'string') {
+        try { cIds = JSON.parse(userToEdit.clientIds); } catch { cIds = []; }
+      }
+      if (cIds.length === 0 && userToEdit.clientId) {
+        cIds = [userToEdit.clientId];
+      }
+      setClientIds(Array.isArray(cIds) ? cIds : []);
     }
   }, [userToEdit]);
 
@@ -483,12 +525,11 @@ export default function EditUserPage() {
   };
 
   const handleSaveChanges = async () => {
-    if (!userDocRef || !userToEdit) return;
+    if (!userId || !userToEdit) return;
     setIsSaving(true);
     try {
-      // Artificial delay for Saving Progress visibility
-      await new Promise(resolve => setTimeout(resolve, 800));
 
+      const { apiUpdateDoc } = await import('@/lib/api-mutations');
       const displayName = `${firstName} ${lastName}`.trim();
       const dataToUpdate: any = {
         firstName,
@@ -512,7 +553,8 @@ export default function EditUserPage() {
         projectIds: role === 'client' ? projectIds : [],
         updatedAt: new Date().toISOString(),
       };
-      await updateDoc(userDocRef, dataToUpdate);
+
+      await apiUpdateDoc(`users/${userId}`, dataToUpdate);
 
       if (userToEdit.role !== role) {
         await sendNotification(userToEdit.uid, {
@@ -564,10 +606,11 @@ export default function EditUserPage() {
   };
 
   const handleResignUser = async () => {
-    if (!userDocRef || !userToEdit) return;
+    if (!userId || !userToEdit) return;
     setIsSaving(true);
     try {
-        await updateDoc(userDocRef, {
+        const { apiUpdateDoc } = await import('@/lib/api-mutations');
+        await apiUpdateDoc(`users/${userId}`, {
             jobType: 'Resigned',
             status: 'disabled',
             updatedAt: new Date().toISOString(),
@@ -583,10 +626,11 @@ export default function EditUserPage() {
   };
 
   const handleTerminateUser = async () => {
-    if (!userDocRef || !userToEdit) return;
+    if (!userId || !userToEdit) return;
     setIsSaving(true);
     try {
-        await updateDoc(userDocRef, {
+        const { apiUpdateDoc } = await import('@/lib/api-mutations');
+        await apiUpdateDoc(`users/${userId}`, {
             jobType: 'Terminated',
             status: 'disabled',
             updatedAt: new Date().toISOString(),
@@ -601,21 +645,51 @@ export default function EditUserPage() {
     }
   };
 
-  const handlePasswordReset = async () => {
-    if (!userToEdit) return;
-    const auth = getAuth();
-    try {
-      await sendPasswordResetEmail(auth, userToEdit.email);
+  const handleSetNewPassword = async () => {
+    if (!userToEdit || !userId) return;
+    if (newPassword.length < 6) {
       toast({
-        title: 'Password Reset Email Sent',
-        description: `An email has been sent to ${userToEdit.email} with instructions to reset their password.`,
+        variant: 'destructive',
+        title: 'Password Too Short',
+        description: 'New password must be at least 6 characters long.',
       });
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      toast({
+        variant: 'destructive',
+        title: 'Passwords Do Not Match',
+        description: 'Please make sure both password fields match.',
+      });
+      return;
+    }
+
+    setIsUpdatingPassword(true);
+    try {
+      const res = await fetch('/api/auth/set-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, newPassword }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to update password.');
+      }
+      toast({
+        title: 'Password Updated',
+        description: `New password has been set for ${userToEdit.displayName || userToEdit.email}.`,
+      });
+      setNewPassword('');
+      setConfirmPassword('');
+      setShowNewPassword(false);
     } catch (error: any) {
       toast({
         variant: 'destructive',
-        title: 'Failed to Send Reset Email',
-        description: error.message,
+        title: 'Failed to Set Password',
+        description: error.message || 'An error occurred while updating the password.',
       });
+    } finally {
+      setIsUpdatingPassword(false);
     }
   };
 
@@ -687,57 +761,68 @@ export default function EditUserPage() {
   const isInactive = jobType === 'Resigned' || jobType === 'Terminated';
 
   return (
-    <div>
-        <Button variant="ghost" onClick={() => router.back()} className="mb-6">
-            <ArrowLeft />
-            Back
-        </Button>
-        <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
-            <div className="xl:col-span-2 space-y-8">
-                <Card>
-                    <CardHeader>
-                        <div className="flex justify-between items-center">
-                            <div>
-                                <div className="flex items-center gap-4">
-                                  <CardTitle className="font-headline text-2xl">Edit User</CardTitle>
-                                  {role !== 'client' && isPointsEnabled && (
-                                    <div className="flex items-center gap-2">
-                                        <Badge variant="secondary" className="bg-primary/10 text-primary border-primary/20 h-7 px-3 font-black text-xs uppercase gap-1.5 shadow-sm">
-                                            <Trophy className="h-3.5 w-3.5" /> {performanceData.monthly} Points this Month
-                                        </Badge>
-                                        <Badge variant="outline" className="h-7 px-3 font-black text-xs uppercase gap-1.5 border-dashed">
-                                            <TrendingUp className="h-3.5 w-3.5" /> {performanceData.overall} Overall
-                                        </Badge>
-                                    </div>
-                                  )}
-                                </div>
-                                <CardDescription>
-                                    Update details for {userToEdit.email}.
-                                </CardDescription>
-                            </div>
-                            {/* Top Right Duty Status Toggle */}
-                            {role !== 'client' && (
-                                <div className="flex items-center gap-3 p-2 bg-muted/30 rounded-lg border border-dashed">
-                                    <div className="flex flex-col items-end">
-                                        <Label htmlFor="header-duty-switch" className="text-[10px] uppercase font-black text-muted-foreground leading-none">Duty Status</Label>
-                                        <Badge variant="outline" className={cn(
-                                            "capitalize h-5 px-1.5 font-bold text-[10px] mt-1 border-none bg-transparent",
-                                            isInactive ? "text-muted-foreground opacity-50" :
-                                            dutyStatus === 'on-vacation' ? "text-amber-600" : "text-green-600"
-                                        )}>
-                                            {isInactive ? 'N/A' : dutyStatus.replace('-', ' ')}
-                                        </Badge>
-                                    </div>
-                                    <Switch 
-                                        id="header-duty-switch" 
-                                        checked={dutyStatus === 'on-duty'} 
-                                        onCheckedChange={(checked) => setDutyStatus(checked ? 'on-duty' : 'on-vacation')} 
-                                        disabled={isInactive}
-                                    />
-                                </div>
-                            )}
-                        </div>
-                    </CardHeader>
+    <div className="max-w-7xl mx-auto space-y-6 pb-12">
+      {/* Header Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <Button 
+            variant="outline" 
+            size="icon" 
+            onClick={() => router.back()} 
+            className="h-10 w-10 rounded-xl hover:bg-muted transition-colors shrink-0"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </Button>
+          <div>
+            <div className="flex items-center gap-3">
+              <h1 className="text-2xl sm:text-3xl font-headline font-bold tracking-tight">Edit User</h1>
+              {role !== 'client' && isPointsEnabled && (
+                <div className="flex items-center gap-2">
+                  <Badge variant="secondary" className="bg-primary/10 text-primary border-primary/20 h-6 px-2.5 font-bold text-[11px] uppercase gap-1.5 rounded-full shadow-sm">
+                    <Trophy className="h-3 w-3" /> {performanceData.monthly} Points this Month
+                  </Badge>
+                  <Badge variant="outline" className="h-6 px-2.5 font-bold text-[11px] uppercase gap-1.5 rounded-full border-dashed">
+                    <TrendingUp className="h-3 w-3" /> {performanceData.overall} Overall
+                  </Badge>
+                </div>
+              )}
+            </div>
+            <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
+              Update account credentials, job profile, and security preferences for {userToEdit.email}.
+            </p>
+          </div>
+        </div>
+
+        {/* Top Right Duty Status Toggle */}
+        {role !== 'client' && (
+          <div className="flex items-center gap-3 p-2.5 bg-muted/40 rounded-xl border border-border/60">
+            <div className="flex flex-col items-end">
+              <Label htmlFor="header-duty-switch" className="text-[10px] uppercase font-black text-muted-foreground leading-none">Duty Status</Label>
+              <Badge variant="outline" className={cn(
+                "capitalize h-5 px-1.5 font-bold text-[10px] mt-1 border-none bg-transparent",
+                isInactive ? "text-muted-foreground opacity-50" :
+                dutyStatus === 'on-vacation' ? "text-amber-500" : "text-emerald-500"
+              )}>
+                {isInactive ? 'N/A' : dutyStatus.replace('-', ' ')}
+              </Badge>
+            </div>
+            <Switch 
+              id="header-duty-switch" 
+              checked={dutyStatus === 'on-duty'} 
+              onCheckedChange={(checked) => setDutyStatus(checked ? 'on-duty' : 'on-vacation')} 
+              disabled={isInactive}
+            />
+          </div>
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+        <div className="xl:col-span-2 space-y-6">
+          <Card className="rounded-2xl shadow-sm border-border/80 overflow-hidden">
+            <CardHeader className="bg-muted/30 border-b border-border/60 py-4 px-6">
+              <CardTitle className="text-base font-semibold">User Details & Profile Info</CardTitle>
+              <CardDescription className="text-xs">Personal profile photo and contact information.</CardDescription>
+            </CardHeader>
                     <CardContent className="pt-6">
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
                             <div className="md:col-span-1 flex flex-col items-center text-center gap-4">
@@ -976,9 +1061,55 @@ export default function EditUserPage() {
                         <CardTitle className="text-lg">Security & Management</CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-4">
-                        <Button type="button" variant="outline" className="w-full" onClick={handlePasswordReset}>
-                            Send Reset Link
-                        </Button>
+                        <div className="space-y-3 rounded-lg border bg-muted/20 p-3.5">
+                            <div className="flex items-center gap-2 text-sm font-semibold">
+                                <KeyRound className="h-4 w-4 text-primary" />
+                                <span>Set New Password</span>
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="admin-new-password" className="text-xs">New Password</Label>
+                                <div className="relative">
+                                    <Input
+                                        id="admin-new-password"
+                                        type={showNewPassword ? 'text' : 'password'}
+                                        placeholder="Min. 6 characters"
+                                        value={newPassword}
+                                        onChange={(e) => setNewPassword(e.target.value)}
+                                        className="pr-9"
+                                        autoComplete="new-password"
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowNewPassword((prev) => !prev)}
+                                        className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground"
+                                        tabIndex={-1}
+                                        aria-label={showNewPassword ? 'Hide password' : 'Show password'}
+                                    >
+                                        {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                                    </button>
+                                </div>
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="admin-confirm-password" className="text-xs">Confirm Password</Label>
+                                <Input
+                                    id="admin-confirm-password"
+                                    type={showNewPassword ? 'text' : 'password'}
+                                    placeholder="Re-enter new password"
+                                    value={confirmPassword}
+                                    onChange={(e) => setConfirmPassword(e.target.value)}
+                                    autoComplete="new-password"
+                                />
+                            </div>
+                            <Button
+                                type="button"
+                                className="w-full gap-2"
+                                onClick={handleSetNewPassword}
+                                disabled={isUpdatingPassword || !newPassword || !confirmPassword}
+                            >
+                                {isUpdatingPassword ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />}
+                                {isUpdatingPassword ? 'Updating Password...' : 'Set New Password'}
+                            </Button>
+                        </div>
                         <Button 
                             type="button" 
                             variant="outline"

@@ -1,0 +1,511 @@
+package com.crestsolutions.field.ui
+
+import android.app.Application
+import androidx.core.app.NotificationManagerCompat
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.crestsolutions.field.data.AmcItem
+import com.crestsolutions.field.data.AppNotificationItem
+import com.crestsolutions.field.data.AttendanceRecord
+import com.crestsolutions.field.data.CompanyProfileInfo
+import com.crestsolutions.field.data.CrestApiClient
+import com.crestsolutions.field.data.DailyScheduleSummary
+import com.crestsolutions.field.data.DailyTaskLogEntry
+import com.crestsolutions.field.data.GeneralTaskItem
+import com.crestsolutions.field.data.InspectionItemData
+import com.crestsolutions.field.data.ProjectItem
+import com.crestsolutions.field.data.SiteVisitItem
+import com.crestsolutions.field.data.StaffUser
+import com.crestsolutions.field.data.TroubleshootingItem
+import com.crestsolutions.field.data.UserPointsSummary
+import com.crestsolutions.field.data.UserSession
+import com.crestsolutions.field.notifications.CrestNotificationHelper
+import com.crestsolutions.field.notifications.NotificationForegroundService
+import com.crestsolutions.field.notifications.NotificationRouter
+import com.google.firebase.messaging.FirebaseMessaging
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+data class FieldUiState(
+    val isBooting: Boolean = true,
+    val isLoading: Boolean = false,
+    val isActionBusy: Boolean = false,
+    val serverUrl: String = CrestApiClient.DEFAULT_BASE_URL,
+    val companyProfile: CompanyProfileInfo = CompanyProfileInfo(),
+    val user: UserSession? = null,
+    val errorMessage: String? = null,
+    val statusMessage: String? = null,
+    val attendances: List<AttendanceRecord> = emptyList(),
+    val projects: List<ProjectItem> = emptyList(),
+    val siteVisits: List<SiteVisitItem> = emptyList(),
+    val inspections: List<InspectionItemData> = emptyList(),
+    val troubleshootingList: List<TroubleshootingItem> = emptyList(),
+    val amcs: List<AmcItem> = emptyList(),
+    val generalTasks: List<GeneralTaskItem> = emptyList(),
+    val staffUsers: List<StaffUser> = emptyList(),
+    val points: UserPointsSummary = UserPointsSummary(),
+    val dailySchedule: DailyScheduleSummary = DailyScheduleSummary(),
+    val notifications: List<AppNotificationItem> = emptyList()
+)
+
+class FieldViewModel(application: Application) : AndroidViewModel(application) {
+    private val appContext = application.applicationContext
+    private val api = CrestApiClient(appContext)
+    private var pollJob: Job? = null
+    private var syncSignalJob: Job? = null
+
+    private val _uiState = MutableStateFlow(FieldUiState(serverUrl = api.baseUrl))
+    val uiState: StateFlow<FieldUiState> = _uiState.asStateFlow()
+
+    init {
+        CrestNotificationHelper.ensureChannel(appContext)
+        viewModelScope.launch {
+            val companyDeferred = async { api.getCompanyProfile() }
+            val existingUser = api.checkSession()
+            val company = companyDeferred.await().getOrElse { CompanyProfileInfo() }
+            _uiState.update { it.copy(isBooting = false, user = existingUser, companyProfile = company) }
+            if (existingUser != null) {
+                startNotifications(existingUser.uid)
+                refreshAll()
+            }
+        }
+    }
+
+    private fun startNotifications(userId: String) {
+        CrestNotificationHelper.ensureChannel(appContext)
+        NotificationForegroundService.stop(appContext)
+        CrestNotificationHelper.cancelAlarmPolling(appContext)
+        CrestNotificationHelper.scheduleBackgroundPolling(appContext)
+        registerDeviceFcmToken()
+
+        // Real-time background sync every 5s while app is open
+        pollJob?.cancel()
+        pollJob = viewModelScope.launch {
+            while (isActive) {
+                delay(5_000)
+                refreshSilently()
+            }
+        }
+
+        // Immediate sync whenever an FCM push arrives
+        syncSignalJob?.cancel()
+        syncSignalJob = viewModelScope.launch {
+            var lastTick = NotificationRouter.syncTick.value
+            NotificationRouter.syncTick.collect { tick ->
+                if (tick != lastTick && tick > 0L) {
+                    lastTick = tick
+                    refreshSilently()
+                }
+            }
+        }
+    }
+
+    fun refreshSilently() {
+        val currentUser = _uiState.value.user ?: return
+        viewModelScope.launch {
+            runCatching {
+                coroutineScope {
+                    val attDeferred = async { api.getAttendances(currentUser.uid) }
+                    val projDeferred = async { api.getProjects(currentUser.uid) }
+                    val visitDeferred = async { api.getSiteVisits() }
+                    val inspDeferred = async { api.getInspections() }
+                    val tsDeferred = async { api.getTroubleshooting(currentUser.uid) }
+                    val amcDeferred = async { api.getAmcs(currentUser.uid, currentUser.role) }
+                    val gtDeferred = async { api.getGeneralTasks(currentUser.uid, currentUser.role) }
+                    val staffDeferred = async { api.getStaffUsers() }
+                    val companyDeferred = async { api.getCompanyProfile() }
+                    val pointsDeferred = async { api.getMyPoints() }
+                    val scheduleDeferred = async { api.getMyDailySchedule() }
+                    val notifDeferred = async { api.getNotifications(currentUser.uid) }
+
+                    val attResult = attDeferred.await()
+                    val projResult = projDeferred.await()
+                    val visitResult = visitDeferred.await()
+                    val inspResult = inspDeferred.await()
+                    val tsResult = tsDeferred.await()
+                    val amcResult = amcDeferred.await()
+                    val gtResult = gtDeferred.await()
+                    val staffResult = staffDeferred.await()
+                    val companyResult = companyDeferred.await()
+                    val pointsResult = pointsDeferred.await()
+                    val scheduleResult = scheduleDeferred.await()
+                    val notifResult = notifDeferred.await()
+
+                    _uiState.update { state ->
+                        state.copy(
+                            attendances = attResult.getOrElse { state.attendances },
+                            projects = projResult.getOrElse { state.projects },
+                            siteVisits = visitResult.getOrElse { state.siteVisits },
+                            inspections = inspResult.getOrElse { state.inspections },
+                            troubleshootingList = tsResult.getOrElse { state.troubleshootingList },
+                            amcs = amcResult.getOrElse { state.amcs },
+                            generalTasks = gtResult.getOrElse { state.generalTasks },
+                            staffUsers = staffResult.getOrElse { state.staffUsers },
+                            companyProfile = companyResult.getOrElse { state.companyProfile },
+                            points = pointsResult.getOrElse { state.points },
+                            dailySchedule = scheduleResult.getOrElse { state.dailySchedule },
+                            notifications = notifResult.getOrElse { state.notifications }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private fun registerDeviceFcmToken() {
+        runCatching {
+            FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
+                if (!token.isNullOrBlank()) {
+                    viewModelScope.launch {
+                        api.registerFcmToken(token)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun dispatchNewSystemNotifications(list: List<AppNotificationItem>) {
+        list.filter { !it.read }.take(5).forEach { notif ->
+            if (!CrestNotificationHelper.hasShown(appContext, notif.id)) {
+                CrestNotificationHelper.showNotification(
+                    context = appContext,
+                    notificationKey = notif.id,
+                    title = notif.title,
+                    body = notif.body
+                )
+                CrestNotificationHelper.markShown(appContext, notif.id)
+            }
+        }
+    }
+
+    fun clearAllNotifications() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isActionBusy = true, errorMessage = null) }
+            api.clearNotifications()
+                .onSuccess {
+                    runCatching { NotificationManagerCompat.from(appContext).cancelAll() }
+                    _uiState.update {
+                        it.copy(
+                            isActionBusy = false,
+                            notifications = emptyList(),
+                            statusMessage = "Notifications cleared"
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(isActionBusy = false, errorMessage = err.message) }
+                }
+        }
+    }
+
+    fun markNotificationRead(notificationId: String) {
+        viewModelScope.launch {
+            api.markNotificationRead(notificationId).onSuccess {
+                _uiState.update { state ->
+                    state.copy(
+                        notifications = state.notifications.map { n ->
+                            if (n.id == notificationId) n.copy(read = true) else n
+                        }
+                    )
+                }
+            }
+        }
+    }
+
+    fun updateServerUrl(url: String) {
+        api.baseUrl = url
+        _uiState.update { it.copy(serverUrl = api.baseUrl) }
+    }
+
+    fun clearMessages() {
+        _uiState.update { it.copy(errorMessage = null, statusMessage = null) }
+    }
+
+    fun login(email: String, password: String, serverUrl: String) {
+        api.baseUrl = serverUrl
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null, serverUrl = api.baseUrl) }
+            api.login(email, password)
+                .onSuccess { user ->
+                    _uiState.update { it.copy(isLoading = false, user = user) }
+                    startNotifications(user.uid)
+                    refreshAll()
+                }
+                .onFailure { err ->
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            errorMessage = err.message ?: "Unable to connect to CREST server"
+                        )
+                    }
+                }
+        }
+    }
+
+    fun logout() {
+        pollJob?.cancel()
+        syncSignalJob?.cancel()
+        NotificationForegroundService.stop(appContext)
+        CrestNotificationHelper.cancelBackgroundPolling(appContext)
+        viewModelScope.launch {
+            api.logout()
+            _uiState.update {
+                FieldUiState(
+                    isBooting = false,
+                    serverUrl = api.baseUrl,
+                    user = null
+                )
+            }
+        }
+    }
+
+    fun refreshAll() {
+        val currentUser = _uiState.value.user ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            val attResult = api.getAttendances(currentUser.uid)
+            val projResult = api.getProjects(currentUser.uid)
+            val visitResult = api.getSiteVisits()
+            val inspResult = api.getInspections()
+            val tsResult = api.getTroubleshooting(currentUser.uid)
+            val amcResult = api.getAmcs(currentUser.uid, currentUser.role)
+            val gtResult = api.getGeneralTasks(currentUser.uid, currentUser.role)
+            val staffResult = api.getStaffUsers()
+            val companyResult = api.getCompanyProfile()
+            val pointsResult = api.getMyPoints()
+            val scheduleResult = api.getMyDailySchedule()
+            val notifResult = api.getNotifications(currentUser.uid)
+
+            val firstError = listOfNotNull(
+                attResult.exceptionOrNull()?.message,
+                projResult.exceptionOrNull()?.message,
+                visitResult.exceptionOrNull()?.message,
+                inspResult.exceptionOrNull()?.message,
+                tsResult.exceptionOrNull()?.message,
+                amcResult.exceptionOrNull()?.message,
+                gtResult.exceptionOrNull()?.message
+            ).firstOrNull()
+
+            val loadedNotifications = notifResult.getOrElse { _uiState.value.notifications }
+            dispatchNewSystemNotifications(loadedNotifications)
+
+            _uiState.update { state ->
+                state.copy(
+                    isLoading = false,
+                    attendances = attResult.getOrElse { state.attendances },
+                    projects = projResult.getOrElse { state.projects },
+                    siteVisits = visitResult.getOrElse { state.siteVisits },
+                    inspections = inspResult.getOrElse { state.inspections },
+                    troubleshootingList = tsResult.getOrElse { state.troubleshootingList },
+                    amcs = amcResult.getOrElse { state.amcs },
+                    generalTasks = gtResult.getOrElse { state.generalTasks },
+                    staffUsers = staffResult.getOrElse { state.staffUsers },
+                    companyProfile = companyResult.getOrElse { state.companyProfile },
+                    points = pointsResult.getOrElse { state.points },
+                    dailySchedule = scheduleResult.getOrElse { state.dailySchedule },
+                    notifications = loadedNotifications,
+                    errorMessage = firstError
+                )
+            }
+        }
+    }
+
+    fun checkIn(lat: Double?, lng: Double?) {
+        val currentUser = _uiState.value.user ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isActionBusy = true, errorMessage = null) }
+            api.checkIn(currentUser.uid, lat, lng)
+                .onSuccess {
+                    val att = api.getAttendances(currentUser.uid).getOrElse { _uiState.value.attendances }
+                    _uiState.update {
+                        it.copy(
+                            isActionBusy = false,
+                            attendances = att,
+                            statusMessage = "Checked in successfully"
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(isActionBusy = false, errorMessage = err.message) }
+                }
+        }
+    }
+
+    fun checkOut(recordId: String, lat: Double?, lng: Double?) {
+        val currentUser = _uiState.value.user ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isActionBusy = true, errorMessage = null) }
+            api.checkOut(recordId, lat, lng)
+                .onSuccess {
+                    val att = api.getAttendances(currentUser.uid).getOrElse { _uiState.value.attendances }
+                    _uiState.update {
+                        it.copy(
+                            isActionBusy = false,
+                            attendances = att,
+                            statusMessage = "Checked out successfully"
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(isActionBusy = false, errorMessage = err.message) }
+                }
+        }
+    }
+
+    fun logProjectWork(
+        projectId: String,
+        date: String,
+        timeIn: String,
+        timeOut: String,
+        hours: Double,
+        selectedStaff: List<StaffUser>,
+        loggedTasks: List<DailyTaskLogEntry>
+    ) {
+        val currentUser = _uiState.value.user ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isActionBusy = true, errorMessage = null) }
+            api.logProjectWork(projectId, date, timeIn, timeOut, hours, selectedStaff, loggedTasks, currentUser)
+                .onSuccess {
+                    val projects = api.getProjects(currentUser.uid).getOrElse { _uiState.value.projects }
+                    _uiState.update {
+                        it.copy(
+                            isActionBusy = false,
+                            projects = projects,
+                            statusMessage = "Daily task log saved"
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(isActionBusy = false, errorMessage = err.message) }
+                }
+        }
+    }
+
+    fun updateSiteVisitStatus(visitId: String, status: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isActionBusy = true, errorMessage = null) }
+            api.updateSiteVisitStatus(visitId, status)
+                .onSuccess {
+                    val visits = api.getSiteVisits().getOrElse { _uiState.value.siteVisits }
+                    _uiState.update {
+                        it.copy(
+                            isActionBusy = false,
+                            siteVisits = visits,
+                            statusMessage = "Site visit marked as $status"
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(isActionBusy = false, errorMessage = err.message) }
+                }
+        }
+    }
+
+    fun updateInspection(inspectionId: String, status: String, result: String?, summary: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isActionBusy = true, errorMessage = null) }
+            api.updateInspection(inspectionId, status, result, summary)
+                .onSuccess {
+                    val inspections = api.getInspections().getOrElse { _uiState.value.inspections }
+                    _uiState.update {
+                        it.copy(
+                            isActionBusy = false,
+                            inspections = inspections,
+                            statusMessage = "Inspection updated"
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(isActionBusy = false, errorMessage = err.message) }
+                }
+        }
+    }
+
+    fun updateTroubleshooting(
+        id: String,
+        status: String,
+        timeIn: String,
+        timeOut: String?,
+        resolvedSummary: String,
+        assistanceUids: List<String>
+    ) {
+        val currentUser = _uiState.value.user ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isActionBusy = true, errorMessage = null) }
+            api.updateTroubleshooting(id, status, timeIn, timeOut, resolvedSummary, assistanceUids)
+                .onSuccess {
+                    val updatedList = api.getTroubleshooting(currentUser.uid).getOrElse { _uiState.value.troubleshootingList }
+                    _uiState.update {
+                        it.copy(
+                            isActionBusy = false,
+                            troubleshootingList = updatedList,
+                            statusMessage = "Troubleshooting updated"
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(isActionBusy = false, errorMessage = err.message) }
+                }
+        }
+    }
+
+    fun updatePpmVisit(amcId: String, visitId: String, status: String, notes: String) {
+        val currentUser = _uiState.value.user ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isActionBusy = true, errorMessage = null) }
+            api.updatePpmVisit(amcId, visitId, status, notes, currentUser.uid)
+                .onSuccess {
+                    val updatedAmcs = api.getAmcs(currentUser.uid, currentUser.role).getOrElse { _uiState.value.amcs }
+                    val updatedPoints = api.getMyPoints().getOrElse { _uiState.value.points }
+                    _uiState.update {
+                        it.copy(
+                            isActionBusy = false,
+                            amcs = updatedAmcs,
+                            points = updatedPoints,
+                            statusMessage = "PPM visit updated"
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(isActionBusy = false, errorMessage = err.message) }
+                }
+        }
+    }
+
+    fun updateGeneralTask(
+        id: String,
+        status: String,
+        timeIn: String,
+        timeOut: String?,
+        description: String
+    ) {
+        val currentUser = _uiState.value.user ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isActionBusy = true, errorMessage = null) }
+            api.updateGeneralTask(id, status, timeIn, timeOut, description, currentUser)
+                .onSuccess {
+                    val updatedTasks = api.getGeneralTasks(currentUser.uid, currentUser.role).getOrElse { _uiState.value.generalTasks }
+                    val updatedPoints = api.getMyPoints().getOrElse { _uiState.value.points }
+                    _uiState.update {
+                        it.copy(
+                            isActionBusy = false,
+                            generalTasks = updatedTasks,
+                            points = updatedPoints,
+                            statusMessage = "General task updated"
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(isActionBusy = false, errorMessage = err.message) }
+                }
+        }
+    }
+}

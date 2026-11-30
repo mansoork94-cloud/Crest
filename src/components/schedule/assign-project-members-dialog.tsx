@@ -3,8 +3,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import type { Project, ProjectMember, UserProfile } from '@/lib/types';
 import { useProjects } from '@/context/projects-context';
-import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection } from 'firebase/firestore';
+import { useCollection } from '@/firebase';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
@@ -18,26 +17,35 @@ interface AssignProjectMembersDialogProps {
 
 export default function AssignProjectMembersDialog({ project, open, onOpenChange }: AssignProjectMembersDialogProps) {
   const { updateProject } = useProjects();
-  const firestore = useFirestore();
   const { toast } = useToast();
   const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
 
-  const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
-  const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
+  const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>('users');
 
   useEffect(() => {
     if (project && open) {
-      setSelectedMemberIds((project.members || []).map(m => m.uid));
+      const uids = (project.members || []).map(m => m.uid || (m as any).id).filter(Boolean);
+      setSelectedMemberIds(uids);
     }
   }, [project, open]);
 
   const userOptions: OptionType[] = useMemo(() => {
     return (allUsers || [])
-      .filter(user => user.status === 'active' && user.role === 'project staff')
-      .map(user => ({
-        value: user.uid,
-        label: user.displayName || user.email,
-      }));
+      .filter(user => {
+        const roleLower = (user.role || '').toLowerCase();
+        const nameLower = (user.displayName || '').toLowerCase();
+        const emailLower = (user.email || '').toLowerCase();
+        const isAdmin = roleLower === 'admin' || roleLower === 'administrator' || nameLower.includes('admin') || emailLower.includes('admin');
+        return user.status !== 'inactive' && !isAdmin;
+      })
+      .map(user => {
+        const uId = user.uid || (user as any).id;
+        const uName = user.displayName || `${(user as any).firstName || ''} ${(user as any).lastName || ''}`.trim() || user.email;
+        return {
+          value: uId,
+          label: uName,
+        };
+      });
   }, [allUsers]);
 
   const handleSave = () => {
@@ -46,21 +54,25 @@ export default function AssignProjectMembersDialog({ project, open, onOpenChange
     const existingMembers = project.members || [];
     
     const newMembers = selectedMemberIds.map(uid => {
-      const existingMember = existingMembers.find(m => m.uid === uid);
-      if (existingMember) return existingMember;
+      const existingMember = existingMembers.find(m => (m.uid || (m as any).id) === uid);
+      if (existingMember) return { ...existingMember, uid };
 
-      const user = allUsers.find(u => u.uid === uid);
+      const user = allUsers.find(u => (u.uid || (u as any).id) === uid);
       if (!user) return null;
 
+      const uName = user.displayName || `${(user as any).firstName || ''} ${(user as any).lastName || ''}`.trim() || user.email;
+
       return {
-        uid: user.uid,
+        uid: user.uid || (user as any).id,
         email: user.email,
-        displayName: user.displayName,
+        displayName: uName,
         role: 'viewer' as const,
       };
     }).filter((m): m is ProjectMember => m !== null);
 
-    updateProject({ ...project, members: newMembers, memberUids: newMembers.map(m => m.uid) });
+    const memberUids = newMembers.map(m => m.uid || (m as any).id).filter(Boolean);
+
+    updateProject({ ...project, members: newMembers, memberUids });
     toast({ title: "Members Updated", description: `Updated members for project ${project.name}` });
     onOpenChange(false);
   };
@@ -87,7 +99,7 @@ export default function AssignProjectMembersDialog({ project, open, onOpenChange
           <DialogClose asChild>
             <Button variant="outline">Cancel</Button>
           </DialogClose>
-          <Button onClick={handleSave}>Save Changes</Button>
+          <Button onClick={handleSave} className="bg-[#52ab76] hover:bg-[#449364] text-white">Save Changes</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

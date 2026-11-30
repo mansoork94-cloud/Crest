@@ -1,6 +1,8 @@
 
 'use client';
 
+import { isAssignedToRecord } from '@/lib/access-filter';
+
 import { useState, useMemo } from 'react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -44,7 +46,12 @@ export default function VehiclesPage() {
     const [sortConfig, setSortConfig] = useState<{ key: keyof Vehicle; direction: 'ascending' | 'descending' } | null>({ key: 'plateNumber', direction: 'ascending' });
 
     const vehiclesCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'vehicles') : null), [firestore]);
-    const { data: vehicles, isLoading } = useCollection<Vehicle>(vehiclesCollection);
+    const { data: rawVehicles, isLoading } = useCollection<Vehicle>(vehiclesCollection);
+
+    const vehicles = useMemo(() => {
+        if (!rawVehicles || !profile) return [];
+        return rawVehicles.filter(v => isAssignedToRecord(v, profile));
+    }, [rawVehicles, profile]);
 
     const isAdmin = profile?.role === 'admin' || profile?.role === 'manager';
 

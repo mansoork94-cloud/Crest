@@ -21,11 +21,24 @@ import {
 import { useProjects } from '@/context/projects-context';
 import { useCollection, useFirestore, useMemoFirebase, useAuth } from '@/firebase';
 import { collection } from 'firebase/firestore';
-import { PlusCircle, Check, ChevronsUpDown, ArrowLeft, Loader2 } from 'lucide-react';
+import { 
+  PlusCircle, 
+  Check, 
+  ChevronsUpDown, 
+  ArrowLeft, 
+  Loader2,
+  FolderKanban,
+  Layers,
+  Building2,
+  Calendar,
+  MapPin,
+  FileText,
+  Network
+} from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
 import Link from 'next/link';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
@@ -34,12 +47,16 @@ import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import type { Client, Project, SiteDetail } from '@/lib/types';
 import AddClientDialog from '@/components/clients/add-client-dialog';
 import { Switch } from '@/components/ui/switch';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Badge } from '@/components/ui/badge';
 
 const projectSchema = z.object({
   name: z.string().min(2, { message: 'Project name must be at least 2 characters.' }),
   category: z.string().min(2, { message: 'Category must be at least 2 characters.' }),
   startDate: z.string().optional(),
-  description: z.string().min(10, { message: 'Description must be at least 10 characters.' }),
+  deadlineDate: z.string().optional(),
+  poNumber: z.string().optional(),
+  description: z.string().optional().or(z.literal('')),
   clientId: z.string().min(1, { message: 'Please select a client.' }),
   allowMultipleSites: z.boolean().default(false),
   siteIds: z.array(z.string()).default([]),
@@ -75,6 +92,8 @@ export default function NewProjectPage() {
       name: '',
       category: '',
       startDate: new Date().toISOString().split('T')[0],
+      deadlineDate: '',
+      poNumber: '',
       description: '',
       clientId: '',
       allowMultipleSites: false,
@@ -85,7 +104,16 @@ export default function NewProjectPage() {
   useLeavePrompt(form.formState.isDirty);
 
   const selectedClientId = form.watch('clientId');
+  const allowMultipleSites = form.watch('allowMultipleSites');
   const selectedClient = useMemo(() => clients?.find(c => c.id === selectedClientId), [clients, selectedClientId]);
+
+  // Handle mode switch: ensure only one site if switched to single
+  useEffect(() => {
+    const currentIds = form.getValues('siteIds') || [];
+    if (!allowMultipleSites && currentIds.length > 1) {
+      form.setValue('siteIds', [currentIds[0]], { shouldDirty: true });
+    }
+  }, [allowMultipleSites, form]);
 
   const siteOptions: OptionType[] = useMemo(() => {
       if (!allSites || !selectedClientId) return [];
@@ -131,10 +159,23 @@ export default function NewProjectPage() {
       return;
     }
 
-    await new Promise(resolve => setTimeout(resolve, 800));
+
+    const initialProjectSites = (values.allowMultipleSites && values.siteIds && values.siteIds.length > 0)
+      ? values.siteIds.map(sid => {
+          const matchedSite = allSites?.find(s => s.id === sid);
+          return {
+            id: sid,
+            name: matchedSite?.name || 'Site',
+            description: matchedSite?.address || '',
+            workScopes: [],
+            groupWorkLogs: [],
+          };
+        })
+      : [];
 
     addProject({
       ...values,
+      projectSites: initialProjectSites,
       clientName: selectedClient.name,
     });
 
@@ -150,16 +191,16 @@ export default function NewProjectPage() {
 
   if (isLoading || (profile && profile.role !== 'admin')) {
     return (
-      <div className="space-y-6">
-        <Skeleton className="h-10 w-48" />
-        <Card>
+      <div className="max-w-4xl mx-auto space-y-6">
+        <Skeleton className="h-10 w-48 rounded-xl" />
+        <Card className="rounded-2xl">
           <CardHeader>
             <Skeleton className="h-7 w-48" />
             <Skeleton className="h-4 w-64 mt-2" />
           </CardHeader>
           <CardContent className="space-y-6 pt-6">
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-32 w-full" />
+            <Skeleton className="h-10 w-full rounded-xl" />
+            <Skeleton className="h-32 w-full rounded-xl" />
           </CardContent>
         </Card>
       </div>
@@ -167,183 +208,333 @@ export default function NewProjectPage() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto">
-      <Button variant="ghost" onClick={() => router.back()} className="mb-6">
-        <ArrowLeft className="mr-2 h-4 w-4" />
-        Back
-      </Button>
+    <div className="max-w-4xl mx-auto space-y-6 pb-12">
+      {/* Header Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <Button 
+            variant="outline" 
+            size="icon" 
+            onClick={() => router.back()} 
+            className="h-10 w-10 rounded-xl hover:bg-muted transition-colors shrink-0"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </Button>
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-headline font-bold tracking-tight">Initiate New Project</h1>
+            <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
+              Enter primary project specifications, client assignment, and scope details.
+            </p>
+          </div>
+        </div>
+      </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="font-headline text-2xl">Initiate New Project</CardTitle>
-          <CardDescription>
-            Enter the primary details to start a new project.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <Form {...form}>
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+          {/* Card 1: Primary Information */}
+          <Card className="shadow-sm border-border/80 rounded-2xl overflow-hidden">
+            <CardHeader className="bg-muted/30 border-b border-border/60 py-4 px-6">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-primary/10 text-primary">
+                  <FolderKanban className="h-4 w-4" />
+                </div>
+                <div>
+                  <CardTitle className="text-base font-semibold">Project Identity & Classification</CardTitle>
+                  <CardDescription className="text-xs">Primary project credentials and client assignment.</CardDescription>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="p-6 space-y-5">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <FormField
                   control={form.control}
                   name="name"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Project Name</FormLabel>
+                      <FormLabel className="text-xs font-semibold text-foreground/90">Project Name <span className="text-destructive">*</span></FormLabel>
                       <FormControl>
-                        <Input placeholder="e.g. CCTV Implementation Phase 1" {...field} />
+                        <div className="relative">
+                          <FolderKanban className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                          <Input placeholder="e.g. CCTV Implementation Phase 1" className="pl-9 rounded-xl h-10" {...field} />
+                        </div>
                       </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
+
                 <FormField
                   control={form.control}
                   name="category"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Category</FormLabel>
+                      <FormLabel className="text-xs font-semibold text-foreground/90">Category <span className="text-destructive">*</span></FormLabel>
                       <FormControl>
-                        <Input placeholder="e.g. Installation, Upgrade, Maintenance" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <FormField
-                  control={form.control}
-                  name="clientId"
-                  render={({ field }) => (
-                    <FormItem className="flex flex-col">
-                      <FormLabel>Client</FormLabel>
-                      <div className="flex items-center gap-2">
-                        <Popover open={openClientPopover} onOpenChange={setOpenClientPopover}>
-                          <PopoverTrigger asChild>
-                            <FormControl>
-                              <Button
-                                variant="outline"
-                                role="combobox"
-                                className={cn("w-full justify-between h-10 px-3 font-normal", !field.value && "text-muted-foreground")}
-                              >
-                                {field.value
-                                  ? clients?.find((client) => client.id === field.value)?.name
-                                  : "Select a client"}
-                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                              </Button>
-                            </FormControl>
-                          </PopoverTrigger>
-                          <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                            <Command>
-                              <CommandInput placeholder="Search client..." />
-                              <CommandList>
-                                <CommandEmpty>No client found.</CommandEmpty>
-                                <CommandGroup>
-                                  {clients?.map((client) => (
-                                    <CommandItem
-                                      key={client.id}
-                                      value={client.name}
-                                      onSelect={() => {
-                                        form.setValue("clientId", client.id === field.value ? "" : client.id, { shouldDirty: true });
-                                        setOpenClientPopover(false);
-                                      }}
-                                    >
-                                      <Check
-                                        className={cn(
-                                          "mr-2 h-4 w-4",
-                                          field.value === client.id ? "opacity-100" : "opacity-0"
-                                        )}
-                                      />
-                                      {client.name}
-                                    </CommandItem>
-                                  ))}
-                                </CommandGroup>
-                              </CommandList>
-                            </Command>
-                          </PopoverContent>
-                        </Popover>
-                        <Button variant="outline" size="icon" onClick={() => setShowAddClientDialog(true)} type="button" className="h-10 w-10 flex-shrink-0">
-                          <PlusCircle className="h-4 w-4" />
-                        </Button>
-                      </div>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="startDate"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Start Date</FormLabel>
-                      <FormControl>
-                        <Input type="date" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-
-              {selectedClientId && (
-                  <FormField
-                      control={form.control}
-                      name="siteIds"
-                      render={({ field }) => (
-                          <FormItem>
-                              <FormLabel>Associate Site Inventory (Optional)</FormLabel>
-                              <FormControl>
-                                  <MultiSelect
-                                      options={siteOptions}
-                                      selected={field.value}
-                                      onChange={field.onChange}
-                                      placeholder="Link existing sites to this project..."
-                                      className="w-full"
-                                  />
-                              </FormControl>
-                              <FormDescription>
-                                  Technical data from these sites will be linked to the project lifecycle.
-                              </FormDescription>
-                              <FormMessage />
-                          </FormItem>
-                      )}
-                  />
-              )}
-
-              <div className="p-4 border rounded-lg bg-muted/20 space-y-6">
-                <FormField
-                    control={form.control}
-                    name="allowMultipleSites"
-                    render={({ field }) => (
-                    <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4 bg-background shadow-sm">
-                        <div className="space-y-0.5">
-                            <FormLabel className="text-base font-bold">Partition by Site</FormLabel>
-                            <FormDescription>
-                                Enable this if the project spans multiple distinct sites or phases with individual tasks.
-                            </FormDescription>
+                        <div className="relative">
+                          <Layers className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                          <Input placeholder="e.g. Installation, Upgrade, Maintenance" className="pl-9 rounded-xl h-10" {...field} />
                         </div>
-                        <FormControl>
-                            <Switch
-                                checked={field.value}
-                                onCheckedChange={field.onChange}
-                            />
-                        </FormControl>
+                      </FormControl>
+                      <FormMessage />
                     </FormItem>
-                    )}
+                  )}
                 />
               </div>
 
               <FormField
                 control={form.control}
+                name="clientId"
+                render={({ field }) => (
+                  <FormItem className="flex flex-col">
+                    <FormLabel className="text-xs font-semibold text-foreground/90">Client Assignment <span className="text-destructive">*</span></FormLabel>
+                    <div className="flex items-center gap-2">
+                      <Popover open={openClientPopover} onOpenChange={setOpenClientPopover}>
+                        <PopoverTrigger asChild>
+                          <FormControl>
+                            <Button
+                              variant="outline"
+                              role="combobox"
+                              className={cn("w-full justify-between h-10 rounded-xl px-3 font-normal", !field.value && "text-muted-foreground")}
+                            >
+                              <div className="flex items-center gap-2 truncate">
+                                <Building2 className="h-4 w-4 text-muted-foreground shrink-0" />
+                                <span className="truncate">
+                                  {field.value
+                                    ? clients?.find((client) => client.id === field.value)?.name
+                                    : "Select a client"}
+                                </span>
+                              </div>
+                              <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                            </Button>
+                          </FormControl>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0" onOpenAutoFocus={(e) => e.preventDefault()}>
+                          <Command>
+                            <CommandInput placeholder="Search client..." />
+                            <CommandList>
+                              <CommandEmpty>No client found.</CommandEmpty>
+                              <CommandGroup>
+                                {clients?.map((client) => (
+                                  <CommandItem
+                                    key={client.id}
+                                    value={client.name}
+                                    onSelect={() => {
+                                      form.setValue("clientId", client.id === field.value ? "" : client.id, { shouldDirty: true });
+                                      setOpenClientPopover(false);
+                                    }}
+                                  >
+                                    <Check
+                                      className={cn(
+                                        "mr-2 h-4 w-4 text-primary",
+                                        field.value === client.id ? "opacity-100" : "opacity-0"
+                                      )}
+                                    />
+                                    {client.name}
+                                  </CommandItem>
+                                ))}
+                              </CommandGroup>
+                            </CommandList>
+                          </Command>
+                        </PopoverContent>
+                      </Popover>
+                      <Button 
+                        variant="outline" 
+                        size="icon" 
+                        onClick={() => setShowAddClientDialog(true)} 
+                        type="button" 
+                        className="h-10 w-10 rounded-xl shrink-0"
+                        title="Add new client"
+                      >
+                        <PlusCircle className="h-4 w-4" />
+                      </Button>
+                    </div>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                <FormField
+                  control={form.control}
+                  name="startDate"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs font-semibold text-foreground/90">Start Date</FormLabel>
+                      <FormControl>
+                        <div className="relative">
+                          <Calendar className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                          <Input type="date" className="pl-9 rounded-xl h-10" {...field} />
+                        </div>
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="deadlineDate"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs font-semibold text-foreground/90">Deadline Date</FormLabel>
+                      <FormControl>
+                        <div className="relative">
+                          <Calendar className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                          <Input type="date" className="pl-9 rounded-xl h-10" {...field} />
+                        </div>
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="poNumber"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs font-semibold text-foreground/90">PO Number</FormLabel>
+                      <FormControl>
+                        <div className="relative">
+                          <FileText className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                          <Input placeholder="e.g. PO-2026-0891" className="pl-9 rounded-xl h-10" {...field} />
+                        </div>
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Card 2: Architecture & Site Inventory */}
+          <Card className="shadow-sm border-border/80 rounded-2xl overflow-hidden">
+            <CardHeader className="bg-muted/30 border-b border-border/60 py-4 px-6">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-indigo-500/10 text-indigo-500">
+                  <Network className="h-4 w-4" />
+                </div>
+                <div>
+                  <CardTitle className="text-base font-semibold">Architecture & Site Inventory</CardTitle>
+                  <CardDescription className="text-xs">Configure site allocation and multi-site partitioning behavior.</CardDescription>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="p-6 space-y-5">
+              <FormField
+                control={form.control}
+                name="allowMultipleSites"
+                render={({ field }) => (
+                  <FormItem className="flex flex-row items-center justify-between rounded-xl border border-border/70 p-4 bg-muted/20">
+                    <div className="space-y-0.5">
+                      <FormLabel className="text-sm font-semibold">Multiple Site</FormLabel>
+                      <FormDescription className="text-xs text-muted-foreground">
+                        Enable this if the project spans multiple distinct sites or phases with individual tasks.
+                      </FormDescription>
+                    </div>
+                    <FormControl>
+                      <Switch
+                        checked={field.value}
+                        onCheckedChange={field.onChange}
+                      />
+                    </FormControl>
+                  </FormItem>
+                )}
+              />
+
+              {selectedClientId ? (
+                <FormField
+                  control={form.control}
+                  name="siteIds"
+                  render={({ field }) => (
+                    <FormItem className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <FormLabel className="text-xs font-semibold text-foreground/90">
+                          {allowMultipleSites ? "Associate Site Inventory (Multiple)" : "Primary Site Location"}
+                          {field.value && field.value.length > 0 && (
+                            <Badge variant="secondary" className="ml-2 h-5 text-[10px]">
+                              {field.value.length} selected
+                            </Badge>
+                          )}
+                          <span className="text-muted-foreground font-normal ml-1">(Optional)</span>
+                        </FormLabel>
+                      </div>
+                      <FormControl>
+                        {allowMultipleSites ? (
+                          <MultiSelect
+                            options={siteOptions}
+                            selected={field.value || []}
+                            onChange={field.onChange}
+                            placeholder={siteOptions.length === 0 ? "No sites found for this client" : "Link multiple sites to this project..."}
+                            className="w-full rounded-xl"
+                          />
+                        ) : (
+                          <Select
+                            value={field.value?.[0] || '__none__'}
+                            onValueChange={(val) => {
+                              if (val === '__none__') {
+                                field.onChange([]);
+                              } else {
+                                field.onChange([val]);
+                              }
+                            }}
+                          >
+                            <SelectTrigger className="w-full h-10 rounded-xl">
+                              <SelectValue placeholder={siteOptions.length === 0 ? "No sites found for this client" : "Select primary site"} />
+                            </SelectTrigger>
+                            <SelectContent className="rounded-xl">
+                              <SelectItem value="__none__">None (No site assigned)</SelectItem>
+                              {siteOptions.map((opt) => (
+                                <SelectItem key={opt.value} value={opt.value}>
+                                  {opt.label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        )}
+                      </FormControl>
+                      <FormDescription className="text-xs text-muted-foreground">
+                        {allowMultipleSites
+                          ? "Link multiple physical locations to this project. Each site can have individual work scopes and progress."
+                          : "Link this project to a single primary location."}
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              ) : (
+                <div className="p-3 rounded-xl bg-muted/40 border border-dashed border-border text-xs text-muted-foreground text-center">
+                  Select a client above to view and assign sites.
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Card 3: Scope Description */}
+          <Card className="shadow-sm border-border/80 rounded-2xl overflow-hidden">
+            <CardHeader className="bg-muted/30 border-b border-border/60 py-4 px-6">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-amber-500/10 text-amber-500">
+                  <FileText className="h-4 w-4" />
+                </div>
+                <div>
+                  <CardTitle className="text-base font-semibold">Description & Objectives</CardTitle>
+                  <CardDescription className="text-xs">Provide technical details and project objectives.</CardDescription>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="p-6 space-y-5">
+              <FormField
+                control={form.control}
                 name="description"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Description</FormLabel>
+                    <FormLabel className="text-xs font-semibold text-foreground/90">Project Description <span className="text-muted-foreground font-normal">(Optional)</span></FormLabel>
                     <FormControl>
                       <Textarea
                         placeholder="Provide a high-level overview of the project objectives..."
+                        className="rounded-xl min-h-[120px] resize-y"
                         {...field}
                         rows={5}
                       />
@@ -352,17 +543,31 @@ export default function NewProjectPage() {
                   </FormItem>
                 )}
               />
+            </CardContent>
 
-              <div className="flex justify-end pt-4">
-                <Button type="submit" disabled={form.formState.isSubmitting}>
-                  {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  {form.formState.isSubmitting ? 'Saving Progress...' : 'Create Project'}
-                </Button>
-              </div>
-            </form>
-          </Form>
-        </CardContent>
-      </Card>
+            {/* Footer Action Buttons */}
+            <CardFooter className="bg-muted/20 border-t border-border/60 py-4 px-6 flex items-center justify-between">
+              <Button 
+                type="button" 
+                variant="ghost" 
+                onClick={() => router.back()} 
+                className="rounded-xl text-muted-foreground hover:text-foreground"
+              >
+                Cancel
+              </Button>
+              <Button 
+                type="submit" 
+                disabled={form.formState.isSubmitting}
+                className="rounded-xl px-6 h-10 font-semibold shadow-md shadow-primary/20 transition-all hover:scale-[1.02] active:scale-[0.98]"
+              >
+                {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {form.formState.isSubmitting ? 'Saving Progress...' : 'Create Project'}
+              </Button>
+            </CardFooter>
+          </Card>
+        </form>
+      </Form>
+
       <AddClientDialog 
         open={showAddClientDialog} 
         onOpenChange={setShowAddClientDialog}

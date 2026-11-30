@@ -2,7 +2,7 @@
 
 import { useProjects } from '@/context/projects-context';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
-import { useMemo } from 'react';
+import { useMemo, Suspense } from 'react';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
 import GroupTaskForm from '@/components/projects/group-task-form';
@@ -11,7 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import type { Project } from '@/lib/types';
 
-export default function ProjectSiteDailyTasksPage() {
+function ProjectSiteDailyTasksContent() {
   const { projectId, siteId } = useParams<{ projectId: string; siteId: string }>();
   const searchParams = useSearchParams();
   const { projects, updateProject, isLoading } = useProjects();
@@ -82,5 +82,13 @@ export default function ProjectSiteDailyTasksPage() {
             onSave={handleUpdateSite}
         />
     </div>
+  );
+}
+
+export default function ProjectSiteDailyTasksPage() {
+  return (
+    <Suspense fallback={<Skeleton className="h-screen w-full" />}>
+      <ProjectSiteDailyTasksContent />
+    </Suspense>
   );
 }

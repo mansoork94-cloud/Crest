@@ -3,9 +3,8 @@
 import { useState, useEffect, useMemo } from 'react';
 import type { Inspection, InspectionMember, UserProfile, InspectionRole } from '@/lib/types';
 import { useAuth } from '@/firebase/auth/auth-provider';
-import { useCollection, useValue, useFirestore, useMemoFirebase, updateDocumentNonBlocking } from '@/firebase';
+import { useCollection, useFirestore, useMemoFirebase, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
-import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -25,7 +24,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -33,6 +31,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 interface InspectionMembersProps {
   inspection: Inspection;
@@ -40,10 +39,10 @@ interface InspectionMembersProps {
 
 const inspectionRoles: InspectionRole[] = ['owner', 'editor', 'viewer'];
 
-const roleMeta: Record<InspectionRole, { label: string; icon: React.ReactNode; color: string }> = {
-  owner: { label: 'Audit Lead', icon: <ClipboardCheck className="h-3 w-3" />, color: 'bg-primary/10 text-primary border-primary/20' },
-  editor: { label: 'Assessor', icon: <ShieldCheck className="h-3 w-3" />, color: 'bg-blue-50 text-blue-700 border-blue-200' },
-  viewer: { label: 'Assistant', icon: <Eye className="h-3 w-3" />, color: 'bg-muted text-muted-foreground' },
+const roleMeta: Record<InspectionRole, { label: string; color: string }> = {
+  owner: { label: 'Audit Lead', color: 'bg-emerald-50 text-[#2e5b3e] border-emerald-200' },
+  editor: { label: 'Assessor', color: 'bg-blue-50 text-blue-700 border-blue-200' },
+  viewer: { label: 'Assistant', color: 'bg-gray-100 text-gray-700 border-gray-200' },
 };
 
 export default function InspectionMembers({ inspection }: InspectionMembersProps) {
@@ -140,100 +139,143 @@ export default function InspectionMembers({ inspection }: InspectionMembersProps
   };
 
   return (
-    <>
-      <Card>
-        <CardHeader className="pb-3 border-b bg-muted/5">
-          <CardTitle className="text-sm font-black uppercase tracking-widest">Inspection Team</CardTitle>
-        </CardHeader>
-        <CardContent className="pt-6 space-y-6">
-          {canManageMembers && (
-            <div className="flex gap-2">
-              <Popover open={openUserPopover} onOpenChange={setOpenUserPopover}>
-                <PopoverTrigger asChild>
-                    <Button
-                        variant="outline"
-                        role="combobox"
-                        className={cn("flex-1 justify-between text-xs", !newMemberId && "text-muted-foreground")}
-                        disabled={isUsersLoading}
-                    >
-                        {newMemberId ? allUsers?.find(u => u.uid === newMemberId)?.displayName : "Add inspector..."}
-                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                    </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
-                    <Command>
-                        <CommandInput placeholder="Search personnel..." />
-                        <CommandList>
-                            <CommandEmpty>No results found.</CommandEmpty>
-                            <CommandGroup>
-                                {potentialNewMembers.map(user => (
-                                    <CommandItem key={user.uid} onSelect={() => { setNewMemberId(user.uid); setOpenUserPopover(false); }}>
-                                        <Check className={cn("mr-2 h-4 w-4", newMemberId === user.uid ? "opacity-100" : "opacity-0")} />
-                                        {user.displayName || user.email}
-                                    </CommandItem>
-                                ))}
-                            </CommandGroup>
-                        </CommandList>
-                    </Command>
-                </PopoverContent>
-              </Popover>
-              <Button onClick={handleAddMember} disabled={!newMemberId} size="sm"><UserPlus className="h-4 w-4" /></Button>
-            </div>
-          )}
+    <div className="space-y-4">
+      {canManageMembers && (
+        <div className="flex items-center gap-2 p-3 rounded-lg border border-gray-100 bg-[#fafcfb]">
+          <Popover open={openUserPopover} onOpenChange={setOpenUserPopover}>
+            <PopoverTrigger asChild>
+                <Button
+                    variant="outline"
+                    role="combobox"
+                    type="button"
+                    className={cn("flex-1 h-9 text-xs rounded-lg border-gray-200 bg-white justify-between hover:bg-gray-50 focus:ring-emerald-500", !newMemberId && "text-gray-400")}
+                    disabled={isUsersLoading}
+                >
+                    {newMemberId ? allUsers?.find(u => u.uid === newMemberId)?.displayName : "Select inspector to add..."}
+                    <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 opacity-50" />
+                </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
+                <Command>
+                    <CommandInput placeholder="Search personnel..." className="h-8 text-xs" />
+                    <CommandList>
+                        <CommandEmpty className="text-xs py-2 text-center text-gray-500">No personnel found.</CommandEmpty>
+                        <CommandGroup>
+                            {potentialNewMembers.map(user => (
+                                <CommandItem key={user.uid} onSelect={() => { setNewMemberId(user.uid); setOpenUserPopover(false); }} className="text-xs">
+                                    <Check className={cn("mr-2 h-3.5 w-3.5 text-[#52ab76]", newMemberId === user.uid ? "opacity-100" : "opacity-0")} />
+                                    {user.displayName || user.email}
+                                </CommandItem>
+                            ))}
+                        </CommandGroup>
+                    </CommandList>
+                </Command>
+            </PopoverContent>
+          </Popover>
 
-          <div className="space-y-2">
-              {members.map(member => {
-                  const role = roleMeta[member.role] || roleMeta.viewer;
-                  const isUser = allUsers?.find(u => u.uid === member.uid);
-                  return (
-                      <div key={member.uid} className="flex items-center gap-3 p-2 rounded-lg hover:bg-muted/50 group transition-colors">
-                          <Avatar className="h-8 w-8">
-                              <AvatarImage src={isUser?.photoURL || undefined} />
-                              <AvatarFallback className="text-[10px]">{member.displayName?.charAt(0)}</AvatarFallback>
-                          </Avatar>
-                          <div className="flex-1 min-w-0">
-                              <p className="text-sm font-bold truncate">{member.displayName}</p>
-                              <Badge variant="outline" className={cn("text-[8px] h-3.5 px-1.5 uppercase font-black border-none", role.color)}>
-                                  {role.label}
-                              </Badge>
-                          </div>
-                          {canManageMembers && member.uid !== currentUser?.uid && (
-                              <DropdownMenu>
-                                  <DropdownMenuTrigger asChild>
-                                      <Button variant="ghost" size="icon" className="h-7 w-7 opacity-0 group-hover:opacity-100"><MoreHorizontal className="h-4 w-4" /></Button>
-                                  </DropdownMenuTrigger>
-                                  <DropdownMenuContent align="end">
-                                      {inspectionRoles.map(r => (
-                                          <DropdownMenuItem key={r} onClick={() => handleRoleChange(member.uid, r)} className="capitalize text-xs gap-2">
-                                              {r === member.role && <Check className="h-3 w-3 text-primary" />} {r}
-                                          </DropdownMenuItem>
-                                      ))}
-                                      <DropdownMenuSeparator />
-                                      <DropdownMenuItem onClick={() => setMemberToRemove(member)} className="text-destructive text-xs gap-2">
-                                          <Trash2 className="h-3 w-3" /> Remove
-                                      </DropdownMenuItem>
-                                  </DropdownMenuContent>
-                              </DropdownMenu>
-                          )}
+          <Select value={newMemberRole} onValueChange={(v: InspectionRole) => setNewMemberRole(v)}>
+            <SelectTrigger className="w-[120px] h-9 text-xs rounded-lg border-gray-200 bg-white capitalize">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {inspectionRoles.map(role => (
+                <SelectItem key={role} value={role} className="text-xs capitalize">{role}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Button type="button" onClick={handleAddMember} disabled={!newMemberId} className="h-9 px-4 text-xs font-bold rounded-lg bg-[#52ab76] hover:bg-[#439663] text-white transition-colors gap-1.5 shrink-0">
+            <UserPlus className="h-3.5 w-3.5" /> Add Inspector
+          </Button>
+        </div>
+      )}
+
+      <div className="rounded-lg border border-gray-200/80 overflow-hidden bg-white">
+        <Table>
+          <TableHeader className="bg-gray-50/80">
+            <TableRow className="border-b border-gray-200/80 hover:bg-transparent">
+              <TableHead className="text-[11px] font-semibold text-gray-600 uppercase tracking-wider h-8">User</TableHead>
+              <TableHead className="text-[11px] font-semibold text-gray-600 uppercase tracking-wider h-8">Role</TableHead>
+              {canManageMembers && <TableHead className="text-[11px] font-semibold text-gray-600 uppercase tracking-wider h-8 text-right">Actions</TableHead>}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {members.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={canManageMembers ? 3 : 2} className="text-center py-4 text-xs text-gray-400">
+                  No inspectors assigned yet.
+                </TableCell>
+              </TableRow>
+            ) : (
+              members.map(member => {
+                const role = roleMeta[member.role] || roleMeta.viewer;
+                const isUser = allUsers?.find(u => u.uid === member.uid);
+
+                return (
+                  <TableRow key={member.uid} className="border-b border-gray-100 last:border-0 hover:bg-gray-50/50">
+                    <TableCell className="py-2">
+                      <div className="flex items-center gap-2">
+                        <Avatar className="h-7 w-7 text-[10px] bg-emerald-100 text-[#2e5b3e]">
+                          <AvatarImage src={isUser?.photoURL || undefined} />
+                          <AvatarFallback>{member.displayName?.charAt(0) || '?'}</AvatarFallback>
+                        </Avatar>
+                        <span className="font-medium text-xs text-gray-800">{member.displayName}</span>
                       </div>
-                  );
-              })}
-          </div>
-        </CardContent>
-      </Card>
+                    </TableCell>
+                    <TableCell className="py-2">
+                      <Select
+                        value={member.role}
+                        onValueChange={(value: InspectionRole) => handleRoleChange(member.uid, value)}
+                        disabled={!canManageMembers || member.uid === currentUser?.uid}
+                      >
+                        <SelectTrigger className="w-[110px] h-7 text-xs rounded-md border-gray-200 bg-white capitalize">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {inspectionRoles.map(r => (
+                            <SelectItem key={r} value={r} className="text-xs capitalize">{r}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </TableCell>
+                    {canManageMembers && (
+                      <TableCell className="py-2 text-right">
+                        <Button 
+                          type="button"
+                          variant="ghost" 
+                          size="icon" 
+                          onClick={() => setMemberToRemove(member)} 
+                          disabled={member.uid === currentUser?.uid}
+                          className="h-7 w-7 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-md"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </TableCell>
+                    )}
+                  </TableRow>
+                );
+              })
+            )}
+          </TableBody>
+        </Table>
+      </div>
       
       <AlertDialog open={!!memberToRemove} onOpenChange={(open) => { if (!open) setMemberToRemove(null); }}>
-        <AlertDialogContent>
+        <AlertDialogContent className="rounded-xl">
           <AlertDialogHeader>
-            <AlertDialogTitle>Remove Personnel?</AlertDialogTitle>
-            <AlertDialogDescription>Remove "{memberToRemove?.displayName}" from this inspection task?</AlertDialogDescription>
+            <AlertDialogTitle className="text-base font-bold">Remove Personnel?</AlertDialogTitle>
+            <AlertDialogDescription className="text-xs text-gray-600">
+              This will remove "{memberToRemove?.displayName}" from this inspection task.
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleRemoveMember} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Confirm</AlertDialogAction>
+            <AlertDialogCancel className="h-8 text-xs rounded-lg">Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleRemoveMember} className="h-8 text-xs rounded-lg bg-red-600 hover:bg-red-700 text-white">
+              Remove
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </>
+    </div>
   );
 }

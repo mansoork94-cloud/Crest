@@ -254,8 +254,6 @@ export default function EditMeetingPage() {
         rescheduledTime,
     };
     
-    // Artificial delay for Saving Progress visibility
-    await new Promise(resolve => setTimeout(resolve, 800));
     updateDocumentNonBlocking(meetingDocRef, updatedMeetingData);
     
     toast({

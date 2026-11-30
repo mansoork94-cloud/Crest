@@ -21,6 +21,20 @@ import { cn } from '@/lib/utils';
 import { useMemo } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
+function parseSafeArray(val: any): any[] {
+  if (!val) return [];
+  if (Array.isArray(val)) return val;
+  if (typeof val === 'string') {
+    try {
+      const parsed = JSON.parse(val);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
 const statusStyles: Record<string, string> = {
     'Done': 'bg-green-100 text-green-800 border-green-200',
     'In Progress': 'bg-blue-100 text-blue-800 border-blue-200',
@@ -336,13 +350,13 @@ export default function ProjectReportDetailPage() {
                                     <TableCell className="font-black text-sm">{log.hours.toFixed(2)}</TableCell>
                                     <TableCell>
                                         <div className="flex flex-wrap gap-1">
-                                            {log.users.map(u => (
-                                                <Badge key={u.uid} variant="outline" className="text-[8px] font-bold h-4 px-1">{u.displayName}</Badge>
+                                            {parseSafeArray(log.users).map((u: any, idx: number) => (
+                                                <Badge key={u?.uid || u?.id || idx} variant="outline" className="text-[8px] font-bold h-4 px-1">{u?.displayName || u?.name || 'User'}</Badge>
                                             ))}
                                         </div>
                                     </TableCell>
                                     <TableCell className="text-[10px] italic text-muted-foreground leading-tight">
-                                        {log.loggedTasks.map((lt, i) => {
+                                        {parseSafeArray(log.loggedTasks).map((lt: any, i: number) => {
                                             const task = allTasks.find(t => t.id === lt.taskId);
                                             return (
                                                 <div key={i} className="py-0.5">

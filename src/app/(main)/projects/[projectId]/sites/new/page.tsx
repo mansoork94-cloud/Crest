@@ -55,8 +55,6 @@ export default function NewProjectSitePage() {
 
     const updatedSites = [...(project.projectSites || []), newSite];
     
-    // Artificial delay for Saving Progress visibility
-    await new Promise(resolve => setTimeout(resolve, 800));
 
     updateProject({ ...project, projectSites: updatedSites, updatedAt: new Date().toISOString() });
     

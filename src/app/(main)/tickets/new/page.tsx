@@ -21,7 +21,7 @@ import { collection } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Loader2 } from 'lucide-react';
+import { ArrowLeft, Loader2, ShieldAlert } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { Client, TicketPriority } from '@/lib/types';
@@ -30,8 +30,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 const ticketSchema = z.object({
   title: z.string().min(5, { message: 'Title must be at least 5 characters.' }),
   description: z.string().min(10, { message: 'Description must be at least 10 characters.' }),
-  clientId: z.string().min(1, { message: 'Please select a client.' }),
-  projectId: z.string().optional(),
+  clientId: z.string().optional(),
+  projectId: z.string().min(1, { message: 'Please select a project.' }),
   priority: z.enum(['Low', 'Medium', 'High', 'Urgent']),
 });
 
@@ -58,32 +58,28 @@ export default function NewTicketPage() {
     },
   });
 
-  const selectedClientId = form.watch('clientId');
-
-  // Load primary client if singular
+  // Auto-select project if only one project is available
   useEffect(() => {
-    if (profile?.clientId && !form.getValues('clientId')) {
-        form.setValue('clientId', profile.clientId);
+    if (projects && projects.length > 0 && !form.getValues('projectId')) {
+      const initialProject = projects[0];
+      form.setValue('projectId', initialProject.id);
+      if (initialProject.clientId) {
+        form.setValue('clientId', initialProject.clientId);
+      }
     }
-  }, [profile, form]);
+  }, [projects, form]);
 
-  const clientOrganizations = useMemo(() => {
-    if (!profile || !clients) return [];
-    const ids = new Set(profile.clientIds || (profile.clientId ? [profile.clientId] : []));
-    return clients.filter(c => ids.has(c.id));
-  }, [profile, clients]);
-
-  const availableProjects = useMemo(() => {
-    if (!selectedClientId || !projects) return [];
-    
-    let filtered = projects.filter(p => p.clientId === selectedClientId);
-    
-    if (profile?.role === 'client' && profile.projectIds) {
-        filtered = filtered.filter(p => profile.projectIds!.includes(p.id));
+  // Restrict access: only client role can create tickets
+  useEffect(() => {
+    if (!isAuthLoading && profile && profile.role !== 'client') {
+      toast({
+        variant: 'destructive',
+        title: 'Access Restricted',
+        description: 'Only client accounts are permitted to create support tickets.',
+      });
+      router.replace('/tickets');
     }
-    
-    return filtered;
-  }, [projects, selectedClientId, profile]);
+  }, [isAuthLoading, profile, router, toast]);
 
   async function onSubmit(values: z.infer<typeof ticketSchema>) {
     if (!firestore || !profile || profile.role !== 'client') {
@@ -92,21 +88,20 @@ export default function NewTicketPage() {
     }
     
     const selectedProject = projects.find(p => p.id === values.projectId);
-    const client = clients?.find(c => c.id === values.clientId);
-    if (!client) {
-      toast({ variant: 'destructive', title: 'Error', description: 'Could not find client information.' });
-      return;
-    }
+    const resolvedClientId = values.clientId || selectedProject?.clientId || profile.clientId || '';
+    const client = clients?.find(c => c.id === resolvedClientId);
 
     const ticketsCollectionRef = collection(firestore, 'tickets');
     const now = new Date().toISOString();
 
-    // Artificial delay for Saving Progress visibility
-    await new Promise(resolve => setTimeout(resolve, 800));
 
     const newTicketData = {
-      ...values,
-      clientName: client.name,
+      title: values.title,
+      description: values.description,
+      priority: values.priority,
+      clientId: resolvedClientId,
+      clientName: client?.name || selectedProject?.clientName || (profile as any).clientName || 'Client Organization',
+      projectId: selectedProject?.id || values.projectId,
       projectName: selectedProject?.name || '',
       status: 'Open',
       createdAt: now,
@@ -117,7 +112,7 @@ export default function NewTicketPage() {
       createdByName: profile.displayName || profile.email,
     };
     
-    addDocumentNonBlocking(ticketsCollectionRef, newTicketData);
+    await addDocumentNonBlocking(ticketsCollectionRef, newTicketData);
     
     toast({
       title: 'Ticket Submitted',
@@ -153,17 +148,26 @@ export default function NewTicketPage() {
   }
   
   if (profile?.role !== 'client') {
-      return (
-           <div>
-            <Button variant="ghost" asChild className="mb-6">
-                <Link href="/tickets">
-                    <ArrowLeft />
-                    Back to Tickets
-                </Link>
-            </Button>
-            <p>Only client users can create tickets.</p>
+    return (
+      <div className="max-w-xl mx-auto py-16 text-center space-y-4">
+        <div className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 inline-block">
+          <ShieldAlert className="h-8 w-8" />
         </div>
-      )
+        <div className="space-y-1">
+          <h2 className="text-xl font-bold font-headline tracking-tight text-foreground">
+            Client Access Only
+          </h2>
+          <p className="text-xs sm:text-sm text-muted-foreground max-w-md mx-auto">
+            Only client organizations are authorized to submit support tickets. Internal staff can review and manage existing tickets from the Support Matrix.
+          </p>
+        </div>
+        <Button asChild variant="outline" className="rounded-xl mt-2">
+          <Link href="/tickets">
+            <ArrowLeft className="mr-1.5 h-3.5 w-3.5" /> Back to Support Desk
+          </Link>
+        </Button>
+      </div>
+    );
   }
 
   return (
@@ -187,19 +191,28 @@ export default function NewTicketPage() {
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <FormField
                                 control={form.control}
-                                name="clientId"
+                                name="projectId"
                                 render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Select Organization</FormLabel>
-                                    <Select onValueChange={field.onChange} value={field.value}>
+                                    <FormLabel>Select Project</FormLabel>
+                                    <Select 
+                                      onValueChange={(val) => {
+                                        field.onChange(val);
+                                        const chosen = projects?.find(p => p.id === val);
+                                        if (chosen?.clientId) {
+                                          form.setValue('clientId', chosen.clientId);
+                                        }
+                                      }} 
+                                      value={field.value}
+                                    >
                                         <FormControl>
                                             <SelectTrigger>
-                                                <SelectValue placeholder="Select organization" />
+                                                <SelectValue placeholder="Select assigned project" />
                                             </SelectTrigger>
                                         </FormControl>
                                         <SelectContent>
-                                            {clientOrganizations.map(c => (
-                                                <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                                            {(projects || []).map(p => (
+                                                <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
                                             ))}
                                         </SelectContent>
                                     </Select>
@@ -235,33 +248,6 @@ export default function NewTicketPage() {
                             )}
                         />
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <FormField
-                                control={form.control}
-                                name="projectId"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Related Project (Optional)</FormLabel>
-                                    <Select 
-                                      onValueChange={(value) => field.onChange(value === 'none' ? '' : value)} 
-                                      value={field.value || 'none'}
-                                      disabled={!selectedClientId}
-                                    >
-                                    <FormControl>
-                                        <SelectTrigger>
-                                        <SelectValue placeholder={selectedClientId ? "Select a project" : "Select organization first"} />
-                                        </SelectTrigger>
-                                    </FormControl>
-                                    <SelectContent>
-                                        <SelectItem value="none">None</SelectItem>
-                                        {availableProjects.map(project => (
-                                            <SelectItem key={project.id} value={project.id}>{project.name}</SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                    </Select>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
                              <FormField
                                 control={form.control}
                                 name="priority"
@@ -269,16 +255,16 @@ export default function NewTicketPage() {
                                 <FormItem>
                                     <FormLabel>Priority</FormLabel>
                                     <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                    <FormControl>
-                                        <SelectTrigger>
-                                        <SelectValue />
-                                        </SelectTrigger>
-                                    </FormControl>
-                                    <SelectContent>
-                                        {priorities.map(p => (
-                                            <SelectItem key={p} value={p}>{p}</SelectItem>
-                                        ))}
-                                    </SelectContent>
+                                        <FormControl>
+                                            <SelectTrigger>
+                                                <SelectValue placeholder="Select priority" />
+                                            </SelectTrigger>
+                                        </FormControl>
+                                        <SelectContent>
+                                            {priorities.map(p => (
+                                                <SelectItem key={p} value={p}>{p}</SelectItem>
+                                            ))}
+                                        </SelectContent>
                                     </Select>
                                     <FormMessage />
                                 </FormItem>

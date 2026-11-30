@@ -90,17 +90,42 @@ export default function EditWorkScopePage() {
     }
   }, [projects, projectId, workScopeId]);
 
-  const handleSaveChanges = () => {
-    if (name && project && workScope) {
-      const updatedWorkScope = { ...workScope, name, description };
-      const newWorkScopes = project.workScopes.map(ws => ws.id === updatedWorkScope.id ? updatedWorkScope : ws);
-      const updatedProject = { ...project, workScopes: newWorkScopes };
-      updateProject(updatedProject);
-      toast({
-        title: "Work Scope Updated",
-        description: "The work scope has been saved."
-      })
-      router.push(`/projects/${projectId}`);
+function getSafeWorkScopes(wsData: any): any[] {
+  if (!wsData) return [];
+  if (Array.isArray(wsData)) return wsData;
+  if (typeof wsData === 'string') {
+    try {
+      const parsed = JSON.parse(wsData);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+  const [isSaving, setIsSaving] = useState(false);
+
+  const handleSaveChanges = async () => {
+    if (name && project && workScope && !isSaving) {
+      try {
+        setIsSaving(true);
+        const updatedWorkScope = { ...workScope, name, description };
+        const existingScopes = getSafeWorkScopes(project.workScopes);
+        const newWorkScopes = existingScopes.map(ws => ws.id === updatedWorkScope.id ? updatedWorkScope : ws);
+        const updatedProject = { ...project, workScopes: newWorkScopes, updatedAt: new Date().toISOString() };
+        await updateProject(updatedProject);
+        toast({
+          title: "Work Scope Updated",
+          description: "The work scope has been saved."
+        });
+        router.push(`/projects/${projectId}`);
+      } catch (err: any) {
+        console.error('Failed to update scope:', err);
+        toast({ variant: 'destructive', title: 'Save Failed', description: err?.message || 'Could not update work scope.' });
+      } finally {
+        setIsSaving(false);
+      }
     }
   };
   

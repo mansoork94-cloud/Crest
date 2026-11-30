@@ -26,7 +26,7 @@ import { useEffect, useMemo } from 'react';
 
 const siteSchema = z.object({
   name: z.string().min(1, 'Site name is required.'),
-  description: z.string().min(5, 'Please provide a brief description.'),
+  description: z.string().optional().nullable().or(z.literal('')),
 });
 
 export default function EditProjectSitePage() {
@@ -45,8 +45,8 @@ export default function EditProjectSitePage() {
   useEffect(() => {
     if (site) {
         form.reset({
-            name: site.name,
-            description: site.description,
+            name: site.name || '',
+            description: site.description || '',
         });
     }
   }, [site, form]);
@@ -59,20 +59,31 @@ export default function EditProjectSitePage() {
     const updatedSite = {
       ...site,
       name: values.name,
-      description: values.description,
+      description: values.description || '',
     };
 
-    const updatedSites = project.projectSites!.map(s => s.id === siteId ? updatedSite : s);
-    
-    // Artificial delay
-    await new Promise(resolve => setTimeout(resolve, 800));
+    const updatedSites = (project.projectSites || []).map(s => s.id === siteId ? updatedSite : s);
 
-    updateProject({ ...project, projectSites: updatedSites, updatedAt: new Date().toISOString() });
-    
-    toast({ title: 'Project Site Updated' });
-    form.reset(values);
-    router.push(`/projects/${projectId}/sites/${siteId}`);
+    try {
+      await updateProject({ ...project, projectSites: updatedSites, updatedAt: new Date().toISOString() });
+      toast({ title: 'Project Site Updated' });
+      form.reset(values);
+      router.push(`/projects/${projectId}/sites/${siteId}`);
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'Update Failed', description: err.message || 'Failed to update project site.' });
+    }
   }
+
+  const onError = (errors: any) => {
+    console.error("Form Validation Errors:", errors);
+    const firstKey = Object.keys(errors)[0];
+    const message = errors[firstKey]?.message || `Please check the ${firstKey} field.`;
+    toast({
+      variant: 'destructive',
+      title: 'Validation Error',
+      description: message,
+    });
+  };
 
   if (isLoading) return <div className="p-12 text-center"><Loader2 className="animate-spin mx-auto h-8 w-8" /></div>;
   if (!project || !site) return <div>Site not found.</div>;
@@ -99,7 +110,7 @@ export default function EditProjectSitePage() {
             </CardHeader>
             <CardContent>
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
+                    <form onSubmit={form.handleSubmit(onSubmit, onError)} className="space-y-6 pt-4">
                         <FormField
                             control={form.control}
                             name="name"
@@ -117,13 +128,13 @@ export default function EditProjectSitePage() {
                             render={({ field }) => (
                             <FormItem>
                                 <FormLabel>Description</FormLabel>
-                                <FormControl><Textarea placeholder="What work is covered in this specific site?" {...field} rows={4} /></FormControl>
+                                <FormControl><Textarea placeholder="What work is covered in this specific site?" {...field} value={field.value ?? ''} rows={4} /></FormControl>
                                 <FormMessage />
                             </FormItem>
                             )}
                         />
                         <div className="flex justify-end pt-4">
-                            <Button type="submit" size="lg" disabled={form.formState.isSubmitting || !form.formState.isDirty}>
+                            <Button type="submit" size="lg" disabled={form.formState.isSubmitting}>
                                 {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                                 Save Changes
                             </Button>

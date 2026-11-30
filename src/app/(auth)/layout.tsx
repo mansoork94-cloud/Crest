@@ -2,34 +2,27 @@
 
 import { useAuth } from "@/firebase/auth/auth-provider";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   const { user, isLoading } = useAuth();
   const router = useRouter();
-  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  useEffect(() => {
-    if (mounted && !isLoading && user) {
+    if (!isLoading && user) {
       router.push('/dashboard');
     }
-  }, [user, isLoading, router, mounted]);
-  
-  if (!mounted || isLoading || user) {
-      return (
-          <div className="flex h-screen w-screen items-center justify-center" suppressHydrationWarning>
-              <p>Loading...</p>
-          </div>
-      );
-  }
+  }, [user, isLoading, router]);
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-muted/50 p-4" suppressHydrationWarning>
-      {children}
+    <div className="min-h-screen relative flex items-center justify-center bg-gradient-to-br from-background via-muted/30 to-primary/5 p-4 overflow-hidden" suppressHydrationWarning>
+      {/* Background Decorative Ambient Aura Glows */}
+      <div className="absolute -top-32 -left-32 w-96 h-96 rounded-full bg-primary/10 blur-3xl pointer-events-none" />
+      <div className="absolute -bottom-32 -right-32 w-96 h-96 rounded-full bg-blue-500/10 blur-3xl pointer-events-none" />
+      
+      <div className="relative z-10 w-full flex items-center justify-center">
+        {children}
+      </div>
     </div>
   );
 }

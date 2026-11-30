@@ -19,8 +19,8 @@ const ToastViewport = React.forwardRef<
       "fixed top-0 right-0 z-[100] flex max-h-screen w-full flex-col p-4 md:max-w-[420px]",
       className
     )}
-    {...props}
     suppressHydrationWarning
+    {...props}
   />
 ))
 ToastViewport.displayName = ToastPrimitives.Viewport.displayName
@@ -50,6 +50,7 @@ const Toast = React.forwardRef<
     <ToastPrimitives.Root
       ref={ref}
       className={cn(toastVariants({ variant }), className)}
+      suppressHydrationWarning
       {...props}
     />
   )

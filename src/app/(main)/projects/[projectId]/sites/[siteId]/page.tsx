@@ -72,7 +72,6 @@ export default function ProjectSiteDashboardPage() {
     setIsDeleting(true);
 
     try {
-        await new Promise(resolve => setTimeout(resolve, 800));
 
         const updatedSites = (project.projectSites || []).filter(s => s.id !== siteId);
         const updatedSiteIds = (project.siteIds || []).filter(id => id !== siteId);

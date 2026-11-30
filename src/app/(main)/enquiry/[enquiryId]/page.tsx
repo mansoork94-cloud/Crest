@@ -125,7 +125,6 @@ export default function EditEnquiryPage() {
     };
 
     try {
-        await new Promise(resolve => setTimeout(resolve, 800));
         updateDocumentNonBlocking(enquiryRef, updatedEnquiry);
         toast({ title: 'Enquiry Updated', description: 'Changes have been successfully saved.' });
         form.reset(values);

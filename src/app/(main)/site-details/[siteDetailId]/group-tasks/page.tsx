@@ -9,9 +9,9 @@ import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
 import GroupTaskForm from '@/components/projects/group-task-form';
 import { useToast } from '@/hooks/use-toast';
-import { useMemo } from 'react';
+import { useMemo, Suspense } from 'react';
 
-export default function SiteDailyTasksPage() {
+function SiteDailyTasksContent() {
   const params = useParams<{ siteDetailId: string }>();
   const searchParams = useSearchParams();
   const firestore = useFirestore();
@@ -69,5 +69,13 @@ export default function SiteDailyTasksPage() {
             onSave={handleUpdateSite}
         />
     </div>
+  );
+}
+
+export default function SiteDailyTasksPage() {
+  return (
+    <Suspense fallback={<Skeleton className="h-screen w-full" />}>
+      <SiteDailyTasksContent />
+    </Suspense>
   );
 }

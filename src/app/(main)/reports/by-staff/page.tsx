@@ -4,20 +4,17 @@ import { useState, useMemo, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { ArrowLeft, ArrowUp, ArrowDown, Printer, FileText, ChevronLeft, Eye, FolderKanban, Wrench, ShieldQuestion, LifeBuoy, MapPin, Video, ClipboardList, ClipboardCheck, Moon, CalendarPlus, Search, FilterX, Trophy, Zap, RefreshCw, Replace, History, List } from 'lucide-react';
-import { useFirestore, useCollection, useDoc, useMemoFirebase, useAuth, updateDocumentNonBlocking } from '@/firebase';
+import { ArrowLeft, ArrowUp, ArrowDown, Printer, FileText, ChevronLeft, Eye, FilterX, Trophy, Search } from 'lucide-react';
+import { useFirestore, useCollection, useDoc, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
-import type { UserProfile, Project, Appointment, Ticket, SiteVisit, TimeAttendance, Troubleshooting, TicketStatus, Meeting, GeneralTask, Inspection, CompanyProfile, AMC, PointWeights, PPMReport } from '@/lib/types';
+import type { UserProfile, Project, Appointment, Ticket, SiteVisit, TimeAttendance, Troubleshooting, Meeting, GeneralTask, Inspection, CompanyProfile, AMC, PointWeights, PPMReport } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { format, subDays, isWithinInterval, startOfMonth, endOfDay, startOfDay } from 'date-fns';
+import { format, subDays, isWithinInterval, endOfDay, startOfDay } from 'date-fns';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
-import { cn } from '@/lib/utils';
-import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Separator } from '@/components/ui/separator';
 import { useRouter } from 'next/navigation';
 
@@ -136,6 +133,15 @@ export default function ReportByStaffPage() {
         });
     };
 
+    const handleClearFilters = () => {
+        setStartDate(format(subDays(new Date(), 30), 'yyyy-MM-dd'));
+        setEndDate(format(new Date(), 'yyyy-MM-dd'));
+        setSelectedStaffId('');
+        setSearchTerm('');
+        setCategoryFilter('all');
+        setReportType('summary');
+    };
+
     const staffReportData = useMemo(() => {
         if (!mounted || isLoading || !dateRange || !staffUsers || !projects || !appointments || !tickets || !siteVisits || !troubleshootings || !amcs || !meetings || !generalTasks || !inspections || !ppmReports || !weights) return [];
 
@@ -240,7 +246,7 @@ export default function ReportByStaffPage() {
                             overallUniqueDates.add(log.date);
                         }
                     }
-                    if (log.createdByUid === staffId) {
+                    if (log.createdByUid === staff.uid) {
                         if (isWithinInterval(logDate, dateRange)) totalAppUpdates++;
                         if (!overallStart || logDate >= overallStart) cumulativePoints += (w.appUpdate || 0);
                     }
@@ -391,7 +397,7 @@ export default function ReportByStaffPage() {
         return <Skeleton className="h-screen w-full" />;
     }
 
-    if (isPreviewMode && reportData) {
+    if (isPreviewMode) {
         return (
             <div className="max-w-6xl mx-auto space-y-6">
                 <div className="flex justify-between items-center mb-6 print:hidden">

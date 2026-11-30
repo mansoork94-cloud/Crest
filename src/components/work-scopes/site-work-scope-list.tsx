@@ -46,24 +46,38 @@ export default function SiteWorkScopeList({ siteDetail, onDeleteWorkScopes, canM
     );
   };
 
+  const normalizedScopes: WorkScope[] = useMemo(() => {
+    let rawScopes = siteDetail?.workScopes;
+    if (typeof rawScopes === 'string') {
+      try {
+        rawScopes = JSON.parse(rawScopes);
+      } catch {
+        rawScopes = [];
+      }
+    }
+    return Array.isArray(rawScopes) ? rawScopes : [];
+  }, [siteDetail?.workScopes]);
+
   const sortedWorkScopes = useMemo(() => {
-    let sortableItems = [...(siteDetail.workScopes || [])];
+    let sortableItems = [...normalizedScopes];
     if (sortConfig !== null) {
       sortableItems.sort((a, b) => {
         let aValue, bValue;
         
         switch (sortConfig.key) {
           case 'tasks':
-            aValue = a.tasks.length;
-            bValue = b.tasks.length;
+            aValue = Array.isArray(a?.tasks) ? a.tasks.length : 0;
+            bValue = Array.isArray(b?.tasks) ? b.tasks.length : 0;
             break;
           case 'progress':
-            const totalQuantityA = a.tasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
-            const totalQuantityDoneA = a.tasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
+            const tasksA = Array.isArray(a?.tasks) ? a.tasks : [];
+            const totalQuantityA = tasksA.reduce((acc, task) => acc + (task.quantity || 0), 0);
+            const totalQuantityDoneA = tasksA.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
             aValue = totalQuantityA > 0 ? (totalQuantityDoneA / totalQuantityA) * 100 : 0;
             
-            const totalQuantityB = b.tasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
-            const totalQuantityDoneB = b.tasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
+            const tasksB = Array.isArray(b?.tasks) ? b.tasks : [];
+            const totalQuantityB = tasksB.reduce((acc, task) => acc + (task.quantity || 0), 0);
+            const totalQuantityDoneB = tasksB.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
             bValue = totalQuantityB > 0 ? (totalQuantityDoneB / totalQuantityB) * 100 : 0;
             break;
           default:
@@ -77,7 +91,7 @@ export default function SiteWorkScopeList({ siteDetail, onDeleteWorkScopes, canM
       });
     }
     return sortableItems;
-  }, [siteDetail.workScopes, sortConfig]);
+  }, [normalizedScopes, sortConfig]);
 
   const requestSort = (key: SortableKey) => {
     let direction: 'ascending' | 'descending' = 'ascending';
@@ -89,12 +103,12 @@ export default function SiteWorkScopeList({ siteDetail, onDeleteWorkScopes, canM
 
   const getSortIndicator = (key: SortableKey) => {
     if (!sortConfig || sortConfig.key !== key) return null;
-    return sortConfig.direction === 'ascending' ? <ArrowUp className="ml-2 h-4 w-4" /> : <ArrowDown className="ml-2 h-4 w-4" />;
+    return sortConfig.direction === 'ascending' ? <ArrowUp className="ml-1 h-3 w-3 text-[#2e5b3e]" /> : <ArrowDown className="ml-1 h-3 w-3 text-[#2e5b3e]" />;
   }
 
   const handleSelectAll = (checked: boolean | 'indeterminate') => {
     if (checked === true) {
-      setSelectedWorkScopeIds(sortedWorkScopes.map(ws => ws.id) || []);
+      setSelectedWorkScopeIds(sortedWorkScopes.map(ws => ws.id).filter(Boolean) || []);
     } else {
       setSelectedWorkScopeIds([]);
     }
@@ -110,10 +124,10 @@ export default function SiteWorkScopeList({ siteDetail, onDeleteWorkScopes, canM
   const allSelected = sortedWorkScopes.length > 0 && numSelected === sortedWorkScopes.length;
   const isIndeterminate = numSelected > 0 && numSelected < sortedWorkScopes.length;
 
-  if (!siteDetail.workScopes || siteDetail.workScopes.length === 0) {
+  if (normalizedScopes.length === 0) {
     return (
-      <div className="text-center py-12 border border-dashed rounded-lg">
-        <p className="text-muted-foreground">No work scopes defined for this site.</p>
+      <div className="text-center py-10 border border-dashed rounded-xl bg-white">
+        <p className="text-xs text-gray-500 font-medium">No work scopes defined for this site.</p>
       </div>
     );
   }
@@ -122,154 +136,183 @@ export default function SiteWorkScopeList({ siteDetail, onDeleteWorkScopes, canM
 
   return (
     <>
-      <div className="flex items-center justify-end py-4">
-        {canManage && numSelected > 0 && (
-          <div className="flex items-center justify-between bg-muted p-2 rounded-md border w-full">
-              <span className="text-sm font-medium pl-2">{numSelected} work scope{numSelected > 1 ? 's' : ''} selected</span>
-              <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                      <Button variant="destructive" size="sm">
-                          <Trash2 className="mr-2 h-4 w-4" />
-                          Delete Selected
-                      </Button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                      <AlertDialogHeader>
-                          <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                          <AlertDialogDescription>
-                              This will permanently delete the {numSelected} selected work scopes and all their tasks. This action cannot be undone.
-                          </AlertDialogDescription>
-                      </AlertDialogHeader>
-                      <AlertDialogFooter>
-                          <AlertDialogCancel>Cancel</AlertDialogCancel>
-                          <AlertDialogAction onClick={() => {
-                              onDeleteWorkScopes(selectedWorkScopeIds);
-                              setSelectedWorkScopeIds([]);
-                          }}>
-                              Delete
-                          </AlertDialogAction>
-                      </AlertDialogFooter>
-                  </AlertDialogContent>
-              </AlertDialog>
-          </div>
-        )}
-      </div>
-      <div className="rounded-md border overflow-hidden">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                {canManage && (
-                  <TableHead className="w-[50px] px-4">
-                    <Checkbox
-                      checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
-                      onCheckedChange={handleSelectAll}
-                      aria-label="Select all work scopes"
-                    />
+      {canManage && numSelected > 0 && (
+        <div className="flex items-center justify-between bg-emerald-50 p-2.5 rounded-xl border border-emerald-200/80 mb-3">
+          <span className="text-xs font-bold text-[#2e5b3e] pl-2">{numSelected} work scope{numSelected > 1 ? 's' : ''} selected</span>
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button variant="destructive" size="sm" className="h-7.5 rounded-lg text-xs font-semibold">
+                <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                Delete Selected
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent className="rounded-xl">
+              <AlertDialogHeader>
+                <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  This will permanently delete the {numSelected} selected work scopes and all their tasks. This action cannot be undone.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel className="rounded-lg">Cancel</AlertDialogCancel>
+                <AlertDialogAction 
+                  onClick={() => {
+                    onDeleteWorkScopes(selectedWorkScopeIds);
+                    setSelectedWorkScopeIds([]);
+                  }}
+                  className="rounded-lg"
+                >
+                  Delete
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </div>
+      )}
+      <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+        <CardContent className="p-0">
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
+                <TableRow className="h-9 hover:bg-transparent border-none">
+                  {canManage && (
+                    <TableHead className="w-[40px] pl-5 py-2 h-9">
+                      <Checkbox
+                        checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
+                        onCheckedChange={handleSelectAll}
+                        aria-label="Select all work scopes"
+                        className="border-emerald-600/70 data-[state=checked]:bg-[#52ab76]"
+                      />
+                    </TableHead>
+                  )}
+                  <TableHead className="w-[36px] px-1 py-2 h-9"></TableHead>
+                  <TableHead className="w-[50px] px-2 py-2 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">No.</TableHead>
+                  <TableHead className="px-3 py-2 h-9">
+                    <Button variant="ghost" size="sm" onClick={() => requestSort('name')} className="-ml-2 h-7 hover:bg-emerald-100/50 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider px-2">
+                      Name {getSortIndicator('name')}
+                    </Button>
                   </TableHead>
-                )}
-                <TableHead className="w-[40px] px-2"></TableHead>
-                <TableHead>No.</TableHead>
-                <TableHead><Button variant="ghost" onClick={() => requestSort('name')} className="-ml-4 hover:bg-transparent font-bold">Name {getSortIndicator('name')}</Button></TableHead>
-                <TableHead className="font-bold">Description</TableHead>
-                <TableHead><Button variant="ghost" onClick={() => requestSort('tasks')} className="-ml-4 hover:bg-transparent font-bold">Tasks {getSortIndicator('tasks')}</Button></TableHead>
-                <TableHead className="w-[200px]"><Button variant="ghost" onClick={() => requestSort('progress')} className="-ml-4 hover:bg-transparent font-bold">Progress {getSortIndicator('progress')}</Button></TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {sortedWorkScopes.map((ws, index) => {
-                const totalTasks = ws.tasks.length;
-                const totalQuantity = ws.tasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
-                const totalQuantityDone = ws.tasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
-                const completionPercentage = totalQuantity > 0 ? (totalQuantityDone / totalQuantity) * 100 : (ws.tasks.length > 0 && ws.tasks.every(t => t.status === 'Done') ? 100 : 0);
-                const isExpanded = expandedScopeIds.includes(ws.id);
+                  <TableHead className="px-3 py-2 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Description</TableHead>
+                  <TableHead className="px-3 py-2 text-center w-[90px] h-9">
+                    <Button variant="ghost" size="sm" onClick={() => requestSort('tasks')} className="-ml-2 h-7 hover:bg-emerald-100/50 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider px-2">
+                      Tasks {getSortIndicator('tasks')}
+                    </Button>
+                  </TableHead>
+                  <TableHead className="w-[160px] px-3 py-2 h-9">
+                    <Button variant="ghost" size="sm" onClick={() => requestSort('progress')} className="-ml-2 h-7 hover:bg-emerald-100/50 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider px-2">
+                      Progress {getSortIndicator('progress')}
+                    </Button>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {sortedWorkScopes.map((ws, index) => {
+                  const tasks = Array.isArray(ws?.tasks) ? ws.tasks : [];
+                  const totalTasks = tasks.length;
+                  const totalQuantity = tasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
+                  const totalQuantityDone = tasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
+                  const completionPercentage = totalQuantity > 0 ? (totalQuantityDone / totalQuantity) * 100 : (tasks.length > 0 && tasks.every(t => t.status === 'Done') ? 100 : 0);
+                  const isExpanded = ws.id ? expandedScopeIds.includes(ws.id) : false;
+                  const scopeKey = ws.id || `ws-${index}`;
 
-                return (
-                  <React.Fragment key={ws.id}>
-                    <TableRow 
-                      data-state={selectedWorkScopeIds.includes(ws.id) ? "selected" : ""}
-                      onClick={() => router.push(`/site-details/${siteDetail.id}/work-scopes/${ws.id}`)}
-                      className="cursor-pointer"
-                    >
-                      {canManage && (
-                        <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
-                          <Checkbox
-                            checked={selectedWorkScopeIds.includes(ws.id)}
-                            onCheckedChange={(checked) => handleSelect(ws.id, !!checked)}
-                            aria-label={`Select work scope "${ws.name}"`}
-                          />
+                  return (
+                    <React.Fragment key={scopeKey}>
+                      <TableRow 
+                        data-state={ws.id && selectedWorkScopeIds.includes(ws.id) ? "selected" : ""}
+                        onClick={() => ws.id && router.push(`/site-details/${siteDetail.id}/work-scopes/${ws.id}`)}
+                        className="h-10 transition-colors hover:bg-[#f8fbf9] border-b border-gray-100/80 cursor-pointer group"
+                      >
+                        {canManage && (
+                          <TableCell className="pl-5 py-2" onClick={(e) => e.stopPropagation()}>
+                            <Checkbox
+                              checked={ws.id ? selectedWorkScopeIds.includes(ws.id) : false}
+                              onCheckedChange={(checked) => ws.id && handleSelect(ws.id, !!checked)}
+                              aria-label={`Select work scope "${ws.name}"`}
+                              className="border-emerald-600/70 data-[state=checked]:bg-[#52ab76]"
+                            />
+                          </TableCell>
+                        )}
+                        <TableCell className="px-1 py-2" onClick={(e) => e.stopPropagation()}>
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-gray-500 hover:text-[#52ab76] hover:bg-emerald-50" onClick={() => ws.id && toggleExpand(ws.id)} disabled={tasks.length === 0}>
+                             {tasks.length > 0 ? (isExpanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />) : null}
+                          </Button>
                         </TableCell>
+                        <TableCell className="px-2 py-2 text-xs font-semibold text-gray-500">{index + 1}</TableCell>
+                        <TableCell className="px-3 py-2 text-xs font-bold text-gray-900 group-hover:text-[#52ab76] transition-colors">{ws.name}</TableCell>
+                        <TableCell className="px-3 py-2 text-xs text-gray-500 max-w-[280px] truncate">
+                          {ws.description || <span className="italic opacity-50 text-gray-400">No description provided</span>}
+                        </TableCell>
+                        <TableCell className="px-3 py-2 text-xs font-bold text-gray-900 text-center">{totalTasks} items</TableCell>
+                        <TableCell className="px-3 py-2">
+                          <div className="flex items-center gap-2">
+                            <Progress value={completionPercentage} className="h-2 w-full bg-gray-100 [&>div]:bg-[#52ab76] rounded-full" />
+                            <span className="text-[11px] font-extrabold text-[#2e5b3e] bg-[#edf6f0] px-2 py-0.5 rounded-md min-w-[36px] text-center shrink-0">{completionPercentage.toFixed(0)}%</span>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                      {isExpanded && tasks.length > 0 && (
+                         <TableRow>
+                           <TableCell colSpan={colSpan} className="p-0">
+                             <div className="p-3.5 bg-[#f9fbf9] border-y border-emerald-100/80">
+                               <h4 className="font-bold text-[11px] uppercase tracking-wider text-[#2e5b3e] mb-3 ml-2">Deliverables Breakdown: {ws.name}</h4>
+                                <Table className="bg-white rounded-lg border border-gray-100 overflow-hidden">
+                                  <TableHeader className="bg-[#edf6f0]/70">
+                                    <TableRow className="h-8">
+                                      <TableHead className="text-[#2e5b3e] text-[10px] font-bold uppercase tracking-wider">Task Deliverable</TableHead>
+                                      <TableHead className="text-center text-[#2e5b3e] text-[10px] font-bold uppercase tracking-wider">Done / Target</TableHead>
+                                      <TableHead className="text-[#2e5b3e] text-[10px] font-bold uppercase tracking-wider">Due Date</TableHead>
+                                      <TableHead className="text-[#2e5b3e] text-[10px] font-bold uppercase tracking-wider">Status</TableHead>
+                                      <TableHead className="text-[#2e5b3e] text-[10px] font-bold uppercase tracking-wider">Progress</TableHead>
+                                    </TableRow>
+                                  </TableHeader>
+                                  <TableBody>
+                                    {tasks.map((task, taskIdx) => {
+                                      const taskProgress = (task.quantity ?? 0) > 0 ? ((task.quantityDone ?? 0) / task.quantity!) * 100 : (task.status === 'Done' ? 100 : 0);
+                                      const taskKey = task.id || `task-${scopeKey}-${taskIdx}`;
+                                      return (
+                                          <TableRow key={taskKey} className="hover:bg-[#edf6f0]/40 transition-colors border-b border-gray-100">
+                                              <TableCell className="font-bold text-xs text-gray-900">{task.name}</TableCell>
+                                              <TableCell className="text-center text-xs">
+                                                  <span className="font-extrabold text-[#52ab76]">{task.quantityDone || 0}</span>
+                                                  <span className="mx-1 text-gray-400">/</span>
+                                                  <span className="font-semibold text-gray-600">{task.quantity ?? '---'}</span>
+                                              </TableCell>
+                                              <TableCell className="text-xs text-gray-500 font-medium">{task.dueDate ? format(new Date(task.dueDate), 'MMM dd, yyyy') : 'N/A'}</TableCell>
+                                              <TableCell>
+                                                  <Badge 
+                                                    variant="outline" 
+                                                    className={cn(
+                                                      "h-5 text-[9px] uppercase font-bold px-2 rounded-full border",
+                                                      task.status === 'Done' ? "bg-emerald-50 text-[#2e5b3e] border-emerald-200/80" : "bg-gray-100 text-gray-600 border-gray-200"
+                                                    )}
+                                                  >
+                                                      {task.status}
+                                                  </Badge>
+                                              </TableCell>
+                                              <TableCell>
+                                                <div className="flex items-center gap-2">
+                                                  <Progress value={taskProgress} className="h-1.5 w-16 bg-gray-100 [&>div]:bg-[#52ab76] rounded-full" />
+                                                  <span className="text-[10px] font-bold text-[#2e5b3e] bg-[#edf6f0] px-1.5 py-0.5 rounded text-right min-w-[32px]">{taskProgress.toFixed(0)}%</span>
+                                                </div>
+                                              </TableCell>
+                                          </TableRow>
+                                      )
+                                    })}
+                                  </TableBody>
+                                </Table>
+                             </div>
+                           </TableCell>
+                         </TableRow>
                       )}
-                       <TableCell className="px-2" onClick={(e) => e.stopPropagation()}>
-                        <Button variant="ghost" size="icon" onClick={() => toggleExpand(ws.id)} disabled={ws.tasks.length === 0}>
-                           {ws.tasks.length > 0 ? (isExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />) : null}
-                        </Button>
-                      </TableCell>
-                      <TableCell className="font-medium text-muted-foreground">{index + 1}</TableCell>
-                      <TableCell className="font-bold">{ws.name}</TableCell>
-                      <TableCell className="text-xs text-muted-foreground max-w-[300px] truncate">
-                        {ws.description || <span className="italic opacity-50">No description provided</span>}
-                      </TableCell>
-                      <TableCell className="font-medium">{totalTasks} items</TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          <Progress value={completionPercentage} className="h-2 w-full" />
-                          <span className="text-xs font-black w-10 text-right">{completionPercentage.toFixed(0)}%</span>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                    {isExpanded && ws.tasks.length > 0 && (
-                       <TableRow>
-                         <TableCell colSpan={colSpan} className="p-0">
-                           <div className="p-4 bg-muted/30 border-y border-dashed">
-                             <h4 className="font-black text-[10px] uppercase tracking-widest text-primary mb-4 ml-2">Breakdown: {ws.name}</h4>
-                              <Table>
-                                <TableHeader className="bg-background">
-                                  <TableRow>
-                                    <TableHead>Task Deliverable</TableHead>
-                                    <TableHead className="text-center">Done / Target</TableHead>
-                                    <TableHead>Due Date</TableHead>
-                                    <TableHead>Status</TableHead>
-                                    <TableHead>Progress</TableHead>
-                                  </TableRow>
-                                </TableHeader>
-                                <TableBody className="bg-background">
-                                  {ws.tasks.map(task => {
-                                    const taskProgress = (task.quantity ?? 0) > 0 ? ((task.quantityDone ?? 0) / task.quantity!) * 100 : (task.status === 'Done' ? 100 : 0);
-                                    return (
-                                        <TableRow key={task.id} className="hover:bg-primary/5 transition-colors">
-                                            <TableCell className="font-medium">{task.name}</TableCell>
-                                            <TableCell className="text-center">
-                                                <span className="font-black text-primary">{task.quantityDone || 0}</span>
-                                                <span className="mx-1 opacity-40">/</span>
-                                                <span className="font-bold text-muted-foreground">{task.quantity ?? '---'}</span>
-                                            </TableCell>
-                                            <TableCell className="text-xs text-muted-foreground">{task.dueDate ? format(new Date(task.dueDate), 'MMM dd, yyyy') : 'N/A'}</TableCell>
-                                            <TableCell>
-                                                <Badge variant={task.status === 'Done' ? 'default' : 'secondary'} className="h-5 text-[9px] uppercase font-black">
-                                                    {task.status}
-                                                </Badge>
-                                            </TableCell>
-                                            <TableCell>
-                                              <div className="flex items-center gap-2">
-                                                <Progress value={taskProgress} className="h-1.5 w-16" />
-                                                <span className="text-[10px] font-bold w-10 text-right">{taskProgress.toFixed(0)}%</span>
-                                              </div>
-                                            </TableCell>
-                                        </TableRow>
-                                    )
-                                  })}
-                                </TableBody>
-                              </Table>
-                           </div>
-                         </TableCell>
-                       </TableRow>
-                    )}
-                  </React.Fragment>
-                )
-              })}
-            </TableBody>
-          </Table>
-      </div>
+                    </React.Fragment>
+                  )
+                })}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
     </>
   );
+
 }

@@ -43,3 +43,31 @@ next-env.d.ts
 # firebase
 firebase-debug.log
 firestore-debug.log
+*firebase-adminsdk*.json
+firebase-service-account.json
+google-services.json
+GoogleService-Info.plist
+
+# local database & backups
+prisma/*.db
+prisma/*.db-*
+*.sqlite
+*.sqlite3
+
+# installer & logs
+/dist/
+build_output.log
+*.log
+
+# mobile apps (Android & iOS)
+ios-app/node_modules/
+ios-app/.expo/
+ios-app/dist/
+android-app/.gradle/
+android-app/build/
+android-app/app/build/
+android-app/local.properties
+*.apk
+*.aab
+*.jks
+*.keystore

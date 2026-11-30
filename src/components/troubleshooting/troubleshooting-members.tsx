@@ -215,7 +215,12 @@ export default function TroubleshootingMembers({ troubleshooting }: Troubleshoot
                                           </DropdownMenuItem>
                                       ))}
                                       <DropdownMenuSeparator />
-                                      <DropdownMenuItem onClick={() => setMemberToRemove(member)} className="text-destructive text-xs gap-2">
+                                      <DropdownMenuItem
+                                        onSelect={() => {
+                                          setTimeout(() => setMemberToRemove(member), 0);
+                                        }}
+                                        className="text-destructive text-xs gap-2"
+                                      >
                                           <Trash2 className="h-3 w-3" /> Remove Member
                                       </DropdownMenuItem>
                                   </DropdownMenuContent>
@@ -228,7 +233,17 @@ export default function TroubleshootingMembers({ troubleshooting }: Troubleshoot
         </CardContent>
       </Card>
       
-      <AlertDialog open={!!memberToRemove} onOpenChange={(open) => { if (!open) setMemberToRemove(null); }}>
+      <AlertDialog
+        open={!!memberToRemove}
+        onOpenChange={(open) => {
+          if (!open) {
+            setMemberToRemove(null);
+            if (typeof document !== 'undefined') {
+              document.body.style.pointerEvents = '';
+            }
+          }
+        }}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Remove Personnel?</AlertDialogTitle>

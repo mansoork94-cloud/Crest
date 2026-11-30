@@ -5,7 +5,21 @@ import { useProjects } from '@/context/projects-context';
 import { Skeleton } from '@/components/ui/skeleton';
 import { notFound, useParams, useRouter } from 'next/navigation';
 import { useAuth } from '@/firebase';
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
+
+function getSafeWorkScopes(wsData: any): any[] {
+  if (!wsData) return [];
+  if (Array.isArray(wsData)) return wsData;
+  if (typeof wsData === 'string') {
+    try {
+      const parsed = JSON.parse(wsData);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
 
 export default function WorkScopePage() {
   const params = useParams<{ projectId: string; workScopeId: string }>();
@@ -21,32 +35,18 @@ export default function WorkScopePage() {
     }
   }, [isClient, isLoading, router, params.projectId]);
 
-  if (isLoading || isClient) {
-    return (
-        <div className="flex h-screen w-screen items-center justify-center">
-            <div className="flex flex-col items-center gap-4">
-                <Skeleton className="h-12 w-12 rounded-full" />
-                <div className="space-y-2">
-                    <Skeleton className="h-4 w-[250px]" />
-                    <Skeleton className="h-4 w-[200px]" />
-                </div>
-            </div>
-        </div>
-    );
-  }
-  
-  const project = projects.find(p => p.id === params.projectId);
+  const project = useMemo(() => projects.find(p => p.id === params.projectId), [projects, params.projectId]);
+  const workScopes = useMemo(() => getSafeWorkScopes(project?.workScopes), [project?.workScopes]);
+  const workScope = useMemo(() => workScopes.find(ws => ws.id === params.workScopeId), [workScopes, params.workScopeId]);
 
   if (!project) {
     if (!isLoading) notFound();
-    return <div>Loading...</div>
+    return <div className="p-8 text-center"><Skeleton className="h-12 w-12 rounded-full mx-auto" /></div>;
   }
-
-  const workScope = project.workScopes.find(ws => ws.id === params.workScopeId);
 
   if (!workScope) {
     if (!isLoading) notFound();
-    return <div>Loading...</div>
+    return <div className="p-8 text-center"><Skeleton className="h-12 w-12 rounded-full mx-auto" /></div>;
   }
 
   return <WorkScopeDashboard project={project} workScope={workScope} />;

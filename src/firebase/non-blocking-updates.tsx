@@ -1,117 +1,84 @@
 'use client';
-    
-import {
-  setDoc,
-  addDoc,
-  updateDoc,
-  deleteDoc,
-  CollectionReference,
-  DocumentReference,
-  SetOptions,
-} from 'firebase/firestore';
-import { errorEmitter } from '@/firebase/error-emitter';
-import {FirestorePermissionError} from '@/firebase/errors';
 
-/**
- * Utility to remove undefined values from an object recursively.
- * Firestore does not accept undefined values; it requires null or omission.
- */
-export function removeUndefined(data: any): any {
-  if (data === null || typeof data !== 'object' || data instanceof Date) {
-    return data;
+import { apiAddDoc, apiSetDoc, apiUpdateDoc, apiDeleteDoc, removeUndefined } from '@/lib/api-mutations';
+
+export { removeUndefined };
+
+export function extractPath(ref: any): string {
+  if (!ref) return '';
+  if (typeof ref === 'string') return ref;
+  if (ref.path && typeof ref.path === 'string') return ref.path;
+  if (ref._path?.segments && Array.isArray(ref._path.segments)) return ref._path.segments.join('/');
+  if (ref._key?.path?.segments && Array.isArray(ref._key.path.segments)) return ref._key.path.segments.join('/');
+  if (ref._query?.path?.segments && Array.isArray(ref._query.path.segments)) return ref._query.path.segments.join('/');
+  if (ref._query?.path?.canonicalString && typeof ref._query.path.canonicalString === 'function') {
+    return ref._query.path.canonicalString();
   }
+  return '';
+}
 
-  if (Array.isArray(data)) {
-    return data.map(removeUndefined);
+export function setDocumentNonBlocking(docRef: any, data: any, options?: any) {
+  const path = extractPath(docRef);
+  if (!path) {
+    console.error('setDocumentNonBlocking: Invalid path for docRef', docRef);
+    return Promise.resolve();
   }
+  return apiSetDoc(path, data).catch((err) => console.error('Set doc error:', err));
+}
 
-  const cleaned: any = {};
-  for (const key in data) {
-    if (Object.prototype.hasOwnProperty.call(data, key)) {
-      const value = data[key];
-      if (value !== undefined) {
-        cleaned[key] = removeUndefined(value);
-      }
-    }
+export function addDocumentNonBlocking(colRef: any, data: any) {
+  const path = extractPath(colRef);
+  if (!path) {
+    console.error('addDocumentNonBlocking: Invalid path for colRef', colRef);
+    return Promise.resolve(null);
   }
-  return cleaned;
+  return apiAddDoc(path, data).catch((err) => {
+    console.error('Add doc error:', err);
+    throw err;
+  });
 }
 
-/**
- * Initiates a setDoc operation for a document reference.
- * Does NOT await the write operation internally.
- */
-export function setDocumentNonBlocking(docRef: DocumentReference, data: any, options: SetOptions) {
-  const cleanedData = removeUndefined(data);
-  setDoc(docRef, cleanedData, options).catch(error => {
-    errorEmitter.emit(
-      'permission-error',
-      new FirestorePermissionError({
-        path: docRef.path,
-        operation: 'write', // or 'create'/'update' based on options
-        requestResourceData: cleanedData,
-      })
-    )
-  })
-  // Execution continues immediately
+export function updateDocumentNonBlocking(docRef: any, data: any) {
+  const path = extractPath(docRef);
+  if (!path) {
+    console.error('updateDocumentNonBlocking: Invalid path for docRef', docRef);
+    return Promise.resolve();
+  }
+  return apiUpdateDoc(path, data).catch((err) => console.error('Update doc error:', err));
 }
 
-
-/**
- * Initiates an addDoc operation for a collection reference.
- * Does NOT await the write operation internally.
- * Returns the Promise for the new doc ref, but typically not awaited by caller.
- */
-export function addDocumentNonBlocking(colRef: CollectionReference, data: any) {
-  const cleanedData = removeUndefined(data);
-  const promise = addDoc(colRef, cleanedData)
-    .catch(error => {
-      errorEmitter.emit(
-        'permission-error',
-        new FirestorePermissionError({
-          path: colRef.path,
-          operation: 'create',
-          requestResourceData: cleanedData,
-        })
-      )
-    });
-  return promise;
+export function deleteDocumentNonBlocking(docRef: any) {
+  const path = extractPath(docRef);
+  if (!path) {
+    console.error('deleteDocumentNonBlocking: Invalid path for docRef', docRef);
+    return Promise.resolve();
+  }
+  return apiDeleteDoc(path).catch((err) => console.error('Delete doc error:', err));
 }
 
+// Named aliases matching standard Firestore mutation APIs for compatibility
+export const addDoc = addDocumentNonBlocking;
+export const setDoc = setDocumentNonBlocking;
+export const updateDoc = updateDocumentNonBlocking;
+export const deleteDoc = deleteDocumentNonBlocking;
 
-/**
- * Initiates an updateDoc operation for a document reference.
- * Does NOT await the write operation internally.
- */
-export function updateDocumentNonBlocking(docRef: DocumentReference, data: any) {
-  const cleanedData = removeUndefined(data);
-  updateDoc(docRef, cleanedData)
-    .catch(error => {
-      errorEmitter.emit(
-        'permission-error',
-        new FirestorePermissionError({
-          path: docRef.path,
-          operation: 'update',
-          requestResourceData: cleanedData,
-        })
-      )
-    });
-}
-
-
-/**
- * Initiates a deleteDoc operation for a document reference.
- * Does NOT await the write operation internally.
- */
-export function deleteDocumentNonBlocking(docRef: DocumentReference) {
-  deleteDoc(docRef)
-    .catch(error => {
-      errorEmitter.emit(
-        'permission-error',
-        new FirestorePermissionError({
-          path: docRef.path,
-          operation: 'delete',
-        })
-      )
-    });
+export function writeBatch(firestore?: any) {
+  const pendingOps: Array<() => Promise<any>> = [];
+  return {
+    set(docRef: any, data: any) {
+      const path = extractPath(docRef);
+      if (path) pendingOps.push(() => apiSetDoc(path, data));
+    },
+    update(docRef: any, data: any) {
+      const path = extractPath(docRef);
+      if (path) pendingOps.push(() => apiUpdateDoc(path, data));
+    },
+    delete(docRef: any) {
+      const path = extractPath(docRef);
+      if (path) pendingOps.push(() => apiDeleteDoc(path));
+    },
+    async commit() {
+      await Promise.all(pendingOps.map((op) => op().catch(() => {})));
+    },
+  };
 }

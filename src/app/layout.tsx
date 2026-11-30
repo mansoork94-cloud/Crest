@@ -1,4 +1,3 @@
-
 import type {Metadata} from 'next';
 import './globals.css';
 import { Toaster } from "@/components/ui/toaster"
@@ -25,6 +24,34 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              (function() {
+                if (typeof window === 'undefined') return;
+                const cleanNode = function(el) {
+                  if (el && el.nodeType === 1) {
+                    el.removeAttribute('bis_skin_checked');
+                    el.removeAttribute('bis_size');
+                    el.removeAttribute('bis_id');
+                  }
+                };
+                document.querySelectorAll('[bis_skin_checked],[bis_size],[bis_id]').forEach(cleanNode);
+                const observer = new MutationObserver(function(mutations) {
+                  for (var i = 0; i < mutations.length; i++) {
+                    cleanNode(mutations[i].target);
+                  }
+                });
+                observer.observe(document.documentElement, {
+                  attributes: true,
+                  subtree: true,
+                  attributeFilter: ['bis_skin_checked', 'bis_size', 'bis_id']
+                });
+                setTimeout(function() { observer.disconnect(); }, 2500);
+              })();
+            `,
+          }}
+        />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link href="https://fonts.googleapis.com/css2?family=Lato:ital,wght@0,400;0,700;1,400;1,700&family=Montserrat:ital,wght@0,400;0,700&display=swap" rel="stylesheet" />

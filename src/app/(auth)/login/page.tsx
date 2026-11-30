@@ -1,78 +1,51 @@
-
 'use client';
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { getAuth, signInWithEmailAndPassword, signOut } from 'firebase/auth';
-import { doc, getDoc, updateDoc, arrayUnion } from 'firebase/firestore';
-import { useFirestore } from '@/firebase';
+import { useAuth } from '@/firebase/auth/auth-provider';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
-import type { UserProfile } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
+import { Mail, Lock, Eye, EyeOff, Loader2, Sparkles, ArrowRight } from 'lucide-react';
 
 export default function LoginPage() {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [email, setEmail] = useState('admin@crest.local');
+  const [password, setPassword] = useState('admin123');
+  const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const { setUser } = useAuth();
   const router = useRouter();
-  const firestore = useFirestore();
   const { toast } = useToast();
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
-    const auth = getAuth();
-    
-    if (!firestore) {
-        toast({
-            variant: 'destructive',
-            title: 'Login Failed',
-            description: 'Could not connect to the database.',
-        });
-        setIsLoading(false);
-        return;
-    }
 
     try {
-      const userCredential = await signInWithEmailAndPassword(auth, email, password);
-      const user = userCredential.user;
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      });
 
-      // Check user profile status in Firestore
-      const userDocRef = doc(firestore, 'users', user.uid);
-      const userDocSnap = await getDoc(userDocRef);
+      const data = await res.json();
 
-      if (userDocSnap.exists()) {
-        const userProfile = userDocSnap.data() as UserProfile;
-        if (userProfile.status === 'active') {
-          // Record login time and history
-          const now = new Date().toISOString();
-          await updateDoc(userDocRef, {
-            lastLoginAt: now,
-            loginHistory: arrayUnion(now)
-          });
-          
-          router.push('/dashboard');
-        } else {
-          await signOut(auth);
-          toast({
-            variant: 'destructive',
-            title: 'Login Denied',
-            description: 'Your account is pending approval or has been disabled.',
-            duration: 5000,
-          });
-          setIsLoading(false);
-        }
+      if (res.ok && data.user) {
+        setUser(data.user);
+        toast({
+          title: 'Login Successful',
+          description: `Welcome back, ${data.user.displayName || data.user.email}!`,
+        });
+        router.push('/dashboard');
+        router.refresh();
       } else {
-        // This case should ideally not happen if signup is robust
-        await signOut(auth);
         toast({
           variant: 'destructive',
           title: 'Login Failed',
-          description: 'Your user profile could not be found. Please contact an admin.',
+          description: data.error || 'Invalid credentials',
         });
         setIsLoading(false);
       }
@@ -80,64 +53,99 @@ export default function LoginPage() {
       toast({
         variant: 'destructive',
         title: 'Login Failed',
-        description: error.message,
+        description: error.message || 'Server error',
       });
       setIsLoading(false);
     }
   };
 
   return (
-    <Card className="w-full max-w-sm">
-        <CardHeader>
-            <div className="flex flex-col items-center text-center">
-                 <div className="bg-primary p-3 rounded-lg flex items-center justify-center mb-4">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-primary-foreground"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"></path></svg>
-                </div>
-                <CardTitle className="text-2xl font-headline font-bold">Crest</CardTitle>
-                <CardDescription className="text-balance text-muted-foreground">
-                    Enter your credentials to access your account
-                </CardDescription>
+    <Card className="w-full max-w-md rounded-3xl border border-border/80 bg-card/95 shadow-2xl backdrop-blur-xl overflow-hidden" suppressHydrationWarning>
+      <CardHeader className="pb-4 pt-8 text-center" suppressHydrationWarning>
+        <div className="flex flex-col items-center justify-center space-y-3" suppressHydrationWarning>
+          <div className="relative group" suppressHydrationWarning>
+            <div className="absolute -inset-1 rounded-2xl bg-gradient-to-r from-primary to-emerald-500 blur opacity-40 group-hover:opacity-75 transition-opacity" />
+            <div className="relative bg-primary p-3.5 rounded-2xl shadow-lg flex items-center justify-center text-primary-foreground">
+              <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"></path>
+              </svg>
             </div>
-        </CardHeader>
-        <CardContent>
-            <form onSubmit={handleLogin} className="grid gap-4">
-                <div className="grid gap-2">
-                    <Label htmlFor="email">Email</Label>
-                    <Input
-                    id="email"
-                    type="email"
-                    placeholder="m@example.com"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    />
-                </div>
-                <div className="grid gap-2">
-                    <Label htmlFor="password">Password</Label>
-                    <Input
-                    id="password"
-                    type="password"
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    />
-                </div>
-                <Button className="w-full" type="submit" disabled={isLoading}>
-                    {isLoading ? 'Logging in...' : 'Login'}
-                </Button>
-            </form>
-        </CardContent>
-        <CardFooter>
-            <p className="w-full text-center text-sm text-muted-foreground">
-                Don&apos;t have an account?{' '}
-                <Link
-                href="/signup"
-                className="font-semibold text-primary underline-offset-4 hover:underline"
-                >
-                Sign up
-                </Link>
-            </p>
-        </CardFooter>
+          </div>
+
+          <div className="space-y-1">
+            <CardTitle className="text-3xl font-headline font-bold tracking-tight">Crest</CardTitle>
+            <CardDescription className="text-xs text-muted-foreground">
+              Enter your credentials to access your account workspace.
+            </CardDescription>
+          </div>
+        </div>
+      </CardHeader>
+
+      <CardContent className="px-8 py-4" suppressHydrationWarning>
+        <form onSubmit={handleLogin} className="space-y-4" suppressHydrationWarning>
+          <div className="space-y-1.5" suppressHydrationWarning>
+            <Label htmlFor="email" className="text-xs font-semibold text-foreground/90">Email Address</Label>
+            <div className="relative">
+              <Mail className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+              <Input
+                id="email"
+                type="email"
+                placeholder="admin@crest.local"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="pl-9 h-10 rounded-xl text-xs bg-background/50 border-border/70 focus:bg-background transition-colors"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1.5" suppressHydrationWarning>
+            <div className="flex items-center justify-between">
+              <Label htmlFor="password" className="text-xs font-semibold text-foreground/90">Password</Label>
+            </div>
+            <div className="relative">
+              <Lock className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+              <Input
+                id="password"
+                type={showPassword ? "text" : "password"}
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="pl-9 pr-9 h-10 rounded-xl text-xs bg-background/50 border-border/70 focus:bg-background transition-colors"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="absolute right-3 top-3 text-muted-foreground hover:text-foreground transition-colors"
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
+
+          <Button 
+            className="w-full rounded-xl h-11 font-semibold shadow-md shadow-primary/20 transition-all hover:scale-[1.01] active:scale-[0.99] mt-2" 
+            type="submit" 
+            disabled={isLoading}
+          >
+            {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {isLoading ? 'Authenticating...' : 'Sign In'}
+            {!isLoading && <ArrowRight className="ml-1.5 h-4 w-4" />}
+          </Button>
+        </form>
+      </CardContent>
+
+      <CardFooter className="pb-8 pt-2 text-center" suppressHydrationWarning>
+        <p className="w-full text-xs text-muted-foreground">
+          Don&apos;t have an account?{' '}
+          <Link
+            href="/signup"
+            className="font-bold text-primary hover:underline underline-offset-4 transition-colors"
+          >
+            Create an account
+          </Link>
+        </p>
+      </CardFooter>
     </Card>
   );
 }
