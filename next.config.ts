@@ -9,6 +9,8 @@ const withPWA = withPWAInit({
 
 const nextConfig: NextConfig = {
   output: 'standalone',
+  // Hostinger expects the build output in ./build
+  distDir: 'build',
   /* config options here */
   turbopack: {
     resolveAlias: {

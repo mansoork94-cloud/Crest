@@ -23,23 +23,23 @@ if not exist "prisma\dev.db" (
 )
 
 :: Copy static assets to standalone directory if needed
-if exist ".next\standalone" (
-    if not exist ".next\standalone\public" (
-        xcopy /E /I /Y "public" ".next\standalone\public" >nul 2>&1
+if exist "build\standalone" (
+    if not exist "build\standalone\public" (
+        xcopy /E /I /Y "public" "build\standalone\public" >nul 2>&1
     )
-    if not exist ".next\standalone\.next\static" (
-        xcopy /E /I /Y ".next\static" ".next\standalone\.next\static" >nul 2>&1
+    if not exist "build\standalone\build\static" (
+        xcopy /E /I /Y "build\static" "build\standalone\build\static" >nul 2>&1
     )
 )
 
 echo Starting CREST Web Server on http://localhost:%PORT% ...
 start cmd /c "timeout /t 2 /nobreak >nul && start http://localhost:%PORT%"
 
-if exist ".next\standalone\server.js" (
+if exist "build\standalone\server.js" (
     echo Running standalone server...
     set PORT=%PORT%
-    node ".next\standalone\server.js"
-) else if exist ".next" (
+    node "build\standalone\server.js"
+) else if exist "build" (
     echo Running production server...
     call npm run start -- -p %PORT%
 ) else (

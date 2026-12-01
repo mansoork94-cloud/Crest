@@ -14,8 +14,8 @@ if %errorlevel% neq 0 (
 )
 
 echo Copying static files to standalone bundle...
-if exist "%~dp0public" xcopy /E /I /Y "%~dp0public" "%~dp0.next\standalone\public" >nul 2>&1
-if exist "%~dp0.next\static" xcopy /E /I /Y "%~dp0.next\static" "%~dp0.next\standalone\.next\static" >nul 2>&1
+if exist "%~dp0public" xcopy /E /I /Y "%~dp0public" "%~dp0build\standalone\public" >nul 2>&1
+if exist "%~dp0build\static" xcopy /E /I /Y "%~dp0build\static" "%~dp0build\standalone\build\static" >nul 2>&1
 
 echo [2/3] Generating Prisma Client...
 call npx prisma generate
