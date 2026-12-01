@@ -7,7 +7,7 @@
     "genkit:dev": "genkit start -- tsx src/ai/dev.ts",
     "genkit:watch": "genkit start -- tsx --watch src/ai/dev.ts",
     "build": "node scripts/prisma-db.cjs && next build",
-    "start": "next start -H 0.0.0.0 -p 9002",
+    "start": "node scripts/prisma-db.cjs --runtime && next start -H 0.0.0.0 -p 9002",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "db:push": "prisma db push",
