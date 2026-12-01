@@ -16,6 +16,7 @@ import { EmptyStateCard, KpiMiniCard, StatusPill } from '../components/Common';
 import {
   AmcItem,
   InspectionItemData,
+  InspectionUpdatePayload,
   PpmVisitItem,
   ProjectItem,
   SiteVisitItem,
@@ -34,8 +35,9 @@ interface AssignedPpmRow {
 
 const PPM_STATUSES = ['Scheduled', 'In Progress', 'Completed'] as const;
 const SV_STATUSES = ['planned', 'in progress', 'completed'] as const;
-const INSP_STATUSES = ['Scheduled', 'In Progress', 'Completed'] as const;
-const INSP_RESULTS = ['Pending', 'Pass', 'Fail'] as const;
+const INSP_TYPES = ['ADMCC', 'SIRA', 'NONE'] as const;
+const INSP_STATUSES = ['Scheduled', 'In Progress', 'Completed', 'Cancelled'] as const;
+const INSP_RESULTS = ['Complied', 'Failed'] as const;
 
 export function FieldScreen({
   amcs,
@@ -77,9 +79,7 @@ export function FieldScreen({
   ) => Promise<void>;
   onUpdateInspection: (
     inspectionId: string,
-    status: string,
-    result: string | null,
-    summary: string
+    updates: InspectionUpdatePayload
   ) => Promise<void>;
   onUpdateTool: (
     toolId: string,
@@ -590,8 +590,8 @@ export function FieldScreen({
           inspection={editingInsp}
           isBusy={isBusy}
           onClose={() => setEditingInsp(null)}
-          onSave={async (status, result, summary) => {
-            await onUpdateInspection(editingInsp.id, status, result, summary);
+          onSave={async (updates) => {
+            await onUpdateInspection(editingInsp.id, updates);
             setEditingInsp(null);
           }}
         />
@@ -1049,15 +1049,56 @@ function InspectionModal({
   inspection: InspectionItemData;
   isBusy: boolean;
   onClose: () => void;
-  onSave: (status: string, result: string | null, summary: string) => Promise<void>;
+  onSave: (updates: InspectionUpdatePayload) => Promise<void>;
 }) {
+  const initialType =
+    INSP_TYPES.find((t) => t.toLowerCase() === (inspection.inspectionType || '').toLowerCase()) ||
+    'ADMCC';
+  const initialResult =
+    INSP_RESULTS.find((r) => r.toLowerCase() === (inspection.result || '').toLowerCase()) || '';
+
+  const [inspectionType, setInspectionType] = useState<string>(initialType);
+  const [title, setTitle] = useState(inspection.title || '');
+  const [date, setDate] = useState(inspection.date || '');
   const [status, setStatus] = useState(inspection.status || 'Scheduled');
-  const [result, setResult] = useState(inspection.result || 'Pending');
+  const [result, setResult] = useState<string>(initialResult);
+  const [admccInspectorName, setAdmccInspectorName] = useState(
+    inspection.admccInspectorName || ''
+  );
+  const [admccInspectorMobile, setAdmccInspectorMobile] = useState(
+    inspection.admccInspectorMobile || ''
+  );
   const [summary, setSummary] = useState(inspection.summary || '');
 
+  const isCompleted = status.toLowerCase() === 'completed';
+
   const handleSave = async () => {
+    if (!title.trim()) {
+      Alert.alert('Validation Error', 'Inspection Site / Title is required.');
+      return;
+    }
+    if (!date.trim()) {
+      Alert.alert('Validation Error', 'Inspection Date is required.');
+      return;
+    }
+    if (isCompleted && !result) {
+      Alert.alert('Validation Error', 'Result is required when status is Completed.');
+      return;
+    }
     try {
-      await onSave(status, result === 'Pending' ? null : result, summary.trim());
+      await onSave({
+        title: title.trim(),
+        siteId: inspection.siteId || title.trim(),
+        siteName: title.trim(),
+        clientId: inspection.clientId || null,
+        date: date.trim(),
+        status,
+        result: isCompleted ? result : null,
+        inspectionType,
+        admccInspectorName: admccInspectorName.trim(),
+        admccInspectorMobile: admccInspectorMobile.trim(),
+        summary: summary.trim(),
+      });
     } catch (e: any) {
       Alert.alert('Update Failed', e?.message || 'Could not update inspection.');
     }
@@ -1067,19 +1108,55 @@ function InspectionModal({
     <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <View style={styles.modalRoot}>
         <View style={styles.modalHeader}>
-          <Text style={styles.modalTitle}>Update Inspection</Text>
+          <Text style={styles.modalTitle}>Edit Inspection</Text>
           <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
             <Ionicons name="close" size={22} color={Colors.text} />
           </TouchableOpacity>
         </View>
 
         <ScrollView contentContainerStyle={styles.modalBody}>
-          <Text style={styles.modalItemTitle}>{inspection.title}</Text>
-          <Text style={styles.modalItemSub}>
-            {[inspection.siteName, inspection.date].filter(Boolean).join(' • ')}
-          </Text>
+          <Text style={styles.fieldLabel}>Inspection Type</Text>
+          <View style={styles.statusRow}>
+            {INSP_TYPES.map((t) => {
+              const active = inspectionType.toLowerCase() === t.toLowerCase();
+              return (
+                <TouchableOpacity
+                  key={t}
+                  style={[styles.statusOption, active && styles.statusOptionActive]}
+                  onPress={() => setInspectionType(t)}
+                >
+                  <Text
+                    style={[
+                      styles.statusOptionText,
+                      active && styles.statusOptionTextActive,
+                    ]}
+                  >
+                    {t}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
 
-          <Text style={styles.fieldLabel}>Inspection Status</Text>
+          <Text style={styles.fieldLabel}>Inspection Site / Title</Text>
+          <TextInput
+            style={styles.input}
+            value={title}
+            onChangeText={setTitle}
+            placeholder="e.g. Quarterly Site Check"
+            placeholderTextColor={Colors.textMuted}
+          />
+
+          <Text style={styles.fieldLabel}>Inspection Date (YYYY-MM-DD)</Text>
+          <TextInput
+            style={styles.input}
+            value={date}
+            onChangeText={setDate}
+            placeholder="YYYY-MM-DD"
+            placeholderTextColor={Colors.textMuted}
+          />
+
+          <Text style={styles.fieldLabel}>Status</Text>
           <View style={styles.statusRow}>
             {INSP_STATUSES.map((st) => {
               const active = status.toLowerCase() === st.toLowerCase();
@@ -1102,30 +1179,53 @@ function InspectionModal({
             })}
           </View>
 
-          <Text style={styles.fieldLabel}>Result</Text>
-          <View style={styles.statusRow}>
-            {INSP_RESULTS.map((res) => {
-              const active = result.toLowerCase() === res.toLowerCase();
-              return (
-                <TouchableOpacity
-                  key={res}
-                  style={[styles.statusOption, active && styles.statusOptionActive]}
-                  onPress={() => setResult(res)}
-                >
-                  <Text
-                    style={[
-                      styles.statusOptionText,
-                      active && styles.statusOptionTextActive,
-                    ]}
-                  >
-                    {res}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
+          {isCompleted && (
+            <>
+              <Text style={styles.fieldLabel}>Inspection Result</Text>
+              <View style={styles.statusRow}>
+                {INSP_RESULTS.map((res) => {
+                  const active = result.toLowerCase() === res.toLowerCase();
+                  return (
+                    <TouchableOpacity
+                      key={res}
+                      style={[styles.statusOption, active && styles.statusOptionActive]}
+                      onPress={() => setResult(res)}
+                    >
+                      <Text
+                        style={[
+                          styles.statusOptionText,
+                          active && styles.statusOptionTextActive,
+                        ]}
+                      >
+                        {res}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </>
+          )}
 
-          <Text style={styles.fieldLabel}>Inspection Summary</Text>
+          <Text style={styles.fieldLabel}>Inspector Name (Optional)</Text>
+          <TextInput
+            style={styles.input}
+            value={admccInspectorName}
+            onChangeText={setAdmccInspectorName}
+            placeholder="Inspector's Name"
+            placeholderTextColor={Colors.textMuted}
+          />
+
+          <Text style={styles.fieldLabel}>Mobile Number (Optional)</Text>
+          <TextInput
+            style={styles.input}
+            value={admccInspectorMobile}
+            onChangeText={setAdmccInspectorMobile}
+            placeholder="Inspector's Mobile"
+            keyboardType="phone-pad"
+            placeholderTextColor={Colors.textMuted}
+          />
+
+          <Text style={styles.fieldLabel}>Overall Summary &amp; Recommendations</Text>
           <TextInput
             style={[styles.input, styles.textArea]}
             multiline
@@ -1133,7 +1233,7 @@ function InspectionModal({
             textAlignVertical="top"
             value={summary}
             onChangeText={setSummary}
-            placeholder="Enter inspection findings, remarks, or sign-off notes..."
+            placeholder="Provide a summary of the visit, observations, and recommendations..."
             placeholderTextColor={Colors.textMuted}
           />
         </ScrollView>
@@ -1148,7 +1248,7 @@ function InspectionModal({
             onPress={handleSave}
           >
             <Text style={styles.saveBtnText}>
-              {isBusy ? 'Saving...' : 'Save Inspection'}
+              {isBusy ? 'Saving...' : 'Save Changes'}
             </Text>
           </TouchableOpacity>
         </View>

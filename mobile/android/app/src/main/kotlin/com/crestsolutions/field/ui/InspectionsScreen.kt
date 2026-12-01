@@ -2,6 +2,7 @@ package com.crestsolutions.field.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,11 +11,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.LocationCity
@@ -43,9 +47,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.crestsolutions.field.data.InspectionItemData
+import com.crestsolutions.field.data.InspectionUpdatePayload
 import com.crestsolutions.field.ui.theme.CrestForest
 import com.crestsolutions.field.ui.theme.CrestGreen
 import com.crestsolutions.field.ui.theme.CrestMintBg
+
+private val INSPECTION_TYPES = listOf("ADMCC", "SIRA", "NONE")
+private val INSPECTION_STATUSES = listOf("Scheduled", "In Progress", "Completed", "Cancelled")
+private val INSPECTION_RESULTS = listOf("Complied", "Failed")
 
 @Composable
 fun InspectionsScreen(
@@ -53,7 +62,7 @@ fun InspectionsScreen(
     isBusy: Boolean,
     focusedInspectionId: String? = null,
     onFocusConsumed: () -> Unit = {},
-    onUpdateInspection: (id: String, status: String, result: String?, summary: String) -> Unit
+    onUpdateInspection: (id: String, updates: InspectionUpdatePayload) -> Unit
 ) {
     var search by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf("All") }
@@ -75,6 +84,7 @@ fun InspectionsScreen(
             val matchesSearch = search.isBlank() ||
                 item.title.contains(search, ignoreCase = true) ||
                 item.siteName.contains(search, ignoreCase = true) ||
+                (item.inspectionType ?: "").contains(search, ignoreCase = true) ||
                 (item.admccInspectorName ?: "").contains(search, ignoreCase = true)
             matchesFilter && matchesSearch
         }
@@ -100,8 +110,11 @@ fun InspectionsScreen(
         }
 
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("All", "Scheduled", "In Progress", "Completed").forEach { tab ->
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                (listOf("All") + INSPECTION_STATUSES).forEach { tab ->
                     FilterChip(
                         selected = filter == tab,
                         onClick = { filter = tab },
@@ -133,6 +146,7 @@ fun InspectionsScreen(
         } else {
             items(filtered, key = { it.id }) { insp ->
                 val isCompleted = insp.status.equals("Completed", ignoreCase = true)
+                val isCancelled = insp.status.equals("Cancelled", ignoreCase = true)
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -157,18 +171,48 @@ fun InspectionsScreen(
                                 color = Color(0xFF111827),
                                 modifier = Modifier.weight(1f)
                             )
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(20.dp))
-                                    .background(if (isCompleted) CrestMintBg else Color(0xFFE0F2FE))
-                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = insp.status,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isCompleted) CrestForest else Color(0xFF0369A1)
-                                )
+                                if (!insp.inspectionType.isNullOrBlank()) {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(20.dp))
+                                            .background(Color(0xFFF3F4F6))
+                                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                                    ) {
+                                        Text(
+                                            text = insp.inspectionType,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = Color(0xFF374151)
+                                        )
+                                    }
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(20.dp))
+                                        .background(
+                                            when {
+                                                isCompleted -> CrestMintBg
+                                                isCancelled -> Color(0xFFFEE2E2)
+                                                else -> Color(0xFFE0F2FE)
+                                            }
+                                        )
+                                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                                ) {
+                                    Text(
+                                        text = insp.status,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = when {
+                                            isCompleted -> CrestForest
+                                            isCancelled -> Color(0xFFB91C1C)
+                                            else -> Color(0xFF0369A1)
+                                        }
+                                    )
+                                }
                             }
                         }
 
@@ -193,18 +237,19 @@ fun InspectionsScreen(
                                 Text(text = insp.date.ifBlank { "No date" }, fontSize = 12.sp, color = Color.Gray)
                             }
                             if (!insp.result.isNullOrBlank()) {
+                                val isFailed = insp.result.equals("Failed", ignoreCase = true)
                                 Text(
                                     text = "Result: ${insp.result}",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = CrestForest
+                                    color = if (isFailed) Color(0xFFB91C1C) else CrestForest
                                 )
                             }
                         }
 
                         if (!insp.admccInspectorName.isNullOrBlank()) {
                             Text(
-                                text = "ADMCC Inspector: ${insp.admccInspectorName}" +
+                                text = "Inspector: ${insp.admccInspectorName}" +
                                     (insp.admccInspectorMobile?.let { " ($it)" } ?: ""),
                                 fontSize = 11.sp,
                                 color = Color.Gray
@@ -219,19 +264,70 @@ fun InspectionsScreen(
     }
 
     editingInspection?.let { insp ->
-        var status by remember(insp.id) { mutableStateOf(insp.status) }
-        var result by remember(insp.id) { mutableStateOf(insp.result ?: "Pending") }
+        var inspectionType by remember(insp.id) {
+            mutableStateOf(
+                INSPECTION_TYPES.firstOrNull { it.equals(insp.inspectionType, ignoreCase = true) } ?: "ADMCC"
+            )
+        }
+        var title by remember(insp.id) { mutableStateOf(insp.title) }
+        var date by remember(insp.id) { mutableStateOf(insp.date) }
+        var status by remember(insp.id) { mutableStateOf(insp.status.ifBlank { "Scheduled" }) }
+        var result by remember(insp.id) {
+            mutableStateOf(
+                INSPECTION_RESULTS.firstOrNull { it.equals(insp.result, ignoreCase = true) } ?: ""
+            )
+        }
+        var inspectorName by remember(insp.id) { mutableStateOf(insp.admccInspectorName ?: "") }
+        var inspectorMobile by remember(insp.id) { mutableStateOf(insp.admccInspectorMobile ?: "") }
         var summary by remember(insp.id) { mutableStateOf(insp.summary) }
+
+        val isCompleted = status.equals("Completed", ignoreCase = true)
+        val resultMissing = isCompleted && result.isBlank()
+        val canSave = !isBusy && title.isNotBlank() && date.isNotBlank() && !resultMissing
 
         AlertDialog(
             onDismissRequest = { editingInspection = null },
-            title = { Text("Update Inspection", fontWeight = FontWeight.Bold, fontSize = 17.sp) },
+            title = { Text("Edit Inspection", fontWeight = FontWeight.Bold, fontSize = 17.sp) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(insp.title, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = CrestForest)
-                    Text("Status", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 460.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("Inspection Type", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("Scheduled", "In Progress", "Completed").forEach { s ->
+                        INSPECTION_TYPES.forEach { t ->
+                            FilterChip(
+                                selected = inspectionType == t,
+                                onClick = { inspectionType = t },
+                                label = { Text(t, fontSize = 11.sp) }
+                            )
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = title,
+                        onValueChange = { title = it },
+                        label = { Text("Inspection Site / Title") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    OutlinedTextField(
+                        value = date,
+                        onValueChange = { date = it },
+                        label = { Text("Inspection Date (YYYY-MM-DD)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Text("Status", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        INSPECTION_STATUSES.forEach { s ->
                             FilterChip(
                                 selected = status.equals(s, ignoreCase = true),
                                 onClick = { status = s },
@@ -240,21 +336,46 @@ fun InspectionsScreen(
                         }
                     }
 
-                    Text("Result", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("Pending", "Pass", "Fail").forEach { r ->
-                            FilterChip(
-                                selected = result.equals(r, ignoreCase = true),
-                                onClick = { result = r },
-                                label = { Text(r, fontSize = 11.sp) }
+                    if (isCompleted) {
+                        Text("Inspection Result", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            INSPECTION_RESULTS.forEach { r ->
+                                FilterChip(
+                                    selected = result.equals(r, ignoreCase = true),
+                                    onClick = { result = r },
+                                    label = { Text(r, fontSize = 11.sp) }
+                                )
+                            }
+                        }
+                        if (resultMissing) {
+                            Text(
+                                text = "Result is required when status is Completed.",
+                                fontSize = 11.sp,
+                                color = Color(0xFFB91C1C)
                             )
                         }
                     }
 
                     OutlinedTextField(
+                        value = inspectorName,
+                        onValueChange = { inspectorName = it },
+                        label = { Text("Inspector Name (Optional)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    OutlinedTextField(
+                        value = inspectorMobile,
+                        onValueChange = { inspectorMobile = it },
+                        label = { Text("Mobile Number (Optional)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    OutlinedTextField(
                         value = summary,
                         onValueChange = { summary = it },
-                        label = { Text("Inspection Summary / Notes") },
+                        label = { Text("Overall Summary & Recommendations") },
                         minLines = 3,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -262,14 +383,29 @@ fun InspectionsScreen(
             },
             confirmButton = {
                 Button(
-                    enabled = !isBusy,
+                    enabled = canSave,
                     onClick = {
-                        onUpdateInspection(insp.id, status, result, summary)
+                        onUpdateInspection(
+                            insp.id,
+                            InspectionUpdatePayload(
+                                title = title.trim(),
+                                siteId = insp.siteId.ifBlank { title.trim() },
+                                siteName = title.trim(),
+                                clientId = insp.clientId,
+                                date = date.trim(),
+                                status = status,
+                                result = if (isCompleted) result.ifBlank { null } else null,
+                                inspectionType = inspectionType,
+                                admccInspectorName = inspectorName.trim(),
+                                admccInspectorMobile = inspectorMobile.trim(),
+                                summary = summary.trim()
+                            )
+                        )
                         editingInspection = null
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = CrestGreen)
                 ) {
-                    Text("Save")
+                    Text("Save Changes")
                 }
             },
             dismissButton = {

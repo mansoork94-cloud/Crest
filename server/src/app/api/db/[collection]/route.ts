@@ -3,6 +3,7 @@ import { DataService } from '@/services/data-service';
 import { sendFcmPushToUser } from '@/lib/fcm';
 import { notifyAssignmentsOnCreate } from '@/lib/assignment-notifications';
 import { notifyPointsAchievedOnCreate } from '@/lib/points-notifications';
+import { notifyAdminsOnUserModuleChange } from '@/lib/admin-update-notifications';
 
 export async function GET(
   request: Request,
@@ -44,6 +45,13 @@ export async function POST(
         notifyAssignmentsOnCreate(collection, created || body).catch(() => {});
       }
       notifyPointsAchievedOnCreate(collection, created || body).catch(() => {});
+      notifyAdminsOnUserModuleChange({
+        collection,
+        action: 'created',
+        recordId: (created as any)?.id,
+        record: created || body,
+        patchBody: body,
+      }).catch(() => {});
     }
     return NextResponse.json({ data: created }, { status: 201 });
   } catch (error: any) {

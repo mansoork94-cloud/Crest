@@ -8,6 +8,7 @@ import {
   isPointsTrackedCollection,
   notifyPointsAchievedOnUpdate,
 } from '@/lib/points-notifications';
+import { notifyAdminsOnUserModuleChange } from '@/lib/admin-update-notifications';
 
 export async function GET(
   request: Request,
@@ -53,6 +54,17 @@ export async function PATCH(
 
     if (updated && isPointsTrackedCollection(collection)) {
       notifyPointsAchievedOnUpdate(collection, previousDoc, updated).catch(() => {});
+    }
+
+    if (updated && request.headers.get('x-skip-notifications') !== 'true') {
+      notifyAdminsOnUserModuleChange({
+        collection,
+        action: 'updated',
+        recordId: id,
+        record: updated,
+        patchBody: body,
+        previous: previousDoc,
+      }).catch(() => {});
     }
 
     return NextResponse.json({ data: updated });

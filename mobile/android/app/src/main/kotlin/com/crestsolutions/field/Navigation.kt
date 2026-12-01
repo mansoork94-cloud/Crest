@@ -91,6 +91,7 @@ import com.crestsolutions.field.ui.FieldViewModel
 import com.crestsolutions.field.ui.GeneralTasksScreen
 import com.crestsolutions.field.ui.InspectionsScreen
 import com.crestsolutions.field.ui.LoginScreen
+import com.crestsolutions.field.ui.ManagerDashboardScreen
 import com.crestsolutions.field.ui.ProfileDialog
 import com.crestsolutions.field.ui.ToolsScreen
 import com.crestsolutions.field.ui.PpmScreen
@@ -177,19 +178,28 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
     }
 
     val isAdminMode = remember(currentUser.role) {
-        currentUser.role.lowercase() in setOf("admin", "manager")
+        currentUser.role.lowercase() in setOf("admin", "administrator")
     }
-    val tabs = remember(isAdminMode) {
-        if (isAdminMode) {
-            listOf(
+    val isManagerMode = remember(currentUser.role) {
+        currentUser.role.lowercase() == "manager"
+    }
+    val tabs = remember(isAdminMode, isManagerMode) {
+        when {
+            isAdminMode -> listOf(
                 FieldTab("Overview", Icons.Default.Dashboard),
                 FieldTab("People", Icons.Default.AccessTime),
                 FieldTab("Ops", Icons.Default.Folder),
                 FieldTab("Field", Icons.Default.AssignmentTurnedIn),
                 FieldTab("Business", Icons.Default.Checklist)
             )
-        } else {
-            listOf(
+            isManagerMode -> listOf(
+                FieldTab("Hub", Icons.Default.Dashboard),
+                FieldTab("Team", Icons.Default.AccessTime),
+                FieldTab("Projects", Icons.Default.Folder),
+                FieldTab("Tasks", Icons.Default.Checklist),
+                FieldTab("Field", Icons.Default.AssignmentTurnedIn)
+            )
+            else -> listOf(
                 FieldTab("Home", Icons.Default.Dashboard),
                 FieldTab("Attend", Icons.Default.AccessTime),
                 FieldTab("Projects", Icons.Default.Folder),
@@ -202,8 +212,8 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
     var adminOpsSub by remember { mutableIntStateOf(0) } // 0 = Projects, 1 = Tasks
     var showProfileDialog by remember { mutableStateOf(false) }
 
-    LaunchedEffect(currentUser.uid, isAdminMode) {
-        if (isAdminMode) {
+    LaunchedEffect(currentUser.uid, isAdminMode, isManagerMode) {
+        if (isAdminMode || isManagerMode) {
             viewModel.loadAdminData()
         }
     }
@@ -245,10 +255,15 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
         containerColor = CrestSurface,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
+            val isDarkTopBar = isAdminMode || isManagerMode
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = if (isAdminMode) Color(0xFF0F291E) else Color.White,
-                    titleContentColor = if (isAdminMode) Color.White else CrestForest
+                    containerColor = when {
+                        isAdminMode -> Color(0xFF0F291E)
+                        isManagerMode -> Color(0xFF1E293B)
+                        else -> Color.White
+                    },
+                    titleContentColor = if (isDarkTopBar) Color.White else CrestForest
                 ),
                 title = {
                     Row(
@@ -270,9 +285,17 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = if (isAdminMode) "ADMIN COMMAND • ${tabs[selectedTab].title}" else tabs[selectedTab].title,
+                                text = when {
+                                    isAdminMode -> "ADMIN COMMAND • ${tabs[selectedTab].title}"
+                                    isManagerMode -> "MANAGER HUB • ${tabs[selectedTab].title}"
+                                    else -> tabs[selectedTab].title
+                                },
                                 fontSize = 11.sp,
-                                color = if (isAdminMode) Color(0xFFFBBF24) else Color.Gray,
+                                color = when {
+                                    isAdminMode -> Color(0xFFFBBF24)
+                                    isManagerMode -> Color(0xFF5EEAD4)
+                                    else -> Color.Gray
+                                },
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -294,7 +317,7 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                             displayName = currentUser.displayName,
                             serverBaseUrl = state.serverUrl,
                             size = 30.dp,
-                            borderColor = CrestGreen,
+                            borderColor = if (isManagerMode) Color(0xFF14B8A6) else CrestGreen,
                             borderWidth = 1.5.dp
                         )
                     }
@@ -312,17 +335,25 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                                 }
                             }
                         ) {
-                            Icon(Icons.Default.Notifications, contentDescription = "Notifications", tint = CrestForest)
+                            Icon(
+                                Icons.Default.Notifications,
+                                contentDescription = "Notifications",
+                                tint = if (isDarkTopBar) Color.White else CrestForest
+                            )
                         }
                     }
                     IconButton(onClick = {
                         viewModel.refreshAll()
-                        if (isAdminMode) viewModel.loadAdminData()
+                        if (isAdminMode || isManagerMode) viewModel.loadAdminData()
                     }, enabled = !state.isLoading) {
                         Icon(
                             Icons.Default.Refresh,
                             contentDescription = "Refresh",
-                            tint = if (isAdminMode) Color(0xFFA7F3D0) else CrestForest
+                            tint = when {
+                                isAdminMode -> Color(0xFFA7F3D0)
+                                isManagerMode -> Color(0xFF5EEAD4)
+                                else -> CrestForest
+                            }
                         )
                     }
                     IconButton(onClick = { viewModel.logout() }) {
@@ -340,9 +371,9 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                         icon = { Icon(tab.icon, contentDescription = tab.title) },
                         label = { Text(tab.title, fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
                         colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = CrestForest,
-                            selectedTextColor = CrestForest,
-                            indicatorColor = CrestMintBg
+                            selectedIconColor = if (isManagerMode) Color(0xFF0D9488) else CrestForest,
+                            selectedTextColor = if (isManagerMode) Color(0xFF0D9488) else CrestForest,
+                            indicatorColor = if (isManagerMode) Color(0xFFCCFBF1) else CrestMintBg
                         )
                     )
                 }
@@ -471,8 +502,8 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                                     isBusy = state.isActionBusy,
                                     focusedInspectionId = focusedItemId,
                                     onFocusConsumed = { focusedItemId = null },
-                                    onUpdateInspection = { inspId, status, result, summary ->
-                                        viewModel.updateInspection(inspId, status, result, summary)
+                                    onUpdateInspection = { inspId, updates ->
+                                        viewModel.updateInspection(inspId, updates)
                                     }
                                 )
                                 else -> ToolsScreen(
@@ -499,6 +530,42 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                         onBroadcastSchedule = { date -> viewModel.broadcastSchedulePush(date) }
                     )
                 }
+            } else if (isManagerMode && selectedTab == 0) {
+                ManagerDashboardScreen(
+                    user = currentUser,
+                    summary = state.adminSummary,
+                    requests = state.attendanceRequests,
+                    projects = state.projects,
+                    troubleshootingList = state.troubleshootingList,
+                    generalTasks = state.generalTasks,
+                    amcs = state.amcs,
+                    siteVisits = state.siteVisits,
+                    inspections = state.inspections,
+                    tools = state.tools,
+                    notifications = state.notifications,
+                    isBusy = state.isActionBusy,
+                    onBroadcastSchedule = { date -> viewModel.broadcastSchedulePush(date) },
+                    onRemindNotCheckedIn = { uids -> viewModel.sendCheckInReminderPush(uids) },
+                    onReviewRequest = { reqId, status -> viewModel.reviewAttendanceRequest(reqId, status) },
+                    onJumpTab = { t -> selectedTab = t },
+                    onJumpTasksSub = { sub ->
+                        tasksSubTab = sub
+                        selectedTab = 3
+                    },
+                    onJumpFieldSub = { sub ->
+                        fieldSubTab = sub
+                        selectedTab = 4
+                    }
+                )
+            } else if (isManagerMode && selectedTab == 1) {
+                AdminPeopleScreen(
+                    summary = state.adminSummary,
+                    requests = state.attendanceRequests,
+                    isBusy = state.isActionBusy,
+                    onRemindNotCheckedIn = { uids -> viewModel.sendCheckInReminderPush(uids) },
+                    onReviewRequest = { reqId, status -> viewModel.reviewAttendanceRequest(reqId, status) },
+                    onToggleUserStatus = { uid, nextStatus -> viewModel.toggleUserStatus(uid, nextStatus) }
+                )
             } else when (selectedTab) {
                 0 -> DashboardScreen(
                     user = currentUser,
@@ -661,8 +728,8 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                                 isBusy = state.isActionBusy,
                                 focusedInspectionId = if (selectedTab == 4 && fieldSubTab == 2) focusedItemId else null,
                                 onFocusConsumed = { focusedItemId = null },
-                                onUpdateInspection = { id, status, result, summary ->
-                                    viewModel.updateInspection(id, status, result, summary)
+                                onUpdateInspection = { id, updates ->
+                                    viewModel.updateInspection(id, updates)
                                 }
                             )
                             else -> ToolsScreen(

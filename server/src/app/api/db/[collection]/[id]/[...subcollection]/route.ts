@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { DataService } from '@/services/data-service';
 import { sendFcmPushToUser } from '@/lib/fcm';
+import { notifyAdminsOnUserModuleChange } from '@/lib/admin-update-notifications';
 
 export async function GET(
   request: Request,
@@ -37,6 +38,14 @@ export async function POST(
     const created = await DataService.createDoc(path, body);
     if (collection.toLowerCase() === 'users' && subcollection[0]?.toLowerCase() === 'notifications') {
       sendFcmPushToUser(id, body.title || 'CREST Update', body.body || '', body.url).catch(() => {});
+    } else if (created && request.headers.get('x-skip-notifications') !== 'true') {
+      notifyAdminsOnUserModuleChange({
+        collection,
+        action: 'created',
+        recordId: id,
+        record: created || body,
+        patchBody: body,
+      }).catch(() => {});
     }
     return NextResponse.json({ data: created }, { status: 201 });
   } catch (error: any) {
@@ -55,6 +64,15 @@ export async function PATCH(
     const docId = subcollection[subcollection.length - 1];
     const body = await request.json();
     const updated = await DataService.updateDoc(collectionPath, docId, body);
+    if (updated && request.headers.get('x-skip-notifications') !== 'true') {
+      notifyAdminsOnUserModuleChange({
+        collection,
+        action: 'updated',
+        recordId: id,
+        record: updated,
+        patchBody: body,
+      }).catch(() => {});
+    }
     return NextResponse.json({ data: updated });
   } catch (error: any) {
     console.error(`Error updating document in subcollection:`, error);

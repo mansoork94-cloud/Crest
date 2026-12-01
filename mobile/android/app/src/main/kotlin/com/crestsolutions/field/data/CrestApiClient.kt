@@ -181,41 +181,23 @@ class CrestApiClient(context: Context) {
         if (res.code !in 200..299) throw Exception("Check-out failed (${res.code})")
     }
 
-    suspend fun getProjects(userId: String): Result<List<ProjectItem>> = runCatching {
+    suspend fun getProjects(userId: String, userRole: String = ""): Result<List<ProjectItem>> = runCatching {
         val res = request("GET", "/api/db/projects")
         if (res.code !in 200..299) throw Exception("Failed to load projects (${res.code})")
         val arr = extractDataArray(res.body)
+        val isPrivileged = isPrivilegedRole(userRole)
         val projects = mutableListOf<ProjectItem>()
         for (i in 0 until arr.length()) {
             val o = arr.optJSONObject(i) ?: continue
 
-            val assignedUids = mutableSetOf<String>()
-            val memberUidsArr = o.optJSONArray("memberUids") ?: JSONArray()
-            for (idx in 0 until memberUidsArr.length()) {
-                memberUidsArr.optString(idx).takeIf { it.isNotBlank() && it != "null" }?.let { assignedUids.add(it) }
-            }
-            val membersArr = o.optJSONArray("members") ?: JSONArray()
-            for (idx in 0 until membersArr.length()) {
-                val m = membersArr.optJSONObject(idx) ?: continue
-                m.optString("uid").takeIf { it.isNotBlank() && it != "null" }?.let { assignedUids.add(it) }
-                m.optString("id").takeIf { it.isNotBlank() && it != "null" }?.let { assignedUids.add(it) }
-            }
+            val assignedUids = collectAssignedUids(o)
             val projectSitesArr = o.optJSONArray("projectSites") ?: JSONArray()
             for (sIdx in 0 until projectSitesArr.length()) {
                 val site = projectSitesArr.optJSONObject(sIdx) ?: continue
-                val sMemberUids = site.optJSONArray("memberUids") ?: JSONArray()
-                for (idx in 0 until sMemberUids.length()) {
-                    sMemberUids.optString(idx).takeIf { it.isNotBlank() && it != "null" }?.let { assignedUids.add(it) }
-                }
-                val sMembers = site.optJSONArray("members") ?: JSONArray()
-                for (idx in 0 until sMembers.length()) {
-                    val m = sMembers.optJSONObject(idx) ?: continue
-                    m.optString("uid").takeIf { it.isNotBlank() && it != "null" }?.let { assignedUids.add(it) }
-                    m.optString("id").takeIf { it.isNotBlank() && it != "null" }?.let { assignedUids.add(it) }
-                }
+                assignedUids.addAll(collectAssignedUids(site))
             }
 
-            if (!assignedUids.contains(userId)) continue
+            if (!isPrivileged && !assignedUids.contains(userId)) continue
 
             val scopesArr = o.optJSONArray("workScopes") ?: JSONArray()
             val scopes = mutableListOf<ProjectWorkScope>()
@@ -477,13 +459,15 @@ class CrestApiClient(context: Context) {
         if (patchRes.code !in 200..299) throw Exception("Failed to save daily task log (${patchRes.code})")
     }
 
-    suspend fun getSiteVisits(): Result<List<SiteVisitItem>> = runCatching {
+    suspend fun getSiteVisits(userId: String, userRole: String = ""): Result<List<SiteVisitItem>> = runCatching {
         val res = request("GET", "/api/db/siteVisits")
         if (res.code !in 200..299) throw Exception("Failed to load site visits (${res.code})")
         val arr = extractDataArray(res.body)
+        val isPrivileged = isPrivilegedRole(userRole)
         val visits = mutableListOf<SiteVisitItem>()
         for (i in 0 until arr.length()) {
             val o = arr.optJSONObject(i) ?: continue
+            if (!isPrivileged && !collectAssignedUids(o).contains(userId)) continue
             visits.add(
                 SiteVisitItem(
                     id = o.optString("id"),
@@ -509,19 +493,23 @@ class CrestApiClient(context: Context) {
         if (res.code !in 200..299) throw Exception("Failed to update site visit (${res.code})")
     }
 
-    suspend fun getInspections(): Result<List<InspectionItemData>> = runCatching {
+    suspend fun getInspections(userId: String, userRole: String = ""): Result<List<InspectionItemData>> = runCatching {
         val res = request("GET", "/api/db/inspections")
         if (res.code !in 200..299) throw Exception("Failed to load inspections (${res.code})")
         val arr = extractDataArray(res.body)
+        val isPrivileged = isPrivilegedRole(userRole)
         val list = mutableListOf<InspectionItemData>()
         for (i in 0 until arr.length()) {
             val o = arr.optJSONObject(i) ?: continue
+            if (!isPrivileged && !collectAssignedUids(o).contains(userId)) continue
             val itemsArr = o.optJSONArray("items")
             list.add(
                 InspectionItemData(
                     id = o.optString("id"),
                     title = o.optString("title"),
+                    siteId = o.optString("siteId", ""),
                     siteName = o.optString("siteName", ""),
+                    clientId = o.optString("clientId").takeIf { it.isNotBlank() && it != "null" },
                     date = o.optString("date", ""),
                     status = o.optString("status", "Scheduled"),
                     result = o.optString("result").takeIf { it.isNotBlank() && it != "null" },
@@ -538,14 +526,24 @@ class CrestApiClient(context: Context) {
 
     suspend fun updateInspection(
         inspectionId: String,
-        status: String,
-        result: String?,
-        summary: String
+        updates: InspectionUpdatePayload
     ): Result<Unit> = runCatching {
         val payload = JSONObject().apply {
-            put("status", status)
-            if (!result.isNullOrBlank()) put("result", result)
-            put("summary", summary)
+            put("title", updates.title)
+            put("siteId", updates.siteId.ifBlank { updates.title })
+            put("siteName", updates.siteName.ifBlank { updates.title })
+            if (!updates.clientId.isNullOrBlank()) put("clientId", updates.clientId)
+            put("date", updates.date)
+            put("status", updates.status)
+            if (updates.status.equals("Completed", ignoreCase = true) && !updates.result.isNullOrBlank()) {
+                put("result", updates.result)
+            } else {
+                put("result", JSONObject.NULL)
+            }
+            put("inspectionType", updates.inspectionType)
+            put("admccInspectorName", updates.admccInspectorName)
+            put("admccInspectorMobile", updates.admccInspectorMobile)
+            put("summary", updates.summary)
         }
         val res = request("PATCH", "/api/db/inspections/$inspectionId", payload)
         if (res.code !in 200..299) throw Exception("Failed to update inspection (${res.code})")
@@ -596,36 +594,18 @@ class CrestApiClient(context: Context) {
         val res = request("GET", "/api/db/generalTasks")
         if (res.code !in 200..299) throw Exception("Failed to load general tasks (${res.code})")
         val arr = extractDataArray(res.body)
-        val isAdminOrManager = userRole.equals("admin", true) ||
-            userRole.equals("administrator", true) ||
-            userRole.equals("manager", true)
+        val isAdminOrManager = isPrivilegedRole(userRole)
 
         val list = mutableListOf<GeneralTaskItem>()
         for (i in 0 until arr.length()) {
             val o = arr.optJSONObject(i) ?: continue
-            val assignedUids = mutableSetOf<String>()
-
-            val memberUidsArr = o.optJSONArray("memberUids") ?: JSONArray()
-            for (idx in 0 until memberUidsArr.length()) {
-                memberUidsArr.optString(idx).takeIf { it.isNotBlank() && it != "null" }?.let { assignedUids.add(it) }
-            }
+            val assignedUids = collectAssignedUids(o)
             val membersArr = o.optJSONArray("members") ?: JSONArray()
             val names = mutableListOf<String>()
             for (idx in 0 until membersArr.length()) {
                 val m = membersArr.optJSONObject(idx) ?: continue
-                m.optString("uid").takeIf { it.isNotBlank() && it != "null" }?.let { assignedUids.add(it) }
                 m.optString("displayName").takeIf { it.isNotBlank() && it != "null" }?.let { names.add(it) }
             }
-            val assistUidsArr = o.optJSONArray("assistanceUids") ?: JSONArray()
-            for (idx in 0 until assistUidsArr.length()) {
-                assistUidsArr.optString(idx).takeIf { it.isNotBlank() && it != "null" }?.let { assignedUids.add(it) }
-            }
-            val assistArr = o.optJSONArray("assistance") ?: JSONArray()
-            for (idx in 0 until assistArr.length()) {
-                val a = assistArr.optJSONObject(idx) ?: continue
-                a.optString("uid").takeIf { it.isNotBlank() && it != "null" }?.let { assignedUids.add(it) }
-            }
-            o.optString("assignedToUid").takeIf { it.isNotBlank() && it != "null" }?.let { assignedUids.add(it) }
 
             if (!isAdminOrManager && !assignedUids.contains(userId)) continue
 
@@ -731,6 +711,7 @@ class CrestApiClient(context: Context) {
             }
 
             if (!isAdminOrManager && !assignedUids.contains(userId)) continue
+            val visibleVisits = if (isAdminOrManager) visits else visits.filter { it.isAssignedToMe }
 
             list.add(
                 AmcItem(
@@ -743,10 +724,10 @@ class CrestApiClient(context: Context) {
                     startDate = o.optString("startDate", ""),
                     endDate = o.optString("endDate", ""),
                     status = o.optString("status", "Active"),
-                    ppmFrequency = o.optInt("ppmFrequency", visits.size),
+                    ppmFrequency = o.optInt("ppmFrequency", visibleVisits.size),
                     totalCamera = if (o.isNull("totalCamera")) null else o.optInt("totalCamera"),
                     totalNVR = if (o.isNull("totalNVR")) null else o.optInt("totalNVR"),
-                    ppmVisits = visits.sortedBy { it.scheduledDate }
+                    ppmVisits = visibleVisits.sortedBy { it.scheduledDate }
                 )
             )
         }
@@ -879,38 +860,30 @@ class CrestApiClient(context: Context) {
         list.sortedBy { it.displayName.lowercase() }
     }
 
-    suspend fun getTroubleshooting(userId: String): Result<List<TroubleshootingItem>> = runCatching {
+    suspend fun getTroubleshooting(userId: String, userRole: String = ""): Result<List<TroubleshootingItem>> = runCatching {
         val res = request("GET", "/api/db/troubleshooting")
         if (res.code !in 200..299) throw Exception("Failed to load troubleshooting (${res.code})")
         val arr = extractDataArray(res.body)
+        val isPrivileged = isPrivilegedRole(userRole)
         val list = mutableListOf<TroubleshootingItem>()
         for (i in 0 until arr.length()) {
             val o = arr.optJSONObject(i) ?: continue
             val membersArr = o.optJSONArray("members") ?: JSONArray()
-            val memberUidsArr = o.optJSONArray("memberUids") ?: JSONArray()
             val assistanceUidsArr = o.optJSONArray("assistanceUids") ?: JSONArray()
             val assistanceUid = o.optString("assistanceUid", "")
 
-            val assignedUids = mutableSetOf<String>()
+            val assignedUids = collectAssignedUids(o)
             val assistanceList = mutableListOf<String>()
-            for (idx in 0 until memberUidsArr.length()) {
-                memberUidsArr.optString(idx).takeIf { it.isNotBlank() }?.let { assignedUids.add(it) }
-            }
-            for (idx in 0 until membersArr.length()) {
-                membersArr.optJSONObject(idx)?.optString("uid")?.takeIf { it.isNotBlank() }?.let { assignedUids.add(it) }
-            }
             for (idx in 0 until assistanceUidsArr.length()) {
                 assistanceUidsArr.optString(idx).takeIf { it.isNotBlank() && it != "null" }?.let {
-                    assignedUids.add(it)
                     if (!assistanceList.contains(it)) assistanceList.add(it)
                 }
             }
             if (assistanceUid.isNotBlank() && assistanceUid != "null") {
-                assignedUids.add(assistanceUid)
                 if (!assistanceList.contains(assistanceUid)) assistanceList.add(assistanceUid)
             }
 
-            if (!assignedUids.contains(userId)) continue
+            if (!isPrivileged && !assignedUids.contains(userId)) continue
 
             val memberNames = (0 until membersArr.length()).mapNotNull { idx ->
                 membersArr.optJSONObject(idx)?.optString("displayName")?.takeIf { it.isNotBlank() }
@@ -1371,6 +1344,48 @@ class CrestApiClient(context: Context) {
         status = user.optString("status", "active"),
         photoURL = user.optString("photoURL").takeIf { it.isNotBlank() && it != "null" }
     )
+
+    private fun isPrivilegedRole(role: String?): Boolean {
+        val r = role?.trim()?.lowercase() ?: return false
+        return r == "admin" || r == "administrator" || r == "manager"
+    }
+
+    private fun collectAssignedUids(o: JSONObject): MutableSet<String> {
+        val uids = mutableSetOf<String>()
+        val arrayFields = listOf(
+            "memberUids", "members",
+            "inspectorUids", "inspectors",
+            "assistanceUids", "assistance",
+            "assignedToUids", "assignedTo",
+            "technicianUids"
+        )
+        for (field in arrayFields) {
+            val raw = o.opt(field) ?: continue
+            val arr = when (raw) {
+                is JSONArray -> raw
+                is String -> runCatching {
+                    if (raw.trim().startsWith("[")) JSONArray(raw.trim()) else null
+                }.getOrNull()
+                else -> null
+            } ?: continue
+            for (idx in 0 until arr.length()) {
+                val item = arr.opt(idx) ?: continue
+                when (item) {
+                    is String -> item.takeIf { it.isNotBlank() && it != "null" }?.let { uids.add(it) }
+                    is JSONObject -> {
+                        listOf("uid", "id", "userId").forEach { key ->
+                            item.optString(key).takeIf { it.isNotBlank() && it != "null" }?.let { uids.add(it) }
+                        }
+                    }
+                }
+            }
+        }
+        val scalarFields = listOf("assignedToUid", "assistanceUid", "inspectorUid", "requestedByUid", "submittedByUid", "userId")
+        for (field in scalarFields) {
+            o.optString(field).takeIf { it.isNotBlank() && it != "null" }?.let { uids.add(it) }
+        }
+        return uids
+    }
 
     private fun extractDataArray(body: String): JSONArray {
         val trimmed = body.trim()

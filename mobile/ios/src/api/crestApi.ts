@@ -11,6 +11,7 @@ import {
   GeneralTaskItem,
   GroupWorkLogItem,
   InspectionItemData,
+  InspectionUpdatePayload,
   PpmVisitItem,
   ProjectItem,
   ProjectTaskItem,
@@ -285,33 +286,67 @@ export class CrestApiClient {
     if (!res.ok) throw new Error(res.json?.error || 'Check-out failed');
   }
 
-  async getProjects(userId: string): Promise<ProjectItem[]> {
+  private isPrivilegedRole(role?: string): boolean {
+    const r = String(role || '').trim().toLowerCase();
+    return r === 'admin' || r === 'administrator' || r === 'manager';
+  }
+
+  private collectAssignedUids(o: any): Set<string> {
+    const uids = new Set<string>();
+    if (!o || typeof o !== 'object') return uids;
+    const arrayFields = [
+      'memberUids',
+      'members',
+      'inspectorUids',
+      'inspectors',
+      'assistanceUids',
+      'assistance',
+      'assignedToUids',
+      'assignedTo',
+      'technicianUids',
+    ];
+    for (const field of arrayFields) {
+      for (const item of safeArray(o[field])) {
+        if (typeof item === 'string' && item && item !== 'null') {
+          uids.add(item);
+        } else if (item && typeof item === 'object') {
+          for (const key of ['uid', 'id', 'userId']) {
+            const v = item[key];
+            if (typeof v === 'string' && v && v !== 'null') uids.add(v);
+          }
+        }
+      }
+    }
+    const scalarFields = [
+      'assignedToUid',
+      'assistanceUid',
+      'inspectorUid',
+      'requestedByUid',
+      'submittedByUid',
+      'userId',
+    ];
+    for (const field of scalarFields) {
+      const v = o[field];
+      if (typeof v === 'string' && v && v !== 'null') uids.add(v);
+    }
+    return uids;
+  }
+
+  async getProjects(userId: string, userRole = ''): Promise<ProjectItem[]> {
     const res = await this.request('GET', '/api/db/projects');
     if (!res.ok) return [];
     const arr = safeArray(res.json?.data);
+    const isPrivileged = this.isPrivilegedRole(userRole);
     const results: ProjectItem[] = [];
 
     for (const o of arr) {
-      const assignedUids = new Set<string>();
-      for (const uid of safeArray(o.memberUids)) {
-        if (typeof uid === 'string' && uid) assignedUids.add(uid);
-      }
-      for (const m of safeArray(o.members)) {
-        if (m?.uid) assignedUids.add(m.uid);
-        if (m?.id) assignedUids.add(m.id);
-      }
+      const assignedUids = this.collectAssignedUids(o);
       const sites = safeArray(o.projectSites);
       for (const site of sites) {
-        for (const uid of safeArray(site?.memberUids)) {
-          if (typeof uid === 'string' && uid) assignedUids.add(uid);
-        }
-        for (const m of safeArray(site?.members)) {
-          if (m?.uid) assignedUids.add(m.uid);
-          if (m?.id) assignedUids.add(m.id);
-        }
+        this.collectAssignedUids(site).forEach((uid) => assignedUids.add(uid));
       }
 
-      if (!assignedUids.has(userId)) continue;
+      if (!isPrivileged && !assignedUids.has(userId)) continue;
 
       const scopes: ProjectWorkScope[] = [];
       let totalTasks = 0;
@@ -504,22 +539,13 @@ export class CrestApiClient {
     }
   }
 
-  async getTroubleshooting(userId: string): Promise<TroubleshootingItem[]> {
+  async getTroubleshooting(userId: string, userRole = ''): Promise<TroubleshootingItem[]> {
     const res = await this.request('GET', '/api/db/troubleshooting');
     if (!res.ok) return [];
     const arr = safeArray(res.json?.data);
+    const isPrivileged = this.isPrivilegedRole(userRole);
     return arr
-      .filter((o: any) => {
-        const mUids = safeArray(o.memberUids);
-        const members = safeArray(o.members).map((m: any) => m?.uid || m?.id);
-        const aUids = safeArray(o.assistanceUids);
-        return (
-          mUids.includes(userId) ||
-          members.includes(userId) ||
-          aUids.includes(userId) ||
-          o.assistanceUid === userId
-        );
-      })
+      .filter((o: any) => isPrivileged || this.collectAssignedUids(o).has(userId))
       .map((o: any) => ({
         id: o.id,
         title: o.title || 'Troubleshooting',
@@ -563,17 +589,13 @@ export class CrestApiClient {
     if (!res.ok) throw new Error(res.json?.error || 'Failed to update troubleshooting');
   }
 
-  async getGeneralTasks(userId: string): Promise<GeneralTaskItem[]> {
+  async getGeneralTasks(userId: string, userRole = ''): Promise<GeneralTaskItem[]> {
     const res = await this.request('GET', '/api/db/generalTasks');
     if (!res.ok) return [];
     const arr = safeArray(res.json?.data);
+    const isPrivileged = this.isPrivilegedRole(userRole);
     return arr
-      .filter((o: any) => {
-        const mUids = safeArray(o.memberUids);
-        const members = safeArray(o.members).map((m: any) => m?.uid || m?.id || m?.userId);
-        const aUids = safeArray(o.assistanceUids);
-        return mUids.includes(userId) || members.includes(userId) || aUids.includes(userId);
-      })
+      .filter((o: any) => isPrivileged || this.collectAssignedUids(o).has(userId))
       .map((o: any) => ({
         id: o.id,
         title: o.title || 'General Task',
@@ -609,17 +631,19 @@ export class CrestApiClient {
     if (!res.ok) throw new Error(res.json?.error || 'Failed to update general task');
   }
 
-  async getAmcs(userId: string): Promise<AmcItem[]> {
+  async getAmcs(userId: string, userRole = ''): Promise<AmcItem[]> {
     const res = await this.request('GET', '/api/db/amcs');
     if (!res.ok) return [];
     const arr = safeArray(res.json?.data);
-    return arr.map((o: any) => {
+    const isPrivileged = this.isPrivilegedRole(userRole);
+    const results: AmcItem[] = [];
+    for (const o of arr) {
+      const assignedUids = this.collectAssignedUids(o);
       const visits: PpmVisitItem[] = safeArray(o.ppmVisits).map((v: any) => {
+        const visitUids = this.collectAssignedUids(v);
+        visitUids.forEach((uid) => assignedUids.add(uid));
+        const isAssigned = visitUids.has(userId);
         const members = safeArray(v.members);
-        const techUids = safeArray(v.technicianUids);
-        const isAssigned =
-          members.some((m: any) => (m?.uid || m?.id || m) === userId) ||
-          techUids.includes(userId);
         const techNames = members
           .map((m: any) => (typeof m === 'string' ? m : m?.displayName))
           .filter(Boolean)
@@ -633,7 +657,9 @@ export class CrestApiClient {
           isAssignedToMe: isAssigned,
         };
       });
-      return {
+      if (!isPrivileged && !assignedUids.has(userId)) continue;
+      const visibleVisits = isPrivileged ? visits : visits.filter((v) => v.isAssignedToMe);
+      results.push({
         id: o.id,
         name: o.name || 'AMC',
         clientName: o.clientName || '',
@@ -643,9 +669,10 @@ export class CrestApiClient {
         startDate: o.startDate || '',
         endDate: o.endDate || '',
         status: o.status || 'active',
-        ppmVisits: visits,
-      };
-    });
+        ppmVisits: visibleVisits,
+      });
+    }
+    return results;
   }
 
   async updatePpmVisit(
@@ -668,16 +695,13 @@ export class CrestApiClient {
     if (!res.ok) throw new Error(res.json?.error || 'Failed to update PPM visit');
   }
 
-  async getSiteVisits(userId: string): Promise<SiteVisitItem[]> {
+  async getSiteVisits(userId: string, userRole = ''): Promise<SiteVisitItem[]> {
     const res = await this.request('GET', '/api/db/siteVisits');
     if (!res.ok) return [];
     const arr = safeArray(res.json?.data);
+    const isPrivileged = this.isPrivilegedRole(userRole);
     return arr
-      .filter((o: any) => {
-        const mUids = safeArray(o.memberUids);
-        const members = safeArray(o.members).map((m: any) => m?.uid || m?.id);
-        return mUids.includes(userId) || members.includes(userId);
-      })
+      .filter((o: any) => isPrivileged || this.collectAssignedUids(o).has(userId))
       .map((o: any) => ({
         id: o.id,
         title: o.title || 'Site Visit',
@@ -702,20 +726,19 @@ export class CrestApiClient {
     if (!res.ok) throw new Error(res.json?.error || 'Failed to update site visit');
   }
 
-  async getInspections(userId: string): Promise<InspectionItemData[]> {
+  async getInspections(userId: string, userRole = ''): Promise<InspectionItemData[]> {
     const res = await this.request('GET', '/api/db/inspections');
     if (!res.ok) return [];
     const arr = safeArray(res.json?.data);
+    const isPrivileged = this.isPrivilegedRole(userRole);
     return arr
-      .filter((o: any) => {
-        const iUids = safeArray(o.inspectorUids);
-        const inspectors = safeArray(o.inspectors).map((m: any) => m?.uid || m?.id);
-        return iUids.includes(userId) || inspectors.includes(userId);
-      })
+      .filter((o: any) => isPrivileged || this.collectAssignedUids(o).has(userId))
       .map((o: any) => ({
         id: o.id,
         title: o.title || 'Inspection',
+        siteId: o.siteId || '',
         siteName: o.siteName || '',
+        clientId: cleanStr(o.clientId),
         date: o.date || '',
         status: o.status || 'Scheduled',
         result: cleanStr(o.result),
@@ -730,15 +753,22 @@ export class CrestApiClient {
 
   async updateInspection(
     inspectionId: string,
-    status: string,
-    result: string | null,
-    summary: string,
+    updates: InspectionUpdatePayload,
     updatedByUid: string
   ): Promise<void> {
+    const isCompleted = updates.status.toLowerCase() === 'completed';
     const res = await this.request('PATCH', `/api/db/inspections/${inspectionId}`, {
-      status,
-      result: result || null,
-      summary,
+      title: updates.title,
+      siteId: updates.siteId || updates.title,
+      siteName: updates.siteName || updates.title,
+      ...(updates.clientId ? { clientId: updates.clientId } : {}),
+      date: updates.date,
+      status: updates.status,
+      result: isCompleted ? updates.result || null : null,
+      inspectionType: updates.inspectionType,
+      admccInspectorName: updates.admccInspectorName,
+      admccInspectorMobile: updates.admccInspectorMobile,
+      summary: updates.summary,
       updatedByUid,
       updatedAt: new Date().toISOString(),
     });

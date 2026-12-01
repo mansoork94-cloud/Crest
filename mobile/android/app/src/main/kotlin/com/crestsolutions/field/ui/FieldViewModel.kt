@@ -123,10 +123,10 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
             runCatching {
                 coroutineScope {
                     val attDeferred = async { api.getAttendances(currentUser.uid) }
-                    val projDeferred = async { api.getProjects(currentUser.uid) }
-                    val visitDeferred = async { api.getSiteVisits() }
-                    val inspDeferred = async { api.getInspections() }
-                    val tsDeferred = async { api.getTroubleshooting(currentUser.uid) }
+                    val projDeferred = async { api.getProjects(currentUser.uid, currentUser.role) }
+                    val visitDeferred = async { api.getSiteVisits(currentUser.uid, currentUser.role) }
+                    val inspDeferred = async { api.getInspections(currentUser.uid, currentUser.role) }
+                    val tsDeferred = async { api.getTroubleshooting(currentUser.uid, currentUser.role) }
                     val amcDeferred = async { api.getAmcs(currentUser.uid, currentUser.role) }
                     val gtDeferred = async { api.getGeneralTasks(currentUser.uid, currentUser.role) }
                     val staffDeferred = async { api.getStaffUsers() }
@@ -278,13 +278,14 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
 
     fun refreshAll() {
         val currentUser = _uiState.value.user ?: return
+        registerDeviceFcmToken()
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             val attResult = api.getAttendances(currentUser.uid)
-            val projResult = api.getProjects(currentUser.uid)
-            val visitResult = api.getSiteVisits()
-            val inspResult = api.getInspections()
-            val tsResult = api.getTroubleshooting(currentUser.uid)
+            val projResult = api.getProjects(currentUser.uid, currentUser.role)
+            val visitResult = api.getSiteVisits(currentUser.uid, currentUser.role)
+            val inspResult = api.getInspections(currentUser.uid, currentUser.role)
+            val tsResult = api.getTroubleshooting(currentUser.uid, currentUser.role)
             val amcResult = api.getAmcs(currentUser.uid, currentUser.role)
             val gtResult = api.getGeneralTasks(currentUser.uid, currentUser.role)
             val staffResult = api.getStaffUsers()
@@ -386,7 +387,7 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
             _uiState.update { it.copy(isActionBusy = true, errorMessage = null) }
             api.logProjectWork(projectId, date, timeIn, timeOut, hours, selectedStaff, loggedTasks, currentUser)
                 .onSuccess {
-                    val projects = api.getProjects(currentUser.uid).getOrElse { _uiState.value.projects }
+                    val projects = api.getProjects(currentUser.uid, currentUser.role).getOrElse { _uiState.value.projects }
                     _uiState.update {
                         it.copy(
                             isActionBusy = false,
@@ -402,11 +403,12 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun updateSiteVisitStatus(visitId: String, status: String) {
+        val currentUser = _uiState.value.user ?: return
         viewModelScope.launch {
             _uiState.update { it.copy(isActionBusy = true, errorMessage = null) }
             api.updateSiteVisitStatus(visitId, status)
                 .onSuccess {
-                    val visits = api.getSiteVisits().getOrElse { _uiState.value.siteVisits }
+                    val visits = api.getSiteVisits(currentUser.uid, currentUser.role).getOrElse { _uiState.value.siteVisits }
                     _uiState.update {
                         it.copy(
                             isActionBusy = false,
@@ -421,12 +423,13 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun updateInspection(inspectionId: String, status: String, result: String?, summary: String) {
+    fun updateInspection(inspectionId: String, updates: com.crestsolutions.field.data.InspectionUpdatePayload) {
+        val currentUser = _uiState.value.user ?: return
         viewModelScope.launch {
             _uiState.update { it.copy(isActionBusy = true, errorMessage = null) }
-            api.updateInspection(inspectionId, status, result, summary)
+            api.updateInspection(inspectionId, updates)
                 .onSuccess {
-                    val inspections = api.getInspections().getOrElse { _uiState.value.inspections }
+                    val inspections = api.getInspections(currentUser.uid, currentUser.role).getOrElse { _uiState.value.inspections }
                     _uiState.update {
                         it.copy(
                             isActionBusy = false,
@@ -454,7 +457,7 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
             _uiState.update { it.copy(isActionBusy = true, errorMessage = null) }
             api.updateTroubleshooting(id, status, timeIn, timeOut, resolvedSummary, assistanceUids)
                 .onSuccess {
-                    val updatedList = api.getTroubleshooting(currentUser.uid).getOrElse { _uiState.value.troubleshootingList }
+                    val updatedList = api.getTroubleshooting(currentUser.uid, currentUser.role).getOrElse { _uiState.value.troubleshootingList }
                     _uiState.update {
                         it.copy(
                             isActionBusy = false,

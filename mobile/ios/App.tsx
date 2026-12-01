@@ -17,6 +17,7 @@ import { Colors } from './src/theme';
 import { CompanyLogo, EmptyStateCard, UserAvatar } from './src/components/Common';
 import { LoginScreen } from './src/screens/LoginScreen';
 import { DashboardScreen } from './src/screens/DashboardScreen';
+import { ManagerDashboardScreen } from './src/screens/ManagerDashboardScreen';
 import { AttendanceScreen } from './src/screens/AttendanceScreen';
 import { ProjectsScreen } from './src/screens/ProjectsScreen';
 import { TasksScreen, TasksSubTab } from './src/screens/TasksScreen';
@@ -74,6 +75,19 @@ const ADMIN_TABS: {
   { key: 'ops', label: 'Ops', icon: 'layers-outline', activeIcon: 'layers' },
   { key: 'field', label: 'Field', icon: 'briefcase-outline', activeIcon: 'briefcase' },
   { key: 'business', label: 'Business', icon: 'stats-chart-outline', activeIcon: 'stats-chart' },
+];
+
+const MANAGER_TABS: {
+  key: MainTab;
+  label: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  activeIcon: keyof typeof Ionicons.glyphMap;
+}[] = [
+  { key: 'home', label: 'Hub', icon: 'pulse-outline', activeIcon: 'pulse' },
+  { key: 'attend', label: 'Team', icon: 'people-outline', activeIcon: 'people' },
+  { key: 'projects', label: 'Projects', icon: 'folder-outline', activeIcon: 'folder' },
+  { key: 'tasks', label: 'Tasks', icon: 'construct-outline', activeIcon: 'construct' },
+  { key: 'field', label: 'Field', icon: 'briefcase-outline', activeIcon: 'briefcase' },
 ];
 
 export default function App() {
@@ -157,12 +171,12 @@ function CrestAppRoot() {
         crestApi.getUserPoints(),
         crestApi.getMyDailySchedule(),
         crestApi.getAttendances(session.uid),
-        crestApi.getProjects(session.uid),
-        crestApi.getTroubleshooting(session.uid),
-        crestApi.getGeneralTasks(session.uid),
-        crestApi.getAmcs(session.uid),
-        crestApi.getSiteVisits(session.uid),
-        crestApi.getInspections(session.uid),
+        crestApi.getProjects(session.uid, session.role),
+        crestApi.getTroubleshooting(session.uid, session.role),
+        crestApi.getGeneralTasks(session.uid, session.role),
+        crestApi.getAmcs(session.uid, session.role),
+        crestApi.getSiteVisits(session.uid, session.role),
+        crestApi.getInspections(session.uid, session.role),
         crestApi.getNotifications(session.uid),
         crestApi.getStaffUsers(),
       ]);
@@ -355,7 +369,10 @@ function CrestAppRoot() {
   }
 
   const unreadCount = notifications.filter((n) => !n.read).length;
-  const isAdminMode = ['admin', 'manager'].includes(String(user.role || '').toLowerCase());
+  const userRoleLower = String(user.role || '').toLowerCase();
+  const isAdminMode = ['admin', 'administrator'].includes(userRoleLower);
+  const isManagerMode = userRoleLower === 'manager';
+  const isDarkChrome = isAdminMode || isManagerMode;
 
   const handleBroadcastSchedule = async (date: string) => {
     setIsBusy(true);
@@ -409,26 +426,37 @@ function CrestAppRoot() {
 
   return (
     <SafeAreaView style={styles.safeRoot} edges={['top', 'bottom']}>
-      <StatusBar barStyle={isAdminMode ? 'light-content' : 'dark-content'} />
+      <StatusBar barStyle={isDarkChrome ? 'light-content' : 'dark-content'} />
 
       {/* Top Header Bar */}
       <View
         style={[
           styles.topBar,
           isAdminMode && { backgroundColor: '#0F291E', borderBottomColor: '#1E4D37' },
+          isManagerMode && { backgroundColor: '#1E293B', borderBottomColor: '#334155' },
         ]}
       >
         <View style={styles.brandRow}>
           <CompanyLogo logoUrl={companyProfile.logoUrl} serverBaseUrl={serverUrl} size={34} />
           <View>
             <Text
-              style={[styles.brandName, isAdminMode && { color: '#FFFFFF' }]}
+              style={[styles.brandName, isDarkChrome && { color: '#FFFFFF' }]}
               numberOfLines={1}
             >
               {companyProfile.name}
             </Text>
-            <Text style={[styles.brandSub, isAdminMode && { color: '#FBBF24' }]}>
-              {isAdminMode ? 'CREST ADMIN COMMAND • v4.7' : 'CREST Field • v4.7'}
+            <Text
+              style={[
+                styles.brandSub,
+                isAdminMode && { color: '#FBBF24' },
+                isManagerMode && { color: '#5EEAD4' },
+              ]}
+            >
+              {isAdminMode
+                ? 'CREST ADMIN COMMAND • v4.7'
+                : isManagerMode
+                ? 'CREST MANAGER HUB • v4.7'
+                : 'CREST Field • v4.7'}
             </Text>
           </View>
         </View>
@@ -454,7 +482,7 @@ function CrestAppRoot() {
             <Ionicons
               name="notifications-outline"
               size={21}
-              color={isAdminMode ? '#FBBF24' : Colors.forest}
+              color={isAdminMode ? '#FBBF24' : isManagerMode ? '#5EEAD4' : Colors.forest}
             />
             {unreadCount > 0 && (
               <View style={styles.notifBadge}>
@@ -472,7 +500,7 @@ function CrestAppRoot() {
             <Ionicons
               name="refresh-outline"
               size={20}
-              color={isAdminMode ? '#A7F3D0' : Colors.forest}
+              color={isAdminMode ? '#A7F3D0' : isManagerMode ? '#5EEAD4' : Colors.forest}
             />
           </TouchableOpacity>
 
@@ -480,7 +508,7 @@ function CrestAppRoot() {
             <Ionicons
               name="log-out-outline"
               size={20}
-              color={isAdminMode ? '#FCA5A5' : Colors.red}
+              color={isDarkChrome ? '#FCA5A5' : Colors.red}
             />
           </TouchableOpacity>
         </View>
@@ -681,7 +709,49 @@ function CrestAppRoot() {
           </View>
         )}
 
-        {!isAdminMode && activeTab === 'home' && (
+        {isManagerMode && activeTab === 'home' && (
+          <ManagerDashboardScreen
+            user={user}
+            summary={adminSummary}
+            requests={adminRequests}
+            projects={projects}
+            troubleshootingList={troubleshootingList}
+            generalTasks={generalTasks}
+            amcs={amcs}
+            siteVisits={siteVisits}
+            inspections={inspections}
+            tools={tools}
+            notifications={notifications}
+            isBusy={isBusy}
+            refreshing={refreshing}
+            onRefresh={() => loadAllData(user)}
+            onBroadcastSchedule={handleBroadcastSchedule}
+            onRemindNotCheckedIn={handleRemindNotCheckedIn}
+            onReviewRequest={handleAdminReviewRequest}
+            onJumpTab={(t) => setActiveTab(t)}
+            onJumpTasksSub={(sub) => {
+              setTasksSubTab(sub);
+              setActiveTab('tasks');
+            }}
+            onJumpFieldSub={(sub) => {
+              setFieldSubTab(sub);
+              setActiveTab('field');
+            }}
+          />
+        )}
+
+        {isManagerMode && activeTab === 'attend' && (
+          <AdminPeopleScreen
+            summary={adminSummary}
+            requests={adminRequests}
+            isBusy={isBusy}
+            onRemindNotCheckedIn={handleRemindNotCheckedIn}
+            onReviewRequest={handleAdminReviewRequest}
+            onToggleUserStatus={handleToggleUserStatus}
+          />
+        )}
+
+        {!isAdminMode && !isManagerMode && activeTab === 'home' && (
           <DashboardScreen
             user={user}
             serverBaseUrl={serverUrl}
@@ -727,7 +797,7 @@ function CrestAppRoot() {
           />
         )}
 
-        {!isAdminMode && activeTab === 'attend' && (
+        {!isAdminMode && !isManagerMode && activeTab === 'attend' && (
           <AttendanceScreen
             attendances={attendances}
             currentUser={user}
@@ -888,16 +958,10 @@ function CrestAppRoot() {
                 setIsBusy(false);
               }
             }}
-            onUpdateInspection={async (inspectionId, status, result, summary) => {
+            onUpdateInspection={async (inspectionId, updates) => {
               setIsBusy(true);
               try {
-                await crestApi.updateInspection(
-                  inspectionId,
-                  status,
-                  result,
-                  summary,
-                  user.uid
-                );
+                await crestApi.updateInspection(inspectionId, updates, user.uid);
                 await loadAllData(user, true);
                 showToast('Inspection updated');
               } finally {
@@ -923,9 +987,10 @@ function CrestAppRoot() {
         style={[
           styles.bottomBar,
           isAdminMode && { backgroundColor: '#0F291E', borderTopColor: '#1E4D37' },
+          isManagerMode && { backgroundColor: '#1E293B', borderTopColor: '#334155' },
         ]}
       >
-        {(isAdminMode ? ADMIN_TABS : TABS).map((t) => {
+        {(isAdminMode ? ADMIN_TABS : isManagerMode ? MANAGER_TABS : TABS).map((t) => {
           const active = isAdminMode ? adminTab === t.key : activeTab === t.key;
           return (
             <TouchableOpacity
@@ -942,6 +1007,8 @@ function CrestAppRoot() {
                   active &&
                     (isAdminMode
                       ? { backgroundColor: 'rgba(251,191,36,0.2)' }
+                      : isManagerMode
+                      ? { backgroundColor: 'rgba(20,184,166,0.22)' }
                       : styles.tabPillActive),
                 ]}
               >
@@ -953,6 +1020,10 @@ function CrestAppRoot() {
                       ? active
                         ? '#FBBF24'
                         : '#94A3B8'
+                      : isManagerMode
+                      ? active
+                        ? '#5EEAD4'
+                        : '#94A3B8'
                       : active
                       ? Colors.forest
                       : Colors.textMuted
@@ -963,7 +1034,8 @@ function CrestAppRoot() {
                 style={[
                   styles.tabLabel,
                   isAdminMode && { color: active ? '#FBBF24' : '#94A3B8' },
-                  !isAdminMode && active && styles.tabLabelActive,
+                  isManagerMode && { color: active ? '#5EEAD4' : '#94A3B8' },
+                  !isDarkChrome && active && styles.tabLabelActive,
                 ]}
               >
                 {t.label}

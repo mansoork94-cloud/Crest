@@ -129,7 +129,9 @@ data class SiteVisitItem(
 data class InspectionItemData(
     val id: String,
     val title: String,
+    val siteId: String = "",
     val siteName: String,
+    val clientId: String? = null,
     val date: String,
     val status: String,
     val result: String?,
@@ -138,6 +140,20 @@ data class InspectionItemData(
     val admccInspectorMobile: String?,
     val summary: String,
     val itemsCount: Int
+)
+
+data class InspectionUpdatePayload(
+    val title: String,
+    val siteId: String,
+    val siteName: String,
+    val clientId: String?,
+    val date: String,
+    val status: String,
+    val result: String?,
+    val inspectionType: String,
+    val admccInspectorName: String,
+    val admccInspectorMobile: String,
+    val summary: String
 )
 
 data class AppNotificationItem(

@@ -228,7 +228,9 @@ export interface SiteVisitItem {
 export interface InspectionItemData {
   id: string;
   title: string;
+  siteId?: string;
   siteName: string;
+  clientId?: string | null;
   date: string;
   status: string;
   result?: string | null;
@@ -237,6 +239,20 @@ export interface InspectionItemData {
   admccInspectorMobile?: string | null;
   summary: string;
   itemsCount: number;
+}
+
+export interface InspectionUpdatePayload {
+  title: string;
+  siteId?: string;
+  siteName: string;
+  clientId?: string | null;
+  date: string;
+  status: string;
+  result: string | null;
+  inspectionType: string;
+  admccInspectorName: string;
+  admccInspectorMobile: string;
+  summary: string;
 }
 
 export interface AppNotificationItem {

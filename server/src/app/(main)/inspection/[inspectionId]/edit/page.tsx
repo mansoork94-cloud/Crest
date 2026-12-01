@@ -168,8 +168,8 @@ export default function EditInspectionPage() {
   }, [selectedSiteId, inspectionType, amcs, form]);
 
   const currentUserRole = useMemo(() => {
-    if (!profile || !inspection) return null;
-    return inspection.inspectors?.find(i => i.uid === profile.uid)?.role;
+    if (!profile || !inspection || !Array.isArray(inspection.inspectors)) return null;
+    return inspection.inspectors.find(i => i.uid === profile.uid)?.role;
   }, [profile, inspection]);
 
   const canEdit = useMemo(() => {

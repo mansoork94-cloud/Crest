@@ -2292,6 +2292,9 @@ export class DataService {
       if (lower === 'amc' || lower === 'amcs') {
         return this.normalizeAMC(await db.aMC.findUnique({ where: { id } }));
       }
+      if (lower === 'inspections' || lower === 'inspection') {
+        return this.normalizeInspection(await db.inspection.findUnique({ where: { id } }));
+      }
       if (lower === 'camerabrands' || lower === 'camerabrand' || lower === 'camera-brands') {
         const item = await db.cameraBrand.findUnique({ where: { id } });
         return item ? { ...item, models: this.parseJsonIfNeeded(item.models, []) } : null;
