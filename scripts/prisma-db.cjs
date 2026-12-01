@@ -94,6 +94,7 @@ if (isMySql) {
   run('npx prisma generate --schema=prisma/schema.mysql.prisma');
   if (process.env.PRISMA_DB_PUSH !== 'false') {
     run('npx prisma db push --schema=prisma/schema.mysql.prisma --skip-generate');
+    run('node scripts/create-initial-admin.cjs');
   }
 } else {
   console.log('Database: SQLite (prisma/schema.prisma)');
