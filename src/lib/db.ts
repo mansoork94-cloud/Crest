@@ -5,7 +5,10 @@ import path from 'path';
 function findProjectRoot(startDir: string): string {
   let curr = path.resolve(startDir);
   while (curr) {
-    const isInsideNext = curr.split(path.sep).includes('.next');
+    // Skip build output folders (.next, or build/standalone since distDir is 'build')
+    // so the database is found in the real project root, not inside the build.
+    const parts = curr.split(path.sep);
+    const isInsideNext = parts.includes('.next') || parts.includes('standalone');
     if (!isInsideNext) {
       if (fs.existsSync(path.join(curr, 'prisma', 'schema.prisma')) || fs.existsSync(path.join(curr, 'package.json'))) {
         return curr;
