@@ -1,8 +1,9 @@
 import fs from 'fs';
 import path from 'path';
-import { initializeApp, getApps, cert } from 'firebase-admin/app';
+import { initializeApp, getApps, deleteApp, cert } from 'firebase-admin/app';
 import { getMessaging } from 'firebase-admin/messaging';
 import { db } from '@/lib/db';
+import { DataService } from '@/services/data-service';
 
 function findServiceAccountPath(): string | null {
   const cwd = process.cwd();
@@ -61,12 +62,111 @@ function loadServiceAccountFromEnv(): Record<string, any> | null {
   return null;
 }
 
-function ensureFirebaseAdmin(): boolean {
+async function loadServiceAccountFromDb(): Promise<Record<string, any> | null> {
+  try {
+    const doc = await DataService.getDoc('systemSettings', 'fcm-config');
+    if (doc?.project_id && doc?.client_email && doc?.private_key) {
+      return {
+        project_id: String(doc.project_id).trim(),
+        client_email: String(doc.client_email).trim(),
+        private_key: String(doc.private_key).replace(/\\n/g, '\n'),
+      };
+    }
+  } catch {
+    // table may not exist yet
+  }
+  return null;
+}
+
+export async function resetFirebaseAdminApp(): Promise<void> {
+  const apps = getApps();
+  for (const app of apps) {
+    try {
+      await deleteApp(app);
+    } catch {
+      // ignore
+    }
+  }
+}
+
+export async function getFirebaseCredentialStatus(): Promise<{
+  configured: boolean;
+  source: 'database' | 'env' | 'file' | 'none';
+  projectId: string | null;
+  clientEmail: string | null;
+  updatedAt: string | null;
+  updatedBy: string | null;
+}> {
+  try {
+    const doc = await DataService.getDoc('systemSettings', 'fcm-config');
+    if (doc?.project_id && doc?.client_email && doc?.private_key) {
+      return {
+        configured: true,
+        source: 'database',
+        projectId: String(doc.project_id),
+        clientEmail: String(doc.client_email),
+        updatedAt: doc.updatedAt || null,
+        updatedBy: doc.updatedBy || null,
+      };
+    }
+  } catch {
+    // ignore
+  }
+
+  const envAcc = loadServiceAccountFromEnv();
+  if (envAcc) {
+    return {
+      configured: true,
+      source: 'env',
+      projectId: envAcc.project_id || null,
+      clientEmail: envAcc.client_email || null,
+      updatedAt: null,
+      updatedBy: null,
+    };
+  }
+
+  const filePath = findServiceAccountPath();
+  if (filePath) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
+      return {
+        configured: true,
+        source: 'file',
+        projectId: parsed?.project_id || null,
+        clientEmail: parsed?.client_email || null,
+        updatedAt: null,
+        updatedBy: null,
+      };
+    } catch {
+      // ignore
+    }
+  }
+
+  return {
+    configured: false,
+    source: 'none',
+    projectId: null,
+    clientEmail: null,
+    updatedAt: null,
+    updatedBy: null,
+  };
+}
+
+export async function ensureFirebaseAdmin(): Promise<boolean> {
   if (getApps().length > 0) {
     return true;
   }
 
   try {
+    const dbAccount = await loadServiceAccountFromDb();
+    if (dbAccount) {
+      initializeApp({
+        credential: cert(dbAccount),
+      });
+      console.log('[FCM] Firebase Admin initialized from MySQL database settings.');
+      return true;
+    }
+
     const envAccount = loadServiceAccountFromEnv();
     if (envAccount) {
       initializeApp({
@@ -79,7 +179,7 @@ function ensureFirebaseAdmin(): boolean {
     const credPath = findServiceAccountPath();
     if (!credPath) {
       console.warn(
-        '[FCM] No Firebase service account found. Set FIREBASE_SERVICE_ACCOUNT_BASE64 (or FIREBASE_PROJECT_ID / FIREBASE_CLIENT_EMAIL / FIREBASE_PRIVATE_KEY) or place firebase-service-account.json in server/.'
+        '[FCM] No Firebase service account found in DB settings, environment variables, or local file.'
       );
       return false;
     }
@@ -134,7 +234,7 @@ export async function sendFcmPushToUser(
   url?: string | null
 ) {
   if (!userId) return;
-  if (!ensureFirebaseAdmin()) return;
+  if (!(await ensureFirebaseAdmin())) return;
 
   try {
     const user = await db.user.findUnique({

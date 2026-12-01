@@ -14,6 +14,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import {
   Activity,
+  BellRing,
   Building,
   ChevronRight,
   ClipboardList,
@@ -183,6 +184,16 @@ export default function SettingsPage() {
         title: 'System, Server & Data Backup',
         subtitle: 'On-premise server port configuration and full SQLite database backup & restore.',
         items: [
+          {
+            id: 'push-notifications',
+            title: 'Push Notifications (Firebase FCM)',
+            description: 'Store Firebase Admin credentials in MySQL for cloud & local push alerts, and send test pushes.',
+            href: '/settings/push',
+            icon: BellRing,
+            badge: 'Cloud Ready',
+            adminOnly: true,
+            highlight: true,
+          },
           {
             id: 'database',
             title: 'Database Backup & Restore',
