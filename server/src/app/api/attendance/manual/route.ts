@@ -1,0 +1,146 @@
+import { NextResponse } from 'next/server';
+import { cookies } from 'next/headers';
+import { verifySessionToken } from '@/lib/auth';
+import { db } from '@/lib/db';
+import { sendFcmPushToUser } from '@/lib/fcm';
+
+async function getAuthenticatedUser() {
+  const cookieStore = await cookies();
+  const token = cookieStore.get('crest_session')?.value;
+  if (!token) return null;
+  const payload = await verifySessionToken(token);
+  if (!payload?.uid) return null;
+
+  let user = await db.user.findUnique({ where: { id: payload.uid } });
+  if (!user && payload.email) {
+    user = await db.user.findUnique({ where: { email: payload.email } });
+  }
+  if (!user || user.status === 'inactive' || user.status === 'disabled') return null;
+  return user;
+}
+
+function isApproverRole(role?: string | null): boolean {
+  const r = String(role || '').toLowerCase();
+  return r === 'admin' || r === 'manager' || r === 'office-staff';
+}
+
+function combineDateAndTimeIso(dateStr: string, timeStr?: string | null): string | null {
+  if (!dateStr || !timeStr) return null;
+  const cleaned = timeStr.trim();
+  if (!cleaned) return null;
+  if (cleaned.includes('T')) {
+    const parsed = new Date(cleaned);
+    return isNaN(parsed.getTime()) ? null : parsed.toISOString();
+  }
+  const normalized = cleaned.length === 5 ? `${cleaned}:00` : cleaned;
+  const dt = new Date(`${dateStr}T${normalized}`);
+  if (isNaN(dt.getTime())) return null;
+  return dt.toISOString();
+}
+
+export async function POST(request: Request) {
+  try {
+    const user = await getAuthenticatedUser();
+    if (!user || !isApproverRole(user.role)) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+
+    const body = await request.json();
+    const action = String(body.action || 'manual-punch');
+    const actorName =
+      user.displayName ||
+      `${user.firstName || ''} ${user.lastName || ''}`.trim() ||
+      user.email;
+
+    // Action 1: Send Check-in Reminder Push to one or multiple staff members
+    if (action === 'remind-checkin') {
+      const userIds: string[] = Array.isArray(body.userIds) ? body.userIds.filter(Boolean) : [];
+      const customMessage = String(body.message || '').trim();
+      if (userIds.length === 0) {
+        return NextResponse.json({ error: 'No staff selected to remind.' }, { status: 400 });
+      }
+
+      const title = 'Attendance Check-In Reminder';
+      const notifBody =
+        customMessage ||
+        `Hi! Please remember to mark your attendance check-in for today. (Sent by ${actorName})`;
+      const url = '/attendance';
+
+      await Promise.all(
+        userIds.map(async (uid) => {
+          try {
+            await db.appNotification.create({
+              data: { userId: uid, title, body: notifBody, url, read: false },
+            });
+            await sendFcmPushToUser(uid, title, notifBody, url);
+          } catch {
+            // ignore per-user push errors
+          }
+        })
+      );
+
+      return NextResponse.json({ success: true, remindedCount: userIds.length });
+    }
+
+    // Action 2: Manual Attendance Entry / Regularization by Admin/Manager
+    const targetUserId = String(body.userId || '').trim();
+    const date = String(body.date || '').trim();
+    const checkInTimeRaw = body.checkInTime ? String(body.checkInTime).trim() : null;
+    const checkOutTimeRaw = body.checkOutTime ? String(body.checkOutTime).trim() : null;
+    const attendanceId = body.attendanceId ? String(body.attendanceId).trim() : null;
+    const notifyStaff = body.notifyStaff !== false;
+
+    if (!targetUserId || !date || !checkInTimeRaw) {
+      return NextResponse.json(
+        { error: 'Staff member, date, and check-in time are required.' },
+        { status: 400 }
+      );
+    }
+
+    const checkInIso = combineDateAndTimeIso(date, checkInTimeRaw);
+    const checkOutIso = checkOutTimeRaw ? combineDateAndTimeIso(date, checkOutTimeRaw) : null;
+    if (!checkInIso) {
+      return NextResponse.json({ error: 'Invalid check-in time format.' }, { status: 400 });
+    }
+
+    let record;
+    if (attendanceId) {
+      record = await db.timeAttendance.update({
+        where: { id: attendanceId },
+        data: {
+          date,
+          checkInTime: checkInIso,
+          checkOutTime: checkOutIso,
+        },
+      });
+    } else {
+      record = await db.timeAttendance.create({
+        data: {
+          userId: targetUserId,
+          date,
+          checkInTime: checkInIso,
+          checkOutTime: checkOutIso,
+        },
+      });
+    }
+
+    if (notifyStaff && targetUserId !== user.id) {
+      const title = 'Attendance Updated by Admin';
+      const notifBody = `Your attendance for ${date} was ${attendanceId ? 'updated' : 'recorded'} (${checkInTimeRaw}${checkOutTimeRaw ? ` - ${checkOutTimeRaw}` : ''}) by ${actorName}.`;
+      const url = '/attendance';
+      try {
+        await db.appNotification.create({
+          data: { userId: targetUserId, title, body: notifBody, url, read: false },
+        });
+        await sendFcmPushToUser(targetUserId, title, notifBody, url);
+      } catch {
+        // ignore push failure
+      }
+    }
+
+    return NextResponse.json({ data: record }, { status: 201 });
+  } catch (error: any) {
+    console.error('[Attendance Manual POST] Error:', error);
+    return NextResponse.json({ error: error?.message || 'Failed to save attendance' }, { status: 500 });
+  }
+}

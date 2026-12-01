@@ -1,0 +1,796 @@
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id                String   @id @default(uuid())
+  email             String   @unique
+  passwordHash      String   @db.Text
+  firstName         String?
+  lastName          String?
+  displayName       String?
+  photoURL          String?  @db.LongText
+  signatureURL      String?  @db.LongText
+  phoneNumber       String?
+  staffId           String?
+  emiratesId        String?
+  jobTitle          String?
+  dateOfBirth       String?
+  gender            String?
+  jobType           String?
+  joinDate          String?
+  role              String   @default("project staff")
+  status            String   @default("inactive")
+  dutyStatus        String?  @default("on-duty")
+  clientId          String?
+  clientIds         String?  @db.LongText
+  projectIds        String?  @db.LongText
+  dashboardSettings String?  @db.LongText
+  fcmToken          String?  @db.LongText
+  lastLoginAt       String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  workLogs          WorkLogUser[]
+  tickets           Ticket[]
+  generalTasks      GeneralTaskMember[]
+  meetings          MeetingMember[]
+}
+
+model Client {
+  id                   String   @id @default(uuid())
+  name                 String
+  email                String?
+  companyName          String
+  clientRepresentative String?
+  mobileNumber         String?
+  place                String?
+  emirates             String?
+  mapLocation          String?  @db.Text
+  amcType              String?
+  mccId                String?
+  status               String   @default("Open")
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  projects             Project[]
+  amcs                 AMC[]
+  siteDetails          SiteDetail[]
+  tickets              Ticket[]
+}
+
+model Project {
+  id                 String   @id @default(uuid())
+  name               String   @db.Text
+  description        String?  @db.LongText
+  category           String   @default("General")
+  startDate          String?
+  clientId           String
+  clientName         String
+  allowMultipleSites Boolean  @default(false)
+  siteIds            String?  @db.LongText
+  memberUids         String?  @db.LongText
+  members            String?  @db.LongText
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+  createdByUid       String?
+  createdByName      String?
+  updatedByUid       String?
+  updatedByName      String?
+
+  client             Client             @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  workScopes         WorkScope[]
+  projectSites       ProjectSite[]
+  groupWorkLogs      GroupWorkLog[]
+}
+
+model ProjectSite {
+  id            String   @id @default(uuid())
+  projectId     String
+  name          String
+  description   String?  @db.LongText
+  workScopes    String?  @db.LongText
+  groupWorkLogs String?  @db.LongText
+  createdAt     DateTime @default(now())
+
+  project       Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+}
+
+model WorkScope {
+  id          String   @id @default(uuid())
+  projectId   String
+  name        String
+  description String?  @db.LongText
+  createdAt   DateTime @default(now())
+
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tasks       Task[]
+}
+
+model Task {
+  id            String   @id @default(uuid())
+  workScopeId   String
+  name          String   @db.Text
+  status        String   @default("To-do")
+  priority      String   @default("Medium")
+  dueDate       String
+  startDate     String?
+  loggedHours   Float    @default(0)
+  minutesPerQty Int      @default(0)
+  quantity      Int?
+  quantityDone  Int?
+  notes         String?  @db.LongText
+  updatedAt     DateTime @updatedAt
+  createdAt     DateTime @default(now())
+
+  workScope     WorkScope @relation(fields: [workScopeId], references: [id], onDelete: Cascade)
+  workLogs      WorkLog[]
+}
+
+model WorkLog {
+  id             String   @id @default(uuid())
+  taskId         String
+  groupWorkLogId String?
+  date           String
+  timeIn         String
+  timeOut        String
+  hours          Float
+  quantityDone   Int?
+  logStatus      String?
+  description    String?  @db.LongText
+  createdAt      DateTime @default(now())
+
+  task           Task          @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  users          WorkLogUser[]
+}
+
+model WorkLogUser {
+  id          String  @id @default(uuid())
+  workLogId   String
+  userId      String
+  displayName String
+
+  workLog     WorkLog @relation(fields: [workLogId], references: [id], onDelete: Cascade)
+  user        User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model GroupWorkLog {
+  id           String   @id @default(uuid())
+  projectId    String
+  date         String
+  timeIn       String
+  timeOut      String
+  hours        Float
+  users        String?  @db.LongText
+  loggedTasks  String?  @db.LongText
+  createdByUid String?
+  createdAt    DateTime @default(now())
+
+  project      Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+}
+
+model AMC {
+  id            String   @id @default(uuid())
+  name          String   @db.Text
+  clientId      String
+  clientName    String
+  amcType       String
+  siteType      String?
+  mccId         String?
+  totalCamera   Int?
+  totalNVR      Int?
+  startDate     String
+  endDate       String
+  contractValue Float    @default(0)
+  details       String?  @db.LongText
+  status        String   @default("active")
+  entityStatus  String?
+  ppmFrequency  Int      @default(1)
+  ppmVisits     String?  @db.LongText
+  memberUids    String?  @db.LongText
+  updatedByUid  String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  client        Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+}
+
+model Inspection {
+  id                   String   @id @default(uuid())
+  title                String   @db.Text
+  siteId               String
+  siteName             String
+  clientId             String?
+  date                 String
+  status               String   @default("Scheduled")
+  result               String?
+  inspectionType       String?
+  admccInspectorName   String?
+  admccInspectorMobile String?
+  inspectors           String?  @db.LongText
+  inspectorUids        String?  @db.LongText
+  items                String?  @db.LongText
+  summary              String?  @db.LongText
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+  createdByUid         String?
+  createdByName        String?
+  updatedByUid         String?
+  updatedByName        String?
+}
+
+model InspectionItem {
+  id       String  @id @default(uuid())
+  category String
+  item     String  @db.Text
+  status   String  @default("OK")
+  comment  String? @db.LongText
+}
+
+model Meeting {
+  id              String   @id @default(uuid())
+  title           String   @db.Text
+  clientId        String?
+  clientName      String?
+  projectId       String?
+  projectName     String?
+  date            String
+  time            String
+  notes           String?  @db.LongText
+  minutes         String?  @db.LongText
+  status          String   @default("attended")
+  members         String?  @db.LongText
+  memberUids      String?  @db.LongText
+  rescheduledDate String?
+  rescheduledTime String?
+  meetingType     String?
+  meetingLink     String?  @db.Text
+  mapLocation     String?  @db.Text
+  concernPerson   String?
+  contactNumber   String?
+  latitude        Float?
+  longitude       Float?
+  createdAt       DateTime @default(now())
+
+  meetingMembers  MeetingMember[]
+}
+
+model MeetingMember {
+  id          String  @id @default(uuid())
+  meetingId   String
+  userId      String
+  displayName String
+  role        String  @default("viewer")
+
+  meeting     Meeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  user        User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Appointment {
+  id              String   @id @default(uuid())
+  title           String   @db.Text
+  clientId        String?
+  clientName      String?
+  projectId       String?
+  projectName     String?
+  date            String
+  time            String
+  notes           String?  @db.LongText
+  status          String   @default("attended")
+  members         String?  @db.LongText
+  memberUids      String?  @db.LongText
+  rescheduledDate String?
+  rescheduledTime String?
+  createdAt       DateTime @default(now())
+}
+
+model SiteVisit {
+  id          String   @id @default(uuid())
+  title       String   @db.Text
+  clientId    String?
+  clientName  String?
+  projectId   String?
+  projectName String?
+  date        String
+  time        String
+  notes       String?  @db.LongText
+  status      String   @default("planned")
+  members     String?  @db.LongText
+  memberUids  String?  @db.LongText
+  latitude    Float?
+  longitude   Float?
+  mapLocation String?  @db.Text
+  createdAt   DateTime @default(now())
+}
+
+model Ticket {
+  id              String   @id @default(uuid())
+  title           String   @db.Text
+  description     String   @db.LongText
+  clientId        String
+  clientName      String
+  projectId       String?
+  projectName     String?
+  status          String   @default("Open")
+  priority        String   @default("Medium")
+  submittedByUid  String
+  submittedByName String
+  assignedTo      String?  @db.LongText
+  assignedToUids  String?  @db.LongText
+  scheduledDate   String?
+  createdByUid    String?
+  createdByName   String?
+  updatedByUid    String?
+  updatedByName   String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  client          Client          @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  submittedBy     User            @relation(fields: [submittedByUid], references: [id], onDelete: Cascade)
+  comments        TicketComment[]
+}
+
+model TicketComment {
+  id         String   @id @default(uuid())
+  ticketId   String
+  comment    String   @db.LongText
+  authorUid  String
+  authorName String
+  createdAt  DateTime @default(now())
+
+  ticket     Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+}
+
+model Troubleshooting {
+  id                       String   @id @default(uuid())
+  title                    String   @db.Text
+  clientId                 String?
+  clientName               String?
+  concernPerson            String?
+  contactNumber            String?
+  projectId                String?
+  projectName              String?
+  sessionDate              String?
+  date                     String
+  timeIn                   String
+  timeOut                  String?
+  issueNotes               String?  @db.LongText
+  resolvedSummary          String?  @db.LongText
+  status                   String   @default("Pending")
+  members                  String?  @db.LongText
+  memberUids               String?  @db.LongText
+  assistanceUids           String?  @db.LongText
+  assistanceName           String?
+  assistanceUid            String?
+  supportType              String?
+  clientRepresentativeName String?
+  clientSignature          String?  @db.LongText
+  createdByUid             String?
+  createdByName            String?
+  updatedByUid             String?
+  updatedByName            String?
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
+}
+
+model GeneralTask {
+  id             String   @id @default(uuid())
+  title          String   @db.Text
+  description    String   @db.LongText
+  clientId       String?
+  clientName     String?
+  projectId      String?
+  projectName    String?
+  status         String   @default("To-do")
+  priority       String   @default("Medium")
+  taskDate       String?
+  dueDate        String
+  timeIn         String?
+  timeOut        String?
+  memberUids     String?  @db.LongText
+  assistance     String?  @db.LongText
+  assistanceUids String?  @db.LongText
+  createdByUid   String?
+  createdByName  String?
+  updatedByUid   String?
+  updatedByName  String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  members        GeneralTaskMember[]
+}
+
+model GeneralTaskMember {
+  id            String      @id @default(uuid())
+  generalTaskId String
+  userId        String
+  displayName   String
+  role          String      @default("viewer")
+
+  generalTask   GeneralTask @relation(fields: [generalTaskId], references: [id], onDelete: Cascade)
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model PurchaseRequest {
+  id              String                   @id @default(uuid())
+  title           String                   @db.Text
+  description     String                   @db.LongText
+  projectId       String?
+  projectName     String?
+  status          String                   @default("Pending")
+  requestedByUid  String
+  requestedByName String
+  createdAt       DateTime                 @default(now())
+  updatedAt       DateTime                 @updatedAt
+  comments        PurchaseRequestComment[]
+}
+
+model PurchaseRequestComment {
+  id                String          @id @default(uuid())
+  purchaseRequestId String
+  comment           String          @db.LongText
+  authorUid         String
+  authorName        String
+  createdAt         DateTime        @default(now())
+
+  purchaseRequest   PurchaseRequest @relation(fields: [purchaseRequestId], references: [id], onDelete: Cascade)
+}
+
+model LeaveRequest {
+  id               String                @id @default(uuid())
+  userId           String
+  userName         String
+  requestType      String                @default("Leave")
+  startDate        String
+  endDate          String
+  requestedTimeIn  String?
+  requestedTimeOut String?
+  swapWithDate     String?
+  attendanceId     String?
+  reason           String                @db.LongText
+  status           String                @default("Pending")
+  reviewedByUid    String?
+  reviewedByName   String?
+  reviewedAt       String?
+  adminNote        String?               @db.LongText
+  requestedAt      DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+  comments         LeaveRequestComment[]
+}
+
+model LeaveRequestComment {
+  id             String       @id @default(uuid())
+  leaveRequestId String
+  comment        String       @db.LongText
+  authorUid      String
+  authorName     String
+  createdAt      DateTime     @default(now())
+
+  leaveRequest   LeaveRequest @relation(fields: [leaveRequestId], references: [id], onDelete: Cascade)
+}
+
+model SiteDetail {
+  id                 String   @id @default(uuid())
+  name               String   @db.Text
+  clientId           String
+  clientName         String
+  projectId          String?
+  projectName        String?
+  address            String?  @db.Text
+  latitude           Float?
+  longitude          Float?
+  contactPerson      String?
+  contactPhone       String?
+  notes              String?  @db.LongText
+  mccId              String?
+  totalCameras       Int?
+  totalNvrs          Int?
+  siteType           String?
+  amcType            String?
+  entityStatus       String?
+  verificationStatus String?
+  operationalStatus  String?
+  attachments        String?  @db.LongText
+  workScopes         String?  @db.LongText
+  groupWorkLogs      String?  @db.LongText
+  createdAt          DateTime @default(now())
+
+  client             Client        @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  cameras            Camera[]
+  nvrs               NVR[]
+  otherDevices       OtherDevice[]
+}
+
+model Camera {
+  id            String   @id @default(uuid())
+  siteDetailId  String
+  name          String
+  level         String?
+  drawingNumber String?
+  brand         String?
+  model         String?
+  ipAddress     String
+  nvr           String?
+  frameRate     Int?
+  bitrate       Int?
+  encoding      String?
+  resolution    String?
+  location      String?  @db.Text
+  username      String?
+  password      String?
+  createdAt     DateTime @default(now())
+
+  siteDetail    SiteDetail @relation(fields: [siteDetailId], references: [id], onDelete: Cascade)
+}
+
+model CameraBrand {
+  id        String   @id @default(uuid())
+  name      String
+  models    String?  @db.LongText
+  createdAt DateTime @default(now())
+}
+
+model NVR {
+  id              String   @id @default(uuid())
+  siteDetailId    String
+  nvrNumber       String
+  totalChannels   Int?
+  brand           String?
+  model           String?
+  firmwareVersion String?
+  ipAddress       String
+  username        String?
+  password        String?
+  hdds            String?  @db.LongText
+  createdAt       DateTime @default(now())
+
+  siteDetail      SiteDetail @relation(fields: [siteDetailId], references: [id], onDelete: Cascade)
+}
+
+model NVRBrand {
+  id        String   @id @default(uuid())
+  name      String
+  models    String?  @db.LongText
+  createdAt DateTime @default(now())
+}
+
+model OtherDeviceBrand {
+  id         String   @id @default(uuid())
+  name       String
+  models     String?  @db.LongText
+  deviceType String?
+  createdAt  DateTime @default(now())
+}
+
+model OtherDeviceType {
+  id        String   @id @default(uuid())
+  name      String
+  category  String   @default("network")
+  createdAt DateTime @default(now())
+}
+
+model OtherDevice {
+  id           String   @id @default(uuid())
+  siteDetailId String
+  device       String
+  brand        String?
+  quantity     Int?
+  model        String?
+  firmware     String?
+  username     String?
+  password     String?
+  createdAt    DateTime @default(now())
+
+  siteDetail   SiteDetail @relation(fields: [siteDetailId], references: [id], onDelete: Cascade)
+}
+
+model SalesCompany {
+  id                          String   @id @default(uuid())
+  clientName                  String
+  name                        String
+  email                       String?
+  phone                       String?
+  address                     String?  @db.Text
+  website                     String?  @db.Text
+  sector                      String?
+  primaryContactName          String?
+  primaryContactDesignation   String?
+  primaryContactPhone         String?
+  primaryContactEmail         String?
+  secondaryContactName        String?
+  secondaryContactDesignation String?
+  secondaryContactPhone       String?
+  secondaryContactEmail       String?
+  notes                       String?  @db.LongText
+  createdAt                   DateTime @default(now())
+}
+
+model Enquiry {
+  id             String   @id @default(uuid())
+  title          String   @db.Text
+  description    String?  @db.LongText
+  prospectName   String
+  companyName    String?
+  email          String?
+  phone          String?
+  assignedToUid  String?
+  assignedToName String?
+  status         String   @default("New")
+  priority       String   @default("Medium")
+  notes          String?  @db.LongText
+  createdAt      DateTime @default(now())
+}
+
+model FollowUp {
+  id             String   @id @default(uuid())
+  title          String   @db.Text
+  type           String
+  status         String   @default("In Progress")
+  clientResponse String?  @db.LongText
+  leadId         String?
+  leadName       String?
+  companyName    String?
+  enquiryId      String?
+  enquiryTitle   String?
+  assignedToUid  String
+  assignedToName String
+  notes          String?  @db.LongText
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model Schedule {
+  id              String   @id @default(uuid())
+  date            String
+  createdBy       String?  @db.LongText
+  assignments     String?  @db.LongText
+  times           String?  @db.LongText
+  notes           String?  @db.LongText
+  offDayUids      String?  @db.LongText
+  dayInLieuUids   String?  @db.LongText
+  restDaySwapUids String?  @db.LongText
+  offDayNote      String?  @db.LongText
+  createdAt       DateTime @default(now())
+}
+
+model TimeAttendance {
+  id                String   @id @default(uuid())
+  userId            String
+  checkInTime       String
+  checkOutTime      String?
+  date              String
+  checkInLatitude   Float?
+  checkInLongitude  Float?
+  checkOutLatitude  Float?
+  checkOutLongitude Float?
+  createdAt         DateTime @default(now())
+}
+
+model GeneralTool {
+  id             String   @id @default(uuid())
+  assetType      String
+  brand          String?
+  modelNumber    String?
+  serialNumber   String?
+  quantity       Int?     @default(1)
+  description    String?  @db.LongText
+  toolType       String?  @default("general")
+  status         String?  @default("Available")
+  condition      String?  @default("Good")
+  projectId      String?
+  projectName    String?
+  assignedToUid  String?
+  assignedToName String?
+  assignedDate   String?
+  returnDate     String?
+  history        String?  @db.LongText
+  createdAt      DateTime @default(now())
+}
+
+model Vehicle {
+  id             String   @id @default(uuid())
+  name           String
+  plateNumber    String
+  model          String?
+  year           Int?
+  status         String   @default("Active")
+  assignedToUid  String?
+  assignedToName String?
+  notes          String?  @db.LongText
+  createdAt      DateTime @default(now())
+}
+
+model ProjectHandover {
+  id                 String   @id @default(uuid())
+  projectId          String
+  projectName        String
+  clientId           String
+  clientName         String
+  status             String   @default("pending")
+  representativeUid  String
+  representativeName String
+  requestedAt        DateTime @default(now())
+}
+
+model CompanyProfile {
+  id                String   @id @default(uuid())
+  name              String
+  tagline           String?  @db.Text
+  about             String?  @db.LongText
+  logoUrl           String?  @db.LongText
+  faviconUrl        String?  @db.LongText
+  stampUrl          String?  @db.LongText
+  address           String?  @db.Text
+  poBox             String?
+  city              String?
+  country           String?
+  phone             String?
+  mobile            String?
+  email             String?
+  website           String?  @db.Text
+  tradeLicenseNo    String?
+  trnNumber         String?
+  mccLicenseNo      String?
+  bankName          String?
+  bankAccountName   String?
+  bankAccountNumber String?
+  iban              String?
+  createdAt         DateTime @default(now())
+}
+
+model PointWeights {
+  id                   String   @id @default("default")
+  isEnabled            Boolean  @default(true)
+  calculationStartDate String?
+  projectWork          Float    @default(1)
+  troubleshooting      Float    @default(1)
+  ppmVisit             Float    @default(1)
+  inspection           Float    @default(1)
+  generalTask          Float    @default(1)
+  siteVisit            Float    @default(1)
+  appUpdate            Float    @default(1)
+  projectLead          Float    @default(1)
+  updatedAt            DateTime @updatedAt
+}
+
+model AppNotification {
+  id        String   @id @default(uuid())
+  userId    String
+  title     String   @db.Text
+  body      String   @db.LongText
+  url       String?  @db.Text
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model TaskTemplate {
+  id                    String   @id @default(uuid())
+  name                  String   @db.Text
+  defaultMinutesPerQty  Int?
+  workScopeTemplateName String
+  createdAt             DateTime @default(now())
+}
+
+model WorkScopeTemplate {
+  id          String   @id @default(uuid())
+  name        String
+  description String?  @db.LongText
+  createdAt   DateTime @default(now())
+}
+
+model PPMReport {
+  id                       String   @id @default(uuid())
+  visitId                  String
+  amcId                    String
+  createdAt                DateTime @default(now())
+  items                    String?  @db.LongText
+  summary                  String?  @db.LongText
+  clientRepresentativeName String?
+  clientSignature          String?  @db.LongText
+  createdByUid             String?
+}
