@@ -1193,6 +1193,157 @@ class CrestApiClient(context: Context) {
         }
     }
 
+    suspend fun getAdminMobileSummary(): Result<AdminMobileSummary> = runCatching {
+        val res = request("GET", "/api/admin/mobile-summary")
+        if (res.code !in 200..299) throw Exception("Failed to load admin summary (${res.code})")
+        val o = JSONObject(res.body.ifBlank { "{}" })
+
+        fun parseUsers(arr: JSONArray?): List<AdminUserRecord> {
+            if (arr == null) return emptyList()
+            return (0 until arr.length()).mapNotNull { i ->
+                val u = arr.optJSONObject(i) ?: return@mapNotNull null
+                AdminUserRecord(
+                    uid = u.optString("uid"),
+                    email = u.optString("email"),
+                    displayName = u.optString("displayName", u.optString("email")),
+                    phoneNumber = u.optString("phoneNumber", ""),
+                    jobTitle = u.optString("jobTitle", ""),
+                    role = u.optString("role", "project staff"),
+                    status = u.optString("status", "active"),
+                    dutyStatus = u.optString("dutyStatus", "on-duty")
+                )
+            }
+        }
+
+        val liveArr = o.optJSONArray("liveAttendance") ?: JSONArray()
+        val liveList = (0 until liveArr.length()).mapNotNull { i ->
+            val a = liveArr.optJSONObject(i) ?: return@mapNotNull null
+            AdminLiveAttendanceItem(
+                id = a.optString("id"),
+                userId = a.optString("userId"),
+                userName = a.optString("userName", "Staff"),
+                role = a.optString("role", ""),
+                date = a.optString("date", ""),
+                checkInTime = a.optString("checkInTime", ""),
+                checkOutTime = a.optString("checkOutTime").takeIf { it.isNotBlank() && it != "null" }
+            )
+        }
+
+        val schedArr = o.optJSONArray("recentSchedules") ?: JSONArray()
+        val schedList = (0 until schedArr.length()).mapNotNull { i ->
+            val s = schedArr.optJSONObject(i) ?: return@mapNotNull null
+            AdminScheduleRecord(
+                id = s.optString("id"),
+                date = s.optString("date"),
+                offCount = s.optInt("offCount", 0)
+            )
+        }
+
+        val clientsArr = o.optJSONArray("clients") ?: JSONArray()
+        val clientsList = (0 until clientsArr.length()).mapNotNull { i ->
+            val c = clientsArr.optJSONObject(i) ?: return@mapNotNull null
+            AdminClientRecord(
+                id = c.optString("id"),
+                name = c.optString("name"),
+                companyName = c.optString("companyName"),
+                mobileNumber = c.optString("mobileNumber", ""),
+                emirates = c.optString("emirates", ""),
+                amcType = c.optString("amcType", ""),
+                status = c.optString("status", "Open")
+            )
+        }
+
+        val enqArr = o.optJSONArray("enquiries") ?: JSONArray()
+        val enqList = (0 until enqArr.length()).mapNotNull { i ->
+            val e = enqArr.optJSONObject(i) ?: return@mapNotNull null
+            AdminEnquiryRecord(
+                id = e.optString("id"),
+                title = e.optString("title"),
+                prospectName = e.optString("prospectName"),
+                companyName = e.optString("companyName", ""),
+                status = e.optString("status", "New"),
+                priority = e.optString("priority", "Medium")
+            )
+        }
+
+        val meetArr = o.optJSONArray("meetings") ?: JSONArray()
+        val meetList = (0 until meetArr.length()).mapNotNull { i ->
+            val m = meetArr.optJSONObject(i) ?: return@mapNotNull null
+            AdminMeetingRecord(
+                id = m.optString("id"),
+                title = m.optString("title"),
+                clientName = m.optString("clientName", ""),
+                date = m.optString("date", ""),
+                time = m.optString("time", ""),
+                status = m.optString("status", ""),
+                meetingType = m.optString("meetingType", "Offline")
+            )
+        }
+
+        val tktArr = o.optJSONArray("tickets") ?: JSONArray()
+        val tktList = (0 until tktArr.length()).mapNotNull { i ->
+            val t = tktArr.optJSONObject(i) ?: return@mapNotNull null
+            AdminTicketRecord(
+                id = t.optString("id"),
+                title = t.optString("title"),
+                clientName = t.optString("clientName", ""),
+                status = t.optString("status", "Open"),
+                priority = t.optString("priority", "Medium")
+            )
+        }
+
+        val prArr = o.optJSONArray("purchaseRequests") ?: JSONArray()
+        val prList = (0 until prArr.length()).mapNotNull { i ->
+            val pr = prArr.optJSONObject(i) ?: return@mapNotNull null
+            AdminPurchaseRequestRecord(
+                id = pr.optString("id"),
+                title = pr.optString("title"),
+                projectName = pr.optString("projectName", ""),
+                status = pr.optString("status", "Pending"),
+                requestedByName = pr.optString("requestedByName", "")
+            )
+        }
+
+        AdminMobileSummary(
+            date = o.optString("date", ""),
+            users = parseUsers(o.optJSONArray("users")),
+            liveAttendance = liveList,
+            notCheckedIn = parseUsers(o.optJSONArray("notCheckedIn")),
+            todayScheduleConfigured = o.optBoolean("todayScheduleConfigured", false),
+            recentSchedules = schedList,
+            clients = clientsList,
+            enquiries = enqList,
+            followUpsCount = o.optJSONArray("followUps")?.length() ?: 0,
+            meetings = meetList,
+            salesCompaniesCount = o.optInt("salesCompaniesCount", 0),
+            tickets = tktList,
+            purchaseRequests = prList
+        )
+    }
+
+    suspend fun broadcastSchedulePush(date: String): Result<Int> = runCatching {
+        val payload = JSONObject().apply { put("date", date) }
+        val res = request("POST", "/api/schedule/notify", payload)
+        if (res.code !in 200..299) throw Exception("Failed to notify schedule (${res.code})")
+        runCatching { JSONObject(res.body).optInt("notifiedCount", 0) }.getOrDefault(0)
+    }
+
+    suspend fun sendCheckInReminderPush(userIds: List<String>): Result<Int> = runCatching {
+        val payload = JSONObject().apply {
+            put("action", "remind-checkin")
+            put("userIds", JSONArray(userIds))
+        }
+        val res = request("POST", "/api/attendance/manual", payload)
+        if (res.code !in 200..299) throw Exception("Failed to send reminder (${res.code})")
+        runCatching { JSONObject(res.body).optInt("remindedCount", userIds.size) }.getOrDefault(userIds.size)
+    }
+
+    suspend fun toggleUserStatus(uid: String, nextStatus: String): Result<Unit> = runCatching {
+        val payload = JSONObject().apply { put("status", nextStatus) }
+        val res = request("PATCH", "/api/db/users/$uid", payload)
+        if (res.code !in 200..299) throw Exception("Failed to update user (${res.code})")
+    }
+
     private fun parseUserProfile(o: JSONObject): UserProfileDetails = UserProfileDetails(
         uid = o.optString("uid", ""),
         email = o.optString("email", ""),

@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
+  AdminMobileSummary,
   AmcItem,
   AppNotificationItem,
   AttendanceRecord,
@@ -909,6 +910,36 @@ export class CrestApiClient {
       adminNote: adminNote || null,
     });
     if (!res.ok) throw new Error(res.json?.error || 'Failed to update request');
+  }
+
+  async getAdminMobileSummary(): Promise<AdminMobileSummary | null> {
+    try {
+      const res = await this.request('GET', '/api/admin/mobile-summary');
+      if (!res.ok || !res.json) return null;
+      return res.json as AdminMobileSummary;
+    } catch {
+      return null;
+    }
+  }
+
+  async broadcastSchedulePush(date: string): Promise<number> {
+    const res = await this.request('POST', '/api/schedule/notify', { date });
+    if (!res.ok) throw new Error(res.json?.error || 'Failed to send schedule push');
+    return Number(res.json?.notifiedCount) || 0;
+  }
+
+  async sendCheckInReminderPush(userIds: string[]): Promise<number> {
+    const res = await this.request('POST', '/api/attendance/manual', {
+      action: 'remind-checkin',
+      userIds,
+    });
+    if (!res.ok) throw new Error(res.json?.error || 'Failed to send reminder push');
+    return Number(res.json?.remindedCount) || userIds.length;
+  }
+
+  async toggleUserStatus(uid: string, nextStatus: 'active' | 'inactive'): Promise<void> {
+    const res = await this.request('PATCH', `/api/db/users/${uid}`, { status: nextStatus });
+    if (!res.ok) throw new Error(res.json?.error || 'Failed to update user status');
   }
 }
 

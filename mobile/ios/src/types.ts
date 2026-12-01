@@ -62,6 +62,107 @@ export interface AttendanceRequestItem {
   requestedAt: string;
 }
 
+export interface AdminUserRecord {
+  uid: string;
+  email: string;
+  displayName: string;
+  photoURL?: string | null;
+  phoneNumber: string;
+  jobTitle: string;
+  role: string;
+  status: string;
+  dutyStatus: string;
+}
+
+export interface AdminLiveAttendanceItem {
+  id: string;
+  userId: string;
+  userName: string;
+  role: string;
+  date: string;
+  checkInTime: string;
+  checkOutTime?: string | null;
+}
+
+export interface AdminClientRecord {
+  id: string;
+  name: string;
+  companyName: string;
+  email: string;
+  mobileNumber: string;
+  emirates: string;
+  amcType: string;
+  status: string;
+}
+
+export interface AdminEnquiryRecord {
+  id: string;
+  title: string;
+  prospectName: string;
+  companyName: string;
+  status: string;
+  priority: string;
+  assignedToName: string;
+}
+
+export interface AdminFollowUpRecord {
+  id: string;
+  title: string;
+  type: string;
+  status: string;
+  companyName: string;
+  assignedToName: string;
+}
+
+export interface AdminMeetingRecord {
+  id: string;
+  title: string;
+  clientName: string;
+  date: string;
+  time: string;
+  status: string;
+  meetingType: string;
+}
+
+export interface AdminScheduleRecord {
+  id: string;
+  date: string;
+  offCount: number;
+}
+
+export interface AdminTicketRecord {
+  id: string;
+  title: string;
+  clientName: string;
+  status: string;
+  priority: string;
+  submittedByName: string;
+}
+
+export interface AdminPurchaseRequestRecord {
+  id: string;
+  title: string;
+  projectName: string;
+  status: string;
+  requestedByName: string;
+}
+
+export interface AdminMobileSummary {
+  date: string;
+  users: AdminUserRecord[];
+  liveAttendance: AdminLiveAttendanceItem[];
+  notCheckedIn: AdminUserRecord[];
+  todayScheduleConfigured: boolean;
+  recentSchedules: AdminScheduleRecord[];
+  clients: AdminClientRecord[];
+  enquiries: AdminEnquiryRecord[];
+  followUps: AdminFollowUpRecord[];
+  meetings: AdminMeetingRecord[];
+  salesCompaniesCount: number;
+  tickets: AdminTicketRecord[];
+  purchaseRequests: AdminPurchaseRequestRecord[];
+}
+
 export interface ProjectTaskItem {
   id: string;
   name: string;

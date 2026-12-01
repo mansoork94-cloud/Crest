@@ -19,24 +19,77 @@ function findServiceAccountPath(): string | null {
   return null;
 }
 
+function loadServiceAccountFromEnv(): Record<string, any> | null {
+  const rawJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim();
+  if (rawJson) {
+    try {
+      const parsed = JSON.parse(rawJson);
+      if (parsed?.private_key && typeof parsed.private_key === 'string') {
+        parsed.private_key = parsed.private_key.replace(/\\n/g, '\n');
+      }
+      return parsed;
+    } catch (e: any) {
+      console.warn('[FCM] Invalid FIREBASE_SERVICE_ACCOUNT_JSON:', e?.message);
+    }
+  }
+
+  const rawBase64 = process.env.FIREBASE_SERVICE_ACCOUNT_BASE64?.trim();
+  if (rawBase64) {
+    try {
+      const decoded = Buffer.from(rawBase64, 'base64').toString('utf-8');
+      const parsed = JSON.parse(decoded);
+      if (parsed?.private_key && typeof parsed.private_key === 'string') {
+        parsed.private_key = parsed.private_key.replace(/\\n/g, '\n');
+      }
+      return parsed;
+    } catch (e: any) {
+      console.warn('[FCM] Invalid FIREBASE_SERVICE_ACCOUNT_BASE64:', e?.message);
+    }
+  }
+
+  const projectId = process.env.FIREBASE_PROJECT_ID?.trim();
+  const clientEmail = process.env.FIREBASE_CLIENT_EMAIL?.trim();
+  const privateKey = process.env.FIREBASE_PRIVATE_KEY?.trim();
+  if (projectId && clientEmail && privateKey) {
+    return {
+      project_id: projectId,
+      client_email: clientEmail,
+      private_key: privateKey.replace(/\\n/g, '\n'),
+    };
+  }
+
+  return null;
+}
+
 function ensureFirebaseAdmin(): boolean {
   if (getApps().length > 0) {
     return true;
   }
 
-  const credPath = findServiceAccountPath();
-  if (!credPath) {
-    console.warn('[FCM] No Firebase service account JSON found in project root.');
-    return false;
-  }
-
   try {
+    const envAccount = loadServiceAccountFromEnv();
+    if (envAccount) {
+      initializeApp({
+        credential: cert(envAccount),
+      });
+      console.log('[FCM] Firebase Admin initialized from environment variables.');
+      return true;
+    }
+
+    const credPath = findServiceAccountPath();
+    if (!credPath) {
+      console.warn(
+        '[FCM] No Firebase service account found. Set FIREBASE_SERVICE_ACCOUNT_BASE64 (or FIREBASE_PROJECT_ID / FIREBASE_CLIENT_EMAIL / FIREBASE_PRIVATE_KEY) or place firebase-service-account.json in server/.'
+      );
+      return false;
+    }
+
     const raw = fs.readFileSync(credPath, 'utf-8');
     const serviceAccount = JSON.parse(raw);
     initializeApp({
       credential: cert(serviceAccount),
     });
-    console.log('[FCM] Firebase Admin initialized successfully.');
+    console.log('[FCM] Firebase Admin initialized from local service account file.');
     return true;
   } catch (err: any) {
     console.error('[FCM] Failed to initialize firebase-admin:', err?.message || err);

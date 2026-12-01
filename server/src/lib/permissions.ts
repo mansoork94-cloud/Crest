@@ -1,0 +1,257 @@
+export type PermissionLevel = 'full' | 'assigned' | 'view' | 'none';
+
+export type CrestRoleKey =
+  | 'admin'
+  | 'manager'
+  | 'supervisor'
+  | 'project staff'
+  | 'storekeeper'
+  | 'office-staff'
+  | 'sales'
+  | 'client';
+
+export type CrestModuleKey =
+  | 'dashboard'
+  | 'projects'
+  | 'amc_field'
+  | 'troubleshooting'
+  | 'general_tasks'
+  | 'tools_assets'
+  | 'schedule'
+  | 'attendance'
+  | 'sales_crm'
+  | 'clients'
+  | 'reports'
+  | 'users'
+  | 'settings'
+  | 'mobile_app';
+
+export type PermissionMatrix = Record<CrestRoleKey, Record<CrestModuleKey, PermissionLevel>>;
+
+export const CREST_ROLES: Array<{
+  key: CrestRoleKey;
+  label: string;
+  shortLabel: string;
+  description: string;
+  locked?: boolean;
+}> = [
+  {
+    key: 'admin',
+    label: 'Admin (Super Admin)',
+    shortLabel: 'Admin',
+    description: 'Full system control including Users, Roles, Settings, Points & Database.',
+    locked: true,
+  },
+  {
+    key: 'manager',
+    label: 'Manager',
+    shortLabel: 'Manager',
+    description: 'Operations & HR leader — Projects, Schedule, Approvals, Reports & Tools.',
+  },
+  {
+    key: 'supervisor',
+    label: 'Site Supervisor',
+    shortLabel: 'Supervisor',
+    description: 'Field team lead — manages assigned Projects, daily logs, visits & tool transfers.',
+  },
+  {
+    key: 'project staff',
+    label: 'Project Staff',
+    shortLabel: 'Staff',
+    description: 'Field engineers & technicians — executes assigned jobs, attendance & tool returns.',
+  },
+  {
+    key: 'storekeeper',
+    label: 'Storekeeper',
+    shortLabel: 'Store',
+    description: 'Inventory controller — full Tools & Assets management and Purchase Requests.',
+  },
+  {
+    key: 'office-staff',
+    label: 'Office Staff',
+    shortLabel: 'Office',
+    description: 'Back-office & HR coordinator — Schedule, Attendance, Clients & Reports.',
+  },
+  {
+    key: 'sales',
+    label: 'Sales',
+    shortLabel: 'Sales',
+    description: 'CRM executive — Leads, Enquiries, Follow-Ups, Meetings & Sales Reports.',
+  },
+  {
+    key: 'client',
+    label: 'Client Portal',
+    shortLabel: 'Client',
+    description: 'External client — restricted view of own company Projects, AMCs & Tickets.',
+  },
+];
+
+export const CREST_MODULES: Array<{
+  key: CrestModuleKey;
+  label: string;
+  category: 'Operations' | 'Field & Store' | 'HR & Admin' | 'Business & Mobile';
+}> = [
+  { key: 'dashboard', label: 'Dashboard & KPIs', category: 'Operations' },
+  { key: 'projects', label: 'Projects & Deliverables', category: 'Operations' },
+  { key: 'amc_field', label: 'AMC / PPM / Site Visits / Inspections', category: 'Field & Store' },
+  { key: 'troubleshooting', label: 'Troubleshooting & Tickets', category: 'Operations' },
+  { key: 'general_tasks', label: 'General Tasks', category: 'Operations' },
+  { key: 'tools_assets', label: 'Tools & Assets / Store', category: 'Field & Store' },
+  { key: 'schedule', label: 'Daily Schedule & Dispatch', category: 'HR & Admin' },
+  { key: 'attendance', label: 'Attendance & Staff Requests', category: 'HR & Admin' },
+  { key: 'sales_crm', label: 'Sales CRM (Leads/Enquiry/Meetings)', category: 'Business & Mobile' },
+  { key: 'clients', label: 'Clients Directory', category: 'Business & Mobile' },
+  { key: 'reports', label: 'Executive Reports', category: 'Business & Mobile' },
+  { key: 'users', label: 'Users & Role Management', category: 'HR & Admin' },
+  { key: 'settings', label: 'Settings, Points & Database', category: 'HR & Admin' },
+  { key: 'mobile_app', label: 'Mobile App (Android & iOS)', category: 'Business & Mobile' },
+];
+
+export const DEFAULT_PERMISSION_MATRIX: PermissionMatrix = {
+  admin: {
+    dashboard: 'full',
+    projects: 'full',
+    amc_field: 'full',
+    troubleshooting: 'full',
+    general_tasks: 'full',
+    tools_assets: 'full',
+    schedule: 'full',
+    attendance: 'full',
+    sales_crm: 'full',
+    clients: 'full',
+    reports: 'full',
+    users: 'full',
+    settings: 'full',
+    mobile_app: 'full',
+  },
+  manager: {
+    dashboard: 'full',
+    projects: 'full',
+    amc_field: 'full',
+    troubleshooting: 'full',
+    general_tasks: 'full',
+    tools_assets: 'full',
+    schedule: 'full',
+    attendance: 'full',
+    sales_crm: 'view',
+    clients: 'full',
+    reports: 'full',
+    users: 'view',
+    settings: 'assigned',
+    mobile_app: 'full',
+  },
+  supervisor: {
+    dashboard: 'assigned',
+    projects: 'assigned',
+    amc_field: 'assigned',
+    troubleshooting: 'assigned',
+    general_tasks: 'assigned',
+    tools_assets: 'assigned',
+    schedule: 'view',
+    attendance: 'assigned',
+    sales_crm: 'none',
+    clients: 'view',
+    reports: 'assigned',
+    users: 'none',
+    settings: 'none',
+    mobile_app: 'full',
+  },
+  'project staff': {
+    dashboard: 'assigned',
+    projects: 'assigned',
+    amc_field: 'assigned',
+    troubleshooting: 'assigned',
+    general_tasks: 'assigned',
+    tools_assets: 'assigned',
+    schedule: 'view',
+    attendance: 'assigned',
+    sales_crm: 'none',
+    clients: 'none',
+    reports: 'none',
+    users: 'none',
+    settings: 'none',
+    mobile_app: 'full',
+  },
+  storekeeper: {
+    dashboard: 'view',
+    projects: 'view',
+    amc_field: 'none',
+    troubleshooting: 'none',
+    general_tasks: 'assigned',
+    tools_assets: 'full',
+    schedule: 'none',
+    attendance: 'assigned',
+    sales_crm: 'none',
+    clients: 'none',
+    reports: 'assigned',
+    users: 'none',
+    settings: 'none',
+    mobile_app: 'assigned',
+  },
+  'office-staff': {
+    dashboard: 'full',
+    projects: 'full',
+    amc_field: 'view',
+    troubleshooting: 'full',
+    general_tasks: 'full',
+    tools_assets: 'view',
+    schedule: 'full',
+    attendance: 'full',
+    sales_crm: 'view',
+    clients: 'full',
+    reports: 'full',
+    users: 'none',
+    settings: 'none',
+    mobile_app: 'assigned',
+  },
+  sales: {
+    dashboard: 'assigned',
+    projects: 'view',
+    amc_field: 'none',
+    troubleshooting: 'none',
+    general_tasks: 'assigned',
+    tools_assets: 'none',
+    schedule: 'none',
+    attendance: 'assigned',
+    sales_crm: 'full',
+    clients: 'full',
+    reports: 'assigned',
+    users: 'none',
+    settings: 'none',
+    mobile_app: 'assigned',
+  },
+  client: {
+    dashboard: 'assigned',
+    projects: 'view',
+    amc_field: 'view',
+    troubleshooting: 'assigned',
+    general_tasks: 'none',
+    tools_assets: 'none',
+    schedule: 'none',
+    attendance: 'none',
+    sales_crm: 'none',
+    clients: 'view',
+    reports: 'none',
+    users: 'none',
+    settings: 'none',
+    mobile_app: 'none',
+  },
+};
+
+export function mergeWithDefaultMatrix(saved: any): PermissionMatrix {
+  const result: any = {};
+  for (const role of CREST_ROLES) {
+    result[role.key] = {};
+    for (const mod of CREST_MODULES) {
+      if (role.locked) {
+        result[role.key][mod.key] = 'full';
+      } else {
+        const candidate = saved?.[role.key]?.[mod.key];
+        result[role.key][mod.key] = ['full', 'assigned', 'view', 'none'].includes(candidate)
+          ? candidate
+          : DEFAULT_PERMISSION_MATRIX[role.key][mod.key];
+      }
+    }
+  }
+  return result as PermissionMatrix;
+}

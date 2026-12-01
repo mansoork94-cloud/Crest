@@ -132,7 +132,15 @@ export type DashboardSettings = {
 
 export type TaskStatus = 'To-do' | 'In Progress' | 'Done';
 export type TaskPriority = 'Low' | 'Medium' | 'High';
-export type UserRole = 'admin' | 'manager' | 'project staff' | 'sales' | 'client' | 'office-staff';
+export type UserRole =
+  | 'admin'
+  | 'manager'
+  | 'supervisor'
+  | 'project staff'
+  | 'storekeeper'
+  | 'sales'
+  | 'client'
+  | 'office-staff';
 export type UserStatus = 'active' | 'disabled' | 'inactive';
 export type UserDutyStatus = 'on-duty' | 'on-vacation';
 export type ProjectRole = 'owner' | 'lead' | 'editor' | 'viewer';

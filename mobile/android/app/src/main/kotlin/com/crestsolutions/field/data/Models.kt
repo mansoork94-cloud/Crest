@@ -258,3 +258,91 @@ data class AttendanceRequestItem(
     val adminNote: String? = null,
     val requestedAt: String = ""
 )
+
+data class AdminUserRecord(
+    val uid: String,
+    val email: String,
+    val displayName: String,
+    val phoneNumber: String = "",
+    val jobTitle: String = "",
+    val role: String = "project staff",
+    val status: String = "active",
+    val dutyStatus: String = "on-duty"
+)
+
+data class AdminLiveAttendanceItem(
+    val id: String,
+    val userId: String,
+    val userName: String,
+    val role: String = "",
+    val date: String = "",
+    val checkInTime: String = "",
+    val checkOutTime: String? = null
+)
+
+data class AdminClientRecord(
+    val id: String,
+    val name: String,
+    val companyName: String,
+    val mobileNumber: String = "",
+    val emirates: String = "",
+    val amcType: String = "",
+    val status: String = "Open"
+)
+
+data class AdminEnquiryRecord(
+    val id: String,
+    val title: String,
+    val prospectName: String,
+    val companyName: String = "",
+    val status: String = "New",
+    val priority: String = "Medium"
+)
+
+data class AdminMeetingRecord(
+    val id: String,
+    val title: String,
+    val clientName: String = "",
+    val date: String = "",
+    val time: String = "",
+    val status: String = "",
+    val meetingType: String = "Offline"
+)
+
+data class AdminScheduleRecord(
+    val id: String,
+    val date: String,
+    val offCount: Int = 0
+)
+
+data class AdminTicketRecord(
+    val id: String,
+    val title: String,
+    val clientName: String,
+    val status: String,
+    val priority: String
+)
+
+data class AdminPurchaseRequestRecord(
+    val id: String,
+    val title: String,
+    val projectName: String = "",
+    val status: String,
+    val requestedByName: String
+)
+
+data class AdminMobileSummary(
+    val date: String = "",
+    val users: List<AdminUserRecord> = emptyList(),
+    val liveAttendance: List<AdminLiveAttendanceItem> = emptyList(),
+    val notCheckedIn: List<AdminUserRecord> = emptyList(),
+    val todayScheduleConfigured: Boolean = false,
+    val recentSchedules: List<AdminScheduleRecord> = emptyList(),
+    val clients: List<AdminClientRecord> = emptyList(),
+    val enquiries: List<AdminEnquiryRecord> = emptyList(),
+    val followUpsCount: Int = 0,
+    val meetings: List<AdminMeetingRecord> = emptyList(),
+    val salesCompaniesCount: Int = 0,
+    val tickets: List<AdminTicketRecord> = emptyList(),
+    val purchaseRequests: List<AdminPurchaseRequestRecord> = emptyList()
+)

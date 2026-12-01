@@ -23,9 +23,16 @@ import { TasksScreen, TasksSubTab } from './src/screens/TasksScreen';
 import { FieldScreen, FieldSubTab } from './src/screens/FieldScreen';
 import { ProfileModal } from './src/screens/ProfileScreen';
 import {
+  AdminBusinessScreen,
+  AdminOverviewScreen,
+  AdminPeopleScreen,
+} from './src/screens/AdminScreens';
+import {
+  AdminMobileSummary,
   AmcItem,
   AppNotificationItem,
   AttendanceRecord,
+  AttendanceRequestItem,
   CompanyProfileInfo,
   DailyScheduleSummary,
   DailyTaskLogEntry,
@@ -41,6 +48,7 @@ import {
 } from './src/types';
 
 type MainTab = 'home' | 'attend' | 'projects' | 'tasks' | 'field';
+type AdminTab = 'overview' | 'people' | 'ops' | 'field' | 'business';
 
 const TABS: {
   key: MainTab;
@@ -53,6 +61,19 @@ const TABS: {
   { key: 'projects', label: 'Projects', icon: 'folder-outline', activeIcon: 'folder' },
   { key: 'tasks', label: 'Tasks', icon: 'construct-outline', activeIcon: 'construct' },
   { key: 'field', label: 'Field', icon: 'briefcase-outline', activeIcon: 'briefcase' },
+];
+
+const ADMIN_TABS: {
+  key: AdminTab;
+  label: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  activeIcon: keyof typeof Ionicons.glyphMap;
+}[] = [
+  { key: 'overview', label: 'Overview', icon: 'grid-outline', activeIcon: 'grid' },
+  { key: 'people', label: 'People', icon: 'people-outline', activeIcon: 'people' },
+  { key: 'ops', label: 'Ops', icon: 'layers-outline', activeIcon: 'layers' },
+  { key: 'field', label: 'Field', icon: 'briefcase-outline', activeIcon: 'briefcase' },
+  { key: 'business', label: 'Business', icon: 'stats-chart-outline', activeIcon: 'stats-chart' },
 ];
 
 export default function App() {
@@ -76,6 +97,10 @@ function CrestAppRoot() {
   const [refreshing, setRefreshing] = useState(false);
 
   const [activeTab, setActiveTab] = useState<MainTab>('home');
+  const [adminTab, setAdminTab] = useState<AdminTab>('overview');
+  const [adminOpsSub, setAdminOpsSub] = useState<'projects' | 'tasks'>('projects');
+  const [adminSummary, setAdminSummary] = useState<AdminMobileSummary | null>(null);
+  const [adminRequests, setAdminRequests] = useState<AttendanceRequestItem[]>([]);
   const [tasksSubTab, setTasksSubTab] = useState<TasksSubTab>('troubleshooting');
   const [fieldSubTab, setFieldSubTab] = useState<FieldSubTab>('ppm');
   const [focusedProjectId, setFocusedProjectId] = useState<string | null>(null);
@@ -159,6 +184,15 @@ function CrestAppRoot() {
       setTools(toolsRes);
       setNotifications(notifRes);
       setStaffUsers(staffRes);
+      const isAdminRole = ['admin', 'manager'].includes(String(session.role || '').toLowerCase());
+      if (isAdminRole) {
+        const [summaryRes, reqsRes] = await Promise.all([
+          crestApi.getAdminMobileSummary(),
+          crestApi.getAttendanceRequests(),
+        ]);
+        setAdminSummary(summaryRes);
+        setAdminRequests(reqsRes.data);
+      }
     } catch {
       // keep existing state on transient LAN error
     } finally {
@@ -321,20 +355,81 @@ function CrestAppRoot() {
   }
 
   const unreadCount = notifications.filter((n) => !n.read).length;
+  const isAdminMode = ['admin', 'manager'].includes(String(user.role || '').toLowerCase());
+
+  const handleBroadcastSchedule = async (date: string) => {
+    setIsBusy(true);
+    try {
+      const count = await crestApi.broadcastSchedulePush(date);
+      showToast(`Schedule push sent to ${count} staff`);
+    } catch (e: any) {
+      Alert.alert('Push Failed', e?.message || 'Could not notify staff.');
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleRemindNotCheckedIn = async (uids: string[]) => {
+    setIsBusy(true);
+    try {
+      const count = await crestApi.sendCheckInReminderPush(uids);
+      showToast(`Check-in reminder sent to ${count} staff`);
+    } catch (e: any) {
+      Alert.alert('Reminder Failed', e?.message || 'Could not send reminder.');
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleAdminReviewRequest = async (id: string, status: 'Approved' | 'Rejected') => {
+    setIsBusy(true);
+    try {
+      await crestApi.reviewAttendanceRequest(id, status);
+      await loadAllData(user, true);
+      showToast(`Request ${status} & staff notified`);
+    } catch (e: any) {
+      Alert.alert('Action Failed', e?.message || 'Could not update request.');
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleToggleUserStatus = async (uid: string, nextStatus: 'active' | 'inactive') => {
+    setIsBusy(true);
+    try {
+      await crestApi.toggleUserStatus(uid, nextStatus);
+      await loadAllData(user, true);
+      showToast(`User marked ${nextStatus}`);
+    } catch (e: any) {
+      Alert.alert('Update Failed', e?.message || 'Could not update user.');
+    } finally {
+      setIsBusy(false);
+    }
+  };
 
   return (
     <SafeAreaView style={styles.safeRoot} edges={['top', 'bottom']}>
-      <StatusBar barStyle="dark-content" />
+      <StatusBar barStyle={isAdminMode ? 'light-content' : 'dark-content'} />
 
       {/* Top Header Bar */}
-      <View style={styles.topBar}>
+      <View
+        style={[
+          styles.topBar,
+          isAdminMode && { backgroundColor: '#0F291E', borderBottomColor: '#1E4D37' },
+        ]}
+      >
         <View style={styles.brandRow}>
           <CompanyLogo logoUrl={companyProfile.logoUrl} serverBaseUrl={serverUrl} size={34} />
           <View>
-            <Text style={styles.brandName} numberOfLines={1}>
+            <Text
+              style={[styles.brandName, isAdminMode && { color: '#FFFFFF' }]}
+              numberOfLines={1}
+            >
               {companyProfile.name}
             </Text>
-            <Text style={styles.brandSub}>CREST Field • v4.7</Text>
+            <Text style={[styles.brandSub, isAdminMode && { color: '#FBBF24' }]}>
+              {isAdminMode ? 'CREST ADMIN COMMAND • v4.7' : 'CREST Field • v4.7'}
+            </Text>
           </View>
         </View>
 
@@ -356,7 +451,11 @@ function CrestAppRoot() {
             style={styles.iconBtn}
             onPress={() => setShowNotifModal(true)}
           >
-            <Ionicons name="notifications-outline" size={21} color={Colors.forest} />
+            <Ionicons
+              name="notifications-outline"
+              size={21}
+              color={isAdminMode ? '#FBBF24' : Colors.forest}
+            />
             {unreadCount > 0 && (
               <View style={styles.notifBadge}>
                 <Text style={styles.notifBadgeText}>
@@ -370,11 +469,19 @@ function CrestAppRoot() {
             style={styles.iconBtn}
             onPress={() => loadAllData(user)}
           >
-            <Ionicons name="refresh-outline" size={20} color={Colors.forest} />
+            <Ionicons
+              name="refresh-outline"
+              size={20}
+              color={isAdminMode ? '#A7F3D0' : Colors.forest}
+            />
           </TouchableOpacity>
 
           <TouchableOpacity style={styles.iconBtn} onPress={handleLogout}>
-            <Ionicons name="log-out-outline" size={20} color={Colors.red} />
+            <Ionicons
+              name="log-out-outline"
+              size={20}
+              color={isAdminMode ? '#FCA5A5' : Colors.red}
+            />
           </TouchableOpacity>
         </View>
       </View>
@@ -389,7 +496,192 @@ function CrestAppRoot() {
 
       {/* Main Content Area */}
       <View style={styles.contentWrap}>
-        {activeTab === 'home' && (
+        {isAdminMode && adminTab === 'overview' && (
+          <AdminOverviewScreen
+            summary={adminSummary}
+            requests={adminRequests}
+            projects={projects}
+            troubleshootingList={troubleshootingList}
+            generalTasks={generalTasks}
+            amcs={amcs}
+            tools={tools}
+            isBusy={isBusy}
+            onBroadcastSchedule={handleBroadcastSchedule}
+            onRemindNotCheckedIn={handleRemindNotCheckedIn}
+            onReviewRequest={handleAdminReviewRequest}
+            onJumpTab={(t) => setAdminTab(t)}
+          />
+        )}
+
+        {isAdminMode && adminTab === 'people' && (
+          <AdminPeopleScreen
+            summary={adminSummary}
+            requests={adminRequests}
+            isBusy={isBusy}
+            onRemindNotCheckedIn={handleRemindNotCheckedIn}
+            onReviewRequest={handleAdminReviewRequest}
+            onToggleUserStatus={handleToggleUserStatus}
+          />
+        )}
+
+        {isAdminMode && adminTab === 'business' && (
+          <AdminBusinessScreen
+            summary={adminSummary}
+            projects={projects}
+            troubleshootingList={troubleshootingList}
+            amcs={amcs}
+            inspections={inspections}
+            tools={tools}
+            isBusy={isBusy}
+            onBroadcastSchedule={handleBroadcastSchedule}
+          />
+        )}
+
+        {isAdminMode && adminTab === 'ops' && (
+          <View style={{ flex: 1 }}>
+            <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 14, paddingTop: 10 }}>
+              <TouchableOpacity
+                style={{
+                  flex: 1,
+                  paddingVertical: 8,
+                  borderRadius: 10,
+                  alignItems: 'center',
+                  backgroundColor: adminOpsSub === 'projects' ? '#0F291E' : '#FFF',
+                  borderWidth: 1,
+                  borderColor: Colors.mintBorder,
+                }}
+                onPress={() => setAdminOpsSub('projects')}
+              >
+                <Text
+                  style={{
+                    fontSize: 12,
+                    fontWeight: '800',
+                    color: adminOpsSub === 'projects' ? '#FBBF24' : Colors.forest,
+                  }}
+                >
+                  Projects ({projects.length})
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={{
+                  flex: 1,
+                  paddingVertical: 8,
+                  borderRadius: 10,
+                  alignItems: 'center',
+                  backgroundColor: adminOpsSub === 'tasks' ? '#0F291E' : '#FFF',
+                  borderWidth: 1,
+                  borderColor: Colors.mintBorder,
+                }}
+                onPress={() => setAdminOpsSub('tasks')}
+              >
+                <Text
+                  style={{
+                    fontSize: 12,
+                    fontWeight: '800',
+                    color: adminOpsSub === 'tasks' ? '#FBBF24' : Colors.forest,
+                  }}
+                >
+                  TS & Tasks ({troubleshootingList.length + generalTasks.length})
+                </Text>
+              </TouchableOpacity>
+            </View>
+            {adminOpsSub === 'projects' ? (
+              <ProjectsScreen
+                projects={projects}
+                currentUser={user}
+                staffUsers={staffUsers}
+                isBusy={isBusy}
+                focusedProjectId={focusedProjectId}
+                onFocusConsumed={() => setFocusedProjectId(null)}
+                onLogWork={async (
+                  projectId,
+                  date,
+                  timeIn,
+                  timeOut,
+                  hours,
+                  selectedStaff,
+                  loggedTasks
+                ) => {
+                  setIsBusy(true);
+                  try {
+                    await crestApi.logProjectWork(
+                      projectId,
+                      date,
+                      timeIn,
+                      timeOut,
+                      hours,
+                      selectedStaff,
+                      loggedTasks,
+                      user
+                    );
+                    await loadAllData(user, true);
+                    showToast('Daily task log saved');
+                  } catch (e: any) {
+                    Alert.alert('Save Failed', e?.message || 'Could not save daily task log.');
+                  } finally {
+                    setIsBusy(false);
+                  }
+                }}
+              />
+            ) : (
+              <TasksScreen
+                troubleshootingList={troubleshootingList}
+                generalTasks={generalTasks}
+                staffUsers={staffUsers}
+                isBusy={isBusy}
+                initialSubTab={tasksSubTab}
+                focusedItemId={focusedTaskId}
+                onFocusConsumed={() => setFocusedTaskId(null)}
+                onUpdateTroubleshooting={async (
+                  id,
+                  status,
+                  timeIn,
+                  timeOut,
+                  summary,
+                  assistanceUids,
+                  assistanceName
+                ) => {
+                  setIsBusy(true);
+                  try {
+                    await crestApi.updateTroubleshooting(
+                      id,
+                      status,
+                      timeIn,
+                      timeOut,
+                      summary,
+                      assistanceUids,
+                      assistanceName,
+                      user.uid
+                    );
+                    await loadAllData(user, true);
+                    showToast('Troubleshooting ticket updated');
+                  } finally {
+                    setIsBusy(false);
+                  }
+                }}
+                onUpdateGeneralTask={async (id, status, timeIn, timeOut, description) => {
+                  setIsBusy(true);
+                  try {
+                    await crestApi.updateGeneralTask(
+                      id,
+                      status,
+                      timeIn,
+                      timeOut,
+                      description,
+                      user.uid
+                    );
+                    await loadAllData(user, true);
+                    showToast('General task updated');
+                  } finally {
+                    setIsBusy(false);
+                  }
+                }}
+              />
+            )}
+          </View>
+        )}
+
+        {!isAdminMode && activeTab === 'home' && (
           <DashboardScreen
             user={user}
             serverBaseUrl={serverUrl}
@@ -435,7 +727,7 @@ function CrestAppRoot() {
           />
         )}
 
-        {activeTab === 'attend' && (
+        {!isAdminMode && activeTab === 'attend' && (
           <AttendanceScreen
             attendances={attendances}
             currentUser={user}
@@ -467,7 +759,7 @@ function CrestAppRoot() {
           />
         )}
 
-        {activeTab === 'projects' && (
+        {!isAdminMode && activeTab === 'projects' && (
           <ProjectsScreen
             projects={projects}
             currentUser={user}
@@ -507,7 +799,7 @@ function CrestAppRoot() {
           />
         )}
 
-        {activeTab === 'tasks' && (
+        {!isAdminMode && activeTab === 'tasks' && (
           <TasksScreen
             troubleshootingList={troubleshootingList}
             generalTasks={generalTasks}
@@ -563,7 +855,7 @@ function CrestAppRoot() {
           />
         )}
 
-        {activeTab === 'field' && (
+        {((!isAdminMode && activeTab === 'field') || (isAdminMode && adminTab === 'field')) && (
           <FieldScreen
             amcs={amcs}
             siteVisits={siteVisits}
@@ -627,24 +919,53 @@ function CrestAppRoot() {
       </View>
 
       {/* Bottom 5-Tab Navigation Bar */}
-      <View style={styles.bottomBar}>
-        {TABS.map((t) => {
-          const active = activeTab === t.key;
+      <View
+        style={[
+          styles.bottomBar,
+          isAdminMode && { backgroundColor: '#0F291E', borderTopColor: '#1E4D37' },
+        ]}
+      >
+        {(isAdminMode ? ADMIN_TABS : TABS).map((t) => {
+          const active = isAdminMode ? adminTab === t.key : activeTab === t.key;
           return (
             <TouchableOpacity
               key={t.key}
               style={styles.tabItem}
-              onPress={() => setActiveTab(t.key)}
+              onPress={() =>
+                isAdminMode ? setAdminTab(t.key as AdminTab) : setActiveTab(t.key as MainTab)
+              }
               activeOpacity={0.75}
             >
-              <View style={[styles.tabPill, active && styles.tabPillActive]}>
+              <View
+                style={[
+                  styles.tabPill,
+                  active &&
+                    (isAdminMode
+                      ? { backgroundColor: 'rgba(251,191,36,0.2)' }
+                      : styles.tabPillActive),
+                ]}
+              >
                 <Ionicons
                   name={active ? t.activeIcon : t.icon}
                   size={20}
-                  color={active ? Colors.forest : Colors.textMuted}
+                  color={
+                    isAdminMode
+                      ? active
+                        ? '#FBBF24'
+                        : '#94A3B8'
+                      : active
+                      ? Colors.forest
+                      : Colors.textMuted
+                  }
                 />
               </View>
-              <Text style={[styles.tabLabel, active && styles.tabLabelActive]}>
+              <Text
+                style={[
+                  styles.tabLabel,
+                  isAdminMode && { color: active ? '#FBBF24' : '#94A3B8' },
+                  !isAdminMode && active && styles.tabLabelActive,
+                ]}
+              >
                 {t.label}
               </Text>
             </TouchableOpacity>

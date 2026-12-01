@@ -1,0 +1,873 @@
+import React, { useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { Colors } from '../theme';
+import { EmptyStateCard } from '../components/Common';
+import {
+  AdminMobileSummary,
+  AmcItem,
+  AttendanceRequestItem,
+  GeneralTaskItem,
+  InspectionItemData,
+  ProjectItem,
+  ToolItem,
+  TroubleshootingItem,
+} from '../types';
+
+function formatShortTime(iso?: string | null): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return iso;
+  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+// ==========================================
+// 1. ADMIN OVERVIEW (EXECUTIVE DASHBOARD)
+// ==========================================
+export function AdminOverviewScreen({
+  summary,
+  requests,
+  projects,
+  troubleshootingList,
+  generalTasks,
+  amcs,
+  tools,
+  isBusy,
+  onBroadcastSchedule,
+  onRemindNotCheckedIn,
+  onReviewRequest,
+  onJumpTab,
+}: {
+  summary: AdminMobileSummary | null;
+  requests: AttendanceRequestItem[];
+  projects: ProjectItem[];
+  troubleshootingList: TroubleshootingItem[];
+  generalTasks: GeneralTaskItem[];
+  amcs: AmcItem[];
+  tools: ToolItem[];
+  isBusy: boolean;
+  onBroadcastSchedule: (date: string) => void;
+  onRemindNotCheckedIn: (uids: string[]) => void;
+  onReviewRequest: (id: string, status: 'Approved' | 'Rejected') => void;
+  onJumpTab: (tab: 'people' | 'ops' | 'field' | 'business') => void;
+}) {
+  const onShiftCount = (summary?.liveAttendance || []).filter((a) => !a.checkOutTime).length;
+  const pendingReqs = requests.filter((r) => r.status === 'Pending');
+  const openTs = troubleshootingList.filter(
+    (t) => !['resolved', 'cancelled'].includes(t.status.toLowerCase())
+  ).length;
+  const openTasks = generalTasks.filter(
+    (t) => !['done', 'cancelled'].includes(t.status.toLowerCase())
+  ).length;
+  const deployedTools = tools.filter((t) => t.status === 'In Use').length;
+  const todayStr = summary?.date || new Date().toISOString().slice(0, 10);
+
+  return (
+    <ScrollView style={styles.root} contentContainerStyle={styles.content}>
+      {/* Executive Command Banner */}
+      <View style={styles.heroBanner}>
+        <View style={styles.heroTop}>
+          <View>
+            <Text style={styles.heroTag}>EXECUTIVE COMMAND CENTER</Text>
+            <Text style={styles.heroTitle}>CREST Operations Live</Text>
+            <Text style={styles.heroSub}>
+              {todayStr} • {summary?.todayScheduleConfigured ? 'Daily Plan Active' : 'No Plan Saved Today'}
+            </Text>
+          </View>
+          <Ionicons name="shield-checkmark" size={32} color="#FBBF24" />
+        </View>
+
+        <View style={styles.quickActionRow}>
+          <TouchableOpacity
+            style={styles.goldBtn}
+            disabled={isBusy}
+            onPress={() => onBroadcastSchedule(todayStr)}
+          >
+            <Ionicons name="notifications-outline" size={15} color="#0F172A" />
+            <Text style={styles.goldBtnText}>Push Today&apos;s Schedule</Text>
+          </TouchableOpacity>
+          {(summary?.notCheckedIn?.length || 0) > 0 && (
+            <TouchableOpacity
+              style={styles.outlineHeroBtn}
+              disabled={isBusy}
+              onPress={() => onRemindNotCheckedIn(summary!.notCheckedIn.map((u) => u.uid))}
+            >
+              <Ionicons name="alarm-outline" size={15} color="#FFF" />
+              <Text style={styles.outlineHeroBtnText}>
+                Remind ({summary!.notCheckedIn.length})
+              </Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      </View>
+
+      {/* 6-KPI Command Grid */}
+      <View style={styles.kpiGrid}>
+        <TouchableOpacity style={styles.kpiBox} onPress={() => onJumpTab('people')}>
+          <Text style={styles.kpiLabel}>On Shift Now</Text>
+          <Text style={[styles.kpiValue, { color: Colors.green }]}>{onShiftCount}</Text>
+          <Text style={styles.kpiMeta}>
+            {summary?.notCheckedIn?.length || 0} not checked in
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity style={[styles.kpiBox, pendingReqs.length > 0 && styles.kpiAlert]} onPress={() => onJumpTab('people')}>
+          <Text style={styles.kpiLabel}>Pending Requests</Text>
+          <Text style={[styles.kpiValue, { color: '#B45309' }]}>{pendingReqs.length}</Text>
+          <Text style={styles.kpiMeta}>Leave / Punch / OT</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity style={styles.kpiBox} onPress={() => onJumpTab('ops')}>
+          <Text style={styles.kpiLabel}>Active Projects</Text>
+          <Text style={styles.kpiValue}>{projects.length}</Text>
+          <Text style={styles.kpiMeta}>{openTasks} open tasks</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity style={styles.kpiBox} onPress={() => onJumpTab('ops')}>
+          <Text style={styles.kpiLabel}>Troubleshooting</Text>
+          <Text style={[styles.kpiValue, { color: '#DC2626' }]}>{openTs}</Text>
+          <Text style={styles.kpiMeta}>Open field issues</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity style={styles.kpiBox} onPress={() => onJumpTab('field')}>
+          <Text style={styles.kpiLabel}>AMCs & Tools</Text>
+          <Text style={styles.kpiValue}>{amcs.length}</Text>
+          <Text style={styles.kpiMeta}>{deployedTools}/{tools.length} tools in use</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity style={styles.kpiBox} onPress={() => onJumpTab('business')}>
+          <Text style={styles.kpiLabel}>Clients & CRM</Text>
+          <Text style={styles.kpiValue}>{summary?.clients?.length || 0}</Text>
+          <Text style={styles.kpiMeta}>{summary?.enquiries?.length || 0} enquiries</Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Pending Approvals Quick Queue */}
+      <Text style={styles.sectionTitle}>Pending Staff Approvals ({pendingReqs.length})</Text>
+      {pendingReqs.length === 0 ? (
+        <View style={styles.okCard}>
+          <Ionicons name="checkmark-circle" size={18} color={Colors.green} />
+          <Text style={styles.okCardText}>All staff attendance & leave requests are up to date.</Text>
+        </View>
+      ) : (
+        pendingReqs.slice(0, 5).map((req) => (
+          <View key={req.id} style={styles.card}>
+            <View style={styles.rowBetween}>
+              <Text style={styles.cardTitle}>
+                {req.userName} • {req.requestType || 'Leave'}
+              </Text>
+              <View style={[styles.pill, { backgroundColor: Colors.amberBg }]}>
+                <Text style={[styles.pillText, { color: Colors.amberText }]}>PENDING</Text>
+              </View>
+            </View>
+            <Text style={styles.cardSub}>
+              {req.startDate === req.endDate ? req.startDate : `${req.startDate} → ${req.endDate}`}
+              {req.requestedTimeIn || req.requestedTimeOut
+                ? ` (${req.requestedTimeIn || '--'} - ${req.requestedTimeOut || '--'})`
+                : ''}
+            </Text>
+            <Text style={styles.cardBody}>{req.reason}</Text>
+            <View style={styles.approveRow}>
+              <TouchableOpacity
+                style={[styles.approveBtn, { backgroundColor: Colors.green }]}
+                disabled={isBusy}
+                onPress={() => onReviewRequest(req.id, 'Approved')}
+              >
+                <Text style={styles.approveBtnText}>Approve</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.approveBtn, { backgroundColor: Colors.red }]}
+                disabled={isBusy}
+                onPress={() => onReviewRequest(req.id, 'Rejected')}
+              >
+                <Text style={styles.approveBtnText}>Reject</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        ))
+      )}
+
+      {/* Live Attendance Snapshot */}
+      <Text style={styles.sectionTitle}>
+        Today&apos;s Live Attendance ({summary?.liveAttendance?.length || 0})
+      </Text>
+      {(summary?.liveAttendance || []).length === 0 ? (
+        <EmptyStateCard title="No punches yet today" subtitle="Staff GPS check-ins will appear here live." />
+      ) : (
+        summary!.liveAttendance.slice(0, 8).map((a) => (
+          <View key={a.id} style={styles.card}>
+            <View style={styles.rowBetween}>
+              <Text style={styles.cardTitle}>{a.userName}</Text>
+              <View
+                style={[
+                  styles.pill,
+                  { backgroundColor: a.checkOutTime ? '#F1F5F9' : Colors.mintBg },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.pillText,
+                    { color: a.checkOutTime ? '#475569' : Colors.forest },
+                  ]}
+                >
+                  {a.checkOutTime ? 'DONE' : 'ON SHIFT'}
+                </Text>
+              </View>
+            </View>
+            <Text style={styles.cardSub}>
+              In: {formatShortTime(a.checkInTime)} • Out: {formatShortTime(a.checkOutTime)}
+            </Text>
+          </View>
+        ))
+      )}
+    </ScrollView>
+  );
+}
+
+// ==========================================
+// 2. ADMIN PEOPLE (LIVE ATTENDANCE, APPROVALS, STAFF DIRECTORY)
+// ==========================================
+export function AdminPeopleScreen({
+  summary,
+  requests,
+  isBusy,
+  onRemindNotCheckedIn,
+  onReviewRequest,
+  onToggleUserStatus,
+}: {
+  summary: AdminMobileSummary | null;
+  requests: AttendanceRequestItem[];
+  isBusy: boolean;
+  onRemindNotCheckedIn: (uids: string[]) => void;
+  onReviewRequest: (id: string, status: 'Approved' | 'Rejected') => void;
+  onToggleUserStatus: (uid: string, nextStatus: 'active' | 'inactive') => void;
+}) {
+  const [sub, setSub] = useState<'live' | 'approvals' | 'staff'>('live');
+  const [search, setSearch] = useState('');
+  const pendingCount = requests.filter((r) => r.status === 'Pending').length;
+
+  const filteredUsers = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return (summary?.users || []).filter(
+      (u) =>
+        !q ||
+        u.displayName.toLowerCase().includes(q) ||
+        u.email.toLowerCase().includes(q) ||
+        u.role.toLowerCase().includes(q)
+    );
+  }, [summary, search]);
+
+  return (
+    <View style={styles.root}>
+      <View style={styles.subBar}>
+        {[
+          { key: 'live', label: `Live (${summary?.liveAttendance?.length || 0})` },
+          { key: 'approvals', label: `Approvals (${pendingCount})` },
+          { key: 'staff', label: `Staff (${summary?.users?.length || 0})` },
+        ].map((t) => (
+          <TouchableOpacity
+            key={t.key}
+            style={[styles.subBtn, sub === t.key && styles.subBtnActive]}
+            onPress={() => setSub(t.key as any)}
+          >
+            <Text style={[styles.subBtnText, sub === t.key && styles.subBtnTextActive]}>
+              {t.label}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      <ScrollView contentContainerStyle={styles.content}>
+        {sub === 'live' && (
+          <>
+            {(summary?.notCheckedIn?.length || 0) > 0 && (
+              <View style={styles.warnCard}>
+                <View style={styles.rowBetween}>
+                  <Text style={styles.warnTitle}>
+                    Not Checked In ({summary!.notCheckedIn.length})
+                  </Text>
+                  <TouchableOpacity
+                    style={styles.smallGoldBtn}
+                    disabled={isBusy}
+                    onPress={() => onRemindNotCheckedIn(summary!.notCheckedIn.map((u) => u.uid))}
+                  >
+                    <Text style={styles.smallGoldBtnText}>Remind All</Text>
+                  </TouchableOpacity>
+                </View>
+                {summary!.notCheckedIn.map((u) => (
+                  <View key={u.uid} style={styles.notInRow}>
+                    <Text style={styles.notInName}>{u.displayName}</Text>
+                    <TouchableOpacity
+                      disabled={isBusy}
+                      onPress={() => onRemindNotCheckedIn([u.uid])}
+                    >
+                      <Text style={styles.remindLink}>Send Push</Text>
+                    </TouchableOpacity>
+                  </View>
+                ))}
+              </View>
+            )}
+
+            <Text style={styles.sectionTitle}>Checked In Today</Text>
+            {(summary?.liveAttendance || []).length === 0 ? (
+              <EmptyStateCard title="No check-ins today" subtitle="Live staff punches appear here." />
+            ) : (
+              summary!.liveAttendance.map((a) => (
+                <View key={a.id} style={styles.card}>
+                  <View style={styles.rowBetween}>
+                    <Text style={styles.cardTitle}>{a.userName}</Text>
+                    <View
+                      style={[
+                        styles.pill,
+                        { backgroundColor: a.checkOutTime ? '#F1F5F9' : Colors.mintBg },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.pillText,
+                          { color: a.checkOutTime ? '#475569' : Colors.forest },
+                        ]}
+                      >
+                        {a.checkOutTime ? 'COMPLETED' : 'ON SHIFT'}
+                      </Text>
+                    </View>
+                  </View>
+                  <Text style={styles.cardSub}>
+                    In: {formatShortTime(a.checkInTime)} • Out: {formatShortTime(a.checkOutTime)}
+                  </Text>
+                </View>
+              ))
+            )}
+          </>
+        )}
+
+        {sub === 'approvals' && (
+          <>
+            {requests.length === 0 ? (
+              <EmptyStateCard title="No requests" subtitle="Staff leave & punch requests appear here." />
+            ) : (
+              requests.map((req) => (
+                <View key={req.id} style={styles.card}>
+                  <View style={styles.rowBetween}>
+                    <Text style={styles.cardTitle}>
+                      {req.userName} • {req.requestType || 'Leave'}
+                    </Text>
+                    <View
+                      style={[
+                        styles.pill,
+                        {
+                          backgroundColor:
+                            req.status === 'Approved'
+                              ? Colors.mintBg
+                              : req.status === 'Rejected'
+                              ? '#FEE2E2'
+                              : Colors.amberBg,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.pillText,
+                          {
+                            color:
+                              req.status === 'Approved'
+                                ? Colors.forest
+                                : req.status === 'Rejected'
+                                ? '#B91C1C'
+                                : Colors.amberText,
+                          },
+                        ]}
+                      >
+                        {req.status.toUpperCase()}
+                      </Text>
+                    </View>
+                  </View>
+                  <Text style={styles.cardSub}>
+                    {req.startDate === req.endDate
+                      ? req.startDate
+                      : `${req.startDate} → ${req.endDate}`}
+                    {req.requestedTimeIn || req.requestedTimeOut
+                      ? ` (${req.requestedTimeIn || '--'} - ${req.requestedTimeOut || '--'})`
+                      : ''}
+                  </Text>
+                  <Text style={styles.cardBody}>{req.reason}</Text>
+                  {req.status === 'Pending' && (
+                    <View style={styles.approveRow}>
+                      <TouchableOpacity
+                        style={[styles.approveBtn, { backgroundColor: Colors.green }]}
+                        disabled={isBusy}
+                        onPress={() => onReviewRequest(req.id, 'Approved')}
+                      >
+                        <Text style={styles.approveBtnText}>Approve</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[styles.approveBtn, { backgroundColor: Colors.red }]}
+                        disabled={isBusy}
+                        onPress={() => onReviewRequest(req.id, 'Rejected')}
+                      >
+                        <Text style={styles.approveBtnText}>Reject</Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
+                </View>
+              ))
+            )}
+          </>
+        )}
+
+        {sub === 'staff' && (
+          <>
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Search staff by name, email, or role..."
+              value={search}
+              onChangeText={setSearch}
+            />
+            {filteredUsers.map((u) => {
+              const isActive = u.status.toLowerCase() === 'active';
+              return (
+                <View key={u.uid} style={styles.card}>
+                  <View style={styles.rowBetween}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.cardTitle}>{u.displayName}</Text>
+                      <Text style={styles.cardSub}>
+                        {u.role.toUpperCase()} • {u.email}
+                      </Text>
+                      {u.phoneNumber ? (
+                        <Text style={styles.cardSub}>Tel: {u.phoneNumber}</Text>
+                      ) : null}
+                    </View>
+                    <TouchableOpacity
+                      style={[
+                        styles.pill,
+                        { backgroundColor: isActive ? Colors.mintBg : '#FEE2E2' },
+                      ]}
+                      disabled={isBusy}
+                      onPress={() =>
+                        Alert.alert(
+                          isActive ? 'Deactivate User?' : 'Activate User?',
+                          `Change ${u.displayName} status to ${isActive ? 'inactive' : 'active'}?`,
+                          [
+                            { text: 'Cancel', style: 'cancel' },
+                            {
+                              text: 'Confirm',
+                              onPress: () =>
+                                onToggleUserStatus(u.uid, isActive ? 'inactive' : 'active'),
+                            },
+                          ]
+                        )
+                      }
+                    >
+                      <Text
+                        style={[
+                          styles.pillText,
+                          { color: isActive ? Colors.forest : '#B91C1C' },
+                        ]}
+                      >
+                        {isActive ? 'ACTIVE' : 'INACTIVE'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              );
+            })}
+          </>
+        )}
+      </ScrollView>
+    </View>
+  );
+}
+
+// ==========================================
+// 3. ADMIN BUSINESS (CLIENTS, SALES CRM, REPORTS & SCHEDULES)
+// ==========================================
+export function AdminBusinessScreen({
+  summary,
+  projects,
+  troubleshootingList,
+  amcs,
+  inspections,
+  tools,
+  isBusy,
+  onBroadcastSchedule,
+}: {
+  summary: AdminMobileSummary | null;
+  projects: ProjectItem[];
+  troubleshootingList: TroubleshootingItem[];
+  amcs: AmcItem[];
+  inspections: InspectionItemData[];
+  tools: ToolItem[];
+  isBusy: boolean;
+  onBroadcastSchedule: (date: string) => void;
+}) {
+  const [sub, setSub] = useState<'clients' | 'crm' | 'schedules' | 'reports'>('clients');
+  const [search, setSearch] = useState('');
+
+  const filteredClients = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return (summary?.clients || []).filter(
+      (c) =>
+        !q ||
+        c.name.toLowerCase().includes(q) ||
+        c.companyName.toLowerCase().includes(q) ||
+        c.emirates.toLowerCase().includes(q)
+    );
+  }, [summary, search]);
+
+  const avgProgress = useMemo(() => {
+    if (projects.length === 0) return 0;
+    return Math.round(projects.reduce((s, p) => s + p.progressPercent, 0) / projects.length);
+  }, [projects]);
+
+  return (
+    <View style={styles.root}>
+      <View style={styles.subBar}>
+        {[
+          { key: 'clients', label: 'Clients' },
+          { key: 'crm', label: 'Sales CRM' },
+          { key: 'schedules', label: 'Schedule' },
+          { key: 'reports', label: 'Reports' },
+        ].map((t) => (
+          <TouchableOpacity
+            key={t.key}
+            style={[styles.subBtn, sub === t.key && styles.subBtnActive]}
+            onPress={() => setSub(t.key as any)}
+          >
+            <Text style={[styles.subBtnText, sub === t.key && styles.subBtnTextActive]}>
+              {t.label}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      <ScrollView contentContainerStyle={styles.content}>
+        {sub === 'clients' && (
+          <>
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Search clients or emirates..."
+              value={search}
+              onChangeText={setSearch}
+            />
+            {filteredClients.length === 0 ? (
+              <EmptyStateCard title="No clients found" subtitle="Clients directory is empty." />
+            ) : (
+              filteredClients.map((c) => (
+                <View key={c.id} style={styles.card}>
+                  <View style={styles.rowBetween}>
+                    <Text style={styles.cardTitle}>{c.companyName || c.name}</Text>
+                    {c.amcType ? (
+                      <View style={[styles.pill, { backgroundColor: Colors.mintBg }]}>
+                        <Text style={[styles.pillText, { color: Colors.forest }]}>
+                          {c.amcType}
+                        </Text>
+                      </View>
+                    ) : null}
+                  </View>
+                  <Text style={styles.cardSub}>
+                    {c.name} {c.emirates ? `• ${c.emirates}` : ''}
+                  </Text>
+                  {c.mobileNumber ? <Text style={styles.cardSub}>Tel: {c.mobileNumber}</Text> : null}
+                </View>
+              ))
+            )}
+          </>
+        )}
+
+        {sub === 'crm' && (
+          <>
+            <View style={styles.kpiGrid}>
+              <View style={styles.kpiBox}>
+                <Text style={styles.kpiLabel}>Sales Leads</Text>
+                <Text style={styles.kpiValue}>{summary?.salesCompaniesCount || 0}</Text>
+              </View>
+              <View style={styles.kpiBox}>
+                <Text style={styles.kpiLabel}>Enquiries</Text>
+                <Text style={styles.kpiValue}>{summary?.enquiries?.length || 0}</Text>
+              </View>
+              <View style={styles.kpiBox}>
+                <Text style={styles.kpiLabel}>Follow-Ups</Text>
+                <Text style={styles.kpiValue}>{summary?.followUps?.length || 0}</Text>
+              </View>
+              <View style={styles.kpiBox}>
+                <Text style={styles.kpiLabel}>Meetings</Text>
+                <Text style={styles.kpiValue}>{summary?.meetings?.length || 0}</Text>
+              </View>
+            </View>
+
+            <Text style={styles.sectionTitle}>Recent Enquiries</Text>
+            {(summary?.enquiries || []).slice(0, 10).map((e) => (
+              <View key={e.id} style={styles.card}>
+                <View style={styles.rowBetween}>
+                  <Text style={styles.cardTitle}>{e.title}</Text>
+                  <View style={[styles.pill, { backgroundColor: Colors.amberBg }]}>
+                    <Text style={[styles.pillText, { color: Colors.amberText }]}>{e.status}</Text>
+                  </View>
+                </View>
+                <Text style={styles.cardSub}>
+                  {e.prospectName} {e.companyName ? `(${e.companyName})` : ''}
+                </Text>
+              </View>
+            ))}
+
+            <Text style={styles.sectionTitle}>Upcoming / Recent Meetings</Text>
+            {(summary?.meetings || []).slice(0, 8).map((m) => (
+              <View key={m.id} style={styles.card}>
+                <View style={styles.rowBetween}>
+                  <Text style={styles.cardTitle}>{m.title}</Text>
+                  <Text style={styles.cardSub}>{m.date}</Text>
+                </View>
+                <Text style={styles.cardSub}>
+                  {m.clientName || 'Internal'} • {m.time} ({m.meetingType})
+                </Text>
+              </View>
+            ))}
+          </>
+        )}
+
+        {sub === 'schedules' && (
+          <>
+            <Text style={styles.sectionTitle}>Saved Daily Schedules</Text>
+            {(summary?.recentSchedules || []).length === 0 ? (
+              <EmptyStateCard title="No schedules saved" subtitle="Create schedules on the web planner." />
+            ) : (
+              summary!.recentSchedules.map((s) => (
+                <View key={s.id} style={styles.card}>
+                  <View style={styles.rowBetween}>
+                    <View>
+                      <Text style={styles.cardTitle}>{s.date}</Text>
+                      <Text style={styles.cardSub}>{s.offCount} staff marked off/swap</Text>
+                    </View>
+                    <TouchableOpacity
+                      style={styles.smallGoldBtn}
+                      disabled={isBusy}
+                      onPress={() => onBroadcastSchedule(s.date)}
+                    >
+                      {isBusy ? (
+                        <ActivityIndicator size="small" color="#0F172A" />
+                      ) : (
+                        <Text style={styles.smallGoldBtnText}>Push Notify</Text>
+                      )}
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              ))
+            )}
+          </>
+        )}
+
+        {sub === 'reports' && (
+          <>
+            <Text style={styles.sectionTitle}>Executive Operational Report</Text>
+            <View style={styles.kpiGrid}>
+              <View style={styles.kpiBox}>
+                <Text style={styles.kpiLabel}>Avg Project Progress</Text>
+                <Text style={[styles.kpiValue, { color: Colors.forest }]}>{avgProgress}%</Text>
+                <Text style={styles.kpiMeta}>{projects.length} projects</Text>
+              </View>
+              <View style={styles.kpiBox}>
+                <Text style={styles.kpiLabel}>Resolved TS</Text>
+                <Text style={[styles.kpiValue, { color: Colors.green }]}>
+                  {troubleshootingList.filter((t) => t.status.toLowerCase() === 'resolved').length}
+                </Text>
+                <Text style={styles.kpiMeta}>of {troubleshootingList.length} total</Text>
+              </View>
+              <View style={styles.kpiBox}>
+                <Text style={styles.kpiLabel}>Active AMCs</Text>
+                <Text style={styles.kpiValue}>{amcs.length}</Text>
+                <Text style={styles.kpiMeta}>{inspections.length} inspections</Text>
+              </View>
+              <View style={styles.kpiBox}>
+                <Text style={styles.kpiLabel}>Tools Deployed</Text>
+                <Text style={styles.kpiValue}>
+                  {tools.filter((t) => t.status === 'In Use').length}/{tools.length}
+                </Text>
+                <Text style={styles.kpiMeta}>
+                  {tools.filter((t) => t.status === 'Available').length} in store
+                </Text>
+              </View>
+            </View>
+
+            <Text style={styles.sectionTitle}>
+              Open Client Tickets ({summary?.tickets?.length || 0})
+            </Text>
+            {(summary?.tickets || []).slice(0, 6).map((t) => (
+              <View key={t.id} style={styles.card}>
+                <View style={styles.rowBetween}>
+                  <Text style={styles.cardTitle}>{t.title}</Text>
+                  <Text style={styles.cardSub}>{t.status}</Text>
+                </View>
+                <Text style={styles.cardSub}>
+                  {t.clientName} • Priority: {t.priority}
+                </Text>
+              </View>
+            ))}
+
+            <Text style={styles.sectionTitle}>
+              Purchase Requests ({summary?.purchaseRequests?.length || 0})
+            </Text>
+            {(summary?.purchaseRequests || []).slice(0, 6).map((pr) => (
+              <View key={pr.id} style={styles.card}>
+                <View style={styles.rowBetween}>
+                  <Text style={styles.cardTitle}>{pr.title}</Text>
+                  <Text style={styles.cardSub}>{pr.status}</Text>
+                </View>
+                <Text style={styles.cardSub}>
+                  By {pr.requestedByName} {pr.projectName ? `• ${pr.projectName}` : ''}
+                </Text>
+              </View>
+            ))}
+          </>
+        )}
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: Colors.bg },
+  content: { padding: 14, gap: 10, paddingBottom: 28 },
+  heroBanner: {
+    backgroundColor: '#0F291E',
+    borderRadius: 16,
+    padding: 16,
+    gap: 12,
+  },
+  heroTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  heroTag: { fontSize: 10, fontWeight: '800', color: '#FBBF24', letterSpacing: 1 },
+  heroTitle: { fontSize: 18, fontWeight: '900', color: '#FFF', marginTop: 2 },
+  heroSub: { fontSize: 12, color: '#A7F3D0', marginTop: 2 },
+  quickActionRow: { flexDirection: 'row', gap: 8 },
+  goldBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: '#FBBF24',
+    paddingVertical: 10,
+    borderRadius: 10,
+  },
+  goldBtnText: { fontSize: 12, fontWeight: '800', color: '#0F172A' },
+  outlineHeroBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.35)',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 10,
+  },
+  outlineHeroBtnText: { fontSize: 12, fontWeight: '700', color: '#FFF' },
+  kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  kpiBox: {
+    width: '48.5%',
+    backgroundColor: '#FFF',
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: Colors.mintBorder,
+  },
+  kpiAlert: { borderColor: '#F59E0B', backgroundColor: '#FFFBEB' },
+  kpiLabel: { fontSize: 10, fontWeight: '800', color: Colors.textMuted, textTransform: 'uppercase' },
+  kpiValue: { fontSize: 22, fontWeight: '900', color: Colors.text, marginTop: 2 },
+  kpiMeta: { fontSize: 11, color: Colors.textSecondary, marginTop: 2 },
+  sectionTitle: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: Colors.forest,
+    textTransform: 'uppercase',
+    marginTop: 6,
+  },
+  card: {
+    backgroundColor: '#FFF',
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: Colors.mintBorder,
+    gap: 4,
+  },
+  okCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: Colors.mintBg,
+    borderRadius: 10,
+    padding: 12,
+  },
+  okCardText: { fontSize: 12, fontWeight: '600', color: Colors.forest, flex: 1 },
+  warnCard: {
+    backgroundColor: '#FFF7ED',
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#FED7AA',
+    gap: 8,
+  },
+  warnTitle: { fontSize: 13, fontWeight: '800', color: '#9A3412' },
+  notInRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 4,
+    borderTopWidth: 1,
+    borderTopColor: '#FFEDD5',
+  },
+  notInName: { fontSize: 12, fontWeight: '700', color: '#431407' },
+  remindLink: { fontSize: 11, fontWeight: '800', color: '#C2410C' },
+  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  cardTitle: { fontSize: 13, fontWeight: '800', color: Colors.text, flex: 1 },
+  cardSub: { fontSize: 11, color: Colors.textSecondary },
+  cardBody: { fontSize: 12, color: Colors.text, marginTop: 2 },
+  pill: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10 },
+  pillText: { fontSize: 9, fontWeight: '800' },
+  approveRow: { flexDirection: 'row', gap: 8, marginTop: 6 },
+  approveBtn: { flex: 1, paddingVertical: 8, borderRadius: 8, alignItems: 'center' },
+  approveBtnText: { color: '#FFF', fontSize: 12, fontWeight: '800' },
+  subBar: {
+    flexDirection: 'row',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingTop: 10,
+    paddingBottom: 4,
+  },
+  subBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: 10,
+    alignItems: 'center',
+    backgroundColor: '#FFF',
+    borderWidth: 1,
+    borderColor: Colors.mintBorder,
+  },
+  subBtnActive: { backgroundColor: '#0F291E', borderColor: '#0F291E' },
+  subBtnText: { fontSize: 11, fontWeight: '800', color: Colors.forest },
+  subBtnTextActive: { color: '#FBBF24' },
+  searchInput: {
+    backgroundColor: '#FFF',
+    borderWidth: 1,
+    borderColor: Colors.mintBorder,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    fontSize: 13,
+  },
+  smallGoldBtn: {
+    backgroundColor: '#FBBF24',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  smallGoldBtnText: { fontSize: 11, fontWeight: '800', color: '#0F172A' },
+});

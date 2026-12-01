@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.crestsolutions.field.data.AdminMobileSummary
 import com.crestsolutions.field.data.AmcItem
 import com.crestsolutions.field.data.AppNotificationItem
 import com.crestsolutions.field.data.AttendanceRecord
@@ -50,6 +51,7 @@ data class FieldUiState(
     val attendances: List<AttendanceRecord> = emptyList(),
     val attendanceRequests: List<AttendanceRequestItem> = emptyList(),
     val canApproveRequests: Boolean = false,
+    val adminSummary: AdminMobileSummary? = null,
     val projects: List<ProjectItem> = emptyList(),
     val siteVisits: List<SiteVisitItem> = emptyList(),
     val inspections: List<InspectionItemData> = emptyList(),
@@ -700,6 +702,61 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
                             isActionBusy = false,
                             statusMessage = "Request $status & staff notified"
                         )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(isActionBusy = false, errorMessage = err.message) }
+                }
+        }
+    }
+
+    fun loadAdminData() {
+        viewModelScope.launch {
+            api.getAdminMobileSummary().onSuccess { sum ->
+                _uiState.update { it.copy(adminSummary = sum) }
+            }
+            loadAttendanceRequests()
+        }
+    }
+
+    fun broadcastSchedulePush(date: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isActionBusy = true, errorMessage = null) }
+            api.broadcastSchedulePush(date)
+                .onSuccess { count ->
+                    _uiState.update {
+                        it.copy(isActionBusy = false, statusMessage = "Schedule push sent to $count staff")
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(isActionBusy = false, errorMessage = err.message) }
+                }
+        }
+    }
+
+    fun sendCheckInReminderPush(userIds: List<String>) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isActionBusy = true, errorMessage = null) }
+            api.sendCheckInReminderPush(userIds)
+                .onSuccess { count ->
+                    _uiState.update {
+                        it.copy(isActionBusy = false, statusMessage = "Check-in reminder sent to $count staff")
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(isActionBusy = false, errorMessage = err.message) }
+                }
+        }
+    }
+
+    fun toggleUserStatus(uid: String, nextStatus: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isActionBusy = true, errorMessage = null) }
+            api.toggleUserStatus(uid, nextStatus)
+                .onSuccess {
+                    loadAdminData()
+                    _uiState.update {
+                        it.copy(isActionBusy = false, statusMessage = "User marked $nextStatus")
                     }
                 }
                 .onFailure { err ->

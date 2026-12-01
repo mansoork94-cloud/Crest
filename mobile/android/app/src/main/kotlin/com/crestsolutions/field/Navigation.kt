@@ -81,6 +81,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import com.crestsolutions.field.notifications.NotificationRouter
+import com.crestsolutions.field.ui.AdminBusinessScreen
+import com.crestsolutions.field.ui.AdminOverviewScreen
+import com.crestsolutions.field.ui.AdminPeopleScreen
 import com.crestsolutions.field.ui.AttendanceScreen
 import com.crestsolutions.field.ui.CompanyLogo
 import com.crestsolutions.field.ui.DashboardScreen
@@ -173,17 +176,37 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
         return
     }
 
-    val tabs = remember {
-        listOf(
-            FieldTab("Home", Icons.Default.Dashboard),
-            FieldTab("Attend", Icons.Default.AccessTime),
-            FieldTab("Projects", Icons.Default.Folder),
-            FieldTab("Tasks", Icons.Default.Checklist),
-            FieldTab("Field", Icons.Default.AssignmentTurnedIn)
-        )
+    val isAdminMode = remember(currentUser.role) {
+        currentUser.role.lowercase() in setOf("admin", "manager")
+    }
+    val tabs = remember(isAdminMode) {
+        if (isAdminMode) {
+            listOf(
+                FieldTab("Overview", Icons.Default.Dashboard),
+                FieldTab("People", Icons.Default.AccessTime),
+                FieldTab("Ops", Icons.Default.Folder),
+                FieldTab("Field", Icons.Default.AssignmentTurnedIn),
+                FieldTab("Business", Icons.Default.Checklist)
+            )
+        } else {
+            listOf(
+                FieldTab("Home", Icons.Default.Dashboard),
+                FieldTab("Attend", Icons.Default.AccessTime),
+                FieldTab("Projects", Icons.Default.Folder),
+                FieldTab("Tasks", Icons.Default.Checklist),
+                FieldTab("Field", Icons.Default.AssignmentTurnedIn)
+            )
+        }
     }
     var selectedTab by remember { mutableIntStateOf(0) }
+    var adminOpsSub by remember { mutableIntStateOf(0) } // 0 = Projects, 1 = Tasks
     var showProfileDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(currentUser.uid, isAdminMode) {
+        if (isAdminMode) {
+            viewModel.loadAdminData()
+        }
+    }
     var tasksSubTab by remember { mutableIntStateOf(0) } // 0 = Troubleshooting, 1 = General Tasks
     var fieldSubTab by remember { mutableIntStateOf(0) } // 0 = PPM, 1 = Site Visits, 2 = Inspections
     var focusedItemId by remember { mutableStateOf<String?>(null) }
@@ -224,8 +247,8 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.White,
-                    titleContentColor = CrestForest
+                    containerColor = if (isAdminMode) Color(0xFF0F291E) else Color.White,
+                    titleContentColor = if (isAdminMode) Color.White else CrestForest
                 ),
                 title = {
                     Row(
@@ -247,9 +270,9 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = tabs[selectedTab].title,
+                                text = if (isAdminMode) "ADMIN COMMAND • ${tabs[selectedTab].title}" else tabs[selectedTab].title,
                                 fontSize = 11.sp,
-                                color = Color.Gray,
+                                color = if (isAdminMode) Color(0xFFFBBF24) else Color.Gray,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -292,8 +315,15 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                             Icon(Icons.Default.Notifications, contentDescription = "Notifications", tint = CrestForest)
                         }
                     }
-                    IconButton(onClick = { viewModel.refreshAll() }, enabled = !state.isLoading) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = CrestForest)
+                    IconButton(onClick = {
+                        viewModel.refreshAll()
+                        if (isAdminMode) viewModel.loadAdminData()
+                    }, enabled = !state.isLoading) {
+                        Icon(
+                            Icons.Default.Refresh,
+                            contentDescription = "Refresh",
+                            tint = if (isAdminMode) Color(0xFFA7F3D0) else CrestForest
+                        )
                     }
                     IconButton(onClick = { viewModel.logout() }) {
                         Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = "Logout", tint = Color(0xFFDC2626))
@@ -324,7 +354,152 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            when (selectedTab) {
+            if (isAdminMode) {
+                when (selectedTab) {
+                    0 -> AdminOverviewScreen(
+                        summary = state.adminSummary,
+                        requests = state.attendanceRequests,
+                        projects = state.projects,
+                        troubleshootingList = state.troubleshootingList,
+                        generalTasks = state.generalTasks,
+                        amcs = state.amcs,
+                        tools = state.tools,
+                        isBusy = state.isActionBusy,
+                        onBroadcastSchedule = { date -> viewModel.broadcastSchedulePush(date) },
+                        onRemindNotCheckedIn = { uids -> viewModel.sendCheckInReminderPush(uids) },
+                        onReviewRequest = { reqId, status -> viewModel.reviewAttendanceRequest(reqId, status) },
+                        onJumpTab = { t -> selectedTab = t }
+                    )
+                    1 -> AdminPeopleScreen(
+                        summary = state.adminSummary,
+                        requests = state.attendanceRequests,
+                        isBusy = state.isActionBusy,
+                        onRemindNotCheckedIn = { uids -> viewModel.sendCheckInReminderPush(uids) },
+                        onReviewRequest = { reqId, status -> viewModel.reviewAttendanceRequest(reqId, status) },
+                        onToggleUserStatus = { uid, nextStatus -> viewModel.toggleUserStatus(uid, nextStatus) }
+                    )
+                    2 -> Column(modifier = Modifier.fillMaxSize()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            FilterChip(
+                                selected = adminOpsSub == 0,
+                                onClick = { adminOpsSub = 0 },
+                                label = { Text("Projects (${state.projects.size})", fontSize = 12.sp) },
+                                modifier = Modifier.weight(1f)
+                            )
+                            FilterChip(
+                                selected = adminOpsSub == 1,
+                                onClick = { adminOpsSub = 1 },
+                                label = { Text("TS (${state.troubleshootingList.size})", fontSize = 12.sp) },
+                                modifier = Modifier.weight(1f)
+                            )
+                            FilterChip(
+                                selected = adminOpsSub == 2,
+                                onClick = { adminOpsSub = 2 },
+                                label = { Text("Tasks (${state.generalTasks.size})", fontSize = 12.sp) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        Box(modifier = Modifier.weight(1f)) {
+                            when (adminOpsSub) {
+                                0 -> ProjectsScreen(
+                                    projects = state.projects,
+                                    currentUser = currentUser,
+                                    staffUsers = state.staffUsers,
+                                    isBusy = state.isActionBusy,
+                                    focusedProjectId = focusedItemId,
+                                    onFocusConsumed = { focusedItemId = null },
+                                    onLogWork = { pid, date, tin, tout, hrs, staff, tasks ->
+                                        viewModel.logProjectWork(pid, date, tin, tout, hrs, staff, tasks)
+                                    }
+                                )
+                                1 -> TroubleshootingScreen(
+                                    items = state.troubleshootingList,
+                                    staffUsers = state.staffUsers,
+                                    isBusy = state.isActionBusy,
+                                    focusedTroubleshootingId = focusedItemId,
+                                    onFocusConsumed = { focusedItemId = null },
+                                    onUpdateTroubleshooting = { id, status, timeIn, timeOut, summary, assistanceUids ->
+                                        viewModel.updateTroubleshooting(id, status, timeIn, timeOut, summary, assistanceUids)
+                                    }
+                                )
+                                else -> GeneralTasksScreen(
+                                    tasks = state.generalTasks,
+                                    isBusy = state.isActionBusy,
+                                    focusedTaskId = focusedItemId,
+                                    onFocusConsumed = { focusedItemId = null },
+                                    onUpdateGeneralTask = { id, status, timeIn, timeOut, desc ->
+                                        viewModel.updateGeneralTask(id, status, timeIn, timeOut, desc)
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    3 -> Column(modifier = Modifier.fillMaxSize()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .padding(horizontal = 16.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            FilterChip(selected = fieldSubTab == 0, onClick = { fieldSubTab = 0 }, label = { Text("PPM (${state.amcs.size})", fontSize = 12.sp) })
+                            FilterChip(selected = fieldSubTab == 1, onClick = { fieldSubTab = 1 }, label = { Text("Site Visits (${state.siteVisits.size})", fontSize = 12.sp) })
+                            FilterChip(selected = fieldSubTab == 2, onClick = { fieldSubTab = 2 }, label = { Text("Inspections (${state.inspections.size})", fontSize = 12.sp) })
+                            FilterChip(selected = fieldSubTab == 3, onClick = { fieldSubTab = 3 }, label = { Text("Tools (${state.tools.size})", fontSize = 12.sp) })
+                        }
+                        Box(modifier = Modifier.weight(1f)) {
+                            when (fieldSubTab) {
+                                0 -> PpmScreen(
+                                    amcs = state.amcs,
+                                    isBusy = state.isActionBusy,
+                                    onUpdatePpmVisit = { amcId, visitId, status, notes ->
+                                        viewModel.updatePpmVisit(amcId, visitId, status, notes)
+                                    }
+                                )
+                                1 -> SiteVisitsScreen(
+                                    visits = state.siteVisits,
+                                    isBusy = state.isActionBusy,
+                                    onUpdateStatus = { id, status -> viewModel.updateSiteVisitStatus(id, status) }
+                                )
+                                2 -> InspectionsScreen(
+                                    inspections = state.inspections,
+                                    isBusy = state.isActionBusy,
+                                    focusedInspectionId = focusedItemId,
+                                    onFocusConsumed = { focusedItemId = null },
+                                    onUpdateInspection = { inspId, status, result, summary ->
+                                        viewModel.updateInspection(inspId, status, result, summary)
+                                    }
+                                )
+                                else -> ToolsScreen(
+                                    tools = state.tools,
+                                    projects = state.projects,
+                                    staffUsers = state.staffUsers,
+                                    currentUser = currentUser,
+                                    isBusy = state.isActionBusy,
+                                    onUpdateTool = { tool, projId, projName, staffUid, staffName, condition, note, isReturn ->
+                                        viewModel.updateToolAllocation(tool, projId, projName, staffUid, staffName, condition, note, isReturn)
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    4 -> AdminBusinessScreen(
+                        summary = state.adminSummary,
+                        projects = state.projects,
+                        troubleshootingList = state.troubleshootingList,
+                        amcs = state.amcs,
+                        inspections = state.inspections,
+                        tools = state.tools,
+                        isBusy = state.isActionBusy,
+                        onBroadcastSchedule = { date -> viewModel.broadcastSchedulePush(date) }
+                    )
+                }
+            } else when (selectedTab) {
                 0 -> DashboardScreen(
                     user = currentUser,
                     serverBaseUrl = state.serverUrl,

@@ -70,7 +70,16 @@ import {
   UserX,
 } from 'lucide-react';
 
-const ROLES: UserRole[] = ['admin', 'manager', 'project staff', 'sales', 'client', 'office-staff'];
+const ROLES: UserRole[] = [
+  'admin',
+  'manager',
+  'supervisor',
+  'project staff',
+  'storekeeper',
+  'office-staff',
+  'sales',
+  'client',
+];
 const STATUSES: UserStatus[] = ['active', 'disabled', 'inactive'];
 const DUTY_STATUSES: UserDutyStatus[] = ['on-duty', 'off-duty', 'on-leave'];
 const GENDERS: UserGender[] = ['Male', 'Female', 'Other', 'Prefer not to say'];

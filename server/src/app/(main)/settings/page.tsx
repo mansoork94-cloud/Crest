@@ -123,6 +123,15 @@ export default function SettingsPage() {
             adminOnly: true,
           },
           {
+            id: 'permissions',
+            title: 'Roles & Permission Matrix',
+            description: 'View and configure module access levels (Full, Assigned, View, None) for every CREST role.',
+            href: '/settings/permissions',
+            icon: ShieldCheck,
+            badge: '8 Roles',
+            highlight: true,
+          },
+          {
             id: 'points',
             title: 'Involvement & Points',
             description: 'Configure staff gamification point weights and calculation start date.',
