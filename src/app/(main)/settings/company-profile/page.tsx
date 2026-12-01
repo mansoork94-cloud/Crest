@@ -1,4 +1,5 @@
 'use client';
+import { apiFetch } from '@/lib/api-client';
 
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -159,7 +160,7 @@ export default function CompanyProfilePage() {
 
   async function onSubmit(values: CompanyProfileFormValues) {
     try {
-      const res = await fetch('/api/db/companyProfile/main', {
+      const res = await apiFetch('/api/db/companyProfile/main', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(values),

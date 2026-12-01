@@ -1,4 +1,5 @@
 'use client';
+import { apiFetch } from '@/lib/api-client';
 
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { useUser } from './use-user';
@@ -29,7 +30,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       try {
-        const res = await fetch(`/api/db/users/${user.uid}`);
+        const res = await apiFetch(`/api/db/users/${user.uid}`);
         const json = await res.json();
 
         if (isMounted) {

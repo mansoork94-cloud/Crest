@@ -1,4 +1,5 @@
 'use client';
+import { apiFetch } from '@/lib/api-client';
 
 import { useEffect, useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
@@ -249,7 +250,7 @@ export default function UsersPage() {
 
     setIsUpdatingPassword(true);
     try {
-      const res = await fetch('/api/auth/set-password', {
+      const res = await apiFetch('/api/auth/set-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(requestBody),

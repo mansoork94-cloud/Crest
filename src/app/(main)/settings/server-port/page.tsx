@@ -1,4 +1,5 @@
 'use client';
+import { apiFetch } from '@/lib/api-client';
 
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/firebase';
@@ -26,7 +27,7 @@ export default function ServerPortPage() {
   const fetchPort = async () => {
     setIsLoading(true);
     try {
-      const res = await fetch('/api/settings/server-port');
+      const res = await apiFetch('/api/settings/server-port');
       const data = await res.json();
       if (data.port) {
         setPort(data.port.toString());
@@ -66,7 +67,7 @@ export default function ServerPortPage() {
     setIsSavedSuccess(false);
 
     try {
-      const res = await fetch('/api/settings/server-port', {
+      const res = await apiFetch('/api/settings/server-port', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ port: numericPort }),

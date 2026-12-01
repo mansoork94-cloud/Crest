@@ -1,4 +1,5 @@
 'use client';
+import { apiFetch } from '@/lib/api-client';
 
 import { apiAddDoc, apiSetDoc, apiUpdateDoc, apiDeleteDoc } from '@/lib/api-mutations';
 
@@ -170,7 +171,7 @@ async function resolveSentinels(path: string, data: any): Promise<any> {
   if (!data || typeof data !== 'object' || !hasSentinels(data)) return data;
   let existing: Record<string, any> = {};
   try {
-    const res = await fetch(`/api/db/${path.replace(/^\//, '')}`);
+    const res = await apiFetch(`/api/db/${path.replace(/^\//, '')}`);
     if (res.ok) {
       const json = await res.json();
       existing = json?.data || {};
@@ -242,7 +243,7 @@ export async function getDoc(docRef: any) {
   const segments = path.split('/').filter(Boolean);
   const id = segments[segments.length - 1] || '';
   try {
-    const res = await fetch(`/api/db/${path}`);
+    const res = await apiFetch(`/api/db/${path}`);
     if (!res.ok) {
       return { id, exists: () => false, data: () => undefined };
     }
@@ -301,7 +302,7 @@ export async function getDocs(queryOrColRef: any) {
     ? queryOrColRef._constraints
     : [];
   try {
-    const res = await fetch(`/api/db/${path}`);
+    const res = await apiFetch(`/api/db/${path}`);
     if (!res.ok) {
       return { docs: [], empty: true, size: 0, forEach: () => {} };
     }

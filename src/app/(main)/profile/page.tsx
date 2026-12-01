@@ -1,4 +1,5 @@
 'use client';
+import { apiFetch } from '@/lib/api-client';
 
 import { useEffect, useState, ChangeEvent, useMemo, useRef, FormEvent } from 'react';
 import { useAuth } from '@/firebase/auth/auth-provider';
@@ -402,7 +403,7 @@ export default function ProfilePage() {
 
     setIsChangingPassword(true);
     try {
-      const res = await fetch(`/api/db/users/${profile.uid}`, {
+      const res = await apiFetch(`/api/db/users/${profile.uid}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ password: newPassword }),

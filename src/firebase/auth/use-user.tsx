@@ -1,4 +1,5 @@
 'use client';
+import { apiFetch } from '@/lib/api-client';
 
 import { useState, useEffect } from 'react';
 
@@ -18,7 +19,7 @@ export const useUser = (): UserHookResult => {
     let isMounted = true;
     async function fetchUser() {
       try {
-        const res = await fetch('/api/auth/me');
+        const res = await apiFetch('/api/auth/me');
         const data = await res.json();
         if (isMounted) {
           if (data && data.user) {

@@ -1,4 +1,5 @@
 'use client';
+import { apiFetch } from '@/lib/api-client';
 
 import { useMemo, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -72,7 +73,7 @@ export default function SchedulePage() {
         if (!scheduleDate) return;
         setNotifyingDate(scheduleDate);
         try {
-            const res = await fetch('/api/schedule/notify', {
+            const res = await apiFetch('/api/schedule/notify', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ date: scheduleDate }),

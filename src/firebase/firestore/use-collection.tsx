@@ -1,4 +1,5 @@
 'use client';
+import { apiFetch } from '@/lib/api-client';
 
 import { useState, useEffect, useRef, useMemo } from 'react';
 
@@ -115,7 +116,7 @@ async function fetchCollectionDeduped(collectionName: string, force = false): Pr
   }
 
   const promise = (async () => {
-    const response = await fetch(`/api/db/${collectionName}`);
+    const response = await apiFetch(`/api/db/${collectionName}`);
     if (!response.ok) {
       throw new Error(`Failed to fetch ${collectionName}`);
     }

@@ -1,4 +1,5 @@
 'use client';
+import { apiFetch } from '@/lib/api-client';
 
 import { useState, useRef } from 'react';
 import { useFirestore, useAuth } from '@/firebase';
@@ -108,7 +109,7 @@ export default function DatabaseManagementPage() {
         setShowResetDialog(false);
 
         try {
-            const res = await fetch('/api/db/reset', {
+            const res = await apiFetch('/api/db/reset', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -164,7 +165,7 @@ export default function DatabaseManagementPage() {
                             ...doc.data()
                         }));
                     } catch {
-                        const res = await fetch(`/api/db/${collectionName}`).then(r => r.json()).catch(() => ({ data: [] }));
+                        const res = await apiFetch(`/api/db/${collectionName}`).then(r => r.json()).catch(() => ({ data: [] }));
                         backupData[collectionName] = res.data || [];
                     }
                     setBackupProgress(Math.round(((i + 1) / COLLECTIONS.length) * 100));
@@ -172,7 +173,7 @@ export default function DatabaseManagementPage() {
             } else {
                 for (let i = 0; i < COLLECTIONS.length; i++) {
                     const collectionName = COLLECTIONS[i];
-                    const res = await fetch(`/api/db/${collectionName}`).then(r => r.json()).catch(() => ({ data: [] }));
+                    const res = await apiFetch(`/api/db/${collectionName}`).then(r => r.json()).catch(() => ({ data: [] }));
                     backupData[collectionName] = res.data || [];
                     setBackupProgress(Math.round(((i + 1) / COLLECTIONS.length) * 100));
                 }
@@ -367,7 +368,7 @@ export default function DatabaseManagementPage() {
                         const results = await Promise.all(
                             batch.map(async (item) => {
                                 try {
-                                    const res = await fetch(`/api/db/${collectionName}`, {
+                                    const res = await apiFetch(`/api/db/${collectionName}`, {
                                         method: 'POST',
                                         headers: {
                                             'Content-Type': 'application/json',

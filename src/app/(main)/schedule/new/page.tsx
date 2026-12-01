@@ -1,4 +1,5 @@
 'use client';
+import { apiFetch } from '@/lib/api-client';
 
 import { useState, useMemo, useEffect, useCallback, useRef, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -589,7 +590,7 @@ function CreateScheduleContent() {
 
       let notifiedCount: number | null = null;
       try {
-        const notifyRes = await fetch('/api/schedule/notify', {
+        const notifyRes = await apiFetch('/api/schedule/notify', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ date }),

@@ -1,3 +1,4 @@
+import { apiFetch } from '@/lib/api-client';
 export function removeUndefined(data: any): any {
   if (data === null || typeof data !== 'object' || data instanceof Date) {
     return data;
@@ -46,7 +47,7 @@ function notifyMutation(path: string, action: 'add' | 'update' | 'delete', data?
 export async function apiAddDoc(path: string, data: any) {
   const cleanPath = path.startsWith('/') ? path.slice(1) : path;
   const cleanedData = removeUndefined(data);
-  const res = await fetch(`/api/db/${cleanPath}`, {
+  const res = await apiFetch(`/api/db/${cleanPath}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(cleanedData),
@@ -61,7 +62,7 @@ export async function apiAddDoc(path: string, data: any) {
 export async function apiUpdateDoc(path: string, data: any) {
   const cleanPath = path.startsWith('/') ? path.slice(1) : path;
   const cleanedData = removeUndefined(data);
-  const res = await fetch(`/api/db/${cleanPath}`, {
+  const res = await apiFetch(`/api/db/${cleanPath}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(cleanedData),
@@ -84,7 +85,7 @@ export async function apiSetDoc(path: string, data: any) {
 
 export async function apiDeleteDoc(path: string) {
   const cleanPath = path.startsWith('/') ? path.slice(1) : path;
-  const res = await fetch(`/api/db/${cleanPath}`, {
+  const res = await apiFetch(`/api/db/${cleanPath}`, {
     method: 'DELETE',
   });
   if (!res.ok) throw new Error(`Failed to delete record in ${path}`);

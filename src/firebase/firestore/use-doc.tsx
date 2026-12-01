@@ -1,4 +1,5 @@
 'use client';
+import { apiFetch } from '@/lib/api-client';
 
 import { useState, useEffect, useRef } from 'react';
 
@@ -47,7 +48,7 @@ async function fetchDocDeduped(cleanPath: string, docId: string, force = false):
   }
 
   const promise = (async () => {
-    const response = await fetch(`/api/db/${cleanPath}`);
+    const response = await apiFetch(`/api/db/${cleanPath}`);
     if (!response.ok) {
       throw new Error(`Failed to fetch document ${docId} from ${cleanPath}`);
     }
