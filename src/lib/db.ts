@@ -54,7 +54,15 @@ export const db =
     ...(dbUrl ? { datasources: { db: { url: dbUrl } } } : {}),
   });
 
-if (!globalForPrisma.prismaWalInitialized) {
+// Which SQL dialect raw queries must use (see scripts/prisma-db.cjs).
+export const isMySql = /^mysql:\/\//i.test(dbUrl || '');
+
+/** Quote a table/column name for raw SQL in the active dialect. */
+export function quoteIdent(name: string): string {
+  return isMySql ? `\`${name.replace(/`/g, '')}\`` : `"${name.replace(/"/g, '')}"`;
+}
+
+if (!isMySql && !globalForPrisma.prismaWalInitialized) {
   globalForPrisma.prismaWalInitialized = true;
   db.$queryRawUnsafe('PRAGMA journal_mode = WAL;')
     .then(() => db.$queryRawUnsafe('PRAGMA synchronous = NORMAL;'))

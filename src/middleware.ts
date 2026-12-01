@@ -1,4 +1,10 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { verifySessionToken } from '@/lib/session';
+
+// API routes reachable without a session (everything else under /api needs one).
+const PUBLIC_API_ROUTES = ['/api/auth/login', '/api/auth/logout', '/api/auth/me', '/api/auth/signup'];
+// API routes that additionally require the admin role.
+const ADMIN_API_PREFIXES = ['/api/db/reset'];
 
 // Split hosting (client and API on different subdomains) is controlled by env vars:
 //   CORS_ALLOWED_ORIGINS  comma-separated origins allowed to call /api with cookies,
@@ -25,12 +31,20 @@ function corsHeaders(origin: string): Record<string, string> {
   };
 }
 
-export function middleware(request: NextRequest) {
+export async function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
 
   if (pathname.startsWith('/api/')) {
     const origin = request.headers.get('origin');
     const allowed = origin && allowedOrigins.includes(origin);
+    const withCors = (response: NextResponse) => {
+      if (allowed) {
+        for (const [key, value] of Object.entries(corsHeaders(origin))) {
+          response.headers.set(key, value);
+        }
+      }
+      return response;
+    };
 
     if (request.method === 'OPTIONS') {
       return new NextResponse(null, {
@@ -39,13 +53,25 @@ export function middleware(request: NextRequest) {
       });
     }
 
-    const response = NextResponse.next();
-    if (allowed) {
-      for (const [key, value] of Object.entries(corsHeaders(origin))) {
-        response.headers.set(key, value);
+    // Never trust identity headers sent by the caller; set them only from a verified session.
+    const forwarded = new Headers(request.headers);
+    forwarded.delete('x-crest-uid');
+    forwarded.delete('x-crest-role');
+
+    if (!PUBLIC_API_ROUTES.includes(pathname.replace(/\/+$/, ''))) {
+      const token = request.cookies.get('crest_session')?.value;
+      const session = token ? await verifySessionToken(token) : null;
+      if (!session) {
+        return withCors(NextResponse.json({ error: 'Not signed in' }, { status: 401 }));
       }
+      if (ADMIN_API_PREFIXES.some((p) => pathname.startsWith(p)) && session.role !== 'admin') {
+        return withCors(NextResponse.json({ error: 'Admin only' }, { status: 403 }));
+      }
+      forwarded.set('x-crest-uid', String(session.uid || ''));
+      forwarded.set('x-crest-role', String(session.role || ''));
     }
-    return response;
+
+    return withCors(NextResponse.next({ request: { headers: forwarded } }));
   }
 
   // API-only deployment: send people who open a page here to the web client.

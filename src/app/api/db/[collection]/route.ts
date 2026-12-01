@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { DataService } from '@/services/data-service';
+import { redactForCaller } from '@/lib/redact';
 import { sendFcmPushToUser } from '@/lib/fcm';
 import { notifyAssignmentsOnCreate } from '@/lib/assignment-notifications';
 import { notifyPointsAchievedOnCreate } from '@/lib/points-notifications';
@@ -11,7 +12,7 @@ export async function GET(
   try {
     const { collection } = await params;
     const items = await DataService.getCollection(collection);
-    return NextResponse.json({ data: items });
+    return NextResponse.json({ data: redactForCaller(request, collection, items) });
   } catch (error: any) {
     console.error(`Error fetching collection:`, error);
     return NextResponse.json({ error: error.message }, { status: 500 });
@@ -45,7 +46,7 @@ export async function POST(
       }
       notifyPointsAchievedOnCreate(collection, created || body).catch(() => {});
     }
-    return NextResponse.json({ data: created }, { status: 201 });
+    return NextResponse.json({ data: redactForCaller(request, collection, created) }, { status: 201 });
   } catch (error: any) {
     console.error(`Error creating document in ${collection}:`, error);
     return NextResponse.json({ error: error.message }, { status: 500 });

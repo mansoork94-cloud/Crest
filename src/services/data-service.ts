@@ -1,4 +1,4 @@
-import { db } from '@/lib/db';
+import { db, isMySql, quoteIdent } from '@/lib/db';
 import { hashPassword } from '@/lib/auth';
 
 export class DataService {
@@ -356,13 +356,19 @@ export class DataService {
 
     const safeTableName = `dyn_${collectionName.toLowerCase().replace(/[^a-z0-9_]/g, '_')}`;
     try {
-      await db.$executeRawUnsafe(`
-        CREATE TABLE IF NOT EXISTS "${safeTableName}" (
-          id TEXT PRIMARY KEY,
-          data TEXT NOT NULL,
-          createdAt TEXT DEFAULT CURRENT_TIMESTAMP
-        );
-      `);
+      await db.$executeRawUnsafe(
+        isMySql
+          ? `CREATE TABLE IF NOT EXISTS ${quoteIdent(safeTableName)} (
+              id VARCHAR(191) NOT NULL PRIMARY KEY,
+              data LONGTEXT NOT NULL,
+              createdAt VARCHAR(64) NULL
+            ) DEFAULT CHARSET=utf8mb4`
+          : `CREATE TABLE IF NOT EXISTS ${quoteIdent(safeTableName)} (
+              id TEXT PRIMARY KEY,
+              data TEXT NOT NULL,
+              createdAt TEXT DEFAULT CURRENT_TIMESTAMP
+            );`
+      );
       return { exists: true, isDynamic: true, tableName: safeTableName };
     } catch (err: any) {
       console.warn(`Dynamic table creation error for ${collectionName}:`, err?.message || err);
@@ -2237,7 +2243,7 @@ export class DataService {
       const safeTableName = `dyn_${collectionName.toLowerCase().replace(/[^a-z0-9_]/g, '_')}`;
       try {
         await this.ensureCollectionTableExists(collectionName);
-        const rows = await db.$queryRawUnsafe<any[]>(`SELECT * FROM "${safeTableName}"`);
+        const rows = await db.$queryRawUnsafe<any[]>(`SELECT * FROM ${quoteIdent(safeTableName)}`);
         return rows.map(r => {
           try {
             return { id: r.id, ...JSON.parse(r.data) };
@@ -2332,7 +2338,7 @@ export class DataService {
       const safeTableName = `dyn_${collectionName.toLowerCase().replace(/[^a-z0-9_]/g, '_')}`;
       try {
         await this.ensureCollectionTableExists(collectionName);
-        const rows = await db.$queryRawUnsafe<any[]>(`SELECT * FROM "${safeTableName}" WHERE id = ? LIMIT 1`, id);
+        const rows = await db.$queryRawUnsafe<any[]>(`SELECT * FROM ${quoteIdent(safeTableName)} WHERE id = ? LIMIT 1`, id);
         if (rows && rows.length > 0) {
           try {
             return { id: rows[0].id, ...JSON.parse(rows[0].data) };
@@ -2590,11 +2596,13 @@ export class DataService {
       const docId = data.id || `doc-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       const jsonText = JSON.stringify(data);
 
-      await db.$executeRawUnsafe(`
-        INSERT INTO "${safeTableName}" (id, data, createdAt)
-        VALUES (?, ?, ?)
-        ON CONFLICT(id) DO UPDATE SET data = excluded.data;
-      `, docId, jsonText, new Date().toISOString());
+      await db.$executeRawUnsafe(
+        isMySql
+          ? `INSERT INTO ${quoteIdent(safeTableName)} (id, data, createdAt) VALUES (?, ?, ?)
+             ON DUPLICATE KEY UPDATE data = VALUES(data)`
+          : `INSERT INTO ${quoteIdent(safeTableName)} (id, data, createdAt) VALUES (?, ?, ?)
+             ON CONFLICT(id) DO UPDATE SET data = excluded.data;`,
+        docId, jsonText, new Date().toISOString());
 
       return { id: docId, ...data };
     } catch (e: any) {
@@ -2689,7 +2697,7 @@ export class DataService {
       // Dynamic table fallback update (merge fields, do not resurrect deleted records)
       const safeTableName = `dyn_${collectionName.toLowerCase().replace(/[^a-z0-9_]/g, '_')}`;
       const existingRows = await db.$queryRawUnsafe<any[]>(
-        `SELECT data FROM "${safeTableName}" WHERE id = ? LIMIT 1`,
+        `SELECT data FROM ${quoteIdent(safeTableName)} WHERE id = ? LIMIT 1`,
         id
       ).catch(() => []);
 
@@ -2707,7 +2715,7 @@ export class DataService {
 
       const jsonText = JSON.stringify(merged);
       await db.$executeRawUnsafe(
-        `UPDATE "${safeTableName}" SET data = ? WHERE id = ?`,
+        `UPDATE ${quoteIdent(safeTableName)} SET data = ? WHERE id = ?`,
         jsonText,
         id
       );
@@ -2742,7 +2750,7 @@ export class DataService {
       // Dynamic table fallback delete
       const safeTableName = `dyn_${collectionName.toLowerCase().replace(/[^a-z0-9_]/g, '_')}`;
       try {
-        await db.$executeRawUnsafe(`DELETE FROM "${safeTableName}" WHERE id = ?`, id);
+        await db.$executeRawUnsafe(`DELETE FROM ${quoteIdent(safeTableName)} WHERE id = ?`, id);
         return true;
       } catch {
         return null;
@@ -2762,10 +2770,12 @@ export class DataService {
       // 1. Clear dynamic tables (dyn_*)
       try {
         const dynamicTables = await db.$queryRawUnsafe<{ name: string }[]>(
-          `SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'dyn_%';`
+          isMySql
+            ? `SELECT table_name AS name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name LIKE 'dyn\_%'`
+            : `SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'dyn_%';`
         );
         for (const tbl of dynamicTables) {
-          await db.$executeRawUnsafe(`DROP TABLE IF EXISTS "${tbl.name}";`);
+          await db.$executeRawUnsafe(`DROP TABLE IF EXISTS ${quoteIdent(tbl.name)}`);
         }
       } catch (err) {
         console.warn('Error dropping dynamic tables:', err);

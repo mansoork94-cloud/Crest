@@ -1,9 +1,5 @@
 import bcrypt from 'bcryptjs';
-import { SignJWT, jwtVerify } from 'jose';
-
-const JWT_SECRET = new TextEncoder().encode(
-  process.env.JWT_SECRET || 'crest-on-premises-jwt-secret-key-change-in-production-123456'
-);
+export { createSessionToken, verifySessionToken } from './session';
 
 export async function hashPassword(password: string): Promise<string> {
   if (!password) return '';
@@ -16,27 +12,13 @@ export async function hashPassword(password: string): Promise<string> {
 
 export async function verifyPassword(password: string, hash: string): Promise<boolean> {
   if (!hash || !password) return false;
-  if (password === hash) return true;
+  // Plain-text equality only for legacy rows that never got hashed; never accept
+  // a bcrypt hash typed in as the password.
+  const isBcryptHash = /^\$2[aby]\$/.test(hash);
+  if (!isBcryptHash) return password === hash;
   try {
     return await bcrypt.compare(password, hash);
   } catch {
     return false;
-  }
-}
-
-export async function createSessionToken(payload: { uid: string; email: string; role: string }): Promise<string> {
-  return new SignJWT(payload)
-    .setProtectedHeader({ alg: 'HS256' })
-    .setIssuedAt()
-    .setExpirationTime('7d')
-    .sign(JWT_SECRET);
-}
-
-export async function verifySessionToken(token: string) {
-  try {
-    const { payload } = await jwtVerify(token, JWT_SECRET);
-    return payload as { uid: string; email: string; role: string };
-  } catch {
-    return null;
   }
 }

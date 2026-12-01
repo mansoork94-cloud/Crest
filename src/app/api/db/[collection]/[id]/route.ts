@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { DataService } from '@/services/data-service';
+import { redactForCaller } from '@/lib/redact';
 import {
   isAssignmentTrackedCollection,
   notifyAssignmentsOnUpdate,
@@ -23,7 +24,7 @@ export async function GET(
     if (!item) {
       return NextResponse.json({ error: 'Document not found' }, { status: 404 });
     }
-    return NextResponse.json({ data: item });
+    return NextResponse.json({ data: redactForCaller(request, collection, item) });
   } catch (error: any) {
     console.error(`Error fetching document ${docId} in ${collectionName}:`, error);
     return NextResponse.json({ error: error.message }, { status: 500 });
@@ -55,7 +56,7 @@ export async function PATCH(
       notifyPointsAchievedOnUpdate(collection, previousDoc, updated).catch(() => {});
     }
 
-    return NextResponse.json({ data: updated });
+    return NextResponse.json({ data: redactForCaller(request, collection, updated) });
   } catch (error: any) {
     console.error(`Error updating document ${docId} in ${collectionName}:`, error);
     return NextResponse.json({ error: error.message }, { status: 500 });
