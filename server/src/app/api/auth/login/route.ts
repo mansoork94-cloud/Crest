@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { DataService } from '@/services/data-service';
 import { verifyPassword, createSessionToken } from '@/lib/auth';
+import { COOKIE_NAME, sessionCookieOptions } from '@/lib/session-cookie';
 
 export async function POST(request: Request) {
   try {
@@ -47,13 +48,7 @@ export async function POST(request: Request) {
     const forwardedProto = request.headers.get('x-forwarded-proto');
     const isHttps = forwardedProto === 'https' || request.url.startsWith('https://');
 
-    response.cookies.set('crest_session', token, {
-      httpOnly: true,
-      secure: isHttps,
-      sameSite: 'lax',
-      path: '/',
-      maxAge: 60 * 60 * 24 * 7, // 7 days
-    });
+    response.cookies.set(COOKIE_NAME, token, sessionCookieOptions(isHttps));
 
     return response;
   } catch (error: any) {

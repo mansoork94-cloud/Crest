@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { verifySessionToken } from '@/lib/auth';
 import { db } from '@/lib/db';
+import { COOKIE_NAME, clearedSessionCookieOptions } from '@/lib/session-cookie';
 
 export async function POST() {
   try {
@@ -21,10 +22,6 @@ export async function POST() {
   }
 
   const response = NextResponse.json({ success: true });
-  response.cookies.set('crest_session', '', {
-    httpOnly: true,
-    expires: new Date(0),
-    path: '/',
-  });
+  response.cookies.set(COOKIE_NAME, '', clearedSessionCookieOptions());
   return response;
 }
