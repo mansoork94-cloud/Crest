@@ -132,24 +132,19 @@ export async function POST(request: Request) {
       }
     };
 
-    // 1. Projects & Multi-Site Projects
+    // 1. Projects & Multi-Site Projects — ONLY notify when explicitly assigned on this day's schedule
     for (const p of projects || []) {
-      const scopes = parseJson<any[]>(p.workScopes, []);
-      const allTasks = scopes.flatMap((ws: any) => (Array.isArray(ws?.tasks) ? ws.tasks : []));
-      const isCompleted = allTasks.length > 0 && allTasks.every((t: any) => String(t?.status || '').toLowerCase() === 'done');
       const hasExplicitOverride = Object.prototype.hasOwnProperty.call(assignments?.projects || {}, p.id);
-      const projUids = Array.from(new Set([...extractUids(p.memberUids), ...extractUids(p.members)]));
-      if (!isCompleted || hasExplicitOverride) {
-        recordAssignment('projects', p.id, p.name || 'Project', projUids);
+      if (hasExplicitOverride) {
+        recordAssignment('projects', p.id, p.name || 'Project', []);
       }
 
       const sites = parseJson<any[]>(p.projectSites, []);
       for (const site of sites) {
         if (!site?.id) continue;
-        const siteUids = Array.from(new Set([...extractUids(site.memberUids), ...extractUids(site.members)]));
         const hasSiteOverride = Object.prototype.hasOwnProperty.call(assignments?.projectSites || {}, site.id);
-        if (!isCompleted || hasSiteOverride) {
-          recordAssignment('projectSites', site.id, `${p.name || 'Project'} - ${site.name || 'Site'}`, siteUids);
+        if (hasSiteOverride) {
+          recordAssignment('projectSites', site.id, `${p.name || 'Project'} - ${site.name || 'Site'}`, []);
         }
       }
     }

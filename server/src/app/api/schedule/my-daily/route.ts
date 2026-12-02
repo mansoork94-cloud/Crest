@@ -3,6 +3,37 @@ import { cookies } from 'next/headers';
 import { verifySessionToken } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { DataService } from '@/services/data-service';
+import { listPublicHolidays } from '@/lib/holidays';
+
+function isSundayDate(dateStr: string): boolean {
+  const parts = String(dateStr || '').split('-').map(Number);
+  if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) return false;
+  return new Date(parts[0], parts[1] - 1, parts[2]).getDay() === 0;
+}
+
+function buildHolidayGreeting(holiday?: { name: string; type: string; note?: string } | null): string {
+  if (!holiday) {
+    return '☀️ Happy Sunday! Enjoy your well-deserved weekly rest day.';
+  }
+  const name = holiday.name || 'Holiday';
+  const lower = name.toLowerCase();
+  let greeting = `🎉 Happy ${name}! Wishing you a relaxing and wonderful holiday!`;
+  if (lower.includes('eid')) {
+    greeting = `🌙 Eid Mubarak! Wishing you and your family joy, peace, and blessings on ${name}.`;
+  } else if (lower.includes('national day')) {
+    greeting = `🇦🇪 Happy ${name}! Wishing you a proud and joyful holiday with your loved ones.`;
+  } else if (lower.includes('new year')) {
+    greeting = `✨ Happy ${name}! Wishing you a wonderful and successful year ahead.`;
+  } else if (lower.includes('christmas')) {
+    greeting = `🎄 Merry Christmas! Wishing you warmth, peace, and happiness.`;
+  } else if (lower.includes('diwali') || lower.includes('deepavali')) {
+    greeting = `🪔 Happy Diwali! Wishing you light, happiness, and prosperity.`;
+  } else if (lower.includes('ramadan')) {
+    greeting = `🌙 Ramadan Kareem! Wishing you peace and blessings.`;
+  }
+  const extra = holiday.note?.trim();
+  return extra ? `${greeting} • ${extra}` : greeting;
+}
 
 function parseJson<T>(raw: any, fallback: T): T {
   if (raw == null) return fallback;
@@ -80,6 +111,7 @@ export async function GET() {
       inspections,
       meetings,
       tickets,
+      holidays,
     ] = await Promise.all([
       DataService.getCollection('schedules').catch(() => []),
       DataService.getCollection('users').catch(() => []),
@@ -91,7 +123,13 @@ export async function GET() {
       DataService.getCollection('inspections').catch(() => []),
       DataService.getCollection('meetings').catch(() => []),
       DataService.getCollection('tickets').catch(() => []),
+      listPublicHolidays().catch(() => []),
     ]);
+
+    const holidayByDate = new Map<string, { name: string; type: string; note: string }>();
+    for (const h of holidays || []) {
+      holidayByDate.set(h.date, { name: h.name, type: h.type, note: h.note || '' });
+    }
 
     const { todayStr, tomorrowStr, hour: dubaiHour } = getDubaiNowParts();
 
@@ -103,6 +141,23 @@ export async function GET() {
     const tomorrowSchedule = sortedSchedules.find((s: any) => String(s.date).startsWith(tomorrowStr)) || null;
     const latestOnOrBeforeToday =
       sortedSchedules.find((s: any) => String(s.date).slice(0, 10) <= todayStr) || null;
+
+    // If tomorrow (after 6 PM) or today is a Public Holiday / Sunday and has no schedule saved, show the holiday directly
+    const preferredDate = dubaiHour >= 18 && (tomorrowSchedule || holidayByDate.has(tomorrowStr)) ? tomorrowStr : todayStr;
+    const preferredSchedule = preferredDate === tomorrowStr ? tomorrowSchedule : todaySchedule;
+    const preferredHoliday = holidayByDate.get(preferredDate) || null;
+
+    if (!preferredSchedule && (preferredHoliday || isSundayDate(preferredDate))) {
+      return NextResponse.json({
+        date: preferredDate,
+        isToday: preferredDate === todayStr,
+        dayStatus: preferredHoliday
+          ? `🎉 ${preferredHoliday.type}: ${preferredHoliday.name}`
+          : '☀️ Sunday — Weekly Holiday',
+        offDayNote: buildHolidayGreeting(preferredHoliday),
+        items: [],
+      });
+    }
 
     // After 6:00 PM (18:00), automatically display tomorrow's schedule if assigned
     const chosen =
@@ -203,16 +258,12 @@ export async function GET() {
       });
     };
 
-    // 1. Projects & Multi-Site Projects
+    // 1. Projects & Multi-Site Projects — ONLY show when explicitly assigned on this day's schedule
     for (const p of projects || []) {
-      const scopes = parseJson<any[]>(p.workScopes, []);
-      const allTasks = scopes.flatMap((ws: any) => (Array.isArray(ws?.tasks) ? ws.tasks : []));
-      const isCompleted = allTasks.length > 0 && allTasks.every((t: any) => String(t?.status || '').toLowerCase() === 'done');
       const hasExplicitOverride =
         Object.prototype.hasOwnProperty.call(assignments?.projects || {}, p.id);
 
-      const projUids = Array.from(new Set([...extractUids(p.memberUids), ...extractUids(p.members)]));
-      if (!isCompleted || hasExplicitOverride) {
+      if (hasExplicitOverride) {
         pushIfAssigned(
           'projects',
           'Project',
@@ -220,16 +271,15 @@ export async function GET() {
           p.id,
           p.name || 'Project',
           p.clientName || p.category || '',
-          projUids
+          []
         );
       }
 
       const sites = parseJson<any[]>(p.projectSites, []);
       for (const site of sites) {
         if (!site?.id) continue;
-        const siteUids = Array.from(new Set([...extractUids(site.memberUids), ...extractUids(site.members)]));
         const hasSiteOverride = Object.prototype.hasOwnProperty.call(assignments?.projectSites || {}, site.id);
-        if (!isCompleted || hasSiteOverride) {
+        if (hasSiteOverride) {
           pushIfAssigned(
             'projectSites',
             'Project',
@@ -237,7 +287,7 @@ export async function GET() {
             p.id,
             `${p.name || 'Project'} • ${site.name || 'Site'}`,
             p.clientName || p.category || '',
-            siteUids
+            []
           );
         }
       }
@@ -408,11 +458,24 @@ export async function GET() {
       );
     }
 
+    // If the user has no assignments on a Public Holiday / Sunday, display the festive holiday greeting
+    let finalOffDayNote = chosen.offDayNote || null;
+    if (!dayStatus && items.length === 0) {
+      const targetHoliday = holidayByDate.get(targetDate) || null;
+      if (targetHoliday) {
+        dayStatus = `🎉 ${targetHoliday.type}: ${targetHoliday.name}`;
+        finalOffDayNote = buildHolidayGreeting(targetHoliday);
+      } else if (isSundayDate(targetDate)) {
+        dayStatus = '☀️ Sunday — Weekly Holiday';
+        finalOffDayNote = buildHolidayGreeting(null);
+      }
+    }
+
     return NextResponse.json({
       date: targetDate,
       isToday: targetDate === todayStr,
       dayStatus,
-      offDayNote: chosen.offDayNote || null,
+      offDayNote: finalOffDayNote,
       items,
     });
   } catch (error: any) {

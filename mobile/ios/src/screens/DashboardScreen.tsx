@@ -323,12 +323,12 @@ export function DashboardScreen({
           </View>
         ) : null}
 
-        {!dailySchedule || dailySchedule.items.length === 0 ? (
+        {(!dailySchedule || dailySchedule.items.length === 0) && !dailySchedule?.dayStatus ? (
           <Text style={styles.scheduleEmpty}>
             No daily schedule assigned for {dailySchedule?.date || todayStr}.
           </Text>
         ) : (
-          dailySchedule.items.map((item, idx) => (
+          (dailySchedule?.items || []).map((item, idx) => (
             <View key={`${item.category}-${item.itemId}-${idx}`}>
               {idx > 0 && <View style={styles.divider} />}
               <TouchableOpacity
