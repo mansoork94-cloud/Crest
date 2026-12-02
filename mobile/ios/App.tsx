@@ -45,6 +45,7 @@ import {
   DailyTaskLogEntry,
   GeneralTaskItem,
   InspectionItemData,
+  LeaveBalanceSummary,
   ProjectItem,
   SiteVisitItem,
   StaffUser,
@@ -142,6 +143,7 @@ function CrestAppRoot() {
     isEnabled: true,
   });
   const [dailySchedule, setDailySchedule] = useState<DailyScheduleSummary | null>(null);
+  const [leaveBalance, setLeaveBalance] = useState<LeaveBalanceSummary | null>(null);
   const [attendances, setAttendances] = useState<AttendanceRecord[]>([]);
   const [projects, setProjects] = useState<ProjectItem[]>([]);
   const [troubleshootingList, setTroubleshootingList] = useState<TroubleshootingItem[]>([]);
@@ -176,6 +178,7 @@ function CrestAppRoot() {
         inspRes,
         notifRes,
         staffRes,
+        leaveBalRes,
       ] = await Promise.all([
         crestApi.getCompanyProfile(),
         crestApi.getUserPoints(),
@@ -189,10 +192,12 @@ function CrestAppRoot() {
         crestApi.getInspections(session.uid, session.role),
         crestApi.getNotifications(session.uid),
         crestApi.getStaffUsers(),
+        crestApi.getMyLeaveBalance(),
       ]);
       setCompanyProfile(profileRes);
       setPoints(pointsRes);
       setDailySchedule(scheduleRes);
+      setLeaveBalance(leaveBalRes);
       setAttendances(attRes);
       setProjects(projRes);
       setTroubleshootingList(tsRes);
@@ -941,6 +946,7 @@ function CrestAppRoot() {
             serverBaseUrl={serverUrl}
             points={points}
             dailySchedule={dailySchedule}
+            leaveBalance={leaveBalance}
             attendances={attendances}
             projects={projects}
             troubleshootingList={troubleshootingList}

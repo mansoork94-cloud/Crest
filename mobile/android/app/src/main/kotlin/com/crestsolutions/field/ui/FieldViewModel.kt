@@ -12,6 +12,7 @@ import com.crestsolutions.field.data.AttendanceRequestItem
 import com.crestsolutions.field.data.CompanyProfileInfo
 import com.crestsolutions.field.data.CrestApiClient
 import com.crestsolutions.field.data.DailyScheduleSummary
+import com.crestsolutions.field.data.LeaveBalanceSummary
 import com.crestsolutions.field.data.DailyTaskLogEntry
 import com.crestsolutions.field.data.GeneralTaskItem
 import com.crestsolutions.field.data.InspectionItemData
@@ -63,6 +64,7 @@ data class FieldUiState(
     val staffUsers: List<StaffUser> = emptyList(),
     val points: UserPointsSummary = UserPointsSummary(),
     val dailySchedule: DailyScheduleSummary = DailyScheduleSummary(),
+    val leaveBalance: LeaveBalanceSummary = LeaveBalanceSummary(),
     val notifications: List<AppNotificationItem> = emptyList(),
     val scheduleDraft: ScheduleDraft? = null,
     val isLoadingScheduleDraft: Boolean = false
@@ -151,6 +153,7 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
                     val companyDeferred = async { api.getCompanyProfile() }
                     val pointsDeferred = async { api.getMyPoints() }
                     val scheduleDeferred = async { api.getMyDailySchedule() }
+                    val leaveBalDeferred = async { api.getMyLeaveBalance() }
                     val notifDeferred = async { api.getNotifications(currentUser.uid) }
 
                     val attResult = attDeferred.await()
@@ -164,6 +167,7 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
                     val companyResult = companyDeferred.await()
                     val pointsResult = pointsDeferred.await()
                     val scheduleResult = scheduleDeferred.await()
+                    val leaveBalResult = leaveBalDeferred.await()
                     val notifResult = notifDeferred.await()
 
                     _uiState.update { state ->
@@ -179,6 +183,7 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
                             companyProfile = companyResult.getOrElse { state.companyProfile },
                             points = pointsResult.getOrElse { state.points },
                             dailySchedule = scheduleResult.getOrElse { state.dailySchedule },
+                            leaveBalance = leaveBalResult.getOrElse { state.leaveBalance },
                             notifications = notifResult.getOrElse { state.notifications }
                         )
                     }
@@ -322,6 +327,7 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
             val companyResult = api.getCompanyProfile()
             val pointsResult = api.getMyPoints()
             val scheduleResult = api.getMyDailySchedule()
+            val leaveBalResult = api.getMyLeaveBalance()
             val notifResult = api.getNotifications(currentUser.uid)
             val loadedProjects = projResult.getOrElse { _uiState.value.projects }
             val toolsResult = api.getTools(currentUser.uid, currentUser.role, loadedProjects.map { it.id }.toSet())
@@ -354,6 +360,7 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
                     companyProfile = companyResult.getOrElse { state.companyProfile },
                     points = pointsResult.getOrElse { state.points },
                     dailySchedule = scheduleResult.getOrElse { state.dailySchedule },
+                    leaveBalance = leaveBalResult.getOrElse { state.leaveBalance },
                     notifications = loadedNotifications,
                     errorMessage = firstError
                 )

@@ -4,6 +4,7 @@ import { isPrivilegedRole, isAssignedToRecord, getUserIdentity, listIncludesUser
 
 import { useProjects } from '@/context/projects-context';
 import { DashboardScheduleCard } from '@/components/dashboard/dashboard-schedule-card';
+import { DashboardLeaveBalanceCard } from '@/components/dashboard/dashboard-leave-balance-card';
 import { useCollection, useFirestore, useMemoFirebase, useAuth, useDoc, updateDocumentNonBlocking } from '@/firebase';
 import { collection, query, where, doc } from 'firebase/firestore';
 import type { Ticket, ProjectHandover, CompanyProfile, AMC, UserProfile, Troubleshooting, GeneralTask, Inspection, PointWeights, PPMReport, SiteVisit } from '@/lib/types';
@@ -615,6 +616,7 @@ export default function DashboardPage() {
 
         {/* Operational Alerts / Dispatch Intel */}
         <DashboardScheduleCard />
+        {!isClient && <DashboardLeaveBalanceCard />}
 
         {((isAdmin || isManager) && (handovers || []).some(h => h.status === 'accepted')) && (
           <AdminHandoverNotification handovers={(handovers || []).filter(h => h.status === 'accepted')} />

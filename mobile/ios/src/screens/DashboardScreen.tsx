@@ -16,6 +16,7 @@ import {
   DailyScheduleSummary,
   GeneralTaskItem,
   InspectionItemData,
+  LeaveBalanceSummary,
   ProjectItem,
   SiteVisitItem,
   TroubleshootingItem,
@@ -28,6 +29,7 @@ export function DashboardScreen({
   serverBaseUrl,
   points,
   dailySchedule,
+  leaveBalance,
   attendances,
   projects,
   troubleshootingList,
@@ -49,6 +51,7 @@ export function DashboardScreen({
   serverBaseUrl: string;
   points: UserPointsSummary;
   dailySchedule: DailyScheduleSummary | null;
+  leaveBalance?: LeaveBalanceSummary | null;
   attendances: AttendanceRecord[];
   projects: ProjectItem[];
   troubleshootingList: TroubleshootingItem[];
@@ -244,6 +247,52 @@ export function DashboardScreen({
               <Text style={styles.pointsMiniLabel}>Uncompleted</Text>
               <Text style={styles.pointsMiniVal}>{totalUncompleted} items</Text>
             </View>
+          </View>
+        </View>
+      </View>
+
+      {/* Leave Balance & Advance Leave Card */}
+      <View
+        style={{
+          backgroundColor: '#FFFFFF',
+          borderRadius: 16,
+          padding: 14,
+          marginBottom: 12,
+          borderWidth: 1,
+          borderColor: Colors.mintBorder,
+        }}
+      >
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+          <Text style={{ fontSize: 11, fontWeight: '800', color: Colors.forest, letterSpacing: 0.6 }}>
+            LEAVE BALANCE &amp; ADVANCE LEAVE
+          </Text>
+          <TouchableOpacity onPress={onOpenAttendance}>
+            <Text style={{ fontSize: 11, fontWeight: '700', color: Colors.green }}>My Leaves →</Text>
+          </TouchableOpacity>
+        </View>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <View style={{ flex: 1, backgroundColor: Colors.mintBg, borderRadius: 12, padding: 10 }}>
+            <Text style={{ fontSize: 10, fontWeight: '700', color: Colors.forest }}>Leave Balance</Text>
+            <Text style={{ fontSize: 18, fontWeight: '900', color: Colors.forest, marginTop: 2 }}>
+              {leaveBalance?.leaveBalanceDays ?? 0}d
+            </Text>
+            <Text style={{ fontSize: 9, color: '#047857' }}>Earned / Lieu</Text>
+          </View>
+          <View style={{ flex: 1, backgroundColor: '#FEF3C7', borderRadius: 12, padding: 10 }}>
+            <Text style={{ fontSize: 10, fontWeight: '700', color: '#92400E' }}>Advance Leave</Text>
+            <Text style={{ fontSize: 18, fontWeight: '900', color: '#B45309', marginTop: 2 }}>
+              {leaveBalance?.advanceLeaveDays ?? 0}d
+            </Text>
+            <Text style={{ fontSize: 9, color: '#92400E' }}>Taken / Upcoming</Text>
+          </View>
+          <View style={{ flex: 1, backgroundColor: '#F3E8FF', borderRadius: 12, padding: 10 }}>
+            <Text style={{ fontSize: 10, fontWeight: '700', color: '#6B21A8' }}>Holiday Work</Text>
+            <Text style={{ fontSize: 18, fontWeight: '900', color: '#7E22CE', marginTop: 2 }}>
+              {leaveBalance?.holidaysWorkedCount ?? 0}d
+            </Text>
+            <Text style={{ fontSize: 9, color: '#6B21A8' }}>
+              Leaves: {leaveBalance?.leavesTakenDays ?? 0}d
+            </Text>
           </View>
         </View>
       </View>

@@ -447,10 +447,31 @@ export function HolidayWorkPanel({
     fromSchedule: boolean;
     fromAttendance: boolean;
     lieuRecord: LeaveRequest | null;
+    autoSettled?: boolean;
   };
 
   const holidayWorkers = useMemo<HolidayWorkRow[]>(() => {
     const map = new Map<string, HolidayWorkRow>();
+
+    // Count non-Annual, non-Sick approved leave days per user to auto-settle holiday work
+    const compOffDaysByUser = new Map<string, number>();
+    (leaveRequests || []).forEach((r) => {
+      if (r.status !== 'Approved' || !r.userId) return;
+      const rt = String(r.requestType || 'Leave').toLowerCase();
+      if (rt.includes('annual') || rt.includes('sick')) return;
+      if (!rt.includes('leave') && !rt.includes('lieu') && !rt.includes('off') && !rt.includes('swap')) return;
+      const s = r.startDate;
+      const e = r.endDate || s;
+      let days = 1;
+      if (s && e && e > s) {
+        const [sy, sm, sd] = s.split('-').map(Number);
+        const [ey, em, ed] = e.split('-').map(Number);
+        if (sy && ey) {
+          days = Math.max(1, Math.round((Date.UTC(ey, em - 1, ed) - Date.UTC(sy, sm - 1, sd)) / (1000 * 60 * 60 * 24)) + 1);
+        }
+      }
+      compOffDaysByUser.set(r.userId, (compOffDaysByUser.get(r.userId) || 0) + days);
+    });
 
     const ensureEntry = (userId: string, date: string, source: 'schedule' | 'attendance') => {
       if (!userId || !date) return;
@@ -503,19 +524,39 @@ export function HolidayWorkPanel({
       ensureEntry(a.userId, dateStr, 'attendance');
     });
 
-    return Array.from(map.values()).sort((a, b) => {
+    const allRows = Array.from(map.values()).sort((a, b) => a.date.localeCompare(b.date));
+    const byUser = new Map<string, HolidayWorkRow[]>();
+    allRows.forEach((row) => {
+      const list = byUser.get(row.userId) || [];
+      list.push(row);
+      byUser.set(row.userId, list);
+    });
+    byUser.forEach((rows, uid) => {
+      const totalCompOff = compOffDaysByUser.get(uid) || 0;
+      const explicitCount = rows.filter((r) => Boolean(r.lieuRecord)).length;
+      let pool = Math.max(0, totalCompOff - explicitCount);
+      for (const r of rows) {
+        if (!r.lieuRecord && pool > 0) {
+          r.autoSettled = true;
+          pool -= 1;
+        }
+      }
+    });
+
+    return allRows.sort((a, b) => {
       if (b.date !== a.date) return b.date.localeCompare(a.date);
       return a.userName.localeCompare(b.userName);
     });
-  }, [schedules, attendances, holidayByDate, userById, lieuGivenMap]);
+  }, [schedules, attendances, holidayByDate, userById, lieuGivenMap, leaveRequests]);
 
   const filteredWorkers = useMemo(() => {
     const q = search.trim().toLowerCase();
     return holidayWorkers.filter((row) => {
       if (holidayTypeFilter === 'public' && row.holidayType !== 'Public Holiday') return false;
       if (holidayTypeFilter === 'normal' && row.holidayType !== 'Normal Holiday') return false;
-      if (lieuFilter === 'owed' && row.lieuRecord) return false;
-      if (lieuFilter === 'given' && !row.lieuRecord) return false;
+      const isSettled = Boolean(row.lieuRecord || row.autoSettled);
+      if (lieuFilter === 'owed' && isSettled) return false;
+      if (lieuFilter === 'given' && !isSettled) return false;
       if (staffFilter !== 'all' && row.userId !== staffFilter) return false;
       if (!q) return true;
       return (
@@ -532,7 +573,10 @@ export function HolidayWorkPanel({
       .sort((a, b) => (a.displayName || a.email || '').localeCompare(b.displayName || b.email || ''));
   }, [allUsers]);
 
-  const owedCount = useMemo(() => holidayWorkers.filter((w) => !w.lieuRecord).length, [holidayWorkers]);
+  const owedCount = useMemo(
+    () => holidayWorkers.filter((w) => !w.lieuRecord && !w.autoSettled).length,
+    [holidayWorkers]
+  );
 
   return (
     <div className="space-y-4">
@@ -709,7 +753,7 @@ export function HolidayWorkPanel({
                   </TableRow>
                 ) : (
                   filteredWorkers.map((row) => (
-                    <TableRow key={row.key} className={cn(!row.lieuRecord && 'bg-amber-50/20')}>
+                    <TableRow key={row.key} className={cn(!row.lieuRecord && !row.autoSettled && 'bg-amber-50/20')}>
                       <TableCell className="pl-5 py-3">
                         <div className="flex items-center gap-2.5">
                           <Avatar className="h-7 w-7 border">
@@ -749,6 +793,11 @@ export function HolidayWorkPanel({
                             <CheckCircle2 className="h-3 w-3 mr-1" />
                             Lieu Given ({formatReadableDate(row.lieuRecord.startDate)})
                           </Badge>
+                        ) : row.autoSettled ? (
+                          <Badge className="bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-50 text-[10px] font-bold">
+                            <CheckCircle2 className="h-3 w-3 mr-1" />
+                            Settled (Leave Taken)
+                          </Badge>
                         ) : (
                           <Badge className="bg-amber-50 text-amber-800 border border-amber-300 hover:bg-amber-50 text-[10px] font-bold">
                             <Clock className="h-3 w-3 mr-1" />
@@ -758,7 +807,7 @@ export function HolidayWorkPanel({
                       </TableCell>
                       {canEdit && (
                         <TableCell className="py-3 pr-5 text-right whitespace-nowrap">
-                          {!row.lieuRecord ? (
+                          {!row.lieuRecord && !row.autoSettled ? (
                             <Button
                               size="sm"
                               onClick={() =>

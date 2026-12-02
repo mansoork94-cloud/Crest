@@ -406,3 +406,11 @@ export interface ScheduleDraft {
   approvedLeaveUids: string[];
   isExisting: boolean;
 }
+
+export interface LeaveBalanceSummary {
+  leaveBalanceDays: number;
+  advanceLeaveDays: number;
+  leavesTakenDays: number;
+  holidaysWorkedCount: number;
+  lieuPendingCount: number;
+}

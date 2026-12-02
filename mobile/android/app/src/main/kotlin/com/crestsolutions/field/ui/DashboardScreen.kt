@@ -57,6 +57,7 @@ import com.crestsolutions.field.data.ProjectItem
 import com.crestsolutions.field.data.SiteVisitItem
 import com.crestsolutions.field.data.TroubleshootingItem
 import com.crestsolutions.field.data.UserPointsSummary
+import com.crestsolutions.field.data.LeaveBalanceSummary
 import com.crestsolutions.field.data.UserSession
 import com.crestsolutions.field.ui.theme.CrestForest
 import com.crestsolutions.field.ui.theme.CrestGreen
@@ -70,6 +71,7 @@ fun DashboardScreen(
     serverBaseUrl: String,
     points: UserPointsSummary,
     dailySchedule: DailyScheduleSummary,
+    leaveBalance: LeaveBalanceSummary = LeaveBalanceSummary(),
     attendances: List<AttendanceRecord>,
     projects: List<ProjectItem>,
     troubleshootingList: List<TroubleshootingItem>,
@@ -347,6 +349,92 @@ fun DashboardScreen(
                                     )
                                 }
                             }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Leave Balance & Advance Leave Card
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.5.dp)
+            ) {
+                Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "LEAVE BALANCE & ADVANCE LEAVE",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = CrestForest,
+                            letterSpacing = 0.7.sp
+                        )
+                        Text(
+                            text = "My Leaves →",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = CrestGreen,
+                            modifier = Modifier.clickable { onOpenAttendance() }
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(CrestMintBg)
+                                .padding(10.dp)
+                        ) {
+                            Text("Leave Balance", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = CrestForest)
+                            Text(
+                                text = "${leaveBalance.leaveBalanceDays}d",
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = CrestForest
+                            )
+                            Text("Earned / Lieu", fontSize = 9.sp, color = Color(0xFF047857))
+                        }
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0xFFFEF3C7))
+                                .padding(10.dp)
+                        ) {
+                            Text("Advance Leave", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFF92400E))
+                            Text(
+                                text = "${leaveBalance.advanceLeaveDays}d",
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color(0xFFB45309)
+                            )
+                            Text("Taken / Upcoming", fontSize = 9.sp, color = Color(0xFF92400E))
+                        }
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0xFFF3E8FF))
+                                .padding(10.dp)
+                        ) {
+                            Text("Holiday Work", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFF6B21A8))
+                            Text(
+                                text = "${leaveBalance.holidaysWorkedCount}d",
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color(0xFF7E22CE)
+                            )
+                            Text("Leaves: ${leaveBalance.leavesTakenDays}d", fontSize = 9.sp, color = Color(0xFF6B21A8))
                         }
                     }
                 }

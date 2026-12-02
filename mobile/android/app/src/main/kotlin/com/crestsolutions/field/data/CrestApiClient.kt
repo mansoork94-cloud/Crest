@@ -883,6 +883,19 @@ class CrestApiClient(context: Context) {
         )
     }
 
+    suspend fun getMyLeaveBalance(): Result<LeaveBalanceSummary> = runCatching {
+        val res = request("GET", "/api/leave/my-balance")
+        if (res.code !in 200..299) throw Exception("Failed to load leave balance (${res.code})")
+        val obj = JSONObject(res.body.ifBlank { "{}" })
+        LeaveBalanceSummary(
+            leaveBalanceDays = obj.optInt("leaveBalanceDays", 0),
+            advanceLeaveDays = obj.optInt("advanceLeaveDays", 0),
+            leavesTakenDays = obj.optInt("leavesTakenDays", 0),
+            holidaysWorkedCount = obj.optInt("holidaysWorkedCount", 0),
+            lieuPendingCount = obj.optInt("lieuPendingCount", 0)
+        )
+    }
+
     suspend fun getMyPoints(): Result<UserPointsSummary> = runCatching {
         val res = request("GET", "/api/points")
         if (res.code !in 200..299) throw Exception("Failed to load points (${res.code})")

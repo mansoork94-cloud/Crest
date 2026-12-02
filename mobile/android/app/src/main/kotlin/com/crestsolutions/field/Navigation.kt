@@ -682,6 +682,7 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                     serverBaseUrl = state.serverUrl,
                     points = state.points,
                     dailySchedule = state.dailySchedule,
+                    leaveBalance = state.leaveBalance,
                     attendances = state.attendances,
                     projects = state.projects,
                     troubleshootingList = state.troubleshootingList,

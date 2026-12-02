@@ -13,6 +13,7 @@ import {
   GroupWorkLogItem,
   InspectionItemData,
   InspectionUpdatePayload,
+  LeaveBalanceSummary,
   PpmVisitItem,
   ProjectItem,
   ProjectTaskItem,
@@ -247,6 +248,22 @@ export class CrestApiClient {
         dayStatus: cleanStr(res.json.dayStatus),
         offDayNote: cleanStr(res.json.offDayNote),
         items: Array.isArray(res.json.items) ? res.json.items : [],
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  async getMyLeaveBalance(): Promise<LeaveBalanceSummary | null> {
+    try {
+      const res = await this.request('GET', '/api/leave/my-balance');
+      if (!res.ok || !res.json) return null;
+      return {
+        leaveBalanceDays: Number(res.json.leaveBalanceDays || 0),
+        advanceLeaveDays: Number(res.json.advanceLeaveDays || 0),
+        leavesTakenDays: Number(res.json.leavesTakenDays || 0),
+        holidaysWorkedCount: Number(res.json.holidaysWorkedCount || 0),
+        lieuPendingCount: Number(res.json.lieuPendingCount || 0),
       };
     } catch {
       return null;

@@ -383,3 +383,11 @@ data class ScheduleDraft(
     val approvedLeaveUids: List<String> = emptyList(),
     val isExisting: Boolean = false
 )
+
+data class LeaveBalanceSummary(
+    val leaveBalanceDays: Int = 0,
+    val advanceLeaveDays: Int = 0,
+    val leavesTakenDays: Int = 0,
+    val holidaysWorkedCount: Int = 0,
+    val lieuPendingCount: Int = 0
+)

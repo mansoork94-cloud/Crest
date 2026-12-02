@@ -54,6 +54,7 @@ import { cn } from '@/lib/utils';
 const LEAVE_TYPES = [
   { value: 'Leave', label: 'Regular Leave / Off-Day' },
   { value: 'Day in Lieu', label: 'Day in Lieu (Comp-Off)' },
+  { value: 'Advance Leave', label: 'Advance Leave' },
   { value: 'Annual Leave', label: 'Annual Leave' },
   { value: 'Sick Leave', label: 'Sick Leave' },
   { value: 'Emergency Leave', label: 'Emergency Leave' },
@@ -731,8 +732,20 @@ export function LeaveHistoryPanel({
       holidayType: 'Public Holiday' | 'Normal Holiday';
       source: string;
       lieuRecord: LeaveRequest | null;
+      autoSettled?: boolean;
     };
     const map = new Map<string, HwItem>();
+
+    // Count non-Annual, non-Sick approved leave days per user to auto-settle holiday work
+    const compOffDaysByUser = new Map<string, number>();
+    (leaveRequests || []).forEach((r) => {
+      if (r.status !== 'Approved' || !r.userId) return;
+      const rt = String(r.requestType || 'Leave').toLowerCase();
+      if (rt.includes('annual') || rt.includes('sick')) return;
+      if (!rt.includes('leave') && !rt.includes('lieu') && !rt.includes('off') && !rt.includes('swap')) return;
+      const days = countInclusiveDays(r.startDate, r.endDate);
+      compOffDaysByUser.set(r.userId, (compOffDaysByUser.get(r.userId) || 0) + days);
+    });
 
     const add = (uid: string, date: string, source: 'Scheduled' | 'Checked In') => {
       if (!uid || !date) return;
@@ -776,7 +789,27 @@ export function LeaveHistoryPanel({
       add(a.userId, d, 'Checked In');
     });
 
-    return Array.from(map.values()).sort((a, b) => {
+    const allItems = Array.from(map.values()).sort((a, b) => a.date.localeCompare(b.date));
+    // Auto-settle holiday work rows per user when total off-days/leaves taken cover them (oldest first)
+    const byUser = new Map<string, HwItem[]>();
+    allItems.forEach((item) => {
+      const list = byUser.get(item.userId) || [];
+      list.push(item);
+      byUser.set(item.userId, list);
+    });
+    byUser.forEach((items, uid) => {
+      const totalCompOff = compOffDaysByUser.get(uid) || 0;
+      const explicitCount = items.filter((i) => Boolean(i.lieuRecord)).length;
+      let pool = Math.max(0, totalCompOff - explicitCount);
+      for (const item of items) {
+        if (!item.lieuRecord && pool > 0) {
+          item.autoSettled = true;
+          pool -= 1;
+        }
+      }
+    });
+
+    return allItems.sort((a, b) => {
       if (b.date !== a.date) return b.date.localeCompare(a.date);
       return a.userName.localeCompare(b.userName);
     });
@@ -786,7 +819,7 @@ export function LeaveHistoryPanel({
     const q = search.trim().toLowerCase();
     return holidayWorkedRecords.filter((hw) => {
       if (staffFilter !== 'all' && hw.userId !== staffFilter) return false;
-      if (statusFilter === 'lieu-pending' && hw.lieuRecord) return false;
+      if (statusFilter === 'lieu-pending' && (hw.lieuRecord || hw.autoSettled)) return false;
       if (!q) return true;
       return (
         hw.userName.toLowerCase().includes(q) ||
@@ -796,7 +829,7 @@ export function LeaveHistoryPanel({
     });
   }, [holidayWorkedRecords, staffFilter, statusFilter, search]);
 
-  // Per-staff balance summary (Leave Taken vs Holidays Worked vs Lieu Owed)
+  // Per-staff balance summary (Leave Taken vs Holidays Worked vs Net Lieu Owed / Settled / Advance)
   const staffSummaryRows = useMemo(() => {
     const summaryMap = new Map<
       string,
@@ -805,8 +838,8 @@ export function LeaveHistoryPanel({
         userName: string;
         leaveCount: number;
         leaveDays: number;
+        compOffDaysTaken: number;
         holidaysWorked: number;
-        holidayLieuOwed: number;
         takenBackPending: number;
       }
     >();
@@ -819,8 +852,8 @@ export function LeaveHistoryPanel({
           userName: u?.displayName || fallbackName || u?.email || 'Staff',
           leaveCount: 0,
           leaveDays: 0,
+          compOffDaysTaken: 0,
           holidaysWorked: 0,
-          holidayLieuOwed: 0,
           takenBackPending: 0,
         });
       }
@@ -830,9 +863,15 @@ export function LeaveHistoryPanel({
     onlyLeaveRecords.forEach((r) => {
       if (!r.userId) return;
       const row = ensure(r.userId, r.userName);
+      const rt = String(r.requestType || 'Leave').toLowerCase();
+      const isAnnualOrSick = rt.includes('annual') || rt.includes('sick');
       if (r.status === 'Approved') {
+        const days = countInclusiveDays(r.startDate, r.endDate);
         row.leaveCount += 1;
-        row.leaveDays += countInclusiveDays(r.startDate, r.endDate);
+        row.leaveDays += days;
+        if (!isAnnualOrSick) {
+          row.compOffDaysTaken += days;
+        }
       } else if (String(r.status || '') === 'Taken Back (Lieu Pending)') {
         row.takenBackPending += 1;
       }
@@ -841,15 +880,21 @@ export function LeaveHistoryPanel({
     holidayWorkedRecords.forEach((hw) => {
       const row = ensure(hw.userId, hw.userName);
       row.holidaysWorked += 1;
-      if (!hw.lieuRecord) row.holidayLieuOwed += 1;
     });
 
-    return Array.from(summaryMap.values()).sort((a, b) => {
-      const owedB = b.holidayLieuOwed + b.takenBackPending;
-      const owedA = a.holidayLieuOwed + a.takenBackPending;
-      if (owedB !== owedA) return owedB - owedA;
-      return a.userName.localeCompare(b.userName);
-    });
+    return Array.from(summaryMap.values())
+      .map((row) => {
+        const netBalance = row.holidaysWorked + row.takenBackPending - row.compOffDaysTaken;
+        return {
+          ...row,
+          owedDays: Math.max(0, netBalance),
+          advanceDays: netBalance < 0 ? Math.abs(netBalance) : 0,
+        };
+      })
+      .sort((a, b) => {
+        if (b.owedDays !== a.owedDays) return b.owedDays - a.owedDays;
+        return a.userName.localeCompare(b.userName);
+      });
   }, [onlyLeaveRecords, holidayWorkedRecords, userById]);
 
   const counts = useMemo(() => {
@@ -868,7 +913,8 @@ export function LeaveHistoryPanel({
       else if (s === 'Pending') pending++;
     });
     const holidayWorkedCount = holidayWorkedRecords.length;
-    const holidayOwedCount = holidayWorkedRecords.filter((h) => !h.lieuRecord).length;
+    const holidayOwedCount = holidayWorkedRecords.filter((h) => !h.lieuRecord && !h.autoSettled).length;
+    const totalLieuOwed = staffSummaryRows.reduce((acc, r) => acc + r.owedDays, 0);
     return {
       approved,
       approvedDays,
@@ -877,10 +923,10 @@ export function LeaveHistoryPanel({
       pending,
       holidayWorkedCount,
       holidayOwedCount,
-      totalLieuOwed: pendingLieu + holidayOwedCount,
+      totalLieuOwed,
       total: onlyLeaveRecords.length,
     };
-  }, [onlyLeaveRecords, holidayWorkedRecords]);
+  }, [onlyLeaveRecords, holidayWorkedRecords, staffSummaryRows]);
 
   const filteredRecords = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -1148,7 +1194,6 @@ export function LeaveHistoryPanel({
                 <TableBody>
                   {staffSummaryRows.map((row) => {
                     const u = userById.get(row.userId);
-                    const totalOwed = row.holidayLieuOwed + row.takenBackPending;
                     const isSelectedFilter = staffFilter === row.userId;
                     return (
                       <TableRow key={row.userId} className={cn(isSelectedFilter && 'bg-emerald-50/40')}>
@@ -1170,13 +1215,17 @@ export function LeaveHistoryPanel({
                           {row.holidaysWorked} {row.holidaysWorked === 1 ? 'day' : 'days'}
                         </TableCell>
                         <TableCell className="py-2.5">
-                          {totalOwed > 0 ? (
+                          {row.owedDays > 0 ? (
                             <Badge className="bg-amber-50 text-amber-800 border border-amber-300 hover:bg-amber-50 text-[10px] font-bold">
-                              {totalOwed} {totalOwed === 1 ? 'Day Owed' : 'Days Owed'}
+                              {row.owedDays} {row.owedDays === 1 ? 'Day Owed' : 'Days Owed'}
+                            </Badge>
+                          ) : row.advanceDays > 0 ? (
+                            <Badge className="bg-blue-50 text-blue-800 border border-blue-200 hover:bg-blue-50 text-[10px] font-bold">
+                              Advance: {row.advanceDays} {row.advanceDays === 1 ? 'Day' : 'Days'}
                             </Badge>
                           ) : (
                             <Badge variant="outline" className="text-[10px] text-emerald-700 bg-emerald-50/60 border-emerald-200 font-semibold">
-                              Settled
+                              <CheckCircle2 className="h-3 w-3 mr-1" /> Settled
                             </Badge>
                           )}
                         </TableCell>
@@ -1458,8 +1507,9 @@ export function LeaveHistoryPanel({
                 ) : (
                   filteredHolidayWorked.map((hw) => {
                     const u = userById.get(hw.userId);
+                    const isSettled = Boolean(hw.lieuRecord || hw.autoSettled);
                     return (
-                      <TableRow key={hw.key} className={cn(!hw.lieuRecord && 'bg-amber-50/20')}>
+                      <TableRow key={hw.key} className={cn(!isSettled && 'bg-amber-50/20')}>
                         <TableCell className="pl-5 py-3">
                           <div className="flex items-center gap-2.5">
                             <Avatar className="h-7 w-7 border">
@@ -1495,6 +1545,11 @@ export function LeaveHistoryPanel({
                               <CheckCircle2 className="h-3 w-3 mr-1" />
                               Lieu Given ({formatShortDate(hw.lieuRecord.startDate)})
                             </Badge>
+                          ) : hw.autoSettled ? (
+                            <Badge className="bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-50 text-[10px] font-bold">
+                              <CheckCircle2 className="h-3 w-3 mr-1" />
+                              Settled (Leave Taken)
+                            </Badge>
                           ) : (
                             <Badge className="bg-amber-50 text-amber-800 border border-amber-300 hover:bg-amber-50 text-[10px] font-bold">
                               <Clock className="h-3 w-3 mr-1" />
@@ -1504,7 +1559,7 @@ export function LeaveHistoryPanel({
                         </TableCell>
                         {canEdit && (
                           <TableCell className="py-3 pr-5 text-right whitespace-nowrap">
-                            {!hw.lieuRecord ? (
+                            {!isSettled ? (
                               <Button
                                 size="sm"
                                 onClick={() =>
