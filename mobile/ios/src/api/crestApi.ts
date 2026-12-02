@@ -168,6 +168,29 @@ export class CrestApiClient {
     }
   }
 
+  async signup(payload: {
+    firstName: string;
+    lastName: string;
+    email: string;
+    phoneNumber: string;
+    password: string;
+  }): Promise<string> {
+    const res = await this.request('POST', '/api/auth/signup', {
+      firstName: payload.firstName.trim(),
+      lastName: payload.lastName.trim(),
+      email: payload.email.trim().toLowerCase(),
+      phoneNumber: payload.phoneNumber.trim(),
+      password: payload.password,
+    });
+    if (!res.ok) {
+      throw new Error(res.json?.error || 'Sign up failed');
+    }
+    return (
+      res.json?.message ||
+      'Account created successfully! Your account is pending administrator approval.'
+    );
+  }
+
   async logout(): Promise<void> {
     await this.request('POST', '/api/auth/logout').catch(() => {});
     this.sessionCookie = null;

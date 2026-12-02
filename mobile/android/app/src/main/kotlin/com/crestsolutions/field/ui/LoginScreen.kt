@@ -20,6 +20,8 @@ import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
@@ -62,10 +64,25 @@ fun LoginScreen(
     companyLogoUrl: String? = null,
     isLoading: Boolean,
     errorMessage: String?,
-    onLogin: (email: String, password: String, serverUrl: String) -> Unit
+    successMessage: String? = null,
+    onLogin: (email: String, password: String, serverUrl: String) -> Unit,
+    onSignUp: (
+        firstName: String,
+        lastName: String,
+        email: String,
+        phoneNumber: String,
+        password: String,
+        onSuccess: () -> Unit
+    ) -> Unit = { _, _, _, _, _, _ -> }
 ) {
+    var isSignUpMode by remember { mutableStateOf(false) }
+    var firstName by remember { mutableStateOf("") }
+    var lastName by remember { mutableStateOf("") }
+    var phoneNumber by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
+    var localError by remember { mutableStateOf<String?>(null) }
     var passwordVisible by remember { mutableStateOf(false) }
     val serverUrl = initialServerUrl
 
@@ -118,13 +135,31 @@ fun LoginScreen(
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     Text(
-                        text = "Sign In",
+                        text = if (isSignUpMode) "Create Account" else "Sign In",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF111827)
                     )
 
-                    if (!errorMessage.isNullOrBlank()) {
+                    if (!successMessage.isNullOrBlank()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(CrestMintBg)
+                                .padding(12.dp)
+                        ) {
+                            Text(
+                                text = successMessage,
+                                color = CrestForest,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+
+                    val shownError = localError ?: errorMessage
+                    if (!shownError.isNullOrBlank()) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -133,7 +168,7 @@ fun LoginScreen(
                                 .padding(12.dp)
                         ) {
                             Text(
-                                text = errorMessage,
+                                text = shownError,
                                 color = Color(0xFFB91C1C),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium
@@ -151,9 +186,44 @@ fun LoginScreen(
                         cursorColor = CrestForest
                     )
 
+                    if (isSignUpMode) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            OutlinedTextField(
+                                value = firstName,
+                                onValueChange = { firstName = it; localError = null },
+                                label = { Text("First Name") },
+                                leadingIcon = { Icon(Icons.Default.Person, contentDescription = null, tint = Color(0xFF6B7280)) },
+                                singleLine = true,
+                                colors = fieldColors,
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                            OutlinedTextField(
+                                value = lastName,
+                                onValueChange = { lastName = it; localError = null },
+                                label = { Text("Last Name") },
+                                singleLine = true,
+                                colors = fieldColors,
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                        }
+                        OutlinedTextField(
+                            value = phoneNumber,
+                            onValueChange = { phoneNumber = it; localError = null },
+                            label = { Text("Phone Number") },
+                            leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = Color(0xFF6B7280)) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                            colors = fieldColors,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp)
+                        )
+                    }
+
                     OutlinedTextField(
                         value = email,
-                        onValueChange = { email = it },
+                        onValueChange = { email = it; localError = null },
                         label = { Text("Email") },
                         leadingIcon = { Icon(Icons.Default.Email, contentDescription = null, tint = Color(0xFF6B7280)) },
                         singleLine = true,
@@ -165,7 +235,7 @@ fun LoginScreen(
 
                     OutlinedTextField(
                         value = password,
-                        onValueChange = { password = it },
+                        onValueChange = { password = it; localError = null },
                         label = { Text("Password") },
                         leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = Color(0xFF6B7280)) },
                         trailingIcon = {
@@ -184,9 +254,42 @@ fun LoginScreen(
                         shape = RoundedCornerShape(12.dp)
                     )
 
+                    if (isSignUpMode) {
+                        OutlinedTextField(
+                            value = confirmPassword,
+                            onValueChange = { confirmPassword = it; localError = null },
+                            label = { Text("Confirm Password") },
+                            leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = Color(0xFF6B7280)) },
+                            singleLine = true,
+                            visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                            colors = fieldColors,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp)
+                        )
+                    }
+
                     Button(
-                        onClick = { onLogin(email, password, serverUrl) },
-                        enabled = !isLoading && email.isNotBlank() && password.isNotBlank(),
+                        onClick = {
+                            if (isSignUpMode) {
+                                when {
+                                    firstName.isBlank() -> localError = "Please enter your first name."
+                                    !email.contains("@") -> localError = "Please enter a valid email address."
+                                    password.length < 6 -> localError = "Password must be at least 6 characters."
+                                    password != confirmPassword -> localError = "Passwords do not match."
+                                    else -> {
+                                        localError = null
+                                        onSignUp(firstName, lastName, email, phoneNumber, password) {
+                                            isSignUpMode = false
+                                            password = ""
+                                            confirmPassword = ""
+                                        }
+                                    }
+                                }
+                            } else {
+                                onLogin(email, password, serverUrl)
+                            }
+                        },
+                        enabled = !isLoading && email.isNotBlank() && password.isNotBlank() && (!isSignUpMode || firstName.isNotBlank()),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(48.dp),
@@ -200,7 +303,33 @@ fun LoginScreen(
                                 modifier = Modifier.size(20.dp)
                             )
                         } else {
-                            Text("Sign In to CREST", fontWeight = FontWeight.Bold)
+                            Text(
+                                text = if (isSignUpMode) "Create Account" else "Sign In to CREST",
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (isSignUpMode) "Already have an account?" else "Don't have an account?",
+                            fontSize = 12.sp,
+                            color = Color(0xFF6B7280)
+                        )
+                        TextButton(onClick = {
+                            isSignUpMode = !isSignUpMode
+                            localError = null
+                        }) {
+                            Text(
+                                text = if (isSignUpMode) "Sign In" else "Sign Up",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = CrestGreen
+                            )
                         }
                     }
                 }

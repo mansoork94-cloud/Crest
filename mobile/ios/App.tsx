@@ -90,7 +90,7 @@ const MANAGER_TABS: {
   activeIcon: keyof typeof Ionicons.glyphMap;
 }[] = [
     { key: 'home', label: 'Hub', icon: 'pulse-outline', activeIcon: 'pulse' },
-    { key: 'attend', label: 'Team', icon: 'people-outline', activeIcon: 'people' },
+    { key: 'attend', label: 'People', icon: 'people-outline', activeIcon: 'people' },
     { key: 'projects', label: 'Projects', icon: 'folder-outline', activeIcon: 'folder' },
     { key: 'tasks', label: 'Tasks', icon: 'construct-outline', activeIcon: 'construct' },
     { key: 'field', label: 'Field', icon: 'briefcase-outline', activeIcon: 'briefcase' },
@@ -478,6 +478,14 @@ function CrestAppRoot() {
           isLoading={isBusy}
           errorMessage={loginError}
           onLogin={handleLogin}
+          onSignUp={async (payload) => {
+            setIsBusy(true);
+            try {
+              return await crestApi.signup(payload);
+            } finally {
+              setIsBusy(false);
+            }
+          }}
         />
       </SafeAreaView>
     );
@@ -488,8 +496,8 @@ function CrestAppRoot() {
   const isAdminMode = ['admin', 'administrator'].includes(userRoleLower);
   const isManagerMode = userRoleLower === 'manager';
   const isDarkChrome = isAdminMode || isManagerMode;
-  const canCreateModules = adminSummary?.mobilePermissions?.canCreateModules ?? (isAdminMode || isManagerMode);
-  const canManageUsers = adminSummary?.mobilePermissions?.canManageUsers ?? isAdminMode;
+  const canCreateModules = isAdminMode || (adminSummary?.mobilePermissions?.canCreateModules ?? isManagerMode);
+  const canManageUsers = isAdminMode || (adminSummary?.mobilePermissions?.canManageUsers ?? isManagerMode);
 
   const handleRemindModule = async (
     module: 'troubleshooting' | 'generalTasks' | 'siteVisits' | 'inspections',

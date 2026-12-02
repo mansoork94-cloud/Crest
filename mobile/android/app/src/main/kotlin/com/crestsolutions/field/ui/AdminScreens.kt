@@ -14,11 +14,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.Button
@@ -27,6 +31,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -39,8 +44,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.crestsolutions.field.data.AdminMobileSummary
@@ -90,60 +97,154 @@ fun AdminOverviewScreen(
 ) {
     val todayStr = summary?.date?.ifBlank { LocalDate.now().toString() } ?: LocalDate.now().toString()
     val onShift = summary?.liveAttendance?.count { it.checkOutTime.isNullOrBlank() } ?: 0
+    val notInCount = summary?.notCheckedIn?.size ?: 0
+    val totalTrackable = (onShift + notInCount).coerceAtLeast(1)
+    val readinessRatio = (onShift.toFloat() / totalTrackable.toFloat()).coerceIn(0f, 1f)
+    val readinessPct = (readinessRatio * 100).toInt()
+    val activeUsersCount = summary?.users?.count { it.status.equals("active", true) } ?: 0
+    val inactiveUsersCount = (summary?.users?.size ?: 0) - activeUsersCount
+
     val pendingReqs = requests.filter { it.status == "Pending" }
-    val openTs = troubleshootingList.count { it.status.lowercase() !in setOf("resolved", "cancelled") }
-    val openTasks = generalTasks.count { it.status.lowercase() !in setOf("done", "cancelled") }
-    val deployedTools = tools.count { it.status == "In Use" }
+    val openTs = troubleshootingList.count { it.status.lowercase() !in setOf("resolved", "cancelled", "closed") }
+    val resolvedTs = troubleshootingList.count { it.status.equals("resolved", true) }
+    val tsRatio = if (troubleshootingList.isEmpty()) 1f else (resolvedTs.toFloat() / troubleshootingList.size.toFloat()).coerceIn(0f, 1f)
+
+    val openTasks = generalTasks.count { it.status.lowercase() !in setOf("done", "completed", "cancelled", "closed") }
+    val doneTasks = generalTasks.count { it.status.lowercase() in setOf("done", "completed") }
+    val taskRatio = if (generalTasks.isEmpty()) 1f else (doneTasks.toFloat() / generalTasks.size.toFloat()).coerceIn(0f, 1f)
+
+    val deployedTools = tools.count { it.status.equals("In Use", true) }
+    val toolRatio = if (tools.isEmpty()) 0f else (deployedTools.toFloat() / tools.size.toFloat()).coerceIn(0f, 1f)
+
+    val openTickets = summary?.tickets?.count { it.status.lowercase() !in setOf("resolved", "closed") } ?: 0
 
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item { Spacer(modifier = Modifier.height(4.dp)) }
 
-        // Executive Banner
+        // Executive Command Center Hero Card (Gradient + Workforce Readiness Meter)
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = AdminDark)
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
             ) {
                 Column(
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.linearGradient(
+                                listOf(Color(0xFF0A1F16), Color(0xFF143A29), Color(0xFF1E523A))
+                            )
+                        )
+                        .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.Top
                     ) {
-                        Column {
-                            Text(
-                                text = "EXECUTIVE COMMAND CENTER",
-                                color = AdminGold,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.ExtraBold
-                            )
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(AdminGold.copy(alpha = 0.18f))
+                                    .padding(horizontal = 9.dp, vertical = 3.dp)
+                            ) {
+                                Text(
+                                    text = "EXECUTIVE COMMAND CENTER",
+                                    color = AdminGold,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = 0.8.sp
+                                )
+                            }
                             Text(
                                 text = "CREST Operations Live",
                                 color = Color.White,
-                                fontSize = 18.sp,
+                                fontSize = 20.sp,
                                 fontWeight = FontWeight.Black
                             )
-                            Text(
-                                text = "$todayStr • " + if (summary?.todayScheduleConfigured == true) "Daily Plan Active" else "No Plan Saved Today",
-                                color = Color(0xFFA7F3D0),
-                                fontSize = 12.sp
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(text = todayStr, color = Color(0xFFA7F3D0), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(
+                                            if (summary?.todayScheduleConfigured == true) Color(0xFF10B981).copy(alpha = 0.25f)
+                                            else AdminGold.copy(alpha = 0.25f)
+                                        )
+                                        .padding(horizontal = 7.dp, vertical = 2.dp)
+                                ) {
+                                    Text(
+                                        text = if (summary?.todayScheduleConfigured == true) "Plan Active" else "Plan Pending",
+                                        color = if (summary?.todayScheduleConfigured == true) Color(0xFF6EE7B7) else AdminGold,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.12f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Shield,
+                                contentDescription = null,
+                                tint = AdminGold,
+                                modifier = Modifier.size(24.dp)
                             )
                         }
-                        Icon(
-                            imageVector = Icons.Default.Shield,
-                            contentDescription = null,
-                            tint = AdminGold,
-                            modifier = Modifier.size(32.dp)
+                    }
+
+                    // Live Workforce Readiness Box
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color.White.copy(alpha = 0.08f))
+                            .clickable { onJumpTab(1) }
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Workforce Readiness", color = Color(0xFFD1FAE5), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text("$onShift on shift • $readinessPct%", color = Color(0xFF6EE7B7), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                        }
+                        LinearProgressIndicator(
+                            progress = { readinessRatio },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(7.dp)
+                                .clip(RoundedCornerShape(8.dp)),
+                            color = Color(0xFF34D399),
+                            trackColor = Color.White.copy(alpha = 0.16f)
                         )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("Active Staff: $activeUsersCount", color = Color(0xFFA7F3D0), fontSize = 10.sp)
+                            Text("Not In: $notInCount", color = if (notInCount > 0) AdminGold else Color(0xFFA7F3D0), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text("Pending/Inactive: $inactiveUsersCount", color = Color(0xFF94A3B8), fontSize = 10.sp)
+                        }
                     }
 
                     Row(
@@ -179,8 +280,7 @@ fun AdminOverviewScreen(
                             Text("Push Schedule", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
                         }
                     }
-                    val missingCount = summary?.notCheckedIn?.size ?: 0
-                    if (missingCount > 0) {
+                    if (notInCount > 0) {
                         OutlinedButton(
                             onClick = { onRemindNotCheckedIn(summary!!.notCheckedIn.map { it.uid }) },
                             enabled = !isBusy,
@@ -189,27 +289,166 @@ fun AdminOverviewScreen(
                         ) {
                             Icon(Icons.Default.Alarm, null, tint = Color.White, modifier = Modifier.size(15.dp))
                             Spacer(modifier = Modifier.size(4.dp))
-                            Text("Remind Not Checked In ($missingCount)", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text("Remind Not Checked In ($notInCount)", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
             }
         }
 
-        // 6-KPI Grid (3 rows of 2)
+        // Operations Health Pulse Card (3 Live Progress Meters)
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.5.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "OPERATIONS HEALTH PULSE",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = CrestForest,
+                        letterSpacing = 0.8.sp
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        AdminPulseColumn(
+                            label = "Troubleshooting",
+                            headline = "$resolvedTs/${troubleshootingList.size}",
+                            sub = "$openTs open",
+                            progress = tsRatio,
+                            barColor = if (openTs > 0) Color(0xFFDC2626) else CrestGreen,
+                            modifier = Modifier.weight(1f).clickable { onJumpTab(2) }
+                        )
+                        AdminPulseColumn(
+                            label = "General Tasks",
+                            headline = "$doneTasks/${generalTasks.size}",
+                            sub = "$openTasks open",
+                            progress = taskRatio,
+                            barColor = Color(0xFF0284C7),
+                            modifier = Modifier.weight(1f).clickable { onJumpTab(2) }
+                        )
+                        AdminPulseColumn(
+                            label = "Tools Deployed",
+                            headline = "$deployedTools/${tools.size}",
+                            sub = "${(toolRatio * 100).toInt()}% active",
+                            progress = toolRatio,
+                            barColor = Color(0xFF7C3AED),
+                            modifier = Modifier.weight(1f).clickable { onJumpTab(3) }
+                        )
+                    }
+                }
+            }
+        }
+
+        // 6-KPI Executive Grid
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    AdminKpiTile("On Shift Now", "$onShift", "${summary?.notCheckedIn?.size ?: 0} not in", CrestGreen, Modifier.weight(1f)) { onJumpTab(1) }
-                    AdminKpiTile("Pending Reqs", "${pendingReqs.size}", "Leave / Punch", Color(0xFFB45309), Modifier.weight(1f)) { onJumpTab(1) }
+                    AdminKpiTile("On Shift Now", "$onShift", "$notInCount not checked in", CrestGreen, Modifier.weight(1f)) { onJumpTab(1) }
+                    AdminKpiTile("Pending Approvals", "${pendingReqs.size}", "Leave / Punch / OT", Color(0xFFB45309), Modifier.weight(1f)) { onJumpTab(1) }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    AdminKpiTile("Projects", "${projects.size}", "$openTasks open tasks", CrestForest, Modifier.weight(1f)) { onJumpTab(2) }
-                    AdminKpiTile("Troubleshooting", "$openTs", "Open field issues", Color(0xFFDC2626), Modifier.weight(1f)) { onJumpTab(2) }
+                    AdminKpiTile("Active Projects", "${projects.size}", "$openTasks open tasks", CrestForest, Modifier.weight(1f)) { onJumpTab(2) }
+                    AdminKpiTile("Troubleshooting", "$openTs", "$resolvedTs resolved total", Color(0xFFDC2626), Modifier.weight(1f)) { onJumpTab(2) }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    AdminKpiTile("AMCs & Tools", "${amcs.size}", "$deployedTools/${tools.size} tools in use", CrestForest, Modifier.weight(1f)) { onJumpTab(3) }
-                    AdminKpiTile("Clients & CRM", "${summary?.clients?.size ?: 0}", "${summary?.enquiries?.size ?: 0} enquiries", Color(0xFF1D4ED8), Modifier.weight(1f)) { onJumpTab(4) }
+                    AdminKpiTile("AMCs & Field", "${amcs.size}", "$deployedTools/${tools.size} tools in use", Color(0xFF0D9488), Modifier.weight(1f)) { onJumpTab(3) }
+                    AdminKpiTile("Clients & CRM", "${summary?.clients?.size ?: 0}", "${summary?.enquiries?.size ?: 0} enq • $openTickets tkt", Color(0xFF1D4ED8), Modifier.weight(1f)) { onJumpTab(4) }
+                }
+            }
+        }
+
+        // Active Projects Progress Snapshot
+        if (projects.isNotEmpty()) {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "ACTIVE PROJECTS PROGRESS (${projects.size})",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = CrestForest
+                    )
+                    Text(
+                        text = "View All →",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = CrestGreen,
+                        modifier = Modifier.clickable { onJumpTab(2) }
+                    )
+                }
+            }
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        projects.take(4).forEach { proj ->
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onJumpTab(2) },
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Icon(Icons.Default.Folder, null, tint = CrestGreen, modifier = Modifier.size(14.dp))
+                                        Text(
+                                            text = proj.name,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 12.sp,
+                                            color = Color(0xFF111827),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Text(
+                                        text = "${proj.progressPercent}%",
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 12.sp,
+                                        color = CrestForest
+                                    )
+                                }
+                                LinearProgressIndicator(
+                                    progress = { (proj.progressPercent / 100f).coerceIn(0f, 1f) },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(6.dp)
+                                        .clip(RoundedCornerShape(6.dp)),
+                                    color = CrestGreen,
+                                    trackColor = Color(0xFFE5E7EB)
+                                )
+                                if (proj.clientName.isNotBlank()) {
+                                    Text(proj.clientName, fontSize = 10.sp, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -696,5 +935,30 @@ private fun AdminRequestCard(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun AdminPulseColumn(
+    label: String,
+    headline: String,
+    sub: String,
+    progress: Float,
+    barColor: Color,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(headline, fontSize = 15.sp, fontWeight = FontWeight.Black, color = Color(0xFF111827))
+        LinearProgressIndicator(
+            progress = { progress.coerceIn(0f, 1f) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(5.dp)
+                .clip(RoundedCornerShape(4.dp)),
+            color = barColor,
+            trackColor = Color(0xFFE5E7EB)
+        )
+        Text(sub, fontSize = 10.sp, color = barColor, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

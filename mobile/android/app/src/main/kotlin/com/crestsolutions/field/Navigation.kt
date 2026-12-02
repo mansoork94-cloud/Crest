@@ -177,7 +177,11 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
             companyLogoUrl = state.companyProfile.logoUrl,
             isLoading = state.isLoading,
             errorMessage = state.errorMessage,
-            onLogin = { email, pass, url -> viewModel.login(email, pass, url) }
+            successMessage = state.statusMessage,
+            onLogin = { email, pass, url -> viewModel.login(email, pass, url) },
+            onSignUp = { fn, ln, email, phone, pass, onDone ->
+                viewModel.signup(fn, ln, email, phone, pass, onDone)
+            }
         )
         return
     }
@@ -199,7 +203,7 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
             )
             isManagerMode -> listOf(
                 FieldTab("Hub", Icons.Default.Dashboard),
-                FieldTab("Team", Icons.Default.AccessTime),
+                FieldTab("People", Icons.Default.AccessTime),
                 FieldTab("Projects", Icons.Default.Folder),
                 FieldTab("Tasks", Icons.Default.Checklist),
                 FieldTab("Field", Icons.Default.AssignmentTurnedIn)
@@ -221,8 +225,8 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
     var showCreateUserDialog by remember { mutableStateOf(false) }
     var editingAdminUser by remember { mutableStateOf<AdminUserRecord?>(null) }
 
-    val canCreateModules = state.adminSummary?.canCreateModules ?: (isAdminMode || isManagerMode)
-    val canManageUsers = state.adminSummary?.canManageUsers ?: isAdminMode
+    val canCreateModules = isAdminMode || (state.adminSummary?.canCreateModules ?: isManagerMode)
+    val canManageUsers = isAdminMode || (state.adminSummary?.canManageUsers ?: isManagerMode)
 
     LaunchedEffect(currentUser.uid, isAdminMode, isManagerMode) {
         if (isAdminMode || isManagerMode) {

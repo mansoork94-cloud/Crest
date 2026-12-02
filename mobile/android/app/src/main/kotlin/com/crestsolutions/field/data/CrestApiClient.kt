@@ -116,6 +116,30 @@ class CrestApiClient(context: Context) {
         parsed
     }
 
+    suspend fun signup(
+        firstName: String,
+        lastName: String,
+        email: String,
+        phoneNumber: String,
+        password: String
+    ): Result<String> = runCatching {
+        val payload = JSONObject().apply {
+            put("firstName", firstName.trim())
+            put("lastName", lastName.trim())
+            put("email", email.trim().lowercase())
+            put("phoneNumber", phoneNumber.trim())
+            put("password", password)
+        }
+        val res = request("POST", "/api/auth/signup", payload)
+        val json = runCatching { JSONObject(res.body) }.getOrNull()
+        if (res.code !in 200..299) {
+            val err = json?.optString("error")?.takeIf { it.isNotBlank() }
+            throw Exception(err ?: "Sign up failed (${res.code})")
+        }
+        json?.optString("message")?.takeIf { it.isNotBlank() }
+            ?: "Account created! Pending administrator approval."
+    }
+
     suspend fun checkSession(): UserSession? {
         if (sessionCookie.isNullOrBlank()) return null
         return runCatching {

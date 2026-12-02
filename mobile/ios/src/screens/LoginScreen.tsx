@@ -21,17 +21,74 @@ export function LoginScreen({
   isLoading,
   errorMessage,
   onLogin,
+  onSignUp,
 }: {
   initialServerUrl: string;
   companyProfile: CompanyProfileInfo;
   isLoading: boolean;
   errorMessage: string | null;
   onLogin: (email: string, password: string, serverUrl: string) => void;
+  onSignUp?: (payload: {
+    firstName: string;
+    lastName: string;
+    email: string;
+    phoneNumber: string;
+    password: string;
+  }) => Promise<string>;
 }) {
   const serverUrl = initialServerUrl;
+  const [isSignUpMode, setIsSignUpMode] = useState(false);
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
+  const [phoneNumber, setPhoneNumber] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [localError, setLocalError] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
+
+  const handlePrimaryAction = async () => {
+    setLocalError(null);
+    if (!isSignUpMode) {
+      onLogin(email, password, serverUrl);
+      return;
+    }
+    if (!firstName.trim()) {
+      setLocalError('Please enter your first name.');
+      return;
+    }
+    if (!email.includes('@')) {
+      setLocalError('Please enter a valid email address.');
+      return;
+    }
+    if (password.length < 6) {
+      setLocalError('Password must be at least 6 characters.');
+      return;
+    }
+    if (password !== confirmPassword) {
+      setLocalError('Passwords do not match.');
+      return;
+    }
+    if (!onSignUp) return;
+    try {
+      const msg = await onSignUp({
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
+        email: email.trim(),
+        phoneNumber: phoneNumber.trim(),
+        password,
+      });
+      setSuccessMsg(msg);
+      setIsSignUpMode(false);
+      setPassword('');
+      setConfirmPassword('');
+    } catch (e: any) {
+      setLocalError(e?.message || 'Sign up failed.');
+    }
+  };
+
+  const shownError = localError || errorMessage;
 
   return (
     <KeyboardAvoidingView
@@ -53,7 +110,51 @@ export function LoginScreen({
         </View>
 
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>Sign In</Text>
+          <Text style={styles.cardTitle}>
+            {isSignUpMode ? 'Create Account' : 'Sign In'}
+          </Text>
+
+          {successMsg ? (
+            <View
+              style={{
+                backgroundColor: Colors.mintBg,
+                borderRadius: 10,
+                padding: 10,
+                marginBottom: 8,
+              }}
+            >
+              <Text style={{ color: Colors.forest, fontSize: 12, fontWeight: '700' }}>
+                {successMsg}
+              </Text>
+            </View>
+          ) : null}
+
+          {isSignUpMode && (
+            <>
+              <Text style={styles.label}>First Name *</Text>
+              <TextInput
+                style={styles.input}
+                value={firstName}
+                onChangeText={setFirstName}
+                placeholder="First name"
+              />
+              <Text style={styles.label}>Last Name</Text>
+              <TextInput
+                style={styles.input}
+                value={lastName}
+                onChangeText={setLastName}
+                placeholder="Last name"
+              />
+              <Text style={styles.label}>Phone Number</Text>
+              <TextInput
+                style={styles.input}
+                value={phoneNumber}
+                onChangeText={setPhoneNumber}
+                placeholder="+971..."
+                keyboardType="phone-pad"
+              />
+            </>
+          )}
 
           <Text style={styles.label}>Email</Text>
           <TextInput
@@ -88,23 +189,68 @@ export function LoginScreen({
             </TouchableOpacity>
           </View>
 
-          {errorMessage ? (
+          {isSignUpMode && (
+            <>
+              <Text style={styles.label}>Confirm Password</Text>
+              <TextInput
+                style={styles.input}
+                value={confirmPassword}
+                onChangeText={setConfirmPassword}
+                placeholder="Re-enter password"
+                secureTextEntry={!showPassword}
+                autoCapitalize="none"
+              />
+            </>
+          )}
+
+          {shownError ? (
             <View style={styles.errorBox}>
-              <Text style={styles.errorText}>{errorMessage}</Text>
+              <Text style={styles.errorText}>{shownError}</Text>
             </View>
           ) : null}
 
           <TouchableOpacity
             style={[styles.loginBtn, isLoading && { opacity: 0.7 }]}
-            disabled={isLoading || !email.trim() || !password}
-            onPress={() => onLogin(email, password, serverUrl)}
+            disabled={
+              isLoading ||
+              !email.trim() ||
+              !password ||
+              (isSignUpMode && !firstName.trim())
+            }
+            onPress={handlePrimaryAction}
           >
             {isLoading ? (
               <ActivityIndicator color="#FFF" />
             ) : (
-              <Text style={styles.loginBtnText}>Sign In</Text>
+              <Text style={styles.loginBtnText}>
+                {isSignUpMode ? 'Create Account' : 'Sign In'}
+              </Text>
             )}
           </TouchableOpacity>
+
+          <View
+            style={{
+              flexDirection: 'row',
+              justifyContent: 'center',
+              alignItems: 'center',
+              marginTop: 14,
+              gap: 6,
+            }}
+          >
+            <Text style={{ fontSize: 12, color: Colors.textMuted }}>
+              {isSignUpMode ? 'Already have an account?' : "Don't have an account?"}
+            </Text>
+            <TouchableOpacity
+              onPress={() => {
+                setIsSignUpMode((prev) => !prev);
+                setLocalError(null);
+              }}
+            >
+              <Text style={{ fontSize: 12, fontWeight: '800', color: Colors.green }}>
+                {isSignUpMode ? 'Sign In' : 'Sign Up'}
+              </Text>
+            </TouchableOpacity>
+          </View>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>

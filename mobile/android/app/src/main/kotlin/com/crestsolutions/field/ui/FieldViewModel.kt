@@ -213,6 +213,27 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun signup(
+        firstName: String,
+        lastName: String,
+        email: String,
+        phoneNumber: String,
+        password: String,
+        onSuccess: () -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null, statusMessage = null) }
+            api.signup(firstName, lastName, email, phoneNumber, password)
+                .onSuccess { msg ->
+                    _uiState.update { it.copy(isLoading = false, statusMessage = msg, errorMessage = null) }
+                    onSuccess()
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(isLoading = false, errorMessage = err.message ?: "Sign up failed") }
+                }
+        }
+    }
+
     fun clearAllNotifications() {
         viewModelScope.launch {
             _uiState.update { it.copy(isActionBusy = true, errorMessage = null) }

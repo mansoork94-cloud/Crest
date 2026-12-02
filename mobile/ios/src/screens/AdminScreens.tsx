@@ -63,14 +63,40 @@ export function AdminOverviewScreen({
   onJumpTab: (tab: 'people' | 'ops' | 'field' | 'business') => void;
 }) {
   const onShiftCount = (summary?.liveAttendance || []).filter((a) => !a.checkOutTime).length;
+  const notInCount = summary?.notCheckedIn?.length || 0;
+  const totalTrackable = Math.max(1, onShiftCount + notInCount);
+  const readinessPct = Math.min(100, Math.round((onShiftCount / totalTrackable) * 100));
+  const activeUsersCount = (summary?.users || []).filter(
+    (u) => u.status.toLowerCase() === 'active'
+  ).length;
+  const inactiveUsersCount = (summary?.users?.length || 0) - activeUsersCount;
+
   const pendingReqs = requests.filter((r) => r.status === 'Pending');
   const openTs = troubleshootingList.filter(
-    (t) => !['resolved', 'cancelled'].includes(t.status.toLowerCase())
+    (t) => !['resolved', 'cancelled', 'closed'].includes(t.status.toLowerCase())
   ).length;
+  const resolvedTs = troubleshootingList.filter(
+    (t) => t.status.toLowerCase() === 'resolved'
+  ).length;
+  const tsPct =
+    troubleshootingList.length === 0
+      ? 100
+      : Math.round((resolvedTs / troubleshootingList.length) * 100);
+
   const openTasks = generalTasks.filter(
-    (t) => !['done', 'cancelled'].includes(t.status.toLowerCase())
+    (t) => !['done', 'completed', 'cancelled', 'closed'].includes(t.status.toLowerCase())
   ).length;
-  const deployedTools = tools.filter((t) => t.status === 'In Use').length;
+  const doneTasks = generalTasks.filter((t) =>
+    ['done', 'completed'].includes(t.status.toLowerCase())
+  ).length;
+  const taskPct =
+    generalTasks.length === 0 ? 100 : Math.round((doneTasks / generalTasks.length) * 100);
+
+  const deployedTools = tools.filter((t) => t.status.toLowerCase() === 'in use').length;
+  const toolPct = tools.length === 0 ? 0 : Math.round((deployedTools / tools.length) * 100);
+  const openTickets = (summary?.tickets || []).filter(
+    (t) => !['resolved', 'closed'].includes(t.status.toLowerCase())
+  ).length;
   const todayStr = summary?.date || new Date().toISOString().slice(0, 10);
 
   return (
@@ -78,15 +104,61 @@ export function AdminOverviewScreen({
       {/* Executive Command Banner */}
       <View style={styles.heroBanner}>
         <View style={styles.heroTop}>
-          <View>
+          <View style={{ flex: 1 }}>
             <Text style={styles.heroTag}>EXECUTIVE COMMAND CENTER</Text>
             <Text style={styles.heroTitle}>CREST Operations Live</Text>
             <Text style={styles.heroSub}>
-              {todayStr} • {summary?.todayScheduleConfigured ? 'Daily Plan Active' : 'No Plan Saved Today'}
+              {todayStr} • {summary?.todayScheduleConfigured ? 'Daily Plan Active' : 'Plan Pending'}
             </Text>
           </View>
           <Ionicons name="shield-checkmark" size={32} color="#FBBF24" />
         </View>
+
+        {/* Workforce Readiness Meter */}
+        <TouchableOpacity
+          activeOpacity={0.85}
+          onPress={() => onJumpTab('people')}
+          style={{
+            backgroundColor: 'rgba(255,255,255,0.08)',
+            borderRadius: 12,
+            padding: 12,
+            marginBottom: 12,
+            gap: 6,
+          }}
+        >
+          <View style={styles.rowBetween}>
+            <Text style={{ color: '#D1FAE5', fontSize: 11, fontWeight: '700' }}>
+              Workforce Readiness
+            </Text>
+            <Text style={{ color: '#6EE7B7', fontSize: 12, fontWeight: '800' }}>
+              {onShiftCount} on shift • {readinessPct}%
+            </Text>
+          </View>
+          <View
+            style={{
+              height: 7,
+              borderRadius: 6,
+              backgroundColor: 'rgba(255,255,255,0.16)',
+              overflow: 'hidden',
+            }}
+          >
+            <View
+              style={{
+                width: `${readinessPct}%`,
+                height: '100%',
+                backgroundColor: '#34D399',
+                borderRadius: 6,
+              }}
+            />
+          </View>
+          <View style={styles.rowBetween}>
+            <Text style={{ color: '#A7F3D0', fontSize: 10 }}>Active: {activeUsersCount}</Text>
+            <Text style={{ color: notInCount > 0 ? '#FBBF24' : '#A7F3D0', fontSize: 10, fontWeight: '700' }}>
+              Not In: {notInCount}
+            </Text>
+            <Text style={{ color: '#94A3B8', fontSize: 10 }}>Inactive: {inactiveUsersCount}</Text>
+          </View>
+        </TouchableOpacity>
 
         <View style={styles.quickActionRow}>
           {onCreateSchedule && (
@@ -111,7 +183,7 @@ export function AdminOverviewScreen({
             <Text style={styles.goldBtnText}>Push Schedule</Text>
           </TouchableOpacity>
         </View>
-        {(summary?.notCheckedIn?.length || 0) > 0 && (
+        {notInCount > 0 && (
           <TouchableOpacity
             style={[styles.outlineHeroBtn, { marginTop: 8, justifyContent: 'center' }]}
             disabled={isBusy}
@@ -119,10 +191,51 @@ export function AdminOverviewScreen({
           >
             <Ionicons name="alarm-outline" size={15} color="#FFF" />
             <Text style={styles.outlineHeroBtnText}>
-              Remind Not Checked In ({summary!.notCheckedIn.length})
+              Remind Not Checked In ({notInCount})
             </Text>
           </TouchableOpacity>
         )}
+      </View>
+
+      {/* Operations Health Pulse */}
+      <View style={styles.card}>
+        <Text style={{ fontSize: 10, fontWeight: '800', color: Colors.forest, marginBottom: 10 }}>
+          OPERATIONS HEALTH PULSE
+        </Text>
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <TouchableOpacity style={{ flex: 1 }} onPress={() => onJumpTab('ops')}>
+            <Text style={{ fontSize: 10, fontWeight: '700', color: Colors.textMuted }}>Troubleshooting</Text>
+            <Text style={{ fontSize: 15, fontWeight: '900', color: Colors.text, marginTop: 2 }}>
+              {resolvedTs}/{troubleshootingList.length}
+            </Text>
+            <View style={{ height: 5, backgroundColor: '#E5E7EB', borderRadius: 4, marginVertical: 4, overflow: 'hidden' }}>
+              <View style={{ width: `${tsPct}%`, height: '100%', backgroundColor: openTs > 0 ? '#DC2626' : Colors.green }} />
+            </View>
+            <Text style={{ fontSize: 10, color: openTs > 0 ? '#DC2626' : Colors.textMuted }}>{openTs} open</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity style={{ flex: 1 }} onPress={() => onJumpTab('ops')}>
+            <Text style={{ fontSize: 10, fontWeight: '700', color: Colors.textMuted }}>General Tasks</Text>
+            <Text style={{ fontSize: 15, fontWeight: '900', color: Colors.text, marginTop: 2 }}>
+              {doneTasks}/{generalTasks.length}
+            </Text>
+            <View style={{ height: 5, backgroundColor: '#E5E7EB', borderRadius: 4, marginVertical: 4, overflow: 'hidden' }}>
+              <View style={{ width: `${taskPct}%`, height: '100%', backgroundColor: '#0284C7' }} />
+            </View>
+            <Text style={{ fontSize: 10, color: Colors.textMuted }}>{openTasks} open</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity style={{ flex: 1 }} onPress={() => onJumpTab('field')}>
+            <Text style={{ fontSize: 10, fontWeight: '700', color: Colors.textMuted }}>Tools Deployed</Text>
+            <Text style={{ fontSize: 15, fontWeight: '900', color: Colors.text, marginTop: 2 }}>
+              {deployedTools}/{tools.length}
+            </Text>
+            <View style={{ height: 5, backgroundColor: '#E5E7EB', borderRadius: 4, marginVertical: 4, overflow: 'hidden' }}>
+              <View style={{ width: `${toolPct}%`, height: '100%', backgroundColor: '#7C3AED' }} />
+            </View>
+            <Text style={{ fontSize: 10, color: Colors.textMuted }}>{toolPct}% active</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* 6-KPI Command Grid */}
@@ -130,13 +243,11 @@ export function AdminOverviewScreen({
         <TouchableOpacity style={styles.kpiBox} onPress={() => onJumpTab('people')}>
           <Text style={styles.kpiLabel}>On Shift Now</Text>
           <Text style={[styles.kpiValue, { color: Colors.green }]}>{onShiftCount}</Text>
-          <Text style={styles.kpiMeta}>
-            {summary?.notCheckedIn?.length || 0} not checked in
-          </Text>
+          <Text style={styles.kpiMeta}>{notInCount} not checked in</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={[styles.kpiBox, pendingReqs.length > 0 && styles.kpiAlert]} onPress={() => onJumpTab('people')}>
-          <Text style={styles.kpiLabel}>Pending Requests</Text>
+          <Text style={styles.kpiLabel}>Pending Approvals</Text>
           <Text style={[styles.kpiValue, { color: '#B45309' }]}>{pendingReqs.length}</Text>
           <Text style={styles.kpiMeta}>Leave / Punch / OT</Text>
         </TouchableOpacity>
@@ -150,21 +261,69 @@ export function AdminOverviewScreen({
         <TouchableOpacity style={styles.kpiBox} onPress={() => onJumpTab('ops')}>
           <Text style={styles.kpiLabel}>Troubleshooting</Text>
           <Text style={[styles.kpiValue, { color: '#DC2626' }]}>{openTs}</Text>
-          <Text style={styles.kpiMeta}>Open field issues</Text>
+          <Text style={styles.kpiMeta}>{resolvedTs} resolved total</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.kpiBox} onPress={() => onJumpTab('field')}>
-          <Text style={styles.kpiLabel}>AMCs & Tools</Text>
+          <Text style={styles.kpiLabel}>AMCs &amp; Field</Text>
           <Text style={styles.kpiValue}>{amcs.length}</Text>
           <Text style={styles.kpiMeta}>{deployedTools}/{tools.length} tools in use</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.kpiBox} onPress={() => onJumpTab('business')}>
-          <Text style={styles.kpiLabel}>Clients & CRM</Text>
+          <Text style={styles.kpiLabel}>Clients &amp; CRM</Text>
           <Text style={styles.kpiValue}>{summary?.clients?.length || 0}</Text>
-          <Text style={styles.kpiMeta}>{summary?.enquiries?.length || 0} enquiries</Text>
+          <Text style={styles.kpiMeta}>{summary?.enquiries?.length || 0} enq • {openTickets} tkt</Text>
         </TouchableOpacity>
       </View>
+
+      {/* Active Projects Progress Snapshot */}
+      {projects.length > 0 && (
+        <>
+          <View style={[styles.rowBetween, { marginTop: 4 }]}>
+            <Text style={styles.sectionTitle}>Active Projects Progress ({projects.length})</Text>
+            <TouchableOpacity onPress={() => onJumpTab('ops')}>
+              <Text style={{ fontSize: 11, fontWeight: '800', color: Colors.green }}>View All →</Text>
+            </TouchableOpacity>
+          </View>
+          <View style={styles.card}>
+            {projects.slice(0, 4).map((p, idx) => (
+              <TouchableOpacity
+                key={p.id}
+                onPress={() => onJumpTab('ops')}
+                style={{
+                  paddingTop: idx > 0 ? 10 : 0,
+                  marginTop: idx > 0 ? 10 : 0,
+                  borderTopWidth: idx > 0 ? 1 : 0,
+                  borderTopColor: '#F1F5F9',
+                  gap: 4,
+                }}
+              >
+                <View style={styles.rowBetween}>
+                  <Text style={[styles.cardTitle, { flex: 1 }]} numberOfLines={1}>
+                    {p.name}
+                  </Text>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: Colors.forest }}>
+                    {p.progressPercent}%
+                  </Text>
+                </View>
+                <View style={{ height: 6, backgroundColor: '#E5E7EB', borderRadius: 4, overflow: 'hidden' }}>
+                  <View
+                    style={{
+                      width: `${Math.min(100, Math.max(0, p.progressPercent))}%`,
+                      height: '100%',
+                      backgroundColor: Colors.green,
+                    }}
+                  />
+                </View>
+                {p.clientName ? (
+                  <Text style={styles.cardSub} numberOfLines={1}>{p.clientName}</Text>
+                ) : null}
+              </TouchableOpacity>
+            ))}
+          </View>
+        </>
+      )}
 
       {/* Pending Approvals Quick Queue */}
       <Text style={styles.sectionTitle}>Pending Staff Approvals ({pendingReqs.length})</Text>

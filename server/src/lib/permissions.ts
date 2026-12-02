@@ -150,7 +150,7 @@ export const DEFAULT_PERMISSION_MATRIX: PermissionMatrix = {
     settings: 'assigned',
     mobile_app: 'full',
     mobile_module_create: 'full',
-    mobile_user_management: 'none',
+    mobile_user_management: 'full',
   },
   supervisor: {
     dashboard: 'assigned',
