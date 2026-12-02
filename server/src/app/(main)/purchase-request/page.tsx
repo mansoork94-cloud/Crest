@@ -210,7 +210,7 @@ export default function PurchaseRequestPage() {
         </div>
 
         {canCreateRequest && (
-          <Button asChild className="rounded-lg px-4 h-8.5 text-xs font-bold bg-[#52ab76] hover:bg-[#439663] text-white shadow-xs transition-all">
+          <Button asChild className="rounded-lg px-4 h-9 text-xs font-bold bg-[#52ab76] hover:bg-[#439663] text-white shadow-xs transition-all">
             <Link href="/purchase-request/new">
               <Plus className="mr-1.5 h-3.5 w-3.5" />
               Create Request
@@ -325,13 +325,13 @@ export default function PurchaseRequestPage() {
                   placeholder="Search requests, projects..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-8 h-8.5 text-xs rounded-lg border-gray-200 dark:border-border bg-white dark:bg-card"
+                  className="pl-8 h-9 text-xs rounded-lg border-gray-200 dark:border-border bg-white dark:bg-card"
                 />
               </div>
 
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="sm" className="h-8.5 text-xs rounded-lg border-gray-200 dark:border-border font-medium px-2.5">
+                  <Button variant="outline" size="sm" className="h-9 text-xs rounded-lg border-gray-200 dark:border-border font-medium px-2.5">
                     <Columns className="mr-1.5 h-3.5 w-3.5 text-muted-foreground" />
                     Columns
                   </Button>

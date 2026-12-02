@@ -549,7 +549,7 @@ export default function DashboardPage() {
           </div>
 
           <div className="flex items-center gap-2">
-            <Button asChild className="rounded-lg px-4 h-8.5 text-xs font-bold bg-[#52ab76] hover:bg-[#439663] text-white shadow-xs transition-all">
+            <Button asChild className="rounded-lg px-4 h-9 text-xs font-bold bg-[#52ab76] hover:bg-[#439663] text-white shadow-xs transition-all">
               <Link href="/schedule/new">
                 <CalendarPlus className="mr-1.5 h-3.5 w-3.5" />
                 Deployment
@@ -1035,7 +1035,7 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        <Button asChild className="rounded-lg px-4 h-8.5 text-xs font-bold bg-[#52ab76] hover:bg-[#439663] text-white shadow-xs transition-all">
+        <Button asChild className="rounded-lg px-4 h-9 text-xs font-bold bg-[#52ab76] hover:bg-[#439663] text-white shadow-xs transition-all">
           <Link href="/tickets/new">
             <PlusCircle className="mr-1.5 h-3.5 w-3.5" />
             Submit Support Request
@@ -1269,7 +1269,7 @@ export default function DashboardPage() {
               )}
             </CardContent>
             <div className="p-4 border-t border-gray-100 dark:border-border bg-gray-50/50 dark:bg-muted/20">
-              <Button asChild className="w-full h-8.5 text-xs font-bold bg-[#52ab76] hover:bg-[#439663] text-white rounded-lg shadow-xs">
+              <Button asChild className="w-full h-9 text-xs font-bold bg-[#52ab76] hover:bg-[#439663] text-white rounded-lg shadow-xs">
                 <Link href="/tickets/new">
                   <PlusCircle className="mr-1.5 h-3.5 w-3.5" /> Submit Support Request
                 </Link>

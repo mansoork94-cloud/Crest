@@ -1,12 +1,12 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format, addDays, subDays, startOfWeek, eachDayOfInterval } from 'date-fns';
 import { Skeleton } from '@/components/ui/skeleton';
 import Link from 'next/link';
-import type { Schedule } from '@/lib/types';
+import type { Schedule, TimeAttendance } from '@/lib/types';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
@@ -40,8 +40,19 @@ import {
   LifeBuoy,
   ClipboardList,
   RefreshCw,
+  CalendarPlus,
+  History,
+  CalendarHeart,
+  Sun,
 } from 'lucide-react';
 import { LeaveSwapDialog } from '@/components/schedule/leave-swap-dialog';
+import { GiveLeaveDialog, LeaveHistoryPanel, type GiveLeavePrefill } from '@/components/schedule/staff-leave-manager';
+import {
+  AddPublicHolidayDialog,
+  HolidayWorkPanel,
+  isSundayDate,
+  type PublicHolidayItem,
+} from '@/components/schedule/holiday-work-panel';
 import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -99,7 +110,7 @@ export default function SchedulePage() {
 
   const todayStr = useMemo(() => format(new Date(), 'yyyy-MM-dd'), []);
   const [selectedDate, setSelectedDate] = useState<string>(todayStr);
-  const [activeTab, setActiveTab] = useState<'board' | 'week' | 'archive'>('board');
+  const [activeTab, setActiveTab] = useState<'board' | 'week' | 'archive' | 'leaves' | 'holidays'>('board');
   const [boardGroupMode, setBoardGroupMode] = useState<'staff' | 'category'>('staff');
   const [boardSearch, setBoardSearch] = useState('');
   const [showAllStaff, setShowAllStaff] = useState(false);
@@ -107,6 +118,11 @@ export default function SchedulePage() {
   const [selectedScheduleIds, setSelectedScheduleIds] = useState<string[]>([]);
   const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
   const [showLeaveSwapDialog, setShowLeaveSwapDialog] = useState(false);
+  const [showGiveLeaveDialog, setShowGiveLeaveDialog] = useState(false);
+  const [giveLeavePrefill, setGiveLeavePrefill] = useState<GiveLeavePrefill | null>(null);
+  const [showAddHolidayDialog, setShowAddHolidayDialog] = useState(false);
+  const [editingHoliday, setEditingHoliday] = useState<PublicHolidayItem | null>(null);
+  const [publicHolidays, setPublicHolidays] = useState<PublicHolidayItem[]>([]);
   const [archiveSearch, setArchiveSearch] = useState('');
   const [notifyingDate, setNotifyingDate] = useState<string | null>(null);
 
@@ -129,6 +145,45 @@ export default function SchedulePage() {
   }, [firestore]);
   const { data: schedules, isLoading: isSchedulesLoading } = useCollection<Schedule>(schedulesCollection);
 
+  const attendancesCollection = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'time-attendances');
+  }, [firestore]);
+  const { data: attendances } = useCollection<TimeAttendance>(attendancesCollection);
+
+  useEffect(() => {
+    fetch('/api/admin/holidays')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (Array.isArray(data?.holidays)) setPublicHolidays(data.holidays);
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleHolidaySaved = (savedList: PublicHolidayItem[]) => {
+    setPublicHolidays((prev) => {
+      const savedDates = new Set(savedList.map((h) => h.date));
+      const savedIds = new Set(savedList.map((h) => h.id));
+      const filtered = prev.filter((h) => !savedDates.has(h.date) && !savedIds.has(h.id));
+      return [...savedList, ...filtered].sort((a, b) => b.date.localeCompare(a.date));
+    });
+  };
+
+  const handleDeleteHoliday = async (id: string) => {
+    try {
+      const res = await fetch(`/api/admin/holidays?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error('Failed to remove holiday');
+      setPublicHolidays((prev) => prev.filter((h) => h.id !== id));
+      toast({ title: 'Holiday Removed', description: 'The holiday has been deleted.' });
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'Delete Failed', description: err?.message || 'Error deleting holiday.' });
+    }
+  };
+
+  const selectedDateHoliday = useMemo(() => {
+    return publicHolidays.find((h) => h.date === selectedDate) || null;
+  }, [publicHolidays, selectedDate]);
+
   const {
     isLoading: isBoardLoading,
     activitiesByMember,
@@ -143,8 +198,29 @@ export default function SchedulePage() {
     scheduledInspectionsForDate,
     scheduleForDate,
     allUsers,
+    leaveRequests,
     approvedLeaveUids,
   } = useScheduleReportData(selectedDate, showAllStaff, false);
+
+  const activeStaffForLeave = useMemo(() => {
+    return (allUsers || [])
+      .filter((u) => {
+        if (u.role === 'client') return false;
+        if (u.status === 'inactive' || u.status === 'disabled') return false;
+        if (u.jobType === 'Resigned' || u.jobType === 'Terminated') return false;
+        return true;
+      })
+      .sort((a, b) => (a.displayName || a.email || '').localeCompare(b.displayName || b.email || ''));
+  }, [allUsers]);
+
+  const lieuPendingCount = useMemo(() => {
+    return (leaveRequests || []).filter((r) => r.status === 'Taken Back (Lieu Pending)').length;
+  }, [leaveRequests]);
+
+  const openGiveLeave = (prefill?: GiveLeavePrefill) => {
+    setGiveLeavePrefill(prefill || { startDate: selectedDate });
+    setShowGiveLeaveDialog(true);
+  };
 
   const canEditSchedules = useMemo(() => {
     if (!profile) return false;
@@ -288,7 +364,15 @@ export default function SchedulePage() {
   const lieuSet = useMemo(() => new Set(scheduleForDate?.dayInLieuUids || []), [scheduleForDate]);
   const swapSet = useMemo(() => new Set(scheduleForDate?.restDaySwapUids || []), [scheduleForDate]);
 
+  const isSelectedDateHoliday = useMemo(
+    () => Boolean(selectedDateHoliday || isSundayDate(selectedDate)),
+    [selectedDateHoliday, selectedDate]
+  );
+  const isUnscheduledHoliday = isSelectedDateHoliday && !scheduleForDate;
+
   const assignedMembers = useMemo(() => {
+    // On Sundays / Public Holidays with no saved Day Plan, don't auto-preview open backlog tasks as "On Duty"
+    if (isUnscheduledHoliday) return [];
     const q = boardSearch.trim().toLowerCase();
     return (activitiesByMember || [])
       .filter((m) => m.activities.length > 0 && !offSet.has(m.userId) && !approvedLeaveSet.has(m.userId) && !lieuSet.has(m.userId) && !swapSet.has(m.userId))
@@ -299,7 +383,7 @@ export default function SchedulePage() {
           m.activities.some((a) => a.title.toLowerCase().includes(q) || a.type.toLowerCase().includes(q))
         );
       });
-  }, [activitiesByMember, offSet, approvedLeaveSet, lieuSet, swapSet, boardSearch]);
+  }, [isUnscheduledHoliday, activitiesByMember, offSet, approvedLeaveSet, lieuSet, swapSet, boardSearch]);
 
   const offAndLeaveMembers = useMemo(() => {
     const ids = Array.from(new Set([...offSet, ...approvedLeaveSet, ...lieuSet, ...swapSet]));
@@ -330,6 +414,7 @@ export default function SchedulePage() {
   }, [activeFieldUsers, assignedMembers, offSet, approvedLeaveSet, lieuSet, swapSet]);
 
   const categoryGroups = useMemo(() => {
+    if (isUnscheduledHoliday) return [];
     const groups: Array<{
       key: string;
       label: string;
@@ -468,6 +553,7 @@ export default function SchedulePage() {
     scheduledAppointmentsForDate,
     scheduledTicketsForDate,
     boardSearch,
+    isUnscheduledHoliday,
   ]);
 
   const totalAssignmentsToday = useMemo(
@@ -560,54 +646,84 @@ export default function SchedulePage() {
   return (
     <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
       {/* Executive Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-gradient-to-r from-[#1c3d28] via-[#265035] to-[#2e6342] text-white p-5 rounded-2xl shadow-sm">
-        <div>
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Daily Schedule & Dispatch</h1>
-            <Badge className="bg-white/15 hover:bg-white/20 text-white border-white/20 text-xs">
-              {schedules?.length || 0} Saved Plans
-            </Badge>
+      <div className="bg-gradient-to-r from-[#1c3d28] via-[#265035] to-[#2e6342] text-white p-5 rounded-2xl shadow-sm space-y-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Daily Schedule &amp; Dispatch</h1>
+              <Badge className="bg-white/15 hover:bg-white/20 text-white border-white/20 text-xs font-semibold">
+                {schedules?.length || 0} Saved Plans
+              </Badge>
+            </div>
+            <p className="text-xs sm:text-sm text-emerald-100/90 mt-1">
+              Plan daily field assignments, manage leaves &amp; holidays, and send instant mobile push alerts to staff.
+            </p>
           </div>
-          <p className="text-xs sm:text-sm text-emerald-100/90 mt-1">
-            Plan daily field assignments, manage off-days & swaps, and send instant mobile push alerts to staff.
-          </p>
+
+          <div className="flex items-center gap-2 shrink-0 flex-wrap">
+            {canEditSchedules && (
+              <>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => handleNotifyAllUsers(selectedDate)}
+                  disabled={notifyingDate === selectedDate}
+                  className="bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold h-9 px-3.5 text-xs rounded-xl shadow-xs"
+                >
+                  {notifyingDate === selectedDate ? (
+                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <BellRing className="mr-1.5 h-3.5 w-3.5" />
+                  )}
+                  Push Notify ({selectedDate})
+                </Button>
+                <Button
+                  asChild
+                  size="sm"
+                  className="bg-white text-[#1c3d28] hover:bg-emerald-50 h-9 px-4 text-xs font-bold rounded-xl shadow-xs"
+                >
+                  <Link href={`/schedule/new?date=${selectedDate}`}>
+                    <PlusCircle className="mr-1.5 h-3.5 w-3.5" />
+                    {scheduleForDate ? 'Edit Day Plan' : 'Create Day Plan'}
+                  </Link>
+                </Button>
+              </>
+            )}
+          </div>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-white/15">
           {canEditSchedules && (
             <>
               <Button
-                variant="secondary"
+                variant="outline"
                 size="sm"
-                onClick={() => handleNotifyAllUsers(selectedDate)}
-                disabled={notifyingDate === selectedDate}
-                className="bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold h-9 text-xs rounded-xl"
+                onClick={() => openGiveLeave({ startDate: selectedDate })}
+                className="bg-white/10 hover:bg-white/20 text-white border-white/20 h-8 px-3 text-xs font-semibold rounded-lg"
               >
-                {notifyingDate === selectedDate ? (
-                  <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <BellRing className="mr-1.5 h-3.5 w-3.5" />
-                )}
-                Push Notify ({selectedDate})
+                <CalendarPlus className="mr-1.5 h-3.5 w-3.5" />
+                Give Leave
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setEditingHoliday(null);
+                  setShowAddHolidayDialog(true);
+                }}
+                className="bg-white/10 hover:bg-white/20 text-white border-white/20 h-8 px-3 text-xs font-semibold rounded-lg"
+              >
+                <CalendarHeart className="mr-1.5 h-3.5 w-3.5" />
+                Public Holiday
               </Button>
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => setShowLeaveSwapDialog(true)}
-                className="bg-white/10 hover:bg-white/20 text-white border-white/25 h-9 text-xs font-semibold rounded-xl"
+                className="bg-white/10 hover:bg-white/20 text-white border-white/20 h-8 px-3 text-xs font-semibold rounded-lg"
               >
                 <ArrowRightLeft className="mr-1.5 h-3.5 w-3.5" />
                 Leave Swap
-              </Button>
-              <Button
-                asChild
-                size="sm"
-                className="bg-white text-[#1c3d28] hover:bg-emerald-50 h-9 text-xs font-bold rounded-xl shadow-xs"
-              >
-                <Link href={`/schedule/new?date=${selectedDate}`}>
-                  <PlusCircle className="mr-1.5 h-3.5 w-3.5" />
-                  {scheduleForDate ? 'Edit Day Plan' : 'Create Day Plan'}
-                </Link>
               </Button>
             </>
           )}
@@ -615,7 +731,7 @@ export default function SchedulePage() {
             asChild
             variant="outline"
             size="sm"
-            className="bg-white/10 hover:bg-white/20 text-white border-white/25 h-9 text-xs font-semibold rounded-xl"
+            className="bg-white/10 hover:bg-white/20 text-white border-white/20 h-8 px-3 text-xs font-semibold rounded-lg sm:ml-auto"
           >
             <Link href={`/schedule/report?date=${selectedDate}`}>
               <Printer className="mr-1.5 h-3.5 w-3.5" />
@@ -667,10 +783,19 @@ export default function SchedulePage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 text-xs">
+        <div className="flex items-center gap-2 text-xs flex-wrap">
           <span className="font-semibold text-gray-700">
             {format(safeParseDate(selectedDate), 'EEEE, dd MMM yyyy')}
           </span>
+          {selectedDateHoliday ? (
+            <Badge className="bg-purple-50 text-purple-800 border border-purple-200 font-semibold">
+              <CalendarHeart className="h-3 w-3 mr-1" /> {selectedDateHoliday.type}: {selectedDateHoliday.name}
+            </Badge>
+          ) : isSundayDate(selectedDate) ? (
+            <Badge className="bg-indigo-50 text-indigo-800 border border-indigo-200 font-semibold">
+              <Sun className="h-3 w-3 mr-1" /> Sunday (Normal Holiday)
+            </Badge>
+          ) : null}
           {scheduleForDate ? (
             <Badge className="bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold">
               <CheckCircle2 className="h-3 w-3 mr-1" /> Saved Plan
@@ -737,73 +862,94 @@ export default function SchedulePage() {
         </Card>
       </div>
 
-      {/* Main 3-Tab Workspace */}
+      {/* Main Workspace Tabs */}
       <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)} className="space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <TabsList className="bg-white border border-gray-200 p-1 rounded-xl h-auto">
-            <TabsTrigger value="board" className="rounded-lg text-xs font-bold px-3.5 py-2 data-[state=active]:bg-[#2e5b3e] data-[state=active]:text-white">
-              <LayoutGrid className="h-3.5 w-3.5 mr-1.5" />
-              Live Dispatch Board
-            </TabsTrigger>
-            <TabsTrigger value="week" className="rounded-lg text-xs font-bold px-3.5 py-2 data-[state=active]:bg-[#2e5b3e] data-[state=active]:text-white">
-              <CalendarDays className="h-3.5 w-3.5 mr-1.5" />
-              7-Day Planner
-            </TabsTrigger>
-            <TabsTrigger value="archive" className="rounded-lg text-xs font-bold px-3.5 py-2 data-[state=active]:bg-[#2e5b3e] data-[state=active]:text-white">
-              <List className="h-3.5 w-3.5 mr-1.5" />
-              Saved Archive ({schedules?.length || 0})
-            </TabsTrigger>
-          </TabsList>
-
-          {activeTab === 'board' && (
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant={showAllStaff ? 'default' : 'outline'}
-                onClick={() => setShowAllStaff((prev) => !prev)}
-                className={cn(
-                  'h-8.5 text-xs font-bold rounded-lg px-3',
-                  showAllStaff
-                    ? 'bg-[#2e5b3e] hover:bg-[#244931] text-white'
-                    : 'bg-white border-gray-200 text-gray-700 hover:bg-emerald-50 hover:text-[#2e5b3e]'
+        <div className="space-y-3">
+          {/* Navigation Tabs Row */}
+          <div className="overflow-x-auto pb-0.5">
+            <TabsList className="bg-white border border-gray-200 p-1 rounded-xl h-auto inline-flex min-w-max gap-1 shadow-2xs">
+              <TabsTrigger value="board" className="rounded-lg text-xs font-bold px-3.5 py-2 data-[state=active]:bg-[#2e5b3e] data-[state=active]:text-white">
+                <LayoutGrid className="h-3.5 w-3.5 mr-1.5" />
+                Live Dispatch Board
+              </TabsTrigger>
+              <TabsTrigger value="week" className="rounded-lg text-xs font-bold px-3.5 py-2 data-[state=active]:bg-[#2e5b3e] data-[state=active]:text-white">
+                <CalendarDays className="h-3.5 w-3.5 mr-1.5" />
+                7-Day Planner
+              </TabsTrigger>
+              <TabsTrigger value="archive" className="rounded-lg text-xs font-bold px-3.5 py-2 data-[state=active]:bg-[#2e5b3e] data-[state=active]:text-white">
+                <List className="h-3.5 w-3.5 mr-1.5" />
+                Saved Archive ({schedules?.length || 0})
+              </TabsTrigger>
+              <TabsTrigger value="leaves" className="rounded-lg text-xs font-bold px-3.5 py-2 data-[state=active]:bg-[#2e5b3e] data-[state=active]:text-white gap-1.5">
+                <History className="h-3.5 w-3.5" />
+                Leave &amp; Lieu
+                {lieuPendingCount > 0 && (
+                  <span className="ml-0.5 px-1.5 py-0.2 rounded-full text-[10px] font-extrabold bg-amber-400 text-slate-950">
+                    {lieuPendingCount}
+                  </span>
                 )}
-              >
-                <Users className="h-3.5 w-3.5 mr-1.5" />
-                {showAllStaff ? 'Showing All Staff' : 'Show All Staff'}
-              </Button>
-              <div className="relative w-56">
-                <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-gray-400" />
+              </TabsTrigger>
+              <TabsTrigger value="holidays" className="rounded-lg text-xs font-bold px-3.5 py-2 data-[state=active]:bg-[#2e5b3e] data-[state=active]:text-white gap-1.5">
+                <CalendarHeart className="h-3.5 w-3.5" />
+                Holidays &amp; Work
+              </TabsTrigger>
+            </TabsList>
+          </div>
+
+          {/* Dedicated Board Filter & View Toolbar */}
+          {activeTab === 'board' && (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-white border border-gray-100 rounded-xl px-3.5 py-2.5 shadow-2xs">
+              <div className="relative w-full sm:w-72">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400 pointer-events-none" />
                 <Input
                   placeholder="Filter staff or job..."
                   value={boardSearch}
                   onChange={(e) => setBoardSearch(e.target.value)}
-                  className="pl-8 h-8.5 text-xs bg-white rounded-lg"
+                  className="pl-9 h-9 text-xs bg-slate-50/60 border-gray-200 rounded-lg focus-visible:bg-white"
                 />
               </div>
-              <div className="flex rounded-lg border border-gray-200 bg-white p-0.5">
+
+              <div className="flex items-center justify-between sm:justify-end gap-2 flex-wrap">
                 <Button
+                  type="button"
                   size="sm"
-                  variant={boardGroupMode === 'staff' ? 'default' : 'ghost'}
-                  onClick={() => setBoardGroupMode('staff')}
+                  variant={showAllStaff ? 'default' : 'outline'}
+                  onClick={() => setShowAllStaff((prev) => !prev)}
                   className={cn(
-                    'h-7 text-xs px-2.5 rounded-md',
-                    boardGroupMode === 'staff' && 'bg-[#2e5b3e] hover:bg-[#244931]'
+                    'h-9 text-xs font-bold rounded-lg px-3',
+                    showAllStaff
+                      ? 'bg-[#2e5b3e] hover:bg-[#244931] text-white'
+                      : 'bg-white border-gray-200 text-gray-700 hover:bg-emerald-50 hover:text-[#2e5b3e]'
                   )}
                 >
-                  By Staff
+                  <Users className="h-3.5 w-3.5 mr-1.5" />
+                  {showAllStaff ? 'Showing All Staff' : 'Show All Staff'}
                 </Button>
-                <Button
-                  size="sm"
-                  variant={boardGroupMode === 'category' ? 'default' : 'ghost'}
-                  onClick={() => setBoardGroupMode('category')}
-                  className={cn(
-                    'h-7 text-xs px-2.5 rounded-md',
-                    boardGroupMode === 'category' && 'bg-[#2e5b3e] hover:bg-[#244931]'
-                  )}
-                >
-                  By Category
-                </Button>
+
+                <div className="flex items-center rounded-lg border border-gray-200 bg-slate-50/70 p-0.5 h-9">
+                  <Button
+                    size="sm"
+                    variant={boardGroupMode === 'staff' ? 'default' : 'ghost'}
+                    onClick={() => setBoardGroupMode('staff')}
+                    className={cn(
+                      'h-8 text-xs font-semibold px-3 rounded-md',
+                      boardGroupMode === 'staff' && 'bg-[#2e5b3e] hover:bg-[#244931] text-white'
+                    )}
+                  >
+                    By Staff
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={boardGroupMode === 'category' ? 'default' : 'ghost'}
+                    onClick={() => setBoardGroupMode('category')}
+                    className={cn(
+                      'h-8 text-xs font-semibold px-3 rounded-md',
+                      boardGroupMode === 'category' && 'bg-[#2e5b3e] hover:bg-[#244931] text-white'
+                    )}
+                  >
+                    By Category
+                  </Button>
+                </div>
               </div>
             </div>
           )}
@@ -820,22 +966,50 @@ export default function SchedulePage() {
           ) : boardGroupMode === 'staff' ? (
             <div className="space-y-4">
               {assignedMembers.length === 0 ? (
-                <Card className="rounded-xl border-dashed border-2 border-gray-200 bg-white">
-                  <CardContent className="py-12 text-center space-y-2">
-                    <CalendarDays className="h-10 w-10 text-gray-300 mx-auto" />
-                    <p className="text-sm font-bold text-gray-700">No staff assignments for {selectedDate}</p>
-                    <p className="text-xs text-gray-500">
-                      Create or edit the daily schedule to assign teams to projects, PPM visits, or tasks.
-                    </p>
-                    {canEditSchedules && (
-                      <Button asChild size="sm" className="mt-2 bg-[#2e5b3e] hover:bg-[#244931] rounded-lg text-xs">
-                        <Link href={`/schedule/new?date=${selectedDate}`}>
-                          <PlusCircle className="mr-1.5 h-3.5 w-3.5" /> Plan {selectedDate}
-                        </Link>
-                      </Button>
-                    )}
-                  </CardContent>
-                </Card>
+                isUnscheduledHoliday ? (
+                  <Card className="rounded-xl border border-purple-200 bg-purple-50/40">
+                    <CardContent className="py-12 text-center space-y-2.5">
+                      {selectedDateHoliday ? (
+                        <CalendarHeart className="h-10 w-10 text-purple-500 mx-auto" />
+                      ) : (
+                        <Sun className="h-10 w-10 text-amber-500 mx-auto" />
+                      )}
+                      <p className="text-base font-bold text-purple-950">
+                        {selectedDateHoliday
+                          ? `${selectedDateHoliday.type}: ${selectedDateHoliday.name}`
+                          : 'Sunday — Normal Weekly Holiday'}
+                      </p>
+                      <p className="text-xs text-gray-600 max-w-md mx-auto">
+                        All staff are off for this holiday. No holiday duty plan has been created for{' '}
+                        <strong>{selectedDate}</strong>.
+                      </p>
+                      {canEditSchedules && (
+                        <Button asChild size="sm" className="mt-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-xs">
+                          <Link href={`/schedule/new?date=${selectedDate}`}>
+                            <PlusCircle className="mr-1.5 h-3.5 w-3.5" /> Assign Holiday Duty
+                          </Link>
+                        </Button>
+                      )}
+                    </CardContent>
+                  </Card>
+                ) : (
+                  <Card className="rounded-xl border-dashed border-2 border-gray-200 bg-white">
+                    <CardContent className="py-12 text-center space-y-2">
+                      <CalendarDays className="h-10 w-10 text-gray-300 mx-auto" />
+                      <p className="text-sm font-bold text-gray-700">No staff assignments for {selectedDate}</p>
+                      <p className="text-xs text-gray-500">
+                        Create or edit the daily schedule to assign teams to projects, PPM visits, or tasks.
+                      </p>
+                      {canEditSchedules && (
+                        <Button asChild size="sm" className="mt-2 bg-[#2e5b3e] hover:bg-[#244931] rounded-lg text-xs">
+                          <Link href={`/schedule/new?date=${selectedDate}`}>
+                            <PlusCircle className="mr-1.5 h-3.5 w-3.5" /> Plan {selectedDate}
+                          </Link>
+                        </Button>
+                      )}
+                    </CardContent>
+                  </Card>
+                )
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
                   {assignedMembers.map((member) => (
@@ -858,8 +1032,15 @@ export default function SchedulePage() {
                             </p>
                           </div>
                         </div>
-                        <Badge className="bg-emerald-50 text-emerald-800 border-emerald-200 text-[10px]">
-                          On Duty
+                        <Badge
+                          className={cn(
+                            'text-[10px]',
+                            isSelectedDateHoliday
+                              ? 'bg-purple-50 text-purple-800 border-purple-200'
+                              : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                          )}
+                        >
+                          {isSelectedDateHoliday ? 'Holiday Duty' : 'On Duty'}
                         </Badge>
                       </CardHeader>
                       <CardContent className="p-3.5 space-y-2">
@@ -1143,7 +1324,7 @@ export default function SchedulePage() {
                     placeholder="Search date or planner..."
                     value={archiveSearch}
                     onChange={(e) => setArchiveSearch(e.target.value)}
-                    className="pl-8 h-8.5 text-xs bg-white rounded-lg"
+                    className="pl-8 h-9 text-xs bg-white rounded-lg"
                   />
                 </div>
               </div>
@@ -1305,7 +1486,69 @@ export default function SchedulePage() {
             </CardContent>
           </Card>
         </TabsContent>
+
+        <TabsContent value="leaves" className="mt-0">
+          <LeaveHistoryPanel
+            leaveRequests={leaveRequests || []}
+            staffUsers={activeStaffForLeave}
+            holidays={publicHolidays}
+            schedules={schedules || []}
+            attendances={attendances || []}
+            selectedDate={selectedDate}
+            canEdit={canEditSchedules}
+            onOpenGiveLeave={openGiveLeave}
+          />
+        </TabsContent>
+
+        <TabsContent value="holidays" className="mt-0">
+          <HolidayWorkPanel
+            holidays={publicHolidays}
+            schedules={schedules || []}
+            attendances={attendances || []}
+            leaveRequests={leaveRequests || []}
+            allUsers={allUsers || []}
+            canEdit={canEditSchedules}
+            onOpenAddHoliday={() => {
+              setEditingHoliday(null);
+              setShowAddHolidayDialog(true);
+            }}
+            onEditHoliday={(h) => {
+              setEditingHoliday(h);
+              setShowAddHolidayDialog(true);
+            }}
+            onDeleteHoliday={handleDeleteHoliday}
+            onOpenGiveLeave={openGiveLeave}
+          />
+        </TabsContent>
       </Tabs>
+
+      {/* Add / Edit Public Holiday Dialog */}
+      <AddPublicHolidayDialog
+        open={showAddHolidayDialog}
+        onOpenChange={(open) => {
+          setShowAddHolidayDialog(open);
+          if (!open) setEditingHoliday(null);
+        }}
+        defaultDate={selectedDate}
+        editingHoliday={editingHoliday}
+        onSaved={handleHolidaySaved}
+      />
+
+      {/* Give Leave Dialog */}
+      <GiveLeaveDialog
+        open={showGiveLeaveDialog}
+        onOpenChange={(open) => {
+          setShowGiveLeaveDialog(open);
+          if (!open) setGiveLeavePrefill(null);
+        }}
+        defaultDate={selectedDate}
+        staffUsers={activeStaffForLeave}
+        leaveRequests={leaveRequests || []}
+        holidays={publicHolidays}
+        schedules={schedules || []}
+        attendances={attendances || []}
+        prefill={giveLeavePrefill}
+      />
 
       {/* Leave Swap Dialog */}
       <LeaveSwapDialog open={showLeaveSwapDialog} onOpenChange={setShowLeaveSwapDialog} />

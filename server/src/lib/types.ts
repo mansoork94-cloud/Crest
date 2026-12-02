@@ -782,7 +782,7 @@ export type Troubleshooting = {
   updatedByName?: string;
 };
 
-export type LeaveRequestStatus = 'Pending' | 'Approved' | 'Rejected';
+export type LeaveRequestStatus = 'Pending' | 'Approved' | 'Rejected' | 'Taken Back' | 'Taken Back (Lieu Pending)';
 
 export type AttendanceRequestType =
   | 'Leave'

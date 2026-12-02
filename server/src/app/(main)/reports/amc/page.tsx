@@ -246,7 +246,7 @@ export default function AmcReportsPage() {
                                 placeholder="Search AMC, client, Entity ID..."
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
-                                className="pl-8.5 h-8.5 rounded-lg text-xs bg-white border-gray-200 focus-visible:ring-emerald-500"
+                                className="pl-9 h-9 rounded-lg text-xs bg-white border-gray-200 focus-visible:ring-emerald-500"
                             />
                         </div>
                     </div>

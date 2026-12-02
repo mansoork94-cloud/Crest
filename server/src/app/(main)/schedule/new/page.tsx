@@ -272,6 +272,40 @@ function CreateScheduleContent() {
         }));
   }, [staffUsers]);
 
+  // Include any user from allUsers who is currently in off-day/lieu/swap lists so they never show as "Unknown (...)"
+  const absenceStaffOptions: OptionType[] = useMemo(() => {
+    const map = new Map<string, OptionType>();
+    staffUserOptions.forEach(opt => map.set(opt.value, opt));
+    const selectedAbsenceIds = new Set([
+      ...effectiveOffDayUids,
+      ...dayInLieuUids,
+      ...restDaySwapUids,
+    ]);
+    (allUsers || []).forEach(u => {
+      if (selectedAbsenceIds.has(u.uid) && !map.has(u.uid)) {
+        map.set(u.uid, {
+          value: u.uid,
+          label: u.displayName || `${u.firstName || ''} ${u.lastName || ''}`.trim() || u.email || u.uid,
+        });
+      }
+    });
+    return Array.from(map.values());
+  }, [staffUserOptions, allUsers, effectiveOffDayUids, dayInLieuUids, restDaySwapUids]);
+
+  const knownUserIdSet = useMemo(() => new Set((allUsers || []).map(u => u.uid)), [allUsers]);
+  const cleanEffectiveOffDayUids = useMemo(
+    () => (allUsers && allUsers.length > 0 ? effectiveOffDayUids.filter(id => knownUserIdSet.has(id)) : effectiveOffDayUids),
+    [effectiveOffDayUids, allUsers, knownUserIdSet]
+  );
+  const cleanDayInLieuUids = useMemo(
+    () => (allUsers && allUsers.length > 0 ? dayInLieuUids.filter(id => knownUserIdSet.has(id)) : dayInLieuUids),
+    [dayInLieuUids, allUsers, knownUserIdSet]
+  );
+  const cleanRestDaySwapUids = useMemo(
+    () => (allUsers && allUsers.length > 0 ? restDaySwapUids.filter(id => knownUserIdSet.has(id)) : restDaySwapUids),
+    [restDaySwapUids, allUsers, knownUserIdSet]
+  );
+
   const availableStaffOptions = useMemo(() => {
     return staffUserOptions.filter(opt => !inactiveUids.has(opt.value) && !vacationUids.has(opt.value));
   }, [staffUserOptions, inactiveUids, vacationUids]);
@@ -820,7 +854,7 @@ function CreateScheduleContent() {
               variant="ghost"
               onClick={handleCopyPreviousDay}
               disabled={!date || isLoading}
-              className="h-8.5 rounded-xl px-3 text-xs font-bold bg-white/10 hover:bg-white/20 text-white border border-white/15"
+              className="h-9 rounded-xl px-3 text-xs font-bold bg-white/10 hover:bg-white/20 text-white border border-white/15"
             >
               <Copy className="mr-1.5 h-3.5 w-3.5" /> Copy Prev Day
             </Button>
@@ -829,7 +863,7 @@ function CreateScheduleContent() {
               type="button"
               onClick={() => handleSaveOrUpdate(false)}
               disabled={!date || isLoading || isFinalizing}
-              className="rounded-xl px-4 h-8.5 text-xs font-extrabold bg-white/15 hover:bg-white/25 text-white border border-white/25 shadow-xs transition-all"
+              className="rounded-xl px-4 h-9 text-xs font-extrabold bg-white/15 hover:bg-white/25 text-white border border-white/25 shadow-xs transition-all"
             >
               <Check className="mr-1.5 h-3.5 w-3.5" />
               {isFinalizing ? 'Saving...' : 'Confirm'}
@@ -839,7 +873,7 @@ function CreateScheduleContent() {
               type="button"
               onClick={() => handleSaveOrUpdate(true)}
               disabled={!date || isLoading || isFinalizing}
-              className="rounded-xl px-4 h-8.5 text-xs font-extrabold bg-emerald-400 hover:bg-emerald-300 text-[#0f291e] shadow-md transition-all"
+              className="rounded-xl px-4 h-9 text-xs font-extrabold bg-emerald-400 hover:bg-emerald-300 text-[#0f291e] shadow-md transition-all"
             >
               <BellRing className="mr-1.5 h-3.5 w-3.5" />
               {isFinalizing ? 'Saving & Notifying...' : (isEditing ? 'Confirm & Notify' : 'Save & Notify')}
@@ -986,7 +1020,7 @@ function CreateScheduleContent() {
                     placeholder="Search items, projects..."
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    className="pl-8.5 h-8.5 rounded-lg text-xs bg-white border-gray-200 focus-visible:ring-emerald-500"
+                    className="pl-9 h-9 rounded-lg text-xs bg-white border-gray-200 focus-visible:ring-emerald-500"
                   />
                 </div>
                 {activeView === 'sites' && (
@@ -995,7 +1029,7 @@ function CreateScheduleContent() {
                     variant="outline"
                     size="sm"
                     onClick={toggleExpandAll}
-                    className="h-8.5 rounded-lg px-2.5 text-[11px] font-bold border-gray-200 text-gray-700 hover:bg-emerald-50 shrink-0"
+                    className="h-9 rounded-lg px-2.5 text-[11px] font-bold border-gray-200 text-gray-700 hover:bg-emerald-50 shrink-0"
                   >
                     <ChevronsUpDown className="h-3.5 w-3.5 mr-1 text-[#52ab76]" />
                     {accordionValue.length > 0 ? 'Collapse All' : 'Expand All'}
@@ -1179,8 +1213,8 @@ function CreateScheduleContent() {
                                     <Moon className="h-3 w-3" /> Staff on Leave / Off-Day
                                 </Label>
                                 <MultiSelect
-                                options={staffUserOptions}
-                                selected={effectiveOffDayUids}
+                                options={absenceStaffOptions}
+                                selected={cleanEffectiveOffDayUids}
                                 onChange={updateOffDays}
                                 placeholder="Select off-staff..."
                                 className="w-full"
@@ -1193,8 +1227,8 @@ function CreateScheduleContent() {
                                     <RefreshCw className="h-3 w-3" /> Staff on Day in Lieu
                                 </Label>
                                 <MultiSelect
-                                options={staffUserOptions}
-                                selected={scheduleForDate?.dayInLieuUids || []}
+                                options={absenceStaffOptions}
+                                selected={cleanDayInLieuUids}
                                 onChange={updateDayInLieuUids}
                                 placeholder="Select staff on lieu..."
                                 className="w-full"
@@ -1207,8 +1241,8 @@ function CreateScheduleContent() {
                                     <Replace className="h-3 w-3" /> Rest Day Swap
                                 </Label>
                                 <MultiSelect
-                                options={staffUserOptions}
-                                selected={scheduleForDate?.restDaySwapUids || []}
+                                options={absenceStaffOptions}
+                                selected={cleanRestDaySwapUids}
                                 onChange={updateRestDaySwapUids}
                                 placeholder="Select staff on swap..."
                                 className="w-full"

@@ -417,7 +417,7 @@ export default function FollowUpPage() {
 
         <Button
           asChild
-          className="rounded-lg px-4 h-8.5 text-xs font-bold bg-[#52ab76] hover:bg-[#439663] text-white shadow-xs transition-all"
+          className="rounded-lg px-4 h-9 text-xs font-bold bg-[#52ab76] hover:bg-[#439663] text-white shadow-xs transition-all"
         >
           <Link href="/follow-up/new">
             <Plus className="mr-1.5 h-3.5 w-3.5" />
@@ -535,14 +535,14 @@ export default function FollowUpPage() {
                   type="date"
                   value={startDate}
                   onChange={(e) => setStartDate(e.target.value)}
-                  className="h-8.5 w-36 rounded-lg text-xs bg-white border-gray-200 focus-visible:ring-emerald-500"
+                  className="h-9 w-36 rounded-lg text-xs bg-white border-gray-200 focus-visible:ring-emerald-500"
                   title="From Date"
                 />
                 <Input
                   type="date"
                   value={endDate}
                   onChange={(e) => setEndDate(e.target.value)}
-                  className="h-8.5 w-36 rounded-lg text-xs bg-white border-gray-200 focus-visible:ring-emerald-500"
+                  className="h-9 w-36 rounded-lg text-xs bg-white border-gray-200 focus-visible:ring-emerald-500"
                   title="To Date"
                 />
                 <div className="relative flex-1 sm:flex-none sm:w-56">
@@ -551,7 +551,7 @@ export default function FollowUpPage() {
                     placeholder="Search client, company, enquiry..."
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    className="pl-8.5 h-8.5 rounded-lg text-xs bg-white border-gray-200 focus-visible:ring-emerald-500"
+                    className="pl-9 h-9 rounded-lg text-xs bg-white border-gray-200 focus-visible:ring-emerald-500"
                   />
                 </div>
                 {hasActiveFilters && (
@@ -559,7 +559,7 @@ export default function FollowUpPage() {
                     variant="outline"
                     size="sm"
                     onClick={handleResetFilters}
-                    className="h-8.5 rounded-lg text-xs gap-1.5 border-gray-200 text-gray-600"
+                    className="h-9 rounded-lg text-xs gap-1.5 border-gray-200 text-gray-600"
                   >
                     <FilterX className="h-3.5 w-3.5" /> Clear
                   </Button>

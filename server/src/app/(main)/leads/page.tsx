@@ -373,7 +373,7 @@ export default function LeadsPage() {
 
         <Button
           asChild
-          className="rounded-lg px-4 h-8.5 text-xs font-bold bg-[#52ab76] hover:bg-[#439663] text-white shadow-xs transition-all"
+          className="rounded-lg px-4 h-9 text-xs font-bold bg-[#52ab76] hover:bg-[#439663] text-white shadow-xs transition-all"
         >
           <Link href="/sales-companies/new">
             <Plus className="mr-1.5 h-3.5 w-3.5" />
@@ -481,7 +481,7 @@ export default function LeadsPage() {
                   placeholder="Search lead, company, sector..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-8.5 h-8.5 rounded-lg text-xs bg-white border-gray-200 focus-visible:ring-emerald-500"
+                  className="pl-9 h-9 rounded-lg text-xs bg-white border-gray-200 focus-visible:ring-emerald-500"
                 />
               </div>
             </div>

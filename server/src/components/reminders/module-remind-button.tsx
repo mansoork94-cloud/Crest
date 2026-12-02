@@ -76,7 +76,7 @@ export function ModuleRemindButton({
       variant="outline"
       disabled={sending}
       onClick={handleClick}
-      className="rounded-lg px-3.5 h-8.5 text-xs font-bold border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 gap-1.5"
+      className="rounded-lg px-3.5 h-9 text-xs font-bold border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 gap-1.5"
     >
       {sending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <BellRing className="h-3.5 w-3.5" />}
       Remind Pending{typeof pendingCount === 'number' ? ` (${pendingCount})` : ''}

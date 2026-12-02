@@ -98,7 +98,7 @@ export function useScheduleReportData(date: string | null, includeAllRoles = fal
     return leaveRequests.filter((req) => {
       if (String(req.status || '').toLowerCase() !== 'approved') return false;
       const reqType = String(req.requestType || 'Leave').trim().toLowerCase();
-      if (reqType !== 'leave') return false;
+      if (!reqType.includes('leave') && !reqType.includes('lieu') && !reqType.includes('off')) return false;
       const start = String(req.startDate || '').slice(0, 10);
       const end = String(req.endDate || req.startDate || '').slice(0, 10);
       if (!start) return false;

@@ -117,7 +117,7 @@ export default function AmcDetailsPage() {
                     </Button>
                 </div>
 
-                <Button asChild className="rounded-lg px-4 h-8.5 text-xs font-bold bg-[#52ab76] hover:bg-[#439663] text-white shadow-xs transition-all self-start sm:self-auto">
+                <Button asChild className="rounded-lg px-4 h-9 text-xs font-bold bg-[#52ab76] hover:bg-[#439663] text-white shadow-xs transition-all self-start sm:self-auto">
                     <Link href={`/amc/${amc.id}/edit`}>
                         <Edit className="mr-1.5 h-3.5 w-3.5" /> Edit AMC Contract
                     </Link>

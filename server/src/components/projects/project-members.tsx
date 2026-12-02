@@ -285,26 +285,28 @@ export default function ProjectMembers({ project }: ProjectMembersProps) {
         </CardHeader>
         <CardContent className="p-6 space-y-6">
           {canManageMembers && (
-            <div className="flex flex-col sm:flex-row gap-2">
+            <div className="flex flex-col gap-2.5">
               <Popover open={openUserPopover} onOpenChange={setOpenUserPopover}>
                 <PopoverTrigger asChild>
                     <Button
                         variant="outline"
                         role="combobox"
                         type="button"
-                        className={cn("flex-1 justify-between h-10 rounded-xl text-xs font-medium px-3", !newMemberId && "text-muted-foreground")}
+                        className={cn("w-full justify-between h-10 rounded-xl text-xs font-medium px-3.5", !newMemberId && "text-muted-foreground")}
                         disabled={isUsersLoading}
                     >
-                        {newMemberId
-                            ? (() => {
-                                const u = allUsers?.find(user => (user.uid || (user as any).id) === newMemberId);
-                                return u?.displayName || `${(u as any)?.firstName || ''} ${(u as any)?.lastName || ''}`.trim() || u?.email || "Assign staff...";
-                              })()
-                            : "Assign staff..."}
+                        <span className="truncate">
+                          {newMemberId
+                              ? (() => {
+                                  const u = allUsers?.find(user => (user.uid || (user as any).id) === newMemberId);
+                                  return u?.displayName || `${(u as any)?.firstName || ''} ${(u as any)?.lastName || ''}`.trim() || u?.email || "Assign staff...";
+                                })()
+                              : "Assign staff..."}
+                        </span>
                         <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                     </Button>
                 </PopoverTrigger>
-                <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
+                <PopoverContent className="w-[--radix-popover-trigger-width] min-w-[260px] p-0" align="start">
                     <Command>
                         <CommandInput placeholder="Search personnel..." />
                         <CommandList>
@@ -338,22 +340,24 @@ export default function ProjectMembers({ project }: ProjectMembersProps) {
                 </PopoverContent>
               </Popover>
 
-              <Select value={newMemberRole} onValueChange={(r) => setNewMemberRole(r as ProjectRole)}>
-                <SelectTrigger className="w-full sm:w-[130px] h-10 rounded-xl text-xs">
-                  <SelectValue placeholder="Role" />
-                </SelectTrigger>
-                <SelectContent align="end">
-                  {projectRoles.map(r => (
-                    <SelectItem key={r} value={r} className="text-xs capitalize">
-                      {roleMeta[r]?.label || r}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <div className="flex items-center gap-2">
+                <Select value={newMemberRole} onValueChange={(r) => setNewMemberRole(r as ProjectRole)}>
+                  <SelectTrigger className="flex-1 h-10 rounded-xl text-xs">
+                    <SelectValue placeholder="Role" />
+                  </SelectTrigger>
+                  <SelectContent align="end">
+                    {projectRoles.map(r => (
+                      <SelectItem key={r} value={r} className="text-xs capitalize">
+                        {roleMeta[r]?.label || r}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
 
-              <Button onClick={() => handleAddMember()} disabled={!newMemberId} size="sm" className="h-10 px-4 rounded-xl shrink-0 bg-[#52ab76] hover:bg-[#449364] text-white flex items-center gap-1 font-semibold text-xs">
-                <UserPlus className="h-4 w-4" /> Add
-              </Button>
+                <Button onClick={() => handleAddMember()} disabled={!newMemberId} size="sm" className="h-10 px-5 rounded-xl shrink-0 bg-[#52ab76] hover:bg-[#449364] text-white flex items-center gap-1.5 font-semibold text-xs">
+                  <UserPlus className="h-4 w-4" /> Add
+                </Button>
+              </div>
             </div>
           )}
 

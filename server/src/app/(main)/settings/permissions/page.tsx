@@ -327,10 +327,10 @@ export default function PermissionsMatrixPage() {
                 placeholder="Filter modules..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="pl-8 h-8.5 text-xs bg-white rounded-lg"
+                className="pl-8 h-9 text-xs bg-white rounded-lg"
               />
             </div>
-            <Button asChild variant="outline" size="sm" className="h-8.5 text-xs font-bold rounded-lg">
+            <Button asChild variant="outline" size="sm" className="h-9 text-xs font-bold rounded-lg">
               <Link href="/users">
                 <Users className="h-3.5 w-3.5 mr-1.5" /> Assign Users
               </Link>

@@ -169,7 +169,7 @@ export default function EditPpmVisitForm({ amcId, visit, onSave, onCancel }: Edi
                     <Button
                         variant="outline"
                         role="combobox"
-                        className={cn("flex-1 justify-between h-8.5 text-xs rounded-lg border-gray-200 font-normal bg-white", !newMemberId && "text-gray-400")}
+                        className={cn("flex-1 justify-between h-9 text-xs rounded-lg border-gray-200 font-normal bg-white", !newMemberId && "text-gray-400")}
                         disabled={isUsersLoading}
                     >
                         {newMemberId
@@ -210,7 +210,7 @@ export default function EditPpmVisitForm({ amcId, visit, onSave, onCancel }: Edi
               </Popover>
               {!isStaff && (
                 <Select value={newMemberRole} onValueChange={(value: PPMVisitRole) => setNewMemberRole(value)}>
-                    <SelectTrigger className="w-full sm:w-[120px] h-8.5 text-xs rounded-lg border-gray-200 bg-white">
+                    <SelectTrigger className="w-full sm:w-[120px] h-9 text-xs rounded-lg border-gray-200 bg-white">
                     <SelectValue />
                     </SelectTrigger>
                     <SelectContent className="rounded-xl">
@@ -220,7 +220,7 @@ export default function EditPpmVisitForm({ amcId, visit, onSave, onCancel }: Edi
                     </SelectContent>
                 </Select>
               )}
-              <Button onClick={handleAddMember} disabled={!newMemberId} size="sm" className="h-8.5 text-xs font-bold rounded-lg bg-[#52ab76] hover:bg-[#439663] text-white shrink-0">
+              <Button onClick={handleAddMember} disabled={!newMemberId} size="sm" className="h-9 text-xs font-bold rounded-lg bg-[#52ab76] hover:bg-[#439663] text-white shrink-0">
                 <UserPlus className="h-3.5 w-3.5 mr-1.5" /> Assign
               </Button>
             </div>
@@ -293,10 +293,10 @@ export default function EditPpmVisitForm({ amcId, visit, onSave, onCancel }: Edi
       </CardContent>
 
       <CardFooter className="flex justify-end items-center border-t border-gray-100 py-3.5 px-5 bg-[#fafcfb] gap-2">
-        <Button variant="outline" size="sm" onClick={onCancel} disabled={isSaving} className="h-8.5 text-xs font-semibold rounded-lg border-gray-200">
+        <Button variant="outline" size="sm" onClick={onCancel} disabled={isSaving} className="h-9 text-xs font-semibold rounded-lg border-gray-200">
             Cancel
         </Button>
-        <Button size="sm" onClick={handleSave} disabled={isSaving} className="h-8.5 px-4 text-xs font-bold rounded-lg bg-[#52ab76] hover:bg-[#439663] text-white shadow-xs">
+        <Button size="sm" onClick={handleSave} disabled={isSaving} className="h-9 px-4 text-xs font-bold rounded-lg bg-[#52ab76] hover:bg-[#439663] text-white shadow-xs">
           {isSaving && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
           {isSaving ? 'Saving Progress...' : 'Save Visit Details'}
         </Button>
