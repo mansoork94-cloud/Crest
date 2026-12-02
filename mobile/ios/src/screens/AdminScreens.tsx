@@ -255,6 +255,9 @@ export function AdminPeopleScreen({
   summary,
   requests,
   isBusy,
+  canManageUsers = false,
+  onCreateUser,
+  onEditUser,
   onRemindNotCheckedIn,
   onReviewRequest,
   onToggleUserStatus,
@@ -262,6 +265,9 @@ export function AdminPeopleScreen({
   summary: AdminMobileSummary | null;
   requests: AttendanceRequestItem[];
   isBusy: boolean;
+  canManageUsers?: boolean;
+  onCreateUser?: () => void;
+  onEditUser?: (user: import('../types').AdminUserRecord) => void;
   onRemindNotCheckedIn: (uids: string[]) => void;
   onReviewRequest: (id: string, status: 'Approved' | 'Rejected') => void;
   onToggleUserStatus: (uid: string, nextStatus: 'active' | 'inactive') => void;
@@ -441,6 +447,26 @@ export function AdminPeopleScreen({
 
         {sub === 'staff' && (
           <>
+            {canManageUsers && onCreateUser && (
+              <TouchableOpacity
+                style={[
+                  {
+                    backgroundColor: Colors.green,
+                    paddingVertical: 10,
+                    borderRadius: 12,
+                    alignItems: 'center',
+                    marginBottom: 8,
+                  },
+                  isBusy && { opacity: 0.6 },
+                ]}
+                disabled={isBusy}
+                onPress={onCreateUser}
+              >
+                <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>
+                  + Add New User
+                </Text>
+              </TouchableOpacity>
+            )}
             <TextInput
               style={styles.searchInput}
               placeholder="Search staff by name, email, or role..."
@@ -461,36 +487,46 @@ export function AdminPeopleScreen({
                         <Text style={styles.cardSub}>Tel: {u.phoneNumber}</Text>
                       ) : null}
                     </View>
-                    <TouchableOpacity
-                      style={[
-                        styles.pill,
-                        { backgroundColor: isActive ? Colors.mintBg : '#FEE2E2' },
-                      ]}
-                      disabled={isBusy}
-                      onPress={() =>
-                        Alert.alert(
-                          isActive ? 'Deactivate User?' : 'Activate User?',
-                          `Change ${u.displayName} status to ${isActive ? 'inactive' : 'active'}?`,
-                          [
-                            { text: 'Cancel', style: 'cancel' },
-                            {
-                              text: 'Confirm',
-                              onPress: () =>
-                                onToggleUserStatus(u.uid, isActive ? 'inactive' : 'active'),
-                            },
-                          ]
-                        )
-                      }
-                    >
-                      <Text
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      {canManageUsers && onEditUser && (
+                        <TouchableOpacity
+                          style={[styles.pill, { backgroundColor: '#EFF6FF' }]}
+                          onPress={() => onEditUser(u)}
+                        >
+                          <Text style={[styles.pillText, { color: '#1D4ED8' }]}>EDIT</Text>
+                        </TouchableOpacity>
+                      )}
+                      <TouchableOpacity
                         style={[
-                          styles.pillText,
-                          { color: isActive ? Colors.forest : '#B91C1C' },
+                          styles.pill,
+                          { backgroundColor: isActive ? Colors.mintBg : '#FEE2E2' },
                         ]}
+                        disabled={isBusy || !canManageUsers}
+                        onPress={() =>
+                          Alert.alert(
+                            isActive ? 'Deactivate User?' : 'Activate User?',
+                            `Change ${u.displayName} status to ${isActive ? 'inactive' : 'active'}?`,
+                            [
+                              { text: 'Cancel', style: 'cancel' },
+                              {
+                                text: 'Confirm',
+                                onPress: () =>
+                                  onToggleUserStatus(u.uid, isActive ? 'inactive' : 'active'),
+                              },
+                            ]
+                          )
+                        }
                       >
-                        {isActive ? 'ACTIVE' : 'INACTIVE'}
-                      </Text>
-                    </TouchableOpacity>
+                        <Text
+                          style={[
+                            styles.pillText,
+                            { color: isActive ? Colors.forest : '#B91C1C' },
+                          ]}
+                        >
+                          {isActive ? 'ACTIVE' : 'INACTIVE'}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
                   </View>
                 </View>
               );

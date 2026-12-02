@@ -25,6 +25,11 @@ import { FieldScreen, FieldSubTab } from './src/screens/FieldScreen';
 import { ProfileModal } from './src/screens/ProfileScreen';
 import { ScheduleBuilderModal } from './src/screens/ScheduleBuilderModal';
 import {
+  AdminUserFormModal,
+  CreatableModuleType,
+  CreateModuleEntryModal,
+} from './src/screens/MobileCreateModals';
+import {
   AdminBusinessScreen,
   AdminOverviewScreen,
   AdminPeopleScreen,
@@ -58,12 +63,12 @@ const TABS: {
   icon: keyof typeof Ionicons.glyphMap;
   activeIcon: keyof typeof Ionicons.glyphMap;
 }[] = [
-  { key: 'home', label: 'Home', icon: 'home-outline', activeIcon: 'home' },
-  { key: 'attend', label: 'Attend', icon: 'finger-print-outline', activeIcon: 'finger-print' },
-  { key: 'projects', label: 'Projects', icon: 'folder-outline', activeIcon: 'folder' },
-  { key: 'tasks', label: 'Tasks', icon: 'construct-outline', activeIcon: 'construct' },
-  { key: 'field', label: 'Field', icon: 'briefcase-outline', activeIcon: 'briefcase' },
-];
+    { key: 'home', label: 'Home', icon: 'home-outline', activeIcon: 'home' },
+    { key: 'attend', label: 'Attend', icon: 'finger-print-outline', activeIcon: 'finger-print' },
+    { key: 'projects', label: 'Projects', icon: 'folder-outline', activeIcon: 'folder' },
+    { key: 'tasks', label: 'Tasks', icon: 'construct-outline', activeIcon: 'construct' },
+    { key: 'field', label: 'Field', icon: 'briefcase-outline', activeIcon: 'briefcase' },
+  ];
 
 const ADMIN_TABS: {
   key: AdminTab;
@@ -71,12 +76,12 @@ const ADMIN_TABS: {
   icon: keyof typeof Ionicons.glyphMap;
   activeIcon: keyof typeof Ionicons.glyphMap;
 }[] = [
-  { key: 'overview', label: 'Overview', icon: 'grid-outline', activeIcon: 'grid' },
-  { key: 'people', label: 'People', icon: 'people-outline', activeIcon: 'people' },
-  { key: 'ops', label: 'Ops', icon: 'layers-outline', activeIcon: 'layers' },
-  { key: 'field', label: 'Field', icon: 'briefcase-outline', activeIcon: 'briefcase' },
-  { key: 'business', label: 'Business', icon: 'stats-chart-outline', activeIcon: 'stats-chart' },
-];
+    { key: 'overview', label: 'Overview', icon: 'grid-outline', activeIcon: 'grid' },
+    { key: 'people', label: 'People', icon: 'people-outline', activeIcon: 'people' },
+    { key: 'ops', label: 'Ops', icon: 'layers-outline', activeIcon: 'layers' },
+    { key: 'field', label: 'Field', icon: 'briefcase-outline', activeIcon: 'briefcase' },
+    { key: 'business', label: 'Business', icon: 'stats-chart-outline', activeIcon: 'stats-chart' },
+  ];
 
 const MANAGER_TABS: {
   key: MainTab;
@@ -84,12 +89,12 @@ const MANAGER_TABS: {
   icon: keyof typeof Ionicons.glyphMap;
   activeIcon: keyof typeof Ionicons.glyphMap;
 }[] = [
-  { key: 'home', label: 'Hub', icon: 'pulse-outline', activeIcon: 'pulse' },
-  { key: 'attend', label: 'Team', icon: 'people-outline', activeIcon: 'people' },
-  { key: 'projects', label: 'Projects', icon: 'folder-outline', activeIcon: 'folder' },
-  { key: 'tasks', label: 'Tasks', icon: 'construct-outline', activeIcon: 'construct' },
-  { key: 'field', label: 'Field', icon: 'briefcase-outline', activeIcon: 'briefcase' },
-];
+    { key: 'home', label: 'Hub', icon: 'pulse-outline', activeIcon: 'pulse' },
+    { key: 'attend', label: 'Team', icon: 'people-outline', activeIcon: 'people' },
+    { key: 'projects', label: 'Projects', icon: 'folder-outline', activeIcon: 'folder' },
+    { key: 'tasks', label: 'Tasks', icon: 'construct-outline', activeIcon: 'construct' },
+    { key: 'field', label: 'Field', icon: 'briefcase-outline', activeIcon: 'briefcase' },
+  ];
 
 export default function App() {
   return (
@@ -125,6 +130,9 @@ function CrestAppRoot() {
   const [showNotifModal, setShowNotifModal] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [scheduleBuilderDate, setScheduleBuilderDate] = useState<string | null>(null);
+  const [creatingModuleType, setCreatingModuleType] = useState<CreatableModuleType | null>(null);
+  const [showCreateUserModal, setShowCreateUserModal] = useState(false);
+  const [editingAdminUser, setEditingAdminUser] = useState<import('./src/types').AdminUserRecord | null>(null);
   const [bannerMsg, setBannerMsg] = useState<string | null>(null);
 
   // Domain state
@@ -231,14 +239,14 @@ function CrestAppRoot() {
           .then((profile) => {
             if (mounted) setCompanyProfile(profile);
           })
-          .catch(() => {});
+          .catch(() => { });
 
         if (savedUser) {
           const liveUser = await crestApi.checkSession();
           if (!mounted) return;
           if (liveUser) {
             setUser(liveUser);
-            loadAllData(liveUser).catch(() => {});
+            loadAllData(liveUser).catch(() => { });
           } else {
             setUser(null);
           }
@@ -254,31 +262,133 @@ function CrestAppRoot() {
     };
   }, [loadAllData]);
 
-  const routeByUrl = useCallback((rawUrl?: string | null) => {
-    const url = (rawUrl || '').toLowerCase();
-    if (url.includes('/projects')) {
-      setActiveTab('projects');
-    } else if (url.includes('/troubleshooting')) {
-      setTasksSubTab('troubleshooting');
-      setActiveTab('tasks');
-    } else if (url.includes('/tasks') || url.includes('/general')) {
-      setTasksSubTab('general');
-      setActiveTab('tasks');
-    } else if (url.includes('/amc') || url.includes('/ppm')) {
-      setFieldSubTab('ppm');
-      setActiveTab('field');
-    } else if (url.includes('/site-visit')) {
-      setFieldSubTab('siteVisits');
-      setActiveTab('field');
-    } else if (url.includes('/inspection')) {
-      setFieldSubTab('inspections');
-      setActiveTab('field');
-    } else if (url.includes('/attendance')) {
-      setActiveTab('attend');
-    } else {
-      setActiveTab('home');
-    }
-  }, []);
+  const routeByNotification = useCallback(
+    (rawUrl?: string | null, fallbackText?: string) => {
+      const roleLower = String(user?.role || '').toLowerCase();
+      const admin = ['admin', 'administrator'].includes(roleLower);
+
+      const clean = (rawUrl || '').trim().split('?')[0].replace(/^\/+|\/+$/g, '');
+      const parts = clean ? clean.split('/').filter(Boolean) : [];
+      const section = (parts[0] || '').toLowerCase();
+      const rawId = parts[1] || '';
+      const candidateId =
+        rawId && !['new', 'edit', 'report', 'manage-leaves', 'request-leave'].includes(rawId.toLowerCase())
+          ? rawId
+          : null;
+      const hint = `${rawUrl || ''} ${fallbackText || ''}`.toLowerCase();
+
+      const goProject = () => {
+        if (candidateId) setFocusedProjectId(candidateId);
+        if (admin) {
+          setAdminOpsSub('projects');
+          setAdminTab('ops');
+        } else {
+          setActiveTab('projects');
+        }
+      };
+      const goTroubleshooting = () => {
+        setTasksSubTab('troubleshooting');
+        if (candidateId) setFocusedTaskId(candidateId);
+        if (admin) {
+          setAdminOpsSub('tasks');
+          setAdminTab('ops');
+        } else {
+          setActiveTab('tasks');
+        }
+      };
+      const goGeneralTasks = () => {
+        setTasksSubTab('general');
+        if (candidateId) setFocusedTaskId(candidateId);
+        if (admin) {
+          setAdminOpsSub('tasks');
+          setAdminTab('ops');
+        } else {
+          setActiveTab('tasks');
+        }
+      };
+      const goField = (sub: FieldSubTab) => {
+        setFieldSubTab(sub);
+        if (sub === 'inspections' && candidateId) {
+          setFocusedInspectionId(candidateId);
+        }
+        if (admin) {
+          setAdminTab('field');
+        } else {
+          setActiveTab('field');
+        }
+      };
+      const goAttendance = () => {
+        if (admin) setAdminTab('people');
+        else setActiveTab('attend');
+      };
+      const goBusinessOrHome = () => {
+        if (admin) setAdminTab('business');
+        else setActiveTab('home');
+      };
+      const goHome = () => {
+        if (admin) setAdminTab('overview');
+        else setActiveTab('home');
+      };
+
+      if (section.startsWith('project') || (!section && hint.includes('project'))) {
+        goProject();
+      } else if (section.startsWith('troubleshoot') || (!section && hint.includes('troubleshoot'))) {
+        goTroubleshooting();
+      } else if (
+        section.startsWith('general-task') ||
+        section.startsWith('generaltask') ||
+        section === 'tasks' ||
+        (!section && hint.includes('general task'))
+      ) {
+        goGeneralTasks();
+      } else if (
+        section.startsWith('amc') ||
+        section.startsWith('ppm') ||
+        (!section && (hint.includes('ppm') || hint.includes('amc')))
+      ) {
+        goField('ppm');
+      } else if (
+        section.startsWith('site-visit') ||
+        section.startsWith('sitevisit') ||
+        (!section && hint.includes('site visit'))
+      ) {
+        goField('siteVisits');
+      } else if (section.startsWith('inspection') || (!section && hint.includes('inspection'))) {
+        goField('inspections');
+      } else if (
+        section.startsWith('general-tool') ||
+        section.startsWith('tool') ||
+        (!section && hint.includes('tool'))
+      ) {
+        goField('tools');
+      } else if (
+        section.startsWith('attendance') ||
+        section.startsWith('hr-leave') ||
+        section.startsWith('leave') ||
+        (!section &&
+          (hint.includes('leave') ||
+            hint.includes('attendance') ||
+            hint.includes('check-in') ||
+            hint.includes('overtime')))
+      ) {
+        goAttendance();
+      } else if (
+        section.startsWith('schedule') ||
+        section.startsWith('ticket') ||
+        section.startsWith('meeting') ||
+        section.startsWith('appointment') ||
+        section.startsWith('client') ||
+        section.startsWith('enquir') ||
+        section.startsWith('purchase') ||
+        section.startsWith('sales')
+      ) {
+        goBusinessOrHome();
+      } else {
+        goHome();
+      }
+    },
+    [user?.role]
+  );
 
   // Periodic in-app notification poll every 60s
   useEffect(() => {
@@ -287,7 +397,7 @@ function CrestAppRoot() {
       crestApi
         .getNotifications(user.uid)
         .then(setNotifications)
-        .catch(() => {});
+        .catch(() => { });
     }, 60000);
     return () => clearInterval(timer);
   }, [user]);
@@ -331,7 +441,10 @@ function CrestAppRoot() {
       );
       crestApi.markNotificationRead(notif.id);
     }
-    routeByUrl(notif.url);
+    routeByNotification(notif.url, `${notif.title} ${notif.body}`);
+    if (user) {
+      loadAllData(user, true).catch(() => { });
+    }
   };
 
   const handleClearNotifications = async () => {
@@ -375,6 +488,8 @@ function CrestAppRoot() {
   const isAdminMode = ['admin', 'administrator'].includes(userRoleLower);
   const isManagerMode = userRoleLower === 'manager';
   const isDarkChrome = isAdminMode || isManagerMode;
+  const canCreateModules = adminSummary?.mobilePermissions?.canCreateModules ?? (isAdminMode || isManagerMode);
+  const canManageUsers = adminSummary?.mobilePermissions?.canManageUsers ?? isAdminMode;
 
   const handleRemindModule = async (
     module: 'troubleshooting' | 'generalTasks' | 'siteVisits' | 'inspections',
@@ -494,8 +609,8 @@ function CrestAppRoot() {
               {isAdminMode
                 ? 'CREST ADMIN COMMAND • v4.7'
                 : isManagerMode
-                ? 'CREST MANAGER HUB • v4.7'
-                : 'CREST Field • v4.7'}
+                  ? 'CREST MANAGER HUB • v4.7'
+                  : 'CREST Field • v4.7'}
             </Text>
           </View>
         </View>
@@ -586,6 +701,9 @@ function CrestAppRoot() {
             summary={adminSummary}
             requests={adminRequests}
             isBusy={isBusy}
+            canManageUsers={canManageUsers}
+            onCreateUser={() => setShowCreateUserModal(true)}
+            onEditUser={(u) => setEditingAdminUser(u)}
             onRemindNotCheckedIn={handleRemindNotCheckedIn}
             onReviewRequest={handleAdminReviewRequest}
             onToggleUserStatus={handleToggleUserStatus}
@@ -701,6 +819,8 @@ function CrestAppRoot() {
                 focusedItemId={focusedTaskId}
                 onFocusConsumed={() => setFocusedTaskId(null)}
                 canRemind={isAdminMode || isManagerMode}
+                canCreate={canCreateModules}
+                onCreateModule={(m) => setCreatingModuleType(m)}
                 onRemindTroubleshooting={handleRemindTroubleshooting}
                 onRemindGeneralTask={(id) => handleRemindModule('generalTasks', id)}
                 onUpdateTroubleshooting={async (
@@ -789,6 +909,7 @@ function CrestAppRoot() {
               setFieldSubTab(sub);
               setActiveTab('field');
             }}
+            onOpenNotification={handleNotificationTap}
           />
         )}
 
@@ -797,6 +918,9 @@ function CrestAppRoot() {
             summary={adminSummary}
             requests={adminRequests}
             isBusy={isBusy}
+            canManageUsers={canManageUsers}
+            onCreateUser={() => setShowCreateUserModal(true)}
+            onEditUser={(u) => setEditingAdminUser(u)}
             onRemindNotCheckedIn={handleRemindNotCheckedIn}
             onReviewRequest={handleAdminReviewRequest}
             onToggleUserStatus={handleToggleUserStatus}
@@ -931,6 +1055,8 @@ function CrestAppRoot() {
             focusedItemId={focusedTaskId}
             onFocusConsumed={() => setFocusedTaskId(null)}
             canRemind={isAdminMode || isManagerMode}
+            canCreate={canCreateModules}
+            onCreateModule={(m) => setCreatingModuleType(m)}
             onRemindTroubleshooting={handleRemindTroubleshooting}
             onRemindGeneralTask={(id) => handleRemindModule('generalTasks', id)}
             onUpdateTroubleshooting={async (
@@ -1002,6 +1128,8 @@ function CrestAppRoot() {
             focusedInspectionId={focusedInspectionId}
             onFocusConsumed={() => setFocusedInspectionId(null)}
             canRemind={isAdminMode || isManagerMode}
+            canCreate={canCreateModules}
+            onCreateModule={(m) => setCreatingModuleType(m)}
             onRemindModule={(mod, id) => handleRemindModule(mod, id)}
             onUpdatePpmVisit={async (amcId, visitId, status, notes) => {
               setIsBusy(true);
@@ -1070,9 +1198,9 @@ function CrestAppRoot() {
                 style={[
                   styles.tabPill,
                   active &&
-                    (isAdminMode
-                      ? { backgroundColor: 'rgba(251,191,36,0.2)' }
-                      : isManagerMode
+                  (isAdminMode
+                    ? { backgroundColor: 'rgba(251,191,36,0.2)' }
+                    : isManagerMode
                       ? { backgroundColor: 'rgba(20,184,166,0.22)' }
                       : styles.tabPillActive),
                 ]}
@@ -1086,12 +1214,12 @@ function CrestAppRoot() {
                         ? '#FBBF24'
                         : '#94A3B8'
                       : isManagerMode
-                      ? active
-                        ? '#5EEAD4'
-                        : '#94A3B8'
-                      : active
-                      ? Colors.forest
-                      : Colors.textMuted
+                        ? active
+                          ? '#5EEAD4'
+                          : '#94A3B8'
+                        : active
+                          ? Colors.forest
+                          : Colors.textMuted
                   }
                 />
               </View>
@@ -1216,6 +1344,60 @@ function CrestAppRoot() {
           }
         }}
         onClose={() => setScheduleBuilderDate(null)}
+      />
+
+      {/* Mobile Create Module Entry Modal (Admin & Manager) */}
+      <CreateModuleEntryModal
+        moduleType={creatingModuleType}
+        staffUsers={staffUsers}
+        isBusy={isBusy}
+        onCreate={async (modType, payload) => {
+          setIsBusy(true);
+          try {
+            await crestApi.createModuleEntry(
+              modType,
+              payload,
+              user.uid,
+              user.displayName || user.email
+            );
+            await loadAllData(user, true);
+            showToast('Created successfully');
+          } finally {
+            setIsBusy(false);
+          }
+        }}
+        onClose={() => setCreatingModuleType(null)}
+      />
+
+      {/* Mobile Admin User Management Modal */}
+      <AdminUserFormModal
+        visible={showCreateUserModal || !!editingAdminUser}
+        existing={editingAdminUser}
+        isBusy={isBusy}
+        onCreate={async (payload) => {
+          setIsBusy(true);
+          try {
+            await crestApi.createAdminUser(payload);
+            await loadAllData(user, true);
+            showToast(`User created: ${payload.displayName}`);
+          } finally {
+            setIsBusy(false);
+          }
+        }}
+        onUpdate={async (payload) => {
+          setIsBusy(true);
+          try {
+            await crestApi.updateAdminUser(payload);
+            await loadAllData(user, true);
+            showToast(`User updated: ${payload.displayName}`);
+          } finally {
+            setIsBusy(false);
+          }
+        }}
+        onClose={() => {
+          setShowCreateUserModal(false);
+          setEditingAdminUser(null);
+        }}
       />
     </SafeAreaView>
   );

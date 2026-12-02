@@ -32,7 +32,7 @@ const STORAGE_KEYS = {
   USER: 'crest_ios_user_session',
 };
 
-export const DEFAULT_SERVER_URL = 'http://192.168.0.89:9002';
+export const DEFAULT_SERVER_URL = 'https://crestapi.infratechme.com';
 
 function safeArray(raw: any): any[] {
   if (Array.isArray(raw)) return raw;
@@ -227,7 +227,17 @@ export class CrestApiClient {
     if (!res.ok) return [];
     const arr = safeArray(res.json?.data);
     return arr
-      .filter((u: any) => String(u.status || '').toLowerCase() !== 'disabled')
+      .filter((u: any) => {
+        const status = String(u.status || '').trim().toLowerCase();
+        const jobType = String(u.jobType || '').trim().toLowerCase();
+        const role = String(u.role || '').trim().toLowerCase();
+        return (
+          status === 'active' &&
+          jobType !== 'resigned' &&
+          jobType !== 'terminated' &&
+          role !== 'client'
+        );
+      })
       .map((u: any) => ({
         uid: u.id || u.uid || '',
         displayName:
@@ -1142,6 +1152,119 @@ export class CrestApiClient {
   async toggleUserStatus(uid: string, nextStatus: 'active' | 'inactive'): Promise<void> {
     const res = await this.request('PATCH', `/api/db/users/${uid}`, { status: nextStatus });
     if (!res.ok) throw new Error(res.json?.error || 'Failed to update user status');
+  }
+
+  async createAdminUser(payload: {
+    displayName: string;
+    email: string;
+    password: string;
+    role: string;
+    phoneNumber: string;
+    status: string;
+  }): Promise<void> {
+    const res = await this.request('POST', '/api/admin/users', payload);
+    if (!res.ok) throw new Error(res.json?.error || 'Failed to create user');
+  }
+
+  async updateAdminUser(payload: {
+    uid: string;
+    displayName: string;
+    role: string;
+    phoneNumber: string;
+    status: string;
+    password?: string;
+  }): Promise<void> {
+    const res = await this.request('PATCH', '/api/admin/users', payload);
+    if (!res.ok) throw new Error(res.json?.error || 'Failed to update user');
+  }
+
+  async createModuleEntry(
+    moduleType: 'troubleshooting' | 'generalTasks' | 'siteVisits' | 'inspections',
+    payload: any,
+    createdByUid: string,
+    createdByName: string
+  ): Promise<void> {
+    const nowIso = new Date().toISOString();
+    const staff: StaffUser[] = payload.assignedStaff || [];
+    const assist: StaffUser[] = payload.assistanceStaff || [];
+    const memberObjs = staff.map((s) => ({ uid: s.uid, displayName: s.displayName || s.email, role: 'member' }));
+    const memberUids = staff.map((s) => s.uid);
+
+    if (moduleType === 'troubleshooting') {
+      const res = await this.request('POST', '/api/db/troubleshooting', {
+        title: payload.title,
+        date: payload.date,
+        sessionDate: payload.date,
+        clientName: payload.clientName || undefined,
+        projectName: payload.projectName || undefined,
+        concernPerson: payload.concernPerson || undefined,
+        contactNumber: payload.contactNumber || undefined,
+        supportType: payload.supportType || 'Onsite',
+        status: 'Pending',
+        issueNotes: payload.notes || '',
+        members: memberObjs,
+        memberUids,
+        createdByUid,
+        createdByName,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      });
+      if (!res.ok) throw new Error(res.json?.error || 'Failed to create troubleshooting');
+    } else if (moduleType === 'generalTasks') {
+      const res = await this.request('POST', '/api/db/generalTasks', {
+        title: payload.title,
+        taskDate: payload.date,
+        dueDate: payload.date,
+        priority: payload.priority || 'Medium',
+        status: 'To-do',
+        description: payload.notes || '',
+        timeIn: payload.timeIn || undefined,
+        timeOut: payload.timeOut || undefined,
+        assignedTo: staff.map((s) => ({ uid: s.uid, displayName: s.displayName || s.email })),
+        assignedToUids: memberUids,
+        assistance: assist.map((s) => ({ uid: s.uid, displayName: s.displayName || s.email })),
+        assistanceUids: assist.map((s) => s.uid),
+        createdByUid,
+        createdByName,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      });
+      if (!res.ok) throw new Error(res.json?.error || 'Failed to create general task');
+    } else if (moduleType === 'siteVisits') {
+      const res = await this.request('POST', '/api/db/site-visits', {
+        title: payload.title,
+        date: payload.date,
+        time: payload.time || undefined,
+        clientName: payload.clientName || undefined,
+        status: 'planned',
+        notes: payload.notes || '',
+        members: memberObjs,
+        memberUids,
+        createdByUid,
+        createdByName,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      });
+      if (!res.ok) throw new Error(res.json?.error || 'Failed to create site visit');
+    } else {
+      const res = await this.request('POST', '/api/db/inspections', {
+        title: payload.title,
+        siteName: payload.siteName,
+        inspectionType: payload.inspectionType || 'ADMCC',
+        date: payload.date,
+        status: 'Scheduled',
+        admccInspectorName: payload.concernPerson || undefined,
+        admccInspectorMobile: payload.contactNumber || undefined,
+        summary: payload.notes || '',
+        inspectors: staff.map((s) => ({ uid: s.uid, displayName: s.displayName || s.email })),
+        inspectorUids: memberUids,
+        createdByUid,
+        createdByName,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      });
+      if (!res.ok) throw new Error(res.json?.error || 'Failed to create inspection');
+    }
   }
 }
 

@@ -67,6 +67,8 @@ fun InspectionsScreen(
     onFocusConsumed: () -> Unit = {},
     canRemind: Boolean = false,
     onRemind: (inspectionId: String?) -> Unit = {},
+    canCreate: Boolean = false,
+    onCreateNew: () -> Unit = {},
     onUpdateInspection: (id: String, updates: InspectionUpdatePayload) -> Unit
 ) {
     var search by remember { mutableStateOf("") }
@@ -115,6 +117,17 @@ fun InspectionsScreen(
                     KpiMiniCard("Total", inspections.size.toString(), Modifier.weight(1f))
                     KpiMiniCard("Scheduled", inspections.count { it.status.equals("Scheduled", true) }.toString(), Modifier.weight(1f))
                     KpiMiniCard("Completed", inspections.count { it.status.equals("Completed", true) }.toString(), Modifier.weight(1f))
+                }
+                if (canCreate) {
+                    Button(
+                        onClick = onCreateNew,
+                        enabled = !isBusy,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = CrestGreen, contentColor = Color.White)
+                    ) {
+                        Text("+ New Inspection", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
                 if (canRemind && pendingCount > 0) {
                     Button(

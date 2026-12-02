@@ -13,19 +13,32 @@ function getOrdinalSuffix(i: number) {
     return "th";
 }
 
+const ALL_STAFF_ROLES = new Set([
+    'project staff',
+    'admin',
+    'administrator',
+    'manager',
+    'supervisor',
+    'office-staff',
+    'office staff',
+    'sales',
+]);
+
 /**
  * Utility to identify if a user should be part of the daily technical deployment plan.
  */
 const isEligibleStaff = (user: UserProfile | undefined, includeAllRoles: boolean) => {
     if (!user) return false;
-    const isInactive = user.jobType === 'Resigned' || user.jobType === 'Terminated';
-    const isStatusActive = user.status === 'active';
+    const jobType = String(user.jobType || '').toLowerCase();
+    const isInactive = jobType === 'resigned' || jobType === 'terminated';
+    const isStatusActive = String(user.status || '').toLowerCase() === 'active';
     if (!isStatusActive || isInactive) return false;
-    
+
+    const role = String(user.role || '').trim().toLowerCase();
     if (includeAllRoles) {
-        return user.role !== 'client';
+        return ALL_STAFF_ROLES.has(role);
     }
-    return user.role === 'project staff';
+    return role === 'project staff';
 }
 
 export function useScheduleReportData(date: string | null, includeAllRoles = false, filterUnassigned = false) {

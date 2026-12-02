@@ -79,14 +79,29 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         CrestNotificationHelper.ensureChannel(appContext)
-        viewModelScope.launch {
-            val companyDeferred = async { api.getCompanyProfile() }
-            val existingUser = api.checkSession()
-            val company = companyDeferred.await().getOrElse { CompanyProfileInfo() }
-            _uiState.update { it.copy(isBooting = false, user = existingUser, companyProfile = company) }
-            if (existingUser != null) {
-                startNotifications(existingUser.uid)
-                refreshAll()
+        // Always ensure default production server URL is used when not set
+        val hasSession = api.hasSavedSession()
+        if (!hasSession) {
+            // Open Login screen immediately on fresh install (zero network wait)
+            _uiState.update { it.copy(isBooting = false, serverUrl = api.baseUrl) }
+            viewModelScope.launch {
+                api.getCompanyProfile().onSuccess { company ->
+                    _uiState.update { it.copy(companyProfile = company) }
+                }
+            }
+        } else {
+            viewModelScope.launch {
+                launch {
+                    api.getCompanyProfile().onSuccess { company ->
+                        _uiState.update { it.copy(companyProfile = company) }
+                    }
+                }
+                val existingUser = api.checkSession()
+                _uiState.update { it.copy(isBooting = false, user = existingUser) }
+                if (existingUser != null) {
+                    startNotifications(existingUser.uid)
+                    refreshAll()
+                }
             }
         }
     }
@@ -858,6 +873,173 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
                 .onFailure { err ->
                     _uiState.update { it.copy(isActionBusy = false, errorMessage = err.message) }
                 }
+        }
+    }
+
+    fun createAdminUser(
+        displayName: String,
+        email: String,
+        password: String,
+        role: String,
+        phoneNumber: String,
+        status: String,
+        onDone: () -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isActionBusy = true, errorMessage = null) }
+            api.createAdminUser(displayName, email, password, role, phoneNumber, status)
+                .onSuccess {
+                    loadAdminData()
+                    refreshSilently()
+                    _uiState.update { it.copy(isActionBusy = false, statusMessage = "User created: $displayName") }
+                    onDone()
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(isActionBusy = false, errorMessage = err.message) }
+                }
+        }
+    }
+
+    fun updateAdminUser(
+        uid: String,
+        displayName: String,
+        role: String,
+        phoneNumber: String,
+        status: String,
+        newPassword: String?,
+        onDone: () -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isActionBusy = true, errorMessage = null) }
+            api.updateAdminUser(uid, displayName, role, phoneNumber, status, newPassword)
+                .onSuccess {
+                    loadAdminData()
+                    refreshSilently()
+                    _uiState.update { it.copy(isActionBusy = false, statusMessage = "User updated: $displayName") }
+                    onDone()
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(isActionBusy = false, errorMessage = err.message) }
+                }
+        }
+    }
+
+    fun createTroubleshooting(
+        title: String,
+        date: String,
+        clientName: String,
+        projectName: String,
+        concernPerson: String,
+        contactNumber: String,
+        supportType: String,
+        status: String,
+        issueNotes: String,
+        assignedUids: List<String>,
+        onDone: () -> Unit = {}
+    ) {
+        val currentUser = _uiState.value.user ?: return
+        val assigned = _uiState.value.staffUsers.filter { it.uid in assignedUids }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isActionBusy = true, errorMessage = null) }
+            api.createTroubleshooting(
+                title, date, clientName, projectName, concernPerson, contactNumber,
+                supportType, status, issueNotes, assigned,
+                currentUser.uid, currentUser.displayName.ifBlank { currentUser.email }
+            ).onSuccess {
+                refreshSilently()
+                _uiState.update { it.copy(isActionBusy = false, statusMessage = "Troubleshooting created") }
+                onDone()
+            }.onFailure { err ->
+                _uiState.update { it.copy(isActionBusy = false, errorMessage = err.message) }
+            }
+        }
+    }
+
+    fun createGeneralTask(
+        title: String,
+        dueDate: String,
+        priority: String,
+        status: String,
+        description: String,
+        timeIn: String,
+        timeOut: String?,
+        assignedUids: List<String>,
+        assistanceUids: List<String>,
+        onDone: () -> Unit = {}
+    ) {
+        val currentUser = _uiState.value.user ?: return
+        val assigned = _uiState.value.staffUsers.filter { it.uid in assignedUids }
+        val assistance = _uiState.value.staffUsers.filter { it.uid in assistanceUids }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isActionBusy = true, errorMessage = null) }
+            api.createGeneralTask(
+                title, dueDate, priority, status, description, timeIn, timeOut,
+                assigned, assistance,
+                currentUser.uid, currentUser.displayName.ifBlank { currentUser.email }
+            ).onSuccess {
+                refreshSilently()
+                _uiState.update { it.copy(isActionBusy = false, statusMessage = "General task created") }
+                onDone()
+            }.onFailure { err ->
+                _uiState.update { it.copy(isActionBusy = false, errorMessage = err.message) }
+            }
+        }
+    }
+
+    fun createSiteVisit(
+        title: String,
+        date: String,
+        time: String,
+        clientName: String,
+        status: String,
+        notes: String,
+        assignedUids: List<String>,
+        onDone: () -> Unit = {}
+    ) {
+        val currentUser = _uiState.value.user ?: return
+        val assigned = _uiState.value.staffUsers.filter { it.uid in assignedUids }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isActionBusy = true, errorMessage = null) }
+            api.createSiteVisit(
+                title, date, time, clientName, status, notes, assigned,
+                currentUser.uid, currentUser.displayName.ifBlank { currentUser.email }
+            ).onSuccess {
+                refreshSilently()
+                _uiState.update { it.copy(isActionBusy = false, statusMessage = "Site visit created") }
+                onDone()
+            }.onFailure { err ->
+                _uiState.update { it.copy(isActionBusy = false, errorMessage = err.message) }
+            }
+        }
+    }
+
+    fun createInspection(
+        title: String,
+        siteName: String,
+        inspectionType: String,
+        date: String,
+        status: String,
+        admccInspectorName: String,
+        admccInspectorMobile: String,
+        summary: String,
+        inspectorUids: List<String>,
+        onDone: () -> Unit = {}
+    ) {
+        val currentUser = _uiState.value.user ?: return
+        val inspectors = _uiState.value.staffUsers.filter { it.uid in inspectorUids }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isActionBusy = true, errorMessage = null) }
+            api.createInspection(
+                title, siteName, inspectionType, date, status,
+                admccInspectorName, admccInspectorMobile, summary, inspectors,
+                currentUser.uid, currentUser.displayName.ifBlank { currentUser.email }
+            ).onSuccess {
+                refreshSilently()
+                _uiState.update { it.copy(isActionBusy = false, statusMessage = "Inspection created") }
+                onDone()
+            }.onFailure { err ->
+                _uiState.update { it.copy(isActionBusy = false, errorMessage = err.message) }
+            }
         }
     }
 }

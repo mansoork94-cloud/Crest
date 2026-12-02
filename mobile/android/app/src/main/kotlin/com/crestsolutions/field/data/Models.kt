@@ -361,7 +361,9 @@ data class AdminMobileSummary(
     val meetings: List<AdminMeetingRecord> = emptyList(),
     val salesCompaniesCount: Int = 0,
     val tickets: List<AdminTicketRecord> = emptyList(),
-    val purchaseRequests: List<AdminPurchaseRequestRecord> = emptyList()
+    val purchaseRequests: List<AdminPurchaseRequestRecord> = emptyList(),
+    val canCreateModules: Boolean = true,
+    val canManageUsers: Boolean = false
 )
 
 data class ScheduleDraft(

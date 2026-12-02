@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { verifySessionToken } from '@/lib/auth';
 import { db } from '@/lib/db';
+import { getRoleModulePermission, mergeWithDefaultMatrix } from '@/lib/permissions';
 
 async function getAuthenticatedAdmin() {
   const cookieStore = await cookies();
@@ -159,8 +160,24 @@ export async function GET() {
       };
     });
 
+    const companyProfileRow = await db.companyProfile.findFirst().catch(() => null);
+    let rawMatrix: any = null;
+    try {
+      const pm = (companyProfileRow as any)?.permissionMatrix;
+      rawMatrix = typeof pm === 'string' ? JSON.parse(pm) : pm;
+    } catch {
+      rawMatrix = null;
+    }
+    const matrix = mergeWithDefaultMatrix(rawMatrix);
+    const canCreateModules = getRoleModulePermission(matrix, admin.role, 'mobile_module_create') !== 'none';
+    const canManageUsers = getRoleModulePermission(matrix, admin.role, 'mobile_user_management') !== 'none';
+
     return NextResponse.json({
       date: todayStr,
+      mobilePermissions: {
+        canCreateModules,
+        canManageUsers,
+      },
       users: Array.from(userMap.values()),
       liveAttendance,
       notCheckedIn,

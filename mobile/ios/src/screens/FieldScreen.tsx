@@ -52,6 +52,8 @@ export function FieldScreen({
   focusedInspectionId,
   onFocusConsumed,
   canRemind = false,
+  canCreate = false,
+  onCreateModule,
   onRemindModule,
   onUpdatePpmVisit,
   onUpdateSiteVisit,
@@ -70,6 +72,8 @@ export function FieldScreen({
   focusedInspectionId?: string | null;
   onFocusConsumed: () => void;
   canRemind?: boolean;
+  canCreate?: boolean;
+  onCreateModule?: (module: 'siteVisits' | 'inspections') => void;
   onRemindModule?: (module: 'siteVisits' | 'inspections', itemId?: string) => Promise<void>;
   onUpdatePpmVisit: (
     amcId: string,
@@ -305,6 +309,27 @@ export function FieldScreen({
               />
             </View>
 
+            {canCreate && onCreateModule && (
+              <TouchableOpacity
+                style={[
+                  {
+                    backgroundColor: Colors.green,
+                    paddingVertical: 10,
+                    borderRadius: 12,
+                    alignItems: 'center',
+                    marginBottom: 8,
+                  },
+                  isBusy && { opacity: 0.6 },
+                ]}
+                disabled={isBusy}
+                onPress={() => onCreateModule('siteVisits')}
+              >
+                <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>
+                  + New Site Visit
+                </Text>
+              </TouchableOpacity>
+            )}
+
             {siteVisits.length === 0 ? (
               <EmptyStateCard
                 title="No Assigned Site Visits"
@@ -414,6 +439,27 @@ export function FieldScreen({
                 style={styles.kpiFlex}
               />
             </View>
+
+            {canCreate && onCreateModule && (
+              <TouchableOpacity
+                style={[
+                  {
+                    backgroundColor: Colors.green,
+                    paddingVertical: 10,
+                    borderRadius: 12,
+                    alignItems: 'center',
+                    marginBottom: 8,
+                  },
+                  isBusy && { opacity: 0.6 },
+                ]}
+                disabled={isBusy}
+                onPress={() => onCreateModule('inspections')}
+              >
+                <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>
+                  + New Inspection
+                </Text>
+              </TouchableOpacity>
+            )}
 
             {canRemind &&
               onRemindModule &&

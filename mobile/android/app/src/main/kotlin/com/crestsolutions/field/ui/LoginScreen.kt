@@ -67,8 +67,7 @@ fun LoginScreen(
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
-    var serverUrl by remember { mutableStateOf(initialServerUrl) }
-    var showServerField by remember { mutableStateOf(false) }
+    val serverUrl = initialServerUrl
 
     Box(
         modifier = Modifier
@@ -184,42 +183,6 @@ fun LoginScreen(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp)
                     )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Server: $serverUrl",
-                            fontSize = 11.sp,
-                            color = Color.Gray,
-                            modifier = Modifier.weight(1f)
-                        )
-                        TextButton(onClick = { showServerField = !showServerField }) {
-                            Text(
-                                text = if (showServerField) "Hide" else "Configure",
-                                fontSize = 12.sp,
-                                color = CrestGreen
-                            )
-                        }
-                    }
-
-                    if (showServerField) {
-                        OutlinedTextField(
-                            value = serverUrl,
-                            onValueChange = { serverUrl = it.replace(" ", "") },
-                            label = { Text("CREST Server URL") },
-                            supportingText = {
-                                Text("Emulator: http://10.0.2.2:9002  •  LAN: http://<PC-IP>:9002")
-                            },
-                            leadingIcon = { Icon(Icons.Default.Cloud, contentDescription = null, tint = Color(0xFF6B7280)) },
-                            singleLine = true,
-                            colors = fieldColors,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp)
-                        )
-                    }
 
                     Button(
                         onClick = { onLogin(email, password, serverUrl) },

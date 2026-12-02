@@ -52,6 +52,7 @@ export function ManagerDashboardScreen({
   onJumpTab,
   onJumpTasksSub,
   onJumpFieldSub,
+  onOpenNotification,
 }: {
   user: UserSession;
   summary: AdminMobileSummary | null;
@@ -74,6 +75,7 @@ export function ManagerDashboardScreen({
   onJumpTab: (tab: 'home' | 'attend' | 'projects' | 'tasks' | 'field') => void;
   onJumpTasksSub: (sub: 'troubleshooting' | 'general') => void;
   onJumpFieldSub: (sub: 'ppm' | 'siteVisits' | 'inspections' | 'tools') => void;
+  onOpenNotification?: (notif: AppNotificationItem) => void;
 }) {
   const todayStr = summary?.date || new Date().toISOString().slice(0, 10);
   const hour = new Date().getHours();
@@ -398,8 +400,10 @@ export function ManagerDashboardScreen({
           <Text style={styles.sectionLabel}>RECENT TEAM UPDATES</Text>
           <View style={styles.card}>
             {recentUpdates.map((n, idx) => (
-              <View
+              <TouchableOpacity
                 key={n.id}
+                activeOpacity={0.75}
+                onPress={() => onOpenNotification?.(n)}
                 style={[styles.updateRow, idx > 0 && styles.projRowBorder]}
               >
                 <Text style={styles.updateTitle} numberOfLines={1}>
@@ -408,7 +412,7 @@ export function ManagerDashboardScreen({
                 <Text style={styles.updateBody} numberOfLines={2}>
                   {n.body}
                 </Text>
-              </View>
+              </TouchableOpacity>
             ))}
           </View>
         </>

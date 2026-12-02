@@ -53,6 +53,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -129,6 +131,7 @@ fun ScheduleBuilderDialog(
 
     // All sections collapsed by default!
     var expandedSections by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var includeAllRoles by remember { mutableStateOf(false) }
 
     // Modal editors
     var offPickerMode by remember { mutableStateOf<String?>(null) } // "off" | "lieu" | "swap"
@@ -153,11 +156,17 @@ fun ScheduleBuilderDialog(
         }
     }
 
-    val eligibleStaff = remember(staffUsers) {
-        staffUsers.filter { !it.role.equals("client", ignoreCase = true) }
+    val allStaffRoleSet = remember {
+        setOf("project staff", "admin", "administrator", "manager", "supervisor", "office-staff", "office staff", "sales")
     }
-    val staffNameByUid = remember(eligibleStaff) {
-        eligibleStaff.associate { it.uid to it.displayName.ifBlank { it.email } }
+    val eligibleStaff = remember(staffUsers, includeAllRoles) {
+        staffUsers.filter { u ->
+            val r = u.role.trim().lowercase()
+            if (includeAllRoles) r in allStaffRoleSet else r == "project staff"
+        }
+    }
+    val staffNameByUid = remember(staffUsers) {
+        staffUsers.associate { it.uid to it.displayName.ifBlank { it.email } }
     }
     val blockedUids = remember(offDayUids, dayInLieuUids, restDaySwapUids, approvedLeaveUids) {
         (offDayUids + dayInLieuUids + restDaySwapUids + approvedLeaveUids).toSet()
@@ -390,6 +399,50 @@ fun ScheduleBuilderDialog(
                             Modifier.weight(1f)
                         )
                         KpiMiniCard("Leave / Off", blockedUids.size.toString(), Modifier.weight(1f))
+                    }
+                }
+
+                // Staff Filter Toggle: Project Staff Only (default) vs Show All Active Staff
+                item {
+                    Card(
+                        shape = RoundedCornerShape(12.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { includeAllRoles = !includeAllRoles }
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Show All Active Staff",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF111827)
+                                )
+                                Text(
+                                    text = if (includeAllRoles) {
+                                        "Admin, Manager, Supervisor, Office, Sales & Project Staff (${eligibleStaff.size})"
+                                    } else {
+                                        "Project Staff only (${eligibleStaff.size})"
+                                    },
+                                    fontSize = 10.sp,
+                                    color = Color.Gray
+                                )
+                            }
+                            Switch(
+                                checked = includeAllRoles,
+                                onCheckedChange = { includeAllRoles = it },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = Color.White,
+                                    checkedTrackColor = CrestGreen
+                                )
+                            )
+                        }
                     }
                 }
 

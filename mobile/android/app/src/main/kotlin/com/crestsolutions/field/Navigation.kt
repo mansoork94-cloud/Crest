@@ -80,12 +80,16 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import com.crestsolutions.field.data.AdminUserRecord
+import com.crestsolutions.field.notifications.NotificationDestination
 import com.crestsolutions.field.notifications.NotificationRouter
 import com.crestsolutions.field.ui.AdminBusinessScreen
 import com.crestsolutions.field.ui.AdminOverviewScreen
 import com.crestsolutions.field.ui.AdminPeopleScreen
+import com.crestsolutions.field.ui.AdminUserFormDialog
 import com.crestsolutions.field.ui.AttendanceScreen
 import com.crestsolutions.field.ui.CompanyLogo
+import com.crestsolutions.field.ui.CreateModuleEntryDialog
 import com.crestsolutions.field.ui.DashboardScreen
 import com.crestsolutions.field.ui.FieldViewModel
 import com.crestsolutions.field.ui.GeneralTasksScreen
@@ -213,6 +217,12 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
     var adminOpsSub by remember { mutableIntStateOf(0) } // 0 = Projects, 1 = Tasks
     var showProfileDialog by remember { mutableStateOf(false) }
     var scheduleBuilderDate by remember { mutableStateOf<String?>(null) }
+    var creatingModuleType by remember { mutableStateOf<String?>(null) }
+    var showCreateUserDialog by remember { mutableStateOf(false) }
+    var editingAdminUser by remember { mutableStateOf<AdminUserRecord?>(null) }
+
+    val canCreateModules = state.adminSummary?.canCreateModules ?: (isAdminMode || isManagerMode)
+    val canManageUsers = state.adminSummary?.canManageUsers ?: isAdminMode
 
     LaunchedEffect(currentUser.uid, isAdminMode, isManagerMode) {
         if (isAdminMode || isManagerMode) {
@@ -224,15 +234,80 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
     var focusedItemId by remember { mutableStateOf<String?>(null) }
     val pendingNotificationUrl by NotificationRouter.pendingUrl.collectAsState()
 
-    LaunchedEffect(pendingNotificationUrl, currentUser.uid) {
+    LaunchedEffect(pendingNotificationUrl, currentUser.uid, isAdminMode, isManagerMode) {
         val url = pendingNotificationUrl
         if (!url.isNullOrBlank()) {
             val target = NotificationRouter.parseTarget(url)
-            selectedTab = target.tabIndex
-            if (target.tabIndex == 3) {
-                tasksSubTab = target.subTabIndex
-            } else if (target.tabIndex == 4) {
-                fieldSubTab = target.subTabIndex
+            if (isAdminMode) {
+                // Admin Tabs: 0=Overview, 1=People, 2=Ops(0=Projects,1=TS,2=Tasks), 3=Field(0=PPM,1=Visits,2=Inspections,3=Tools), 4=Business
+                when (target.destination) {
+                    NotificationDestination.HOME -> selectedTab = 0
+                    NotificationDestination.ATTENDANCE -> selectedTab = 1
+                    NotificationDestination.PROJECTS -> {
+                        selectedTab = 2
+                        adminOpsSub = 0
+                    }
+                    NotificationDestination.TROUBLESHOOTING -> {
+                        selectedTab = 2
+                        adminOpsSub = 1
+                    }
+                    NotificationDestination.GENERAL_TASKS -> {
+                        selectedTab = 2
+                        adminOpsSub = 2
+                    }
+                    NotificationDestination.PPM -> {
+                        selectedTab = 3
+                        fieldSubTab = 0
+                    }
+                    NotificationDestination.SITE_VISITS -> {
+                        selectedTab = 3
+                        fieldSubTab = 1
+                    }
+                    NotificationDestination.INSPECTIONS -> {
+                        selectedTab = 3
+                        fieldSubTab = 2
+                    }
+                    NotificationDestination.TOOLS -> {
+                        selectedTab = 3
+                        fieldSubTab = 3
+                    }
+                    NotificationDestination.SCHEDULE, NotificationDestination.BUSINESS -> {
+                        selectedTab = 4
+                    }
+                }
+            } else {
+                // Manager & Staff Tabs: 0=Hub/Home, 1=Team/Attend, 2=Projects, 3=Tasks(0=TS,1=General), 4=Field(0=PPM,1=Visits,2=Inspections,3=Tools)
+                when (target.destination) {
+                    NotificationDestination.HOME,
+                    NotificationDestination.SCHEDULE,
+                    NotificationDestination.BUSINESS -> selectedTab = 0
+                    NotificationDestination.ATTENDANCE -> selectedTab = 1
+                    NotificationDestination.PROJECTS -> selectedTab = 2
+                    NotificationDestination.TROUBLESHOOTING -> {
+                        selectedTab = 3
+                        tasksSubTab = 0
+                    }
+                    NotificationDestination.GENERAL_TASKS -> {
+                        selectedTab = 3
+                        tasksSubTab = 1
+                    }
+                    NotificationDestination.PPM -> {
+                        selectedTab = 4
+                        fieldSubTab = 0
+                    }
+                    NotificationDestination.SITE_VISITS -> {
+                        selectedTab = 4
+                        fieldSubTab = 1
+                    }
+                    NotificationDestination.INSPECTIONS -> {
+                        selectedTab = 4
+                        fieldSubTab = 2
+                    }
+                    NotificationDestination.TOOLS -> {
+                        selectedTab = 4
+                        fieldSubTab = 3
+                    }
+                }
             }
             focusedItemId = target.itemId
             NotificationRouter.consume()
@@ -408,6 +483,9 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                         summary = state.adminSummary,
                         requests = state.attendanceRequests,
                         isBusy = state.isActionBusy,
+                        canManageUsers = canManageUsers,
+                        onCreateUser = { showCreateUserDialog = true },
+                        onEditUser = { u -> editingAdminUser = u },
                         onRemindNotCheckedIn = { uids -> viewModel.sendCheckInReminderPush(uids) },
                         onReviewRequest = { reqId, status -> viewModel.reviewAttendanceRequest(reqId, status) },
                         onToggleUserStatus = { uid, nextStatus -> viewModel.toggleUserStatus(uid, nextStatus) }
@@ -459,6 +537,8 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                                     onFocusConsumed = { focusedItemId = null },
                                     canRemind = isAdminMode || isManagerMode,
                                     onRemind = { id -> viewModel.remindTroubleshooting(id) },
+                                    canCreate = canCreateModules,
+                                    onCreateNew = { creatingModuleType = "troubleshooting" },
                                     onUpdateTroubleshooting = { id, status, timeIn, timeOut, summary, assistanceUids ->
                                         viewModel.updateTroubleshooting(id, status, timeIn, timeOut, summary, assistanceUids)
                                     }
@@ -471,6 +551,8 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                                     onFocusConsumed = { focusedItemId = null },
                                     canRemind = isAdminMode || isManagerMode,
                                     onRemind = { id -> viewModel.remindModule("generalTasks", id) },
+                                    canCreate = canCreateModules,
+                                    onCreateNew = { creatingModuleType = "generalTasks" },
                                     onUpdateGeneralTask = { id, status, timeIn, timeOut, desc, assistanceUids ->
                                         viewModel.updateGeneralTask(id, status, timeIn, timeOut, desc, assistanceUids)
                                     }
@@ -505,6 +587,8 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                                     isBusy = state.isActionBusy,
                                     canRemind = isAdminMode || isManagerMode,
                                     onRemind = { id -> viewModel.remindModule("siteVisits", id) },
+                                    canCreate = canCreateModules,
+                                    onCreateNew = { creatingModuleType = "siteVisits" },
                                     onUpdateStatus = { id, status -> viewModel.updateSiteVisitStatus(id, status) }
                                 )
                                 2 -> InspectionsScreen(
@@ -514,6 +598,8 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                                     onFocusConsumed = { focusedItemId = null },
                                     canRemind = isAdminMode || isManagerMode,
                                     onRemind = { id -> viewModel.remindModule("inspections", id) },
+                                    canCreate = canCreateModules,
+                                    onCreateNew = { creatingModuleType = "inspections" },
                                     onUpdateInspection = { inspId, updates ->
                                         viewModel.updateInspection(inspId, updates)
                                     }
@@ -568,6 +654,10 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                     onJumpFieldSub = { sub ->
                         fieldSubTab = sub
                         selectedTab = 4
+                    },
+                    onOpenNotification = { notif ->
+                        if (!notif.read) viewModel.markNotificationRead(notif.id)
+                        NotificationRouter.open(notif.url, "${notif.title} ${notif.body}")
                     }
                 )
             } else if (isManagerMode && selectedTab == 1) {
@@ -575,6 +665,9 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                     summary = state.adminSummary,
                     requests = state.attendanceRequests,
                     isBusy = state.isActionBusy,
+                    canManageUsers = canManageUsers,
+                    onCreateUser = { showCreateUserDialog = true },
+                    onEditUser = { u -> editingAdminUser = u },
                     onRemindNotCheckedIn = { uids -> viewModel.sendCheckInReminderPush(uids) },
                     onReviewRequest = { reqId, status -> viewModel.reviewAttendanceRequest(reqId, status) },
                     onToggleUserStatus = { uid, nextStatus -> viewModel.toggleUserStatus(uid, nextStatus) }
@@ -677,6 +770,8 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                                 onFocusConsumed = { focusedItemId = null },
                                 canRemind = isAdminMode || isManagerMode,
                                 onRemind = { id -> viewModel.remindTroubleshooting(id) },
+                                canCreate = canCreateModules,
+                                onCreateNew = { creatingModuleType = "troubleshooting" },
                                 onUpdateTroubleshooting = { id, status, timeIn, timeOut, summary, assistanceUids ->
                                     viewModel.updateTroubleshooting(id, status, timeIn, timeOut, summary, assistanceUids)
                                 }
@@ -690,6 +785,8 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                                 onFocusConsumed = { focusedItemId = null },
                                 canRemind = isAdminMode || isManagerMode,
                                 onRemind = { id -> viewModel.remindModule("generalTasks", id) },
+                                canCreate = canCreateModules,
+                                onCreateNew = { creatingModuleType = "generalTasks" },
                                 onUpdateGeneralTask = { id, status, timeIn, timeOut, desc, assistanceUids ->
                                     viewModel.updateGeneralTask(id, status, timeIn, timeOut, desc, assistanceUids)
                                 }
@@ -741,6 +838,8 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                                 isBusy = state.isActionBusy,
                                 canRemind = isAdminMode || isManagerMode,
                                 onRemind = { id -> viewModel.remindModule("siteVisits", id) },
+                                canCreate = canCreateModules,
+                                onCreateNew = { creatingModuleType = "siteVisits" },
                                 onUpdateStatus = { id, status -> viewModel.updateSiteVisitStatus(id, status) }
                             )
                             2 -> InspectionsScreen(
@@ -750,6 +849,8 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                                 onFocusConsumed = { focusedItemId = null },
                                 canRemind = isAdminMode || isManagerMode,
                                 onRemind = { id -> viewModel.remindModule("inspections", id) },
+                                canCreate = canCreateModules,
+                                onCreateNew = { creatingModuleType = "inspections" },
                                 onUpdateInspection = { id, updates ->
                                     viewModel.updateInspection(id, updates)
                                 }
@@ -825,10 +926,8 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                                     .background(if (!notif.read) CrestMintBg else Color(0xFFF9FAFB))
                                     .clickable {
                                         if (!notif.read) viewModel.markNotificationRead(notif.id)
-                                        if (!notif.url.isNullOrBlank()) {
-                                            showNotificationsDialog = false
-                                            NotificationRouter.open(notif.url)
-                                        }
+                                        showNotificationsDialog = false
+                                        NotificationRouter.open(notif.url, "${notif.title} ${notif.body}")
                                     }
                                     .padding(10.dp),
                                 verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -887,6 +986,56 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                 }
             },
             onDismiss = { scheduleBuilderDate = null }
+        )
+    }
+
+    creatingModuleType?.let { modType ->
+        CreateModuleEntryDialog(
+            moduleType = modType,
+            staffUsers = state.staffUsers,
+            isBusy = state.isActionBusy,
+            onCreateTroubleshooting = { title, date, client, proj, concern, contact, supportType, status, notes, uids ->
+                viewModel.createTroubleshooting(title, date, client, proj, concern, contact, supportType, status, notes, uids) {
+                    creatingModuleType = null
+                }
+            },
+            onCreateGeneralTask = { title, due, prio, status, desc, tin, tout, uids, assistUids ->
+                viewModel.createGeneralTask(title, due, prio, status, desc, tin, tout, uids, assistUids) {
+                    creatingModuleType = null
+                }
+            },
+            onCreateSiteVisit = { title, date, time, client, status, notes, uids ->
+                viewModel.createSiteVisit(title, date, time, client, status, notes, uids) {
+                    creatingModuleType = null
+                }
+            },
+            onCreateInspection = { title, site, itype, date, status, inspName, inspMob, summary, uids ->
+                viewModel.createInspection(title, site, itype, date, status, inspName, inspMob, summary, uids) {
+                    creatingModuleType = null
+                }
+            },
+            onDismiss = { creatingModuleType = null }
+        )
+    }
+
+    if (showCreateUserDialog || editingAdminUser != null) {
+        AdminUserFormDialog(
+            existing = editingAdminUser,
+            isBusy = state.isActionBusy,
+            onCreate = { name, email, pass, role, phone, status ->
+                viewModel.createAdminUser(name, email, pass, role, phone, status) {
+                    showCreateUserDialog = false
+                }
+            },
+            onUpdate = { uid, name, role, phone, status, newPass ->
+                viewModel.updateAdminUser(uid, name, role, phone, status, newPass) {
+                    editingAdminUser = null
+                }
+            },
+            onDismiss = {
+                showCreateUserDialog = false
+                editingAdminUser = null
+            }
         )
     }
 }

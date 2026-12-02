@@ -31,6 +31,8 @@ export function TasksScreen({
   focusedItemId,
   onFocusConsumed,
   canRemind = false,
+  canCreate = false,
+  onCreateModule,
   onRemindTroubleshooting,
   onRemindGeneralTask,
   onUpdateTroubleshooting,
@@ -44,6 +46,8 @@ export function TasksScreen({
   focusedItemId?: string | null;
   onFocusConsumed: () => void;
   canRemind?: boolean;
+  canCreate?: boolean;
+  onCreateModule?: (module: 'troubleshooting' | 'generalTasks') => void;
   onRemindTroubleshooting?: (troubleshootingId?: string) => Promise<void>;
   onRemindGeneralTask?: (taskId?: string) => Promise<void>;
   onUpdateTroubleshooting: (
@@ -287,6 +291,27 @@ export function TasksScreen({
               />
             </View>
 
+            {canCreate && onCreateModule && (
+              <TouchableOpacity
+                style={[
+                  {
+                    backgroundColor: Colors.green,
+                    paddingVertical: 10,
+                    borderRadius: 12,
+                    alignItems: 'center',
+                    marginBottom: 8,
+                  },
+                  isBusy && { opacity: 0.6 },
+                ]}
+                disabled={isBusy}
+                onPress={() => onCreateModule('troubleshooting')}
+              >
+                <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>
+                  + New Troubleshooting
+                </Text>
+              </TouchableOpacity>
+            )}
+
             {canRemind && tsOpenCount > 0 && onRemindTroubleshooting && (
               <TouchableOpacity
                 style={[
@@ -456,6 +481,27 @@ export function TasksScreen({
                 style={styles.kpiFlex}
               />
             </View>
+
+            {canCreate && onCreateModule && (
+              <TouchableOpacity
+                style={[
+                  {
+                    backgroundColor: Colors.green,
+                    paddingVertical: 10,
+                    borderRadius: 12,
+                    alignItems: 'center',
+                    marginBottom: 8,
+                  },
+                  isBusy && { opacity: 0.6 },
+                ]}
+                disabled={isBusy}
+                onPress={() => onCreateModule('generalTasks')}
+              >
+                <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>
+                  + New General Task
+                </Text>
+              </TouchableOpacity>
+            )}
 
             {canRemind && gtOpenCount > 0 && onRemindGeneralTask && (
               <TouchableOpacity

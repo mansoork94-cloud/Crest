@@ -87,7 +87,8 @@ fun ManagerDashboardScreen(
     onReviewRequest: (String, String) -> Unit,
     onJumpTab: (Int) -> Unit,
     onJumpTasksSub: (Int) -> Unit,
-    onJumpFieldSub: (Int) -> Unit
+    onJumpFieldSub: (Int) -> Unit,
+    onOpenNotification: (AppNotificationItem) -> Unit = {}
 ) {
     val todayStr = summary?.date?.ifBlank { LocalDate.now().toString() } ?: LocalDate.now().toString()
     val hour = LocalTime.now().hour
@@ -585,7 +586,14 @@ fun ManagerDashboardScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         recentUpdates.forEach { n ->
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { onOpenNotification(n) }
+                                    .padding(vertical = 4.dp, horizontal = 4.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
                                 Text(
                                     text = n.title,
                                     fontWeight = FontWeight.SemiBold,

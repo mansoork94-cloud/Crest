@@ -72,6 +72,8 @@ fun GeneralTasksScreen(
     onFocusConsumed: () -> Unit = {},
     canRemind: Boolean = false,
     onRemind: (taskId: String?) -> Unit = {},
+    canCreate: Boolean = false,
+    onCreateNew: () -> Unit = {},
     onUpdateGeneralTask: (
         id: String,
         status: String,
@@ -142,6 +144,17 @@ fun GeneralTasksScreen(
                         tasks.count { it.status.equals("Done", true) }.toString(),
                         Modifier.weight(1f)
                     )
+                }
+                if (canCreate) {
+                    Button(
+                        onClick = onCreateNew,
+                        enabled = !isBusy,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = CrestGreen, contentColor = Color.White)
+                    ) {
+                        Text("+ New General Task", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
                 if (canRemind && activeCount > 0) {
                     Button(

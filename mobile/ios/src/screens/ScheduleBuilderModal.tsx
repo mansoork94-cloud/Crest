@@ -5,6 +5,7 @@ import {
   Modal,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   TouchableOpacity,
@@ -88,6 +89,7 @@ export function ScheduleBuilderModal({
 
   // All sections collapsed by default
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [includeAllRoles, setIncludeAllRoles] = useState(false);
   const [editingRow, setEditingRow] = useState<SchedulableRow | null>(null);
   const [rowUids, setRowUids] = useState<string[]>([]);
   const [rowTime, setRowTime] = useState('');
@@ -125,18 +127,30 @@ export function ScheduleBuilderModal({
     };
   }, [visible, selectedDate]);
 
-  const eligibleStaff = useMemo(
-    () => staffUsers.filter((u) => (u.role || '').toLowerCase() !== 'client'),
-    [staffUsers]
-  );
+  const eligibleStaff = useMemo(() => {
+    const allStaffRoles = new Set([
+      'project staff',
+      'admin',
+      'administrator',
+      'manager',
+      'supervisor',
+      'office-staff',
+      'office staff',
+      'sales',
+    ]);
+    return staffUsers.filter((u) => {
+      const r = (u.role || '').trim().toLowerCase();
+      return includeAllRoles ? allStaffRoles.has(r) : r === 'project staff';
+    });
+  }, [staffUsers, includeAllRoles]);
 
   const staffNameByUid = useMemo(() => {
     const map: Record<string, string> = {};
-    eligibleStaff.forEach((u) => {
+    staffUsers.forEach((u) => {
       map[u.uid] = u.displayName || u.email;
     });
     return map;
-  }, [eligibleStaff]);
+  }, [staffUsers]);
 
   const blockedSet = useMemo(
     () => new Set([...offDayUids, ...dayInLieuUids, ...restDaySwapUids, ...approvedLeaveUids]),
@@ -451,6 +465,37 @@ export function ScheduleBuilderModal({
               <Text style={styles.kpiLabel}>LEAVE / OFF</Text>
               <Text style={[styles.kpiVal, { color: '#BE123C' }]}>{blockedSet.size}</Text>
             </View>
+          </View>
+
+          {/* Staff Filter Toggle */}
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              backgroundColor: '#FFFFFF',
+              borderRadius: 12,
+              borderWidth: 1,
+              borderColor: '#E5E7EB',
+              paddingHorizontal: 12,
+              paddingVertical: 9,
+            }}
+          >
+            <View style={{ flex: 1, paddingRight: 10 }}>
+              <Text style={{ fontSize: 12, fontWeight: '800', color: Colors.text }}>
+                Show All Active Staff
+              </Text>
+              <Text style={{ fontSize: 10, color: Colors.textMuted, marginTop: 1 }}>
+                {includeAllRoles
+                  ? `Admin, Manager, Supervisor, Office, Sales & Project Staff (${eligibleStaff.length})`
+                  : `Project Staff only (${eligibleStaff.length})`}
+              </Text>
+            </View>
+            <Switch
+              value={includeAllRoles}
+              onValueChange={setIncludeAllRoles}
+              trackColor={{ false: '#D1D5DB', true: Colors.green }}
+            />
           </View>
 
           {loading ? (

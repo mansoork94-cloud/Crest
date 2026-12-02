@@ -149,6 +149,10 @@ export interface AdminPurchaseRequestRecord {
 
 export interface AdminMobileSummary {
   date: string;
+  mobilePermissions?: {
+    canCreateModules?: boolean;
+    canManageUsers?: boolean;
+  };
   users: AdminUserRecord[];
   liveAttendance: AdminLiveAttendanceItem[];
   notCheckedIn: AdminUserRecord[];

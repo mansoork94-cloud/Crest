@@ -44,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.crestsolutions.field.data.AdminMobileSummary
+import com.crestsolutions.field.data.AdminUserRecord
 import com.crestsolutions.field.data.AmcItem
 import com.crestsolutions.field.data.AttendanceRequestItem
 import com.crestsolutions.field.data.GeneralTaskItem
@@ -304,6 +305,9 @@ fun AdminPeopleScreen(
     summary: AdminMobileSummary?,
     requests: List<AttendanceRequestItem>,
     isBusy: Boolean,
+    canManageUsers: Boolean = false,
+    onCreateUser: () -> Unit = {},
+    onEditUser: (AdminUserRecord) -> Unit = {},
     onRemindNotCheckedIn: (List<String>) -> Unit,
     onReviewRequest: (String, String) -> Unit,
     onToggleUserStatus: (String, String) -> Unit
@@ -401,6 +405,19 @@ fun AdminPeopleScreen(
                     }
                 }
                 2 -> {
+                    if (canManageUsers) {
+                        item {
+                            Button(
+                                onClick = onCreateUser,
+                                enabled = !isBusy,
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = CrestGreen, contentColor = Color.White)
+                            ) {
+                                Text("+ Add New User", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
                     item {
                         OutlinedTextField(
                             value = search,
@@ -416,7 +433,13 @@ fun AdminPeopleScreen(
                     }
                     items(filtered, key = { it.uid }) { u ->
                         val isActive = u.status.equals("active", true)
-                        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .then(if (canManageUsers) Modifier.clickable { onEditUser(u) } else Modifier),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color.White)
+                        ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(12.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -426,21 +449,34 @@ fun AdminPeopleScreen(
                                     Text(u.displayName, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                     Text("${u.role.uppercase()} • ${u.email}", fontSize = 11.sp, color = Color.Gray)
                                 }
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(if (isActive) CrestMintBg else Color(0xFFFEE2E2))
-                                        .clickable(enabled = !isBusy) {
-                                            onToggleUserStatus(u.uid, if (isActive) "inactive" else "active")
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    if (canManageUsers) {
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(Color(0xFFEFF6FF))
+                                                .clickable(enabled = !isBusy) { onEditUser(u) }
+                                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                                        ) {
+                                            Text("EDIT", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF1D4ED8))
                                         }
-                                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                                ) {
-                                    Text(
-                                        text = if (isActive) "ACTIVE" else "INACTIVE",
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = if (isActive) CrestForest else Color(0xFFB91C1C)
-                                    )
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(if (isActive) CrestMintBg else Color(0xFFFEE2E2))
+                                            .clickable(enabled = !isBusy && canManageUsers) {
+                                                onToggleUserStatus(u.uid, if (isActive) "inactive" else "active")
+                                            }
+                                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                                    ) {
+                                        Text(
+                                            text = if (isActive) "ACTIVE" else "INACTIVE",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = if (isActive) CrestForest else Color(0xFFB91C1C)
+                                        )
+                                    }
                                 }
                             }
                         }

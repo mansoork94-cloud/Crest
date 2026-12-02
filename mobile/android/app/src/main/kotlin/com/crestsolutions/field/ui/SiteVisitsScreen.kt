@@ -57,6 +57,8 @@ fun SiteVisitsScreen(
     isBusy: Boolean,
     canRemind: Boolean = false,
     onRemind: (visitId: String?) -> Unit = {},
+    canCreate: Boolean = false,
+    onCreateNew: () -> Unit = {},
     onUpdateStatus: (visitId: String, status: String) -> Unit
 ) {
     val context = LocalContext.current
@@ -94,6 +96,17 @@ fun SiteVisitsScreen(
                     KpiMiniCard("Total", visits.size.toString(), Modifier.weight(1f))
                     KpiMiniCard("Planned", visits.count { it.status.equals("planned", true) }.toString(), Modifier.weight(1f))
                     KpiMiniCard("Completed", visits.count { it.status.equals("completed", true) }.toString(), Modifier.weight(1f))
+                }
+                if (canCreate) {
+                    Button(
+                        onClick = onCreateNew,
+                        enabled = !isBusy,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = CrestGreen, contentColor = Color.White)
+                    ) {
+                        Text("+ New Site Visit", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
                 if (canRemind && pendingCount > 0) {
                     Button(

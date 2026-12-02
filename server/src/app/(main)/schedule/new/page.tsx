@@ -236,13 +236,27 @@ function CreateScheduleContent() {
 
   const staffUsers = useMemo(() => {
     if (!allUsers) return [];
+    const allowedAllStaffRoles = new Set([
+      'project staff',
+      'admin',
+      'administrator',
+      'manager',
+      'supervisor',
+      'office-staff',
+      'office staff',
+      'sales',
+    ]);
     return allUsers.filter(user => {
-        const isActive = user.status === 'active';
-        const isNotClient = user.role !== 'client';
+        const isStatusActive = String(user.status || '').toLowerCase() === 'active';
+        const jobType = String(user.jobType || '').toLowerCase();
+        const isNotSeparated = jobType !== 'resigned' && jobType !== 'terminated';
+        if (!isStatusActive || !isNotSeparated) return false;
+
+        const role = String(user.role || '').trim().toLowerCase();
         if (!includeAllRoles) {
-            return isActive && user.role === 'project staff';
+            return role === 'project staff';
         }
-        return isActive && isNotClient;
+        return allowedAllStaffRoles.has(role);
     });
   }, [allUsers, includeAllRoles]);
 
@@ -295,7 +309,6 @@ function CreateScheduleContent() {
         return { userId: u.uid, userName: u.displayName || u.email || 'Unknown', photoURL: u.photoURL, status };
     });
     const available = staffUsers
-        .filter(u => !['admin'].includes(u.role))
         .filter(u => !assignedUids.has(u.uid) && !allOffDutyUids.has(u.uid))
         .map(u => ({ userId: u.uid, userName: u.displayName || u.email || 'Unknown', photoURL: u.photoURL }));
     return { assigned, offDuty, available };
@@ -989,7 +1002,9 @@ function CreateScheduleContent() {
                     <div className="flex flex-wrap items-center gap-6">
                         <div className="flex items-center space-x-2">
                             <Switch id="include-all-roles" checked={includeAllRoles} onCheckedChange={setIncludeAllRoles} />
-                            <Label htmlFor="include-all-roles" className="text-xs font-semibold cursor-pointer text-gray-700">Include All Roles</Label>
+                            <Label htmlFor="include-all-roles" className="text-xs font-semibold cursor-pointer text-gray-700">
+                              Show All Staff (Admin, Manager, Supervisor, Office, Sales)
+                            </Label>
                         </div>
                         <div className="flex items-center space-x-2">
                             <Switch id="show-only-assigned" checked={showOnlyAssigned} onCheckedChange={setShowOnlyAssigned} />
@@ -1923,7 +1938,7 @@ function CreateScheduleContent() {
                 </TabsContent>
 
                 <TabsContent value="workload" className="mt-0 space-y-3">
-                    {staffUsers.filter(u => !['admin'].includes(u.role)).map((u) => {
+                    {staffUsers.map((u) => {
                         const memberActivity = staffingSummary.assigned.find(m => m.userId === u.uid);
                         const offEntry = staffingSummary.offDuty.find(o => o.userId === u.uid);
                         const taskCount = memberActivity?.activities.length || 0;

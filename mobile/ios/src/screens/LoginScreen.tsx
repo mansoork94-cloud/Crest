@@ -28,7 +28,7 @@ export function LoginScreen({
   errorMessage: string | null;
   onLogin: (email: string, password: string, serverUrl: string) => void;
 }) {
-  const [serverUrl, setServerUrl] = useState(initialServerUrl);
+  const serverUrl = initialServerUrl;
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -54,17 +54,6 @@ export function LoginScreen({
 
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Sign In</Text>
-
-          <Text style={styles.label}>Server URL</Text>
-          <TextInput
-            style={styles.input}
-            value={serverUrl}
-            onChangeText={setServerUrl}
-            placeholder="http://192.168.70.125:9002"
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="url"
-          />
 
           <Text style={styles.label}>Email</Text>
           <TextInput

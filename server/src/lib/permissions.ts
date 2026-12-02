@@ -25,7 +25,9 @@ export type CrestModuleKey =
   | 'reports'
   | 'users'
   | 'settings'
-  | 'mobile_app';
+  | 'mobile_app'
+  | 'mobile_module_create'
+  | 'mobile_user_management';
 
 export type PermissionMatrix = Record<CrestRoleKey, Record<CrestModuleKey, PermissionLevel>>;
 
@@ -107,6 +109,8 @@ export const CREST_MODULES: Array<{
   { key: 'users', label: 'Users & Role Management', category: 'HR & Admin' },
   { key: 'settings', label: 'Settings, Points & Database', category: 'HR & Admin' },
   { key: 'mobile_app', label: 'Mobile App (Android & iOS)', category: 'Business & Mobile' },
+  { key: 'mobile_module_create', label: 'Mobile App: Create Module Entries (TS / Tasks / Visits / Inspections)', category: 'Business & Mobile' },
+  { key: 'mobile_user_management', label: 'Mobile App: User Management (Add / Edit / Role / Status)', category: 'HR & Admin' },
 ];
 
 export const DEFAULT_PERMISSION_MATRIX: PermissionMatrix = {
@@ -126,6 +130,8 @@ export const DEFAULT_PERMISSION_MATRIX: PermissionMatrix = {
     users: 'full',
     settings: 'full',
     mobile_app: 'full',
+    mobile_module_create: 'full',
+    mobile_user_management: 'full',
   },
   manager: {
     dashboard: 'full',
@@ -143,6 +149,8 @@ export const DEFAULT_PERMISSION_MATRIX: PermissionMatrix = {
     users: 'view',
     settings: 'assigned',
     mobile_app: 'full',
+    mobile_module_create: 'full',
+    mobile_user_management: 'none',
   },
   supervisor: {
     dashboard: 'assigned',
@@ -160,6 +168,8 @@ export const DEFAULT_PERMISSION_MATRIX: PermissionMatrix = {
     users: 'none',
     settings: 'none',
     mobile_app: 'full',
+    mobile_module_create: 'none',
+    mobile_user_management: 'none',
   },
   'project staff': {
     dashboard: 'assigned',
@@ -177,6 +187,8 @@ export const DEFAULT_PERMISSION_MATRIX: PermissionMatrix = {
     users: 'none',
     settings: 'none',
     mobile_app: 'full',
+    mobile_module_create: 'none',
+    mobile_user_management: 'none',
   },
   storekeeper: {
     dashboard: 'view',
@@ -194,6 +206,8 @@ export const DEFAULT_PERMISSION_MATRIX: PermissionMatrix = {
     users: 'none',
     settings: 'none',
     mobile_app: 'assigned',
+    mobile_module_create: 'none',
+    mobile_user_management: 'none',
   },
   'office-staff': {
     dashboard: 'full',
@@ -211,6 +225,8 @@ export const DEFAULT_PERMISSION_MATRIX: PermissionMatrix = {
     users: 'none',
     settings: 'none',
     mobile_app: 'assigned',
+    mobile_module_create: 'none',
+    mobile_user_management: 'none',
   },
   sales: {
     dashboard: 'assigned',
@@ -228,6 +244,8 @@ export const DEFAULT_PERMISSION_MATRIX: PermissionMatrix = {
     users: 'none',
     settings: 'none',
     mobile_app: 'assigned',
+    mobile_module_create: 'none',
+    mobile_user_management: 'none',
   },
   client: {
     dashboard: 'assigned',
@@ -245,6 +263,8 @@ export const DEFAULT_PERMISSION_MATRIX: PermissionMatrix = {
     users: 'none',
     settings: 'none',
     mobile_app: 'none',
+    mobile_module_create: 'none',
+    mobile_user_management: 'none',
   },
 };
 

@@ -83,6 +83,8 @@ fun TroubleshootingScreen(
     onFocusConsumed: () -> Unit = {},
     canRemind: Boolean = false,
     onRemind: (troubleshootingId: String?) -> Unit = {},
+    canCreate: Boolean = false,
+    onCreateNew: () -> Unit = {},
     onUpdateTroubleshooting: (
         id: String,
         status: String,
@@ -153,6 +155,17 @@ fun TroubleshootingScreen(
                         items.count { it.status.equals("Resolved", true) }.toString(),
                         Modifier.weight(1f)
                     )
+                }
+                if (canCreate) {
+                    Button(
+                        onClick = onCreateNew,
+                        enabled = !isBusy,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = CrestGreen, contentColor = Color.White)
+                    ) {
+                        Text("+ New Troubleshooting", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
                 if (canRemind && unresolvedCount > 0) {
                     Button(

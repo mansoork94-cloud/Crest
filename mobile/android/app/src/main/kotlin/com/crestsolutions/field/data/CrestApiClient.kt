@@ -45,8 +45,10 @@ class CrestApiClient(context: Context) {
             prefs.edit().putString("saved_user_id", value).apply()
         }
 
+    fun hasSavedSession(): Boolean = !sessionCookie.isNullOrBlank()
+
     companion object {
-        const val DEFAULT_BASE_URL = "http://192.168.70.125:9002"
+        const val DEFAULT_BASE_URL = "https://crestapi.infratechme.com"
     }
 
     private data class HttpResponse(val code: Int, val body: String)
@@ -861,12 +863,12 @@ class CrestApiClient(context: Context) {
         val list = mutableListOf<StaffUser>()
         for (i in 0 until arr.length()) {
             val o = arr.optJSONObject(i) ?: continue
-            val role = o.optString("role", "")
-            val status = o.optString("status", "active")
-            if (status.equals("inactive", ignoreCase = true)) continue
-            if (role.equals("admin", ignoreCase = true) || role.equals("administrator", ignoreCase = true) || role.equals("client", ignoreCase = true)) {
-                continue
-            }
+            val role = o.optString("role", "").trim()
+            val status = o.optString("status", "").trim()
+            val jobType = o.optString("jobType", "").trim()
+            if (!status.equals("active", ignoreCase = true)) continue
+            if (jobType.equals("Resigned", ignoreCase = true) || jobType.equals("Terminated", ignoreCase = true)) continue
+            if (role.equals("client", ignoreCase = true)) continue
             val uid = o.optString("uid").takeIf { it.isNotBlank() && it != "null" }
                 ?: o.optString("id").takeIf { it.isNotBlank() && it != "null" }
                 ?: continue
@@ -1348,7 +1350,9 @@ class CrestApiClient(context: Context) {
             meetings = meetList,
             salesCompaniesCount = o.optInt("salesCompaniesCount", 0),
             tickets = tktList,
-            purchaseRequests = prList
+            purchaseRequests = prList,
+            canCreateModules = o.optJSONObject("mobilePermissions")?.optBoolean("canCreateModules", true) ?: true,
+            canManageUsers = o.optJSONObject("mobilePermissions")?.optBoolean("canManageUsers", false) ?: false
         )
     }
 
@@ -1546,6 +1550,236 @@ class CrestApiClient(context: Context) {
         val payload = JSONObject().apply { put("status", nextStatus) }
         val res = request("PATCH", "/api/db/users/$uid", payload)
         if (res.code !in 200..299) throw Exception("Failed to update user (${res.code})")
+    }
+
+    suspend fun createAdminUser(
+        displayName: String,
+        email: String,
+        password: String,
+        role: String,
+        phoneNumber: String,
+        status: String
+    ): Result<Unit> = runCatching {
+        val payload = JSONObject().apply {
+            put("displayName", displayName.trim())
+            put("email", email.trim().lowercase())
+            put("password", password)
+            put("role", role)
+            put("phoneNumber", phoneNumber.trim())
+            put("status", status)
+        }
+        val res = request("POST", "/api/admin/users", payload)
+        if (res.code !in 200..299) {
+            val errMsg = runCatching { JSONObject(res.body).optString("error") }.getOrNull()
+            throw Exception(errMsg?.takeIf { it.isNotBlank() } ?: "Failed to create user (${res.code})")
+        }
+    }
+
+    suspend fun updateAdminUser(
+        uid: String,
+        displayName: String,
+        role: String,
+        phoneNumber: String,
+        status: String,
+        newPassword: String?
+    ): Result<Unit> = runCatching {
+        val payload = JSONObject().apply {
+            put("uid", uid)
+            put("displayName", displayName.trim())
+            put("role", role)
+            put("phoneNumber", phoneNumber.trim())
+            put("status", status)
+            if (!newPassword.isNullOrBlank()) put("password", newPassword.trim())
+        }
+        val res = request("PATCH", "/api/admin/users", payload)
+        if (res.code !in 200..299) {
+            val errMsg = runCatching { JSONObject(res.body).optString("error") }.getOrNull()
+            throw Exception(errMsg?.takeIf { it.isNotBlank() } ?: "Failed to update user (${res.code})")
+        }
+    }
+
+    suspend fun createTroubleshooting(
+        title: String,
+        date: String,
+        clientName: String,
+        projectName: String,
+        concernPerson: String,
+        contactNumber: String,
+        supportType: String,
+        status: String,
+        issueNotes: String,
+        assignedStaff: List<StaffUser>,
+        createdByUid: String,
+        createdByName: String
+    ): Result<Unit> = runCatching {
+        val nowIso = Instant.now().toString()
+        val membersArr = JSONArray()
+        val memberUidsArr = JSONArray()
+        assignedStaff.forEach { s ->
+            memberUidsArr.put(s.uid)
+            membersArr.put(JSONObject().apply {
+                put("uid", s.uid)
+                put("displayName", s.displayName.ifBlank { s.email })
+                put("role", "member")
+            })
+        }
+        val payload = JSONObject().apply {
+            put("title", title.trim())
+            put("date", date.trim())
+            put("sessionDate", date.trim())
+            if (clientName.isNotBlank()) put("clientName", clientName.trim())
+            if (projectName.isNotBlank()) put("projectName", projectName.trim())
+            if (concernPerson.isNotBlank()) put("concernPerson", concernPerson.trim())
+            if (contactNumber.isNotBlank()) put("contactNumber", contactNumber.trim())
+            put("supportType", supportType.ifBlank { "Onsite" })
+            put("status", status.ifBlank { "Pending" })
+            put("issueNotes", issueNotes.trim())
+            put("members", membersArr)
+            put("memberUids", memberUidsArr)
+            put("createdByUid", createdByUid)
+            put("createdByName", createdByName)
+            put("createdAt", nowIso)
+            put("updatedAt", nowIso)
+        }
+        val res = request("POST", "/api/db/troubleshooting", payload)
+        if (res.code !in 200..299) throw Exception("Failed to create troubleshooting (${res.code})")
+    }
+
+    suspend fun createGeneralTask(
+        title: String,
+        dueDate: String,
+        priority: String,
+        status: String,
+        description: String,
+        timeIn: String,
+        timeOut: String?,
+        assignedStaff: List<StaffUser>,
+        assistanceStaff: List<StaffUser>,
+        createdByUid: String,
+        createdByName: String
+    ): Result<Unit> = runCatching {
+        val nowIso = Instant.now().toString()
+        val assignedArr = JSONArray()
+        val assignedUidsArr = JSONArray()
+        assignedStaff.forEach { s ->
+            assignedUidsArr.put(s.uid)
+            assignedArr.put(JSONObject().apply {
+                put("uid", s.uid)
+                put("displayName", s.displayName.ifBlank { s.email })
+            })
+        }
+        val assistArr = JSONArray()
+        val assistUidsArr = JSONArray()
+        assistanceStaff.forEach { s ->
+            assistUidsArr.put(s.uid)
+            assistArr.put(JSONObject().apply {
+                put("uid", s.uid)
+                put("displayName", s.displayName.ifBlank { s.email })
+            })
+        }
+        val payload = JSONObject().apply {
+            put("title", title.trim())
+            put("taskDate", dueDate.trim())
+            put("dueDate", dueDate.trim())
+            put("priority", priority.ifBlank { "Medium" })
+            put("status", status.ifBlank { "To-do" })
+            put("description", description.trim())
+            if (timeIn.isNotBlank()) put("timeIn", timeIn.trim())
+            if (!timeOut.isNullOrBlank()) put("timeOut", timeOut.trim())
+            put("assignedTo", assignedArr)
+            put("assignedToUids", assignedUidsArr)
+            put("assistance", assistArr)
+            put("assistanceUids", assistUidsArr)
+            put("createdByUid", createdByUid)
+            put("createdByName", createdByName)
+            put("createdAt", nowIso)
+            put("updatedAt", nowIso)
+        }
+        val res = request("POST", "/api/db/generalTasks", payload)
+        if (res.code !in 200..299) throw Exception("Failed to create general task (${res.code})")
+    }
+
+    suspend fun createSiteVisit(
+        title: String,
+        date: String,
+        time: String,
+        clientName: String,
+        status: String,
+        notes: String,
+        assignedStaff: List<StaffUser>,
+        createdByUid: String,
+        createdByName: String
+    ): Result<Unit> = runCatching {
+        val nowIso = Instant.now().toString()
+        val membersArr = JSONArray()
+        val memberUidsArr = JSONArray()
+        assignedStaff.forEach { s ->
+            memberUidsArr.put(s.uid)
+            membersArr.put(JSONObject().apply {
+                put("uid", s.uid)
+                put("displayName", s.displayName.ifBlank { s.email })
+                put("role", "member")
+            })
+        }
+        val payload = JSONObject().apply {
+            put("title", title.trim())
+            put("date", date.trim())
+            if (time.isNotBlank()) put("time", time.trim())
+            if (clientName.isNotBlank()) put("clientName", clientName.trim())
+            put("status", status.ifBlank { "planned" })
+            put("notes", notes.trim())
+            put("members", membersArr)
+            put("memberUids", memberUidsArr)
+            put("createdByUid", createdByUid)
+            put("createdByName", createdByName)
+            put("createdAt", nowIso)
+            put("updatedAt", nowIso)
+        }
+        val res = request("POST", "/api/db/site-visits", payload)
+        if (res.code !in 200..299) throw Exception("Failed to create site visit (${res.code})")
+    }
+
+    suspend fun createInspection(
+        title: String,
+        siteName: String,
+        inspectionType: String,
+        date: String,
+        status: String,
+        admccInspectorName: String,
+        admccInspectorMobile: String,
+        summary: String,
+        inspectors: List<StaffUser>,
+        createdByUid: String,
+        createdByName: String
+    ): Result<Unit> = runCatching {
+        val nowIso = Instant.now().toString()
+        val inspArr = JSONArray()
+        val inspUidsArr = JSONArray()
+        inspectors.forEach { s ->
+            inspUidsArr.put(s.uid)
+            inspArr.put(JSONObject().apply {
+                put("uid", s.uid)
+                put("displayName", s.displayName.ifBlank { s.email })
+            })
+        }
+        val payload = JSONObject().apply {
+            put("title", title.trim())
+            put("siteName", siteName.trim())
+            put("inspectionType", inspectionType.ifBlank { "ADMCC" })
+            put("date", date.trim())
+            put("status", status.ifBlank { "Scheduled" })
+            if (admccInspectorName.isNotBlank()) put("admccInspectorName", admccInspectorName.trim())
+            if (admccInspectorMobile.isNotBlank()) put("admccInspectorMobile", admccInspectorMobile.trim())
+            put("summary", summary.trim())
+            put("inspectors", inspArr)
+            put("inspectorUids", inspUidsArr)
+            put("createdByUid", createdByUid)
+            put("createdByName", createdByName)
+            put("createdAt", nowIso)
+            put("updatedAt", nowIso)
+        }
+        val res = request("POST", "/api/db/inspections", payload)
+        if (res.code !in 200..299) throw Exception("Failed to create inspection (${res.code})")
     }
 
     private fun parseUserProfile(o: JSONObject): UserProfileDetails = UserProfileDetails(
