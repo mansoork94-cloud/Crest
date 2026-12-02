@@ -89,8 +89,11 @@ function StaffMemberReportContent() {
             return null;
         }
         
-        // System start date for overall points
-        const overallStart = weights.calculationStartDate ? startOfDay(new Date(weights.calculationStartDate)) : null;
+        // System start date for overall points (supports exact ISO reset timestamp)
+        const rawCalcStart = weights.calculationStartDate ? String(weights.calculationStartDate) : '';
+        const overallStart = rawCalcStart
+            ? (rawCalcStart.includes('T') ? new Date(rawCalcStart) : startOfDay(new Date(rawCalcStart)))
+            : null;
 
         const activities: {
             date: Date;

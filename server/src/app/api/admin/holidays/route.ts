@@ -40,6 +40,45 @@ export async function GET() {
   }
 }
 
+function buildHolidayPushBody(name: string, type: string, dateLabel: string, note?: string): string {
+  const lower = name.toLowerCase();
+  let greeting = `🎉 Happy ${name}! ${type} announced for ${dateLabel}. Wishing you a wonderful holiday!`;
+  if (lower.includes('eid')) greeting = `🌙 Eid Mubarak! ${name} (${type}) announced for ${dateLabel}. Wishing you joy and blessings!`;
+  else if (lower.includes('national day')) greeting = `🇦🇪 Happy ${name}! ${type} announced for ${dateLabel}. Wishing you a proud and joyful holiday!`;
+  else if (lower.includes('new year')) greeting = `✨ Happy ${name}! ${type} announced for ${dateLabel}. Wishing you a wonderful year ahead!`;
+  return note?.trim() ? `${greeting} • ${note.trim()}` : greeting;
+}
+
+async function notifyAllActiveStaffAboutHoliday(name: string, type: string, dateLabel: string, note?: string): Promise<number> {
+  const activeStaff = await db.user.findMany({
+    where: { status: 'active' },
+    select: { id: true, role: true },
+  });
+  const title = `🎉 ${type}: ${name} (${dateLabel})`;
+  const bodyText = buildHolidayPushBody(name, type, dateLabel, note);
+  const url = '/schedule';
+
+  const targets = activeStaff.filter((u) => String(u.role || '').toLowerCase() !== 'client');
+  await Promise.all(
+    targets.map(async (u) => {
+      await db.appNotification
+        .create({
+          data: {
+            userId: u.id,
+            title,
+            body: bodyText,
+            url,
+            read: false,
+          },
+        })
+        .catch(() => {});
+      await sendFcmPushToUser(u.id, title, bodyText, url).catch(() => {});
+    })
+  );
+  DataService.invalidateCache('appNotifications');
+  return targets.length;
+}
+
 export async function POST(request: Request) {
   try {
     const user = await getSessionUser();
@@ -48,6 +87,23 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json().catch(() => ({}));
+
+    // Support manual push notification for an already-saved holiday
+    if (body?.action === 'notify') {
+      const id = String(body?.id || '').trim();
+      const all = await listPublicHolidays();
+      const target = all.find((h) => h.id === id);
+      if (!target) {
+        return NextResponse.json({ error: 'Holiday not found' }, { status: 404 });
+      }
+      const notifiedCount = await notifyAllActiveStaffAboutHoliday(
+        target.name,
+        target.type,
+        target.date,
+        target.note
+      );
+      return NextResponse.json({ success: true, notifiedCount });
+    }
     const startDate = String(body?.startDate || body?.date || '').trim();
     const endDate = String(body?.endDate || startDate).trim();
     const name = String(body?.name || '').trim();
@@ -95,40 +151,15 @@ export async function POST(request: Request) {
     }
 
     // Notify all active staff about the newly announced holiday (in-app + FCM push)
+    let notifiedCount = 0;
     try {
-      const activeStaff = await db.user.findMany({
-        where: { status: 'active' },
-        select: { id: true, role: true },
-      });
       const dateLabel = startDate === endDate ? startDate : `${startDate} to ${endDate}`;
-      const title = `${type}: ${name} (${dateLabel})`;
-      const bodyText = `${name} (${type}) has been announced for ${dateLabel}.${note ? ` ${note}` : ''}`;
-      const url = '/schedule';
-
-      await Promise.all(
-        activeStaff
-          .filter((u) => String(u.role || '').toLowerCase() !== 'client')
-          .map(async (u) => {
-            await db.appNotification
-              .create({
-                data: {
-                  userId: u.id,
-                  title,
-                  body: bodyText,
-                  url,
-                  read: false,
-                },
-              })
-              .catch(() => {});
-            await sendFcmPushToUser(u.id, title, bodyText, url).catch(() => {});
-          })
-      );
-      DataService.invalidateCache('appNotifications');
+      notifiedCount = await notifyAllActiveStaffAboutHoliday(name, type, dateLabel, note);
     } catch (notifyErr: any) {
       console.warn('[Holidays POST] Notification warning:', notifyErr?.message || notifyErr);
     }
 
-    return NextResponse.json({ holiday: savedHolidays[0], holidays: savedHolidays });
+    return NextResponse.json({ holiday: savedHolidays[0], holidays: savedHolidays, notifiedCount });
   } catch (error: any) {
     console.error('[Holidays POST] Error:', error);
     return NextResponse.json({ error: error?.message || 'Failed to save holiday' }, { status: 500 });

@@ -2,6 +2,25 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { DataService } from '@/services/data-service';
 import { sendFcmPushToUser } from '@/lib/fcm';
+import { listPublicHolidays } from '@/lib/holidays';
+
+function isSundayDate(dateStr: string): boolean {
+  const parts = String(dateStr || '').split('-').map(Number);
+  if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) return false;
+  return new Date(parts[0], parts[1] - 1, parts[2]).getDay() === 0;
+}
+
+function holidayGreeting(name: string, note?: string): string {
+  const lower = name.toLowerCase();
+  let msg = `🎉 Happy ${name}! Wishing you a relaxing and wonderful holiday!`;
+  if (lower.includes('eid')) msg = `🌙 Eid Mubarak! Wishing you and your family joy, peace, and blessings on ${name}.`;
+  else if (lower.includes('national day')) msg = `🇦🇪 Happy ${name}! Wishing you a proud and joyful holiday with your loved ones.`;
+  else if (lower.includes('new year')) msg = `✨ Happy ${name}! Wishing you a wonderful and successful year ahead.`;
+  else if (lower.includes('christmas')) msg = `🎄 Merry Christmas! Wishing you warmth, peace, and happiness.`;
+  else if (lower.includes('diwali') || lower.includes('deepavali')) msg = `🪔 Happy Diwali! Wishing you light, happiness, and prosperity.`;
+  else if (lower.includes('ramadan')) msg = `🌙 Ramadan Kareem! Wishing you peace and blessings.`;
+  return note?.trim() ? `${msg} • ${note.trim()}` : msg;
+}
 
 function parseJson<T>(raw: any, fallback: T): T {
   if (raw == null) return fallback;
@@ -48,6 +67,7 @@ export async function POST(request: Request) {
       meetings,
       tickets,
       approvedLeaves,
+      holidays,
     ] = await Promise.all([
       DataService.getScheduleById(rawDate).catch(() => null),
       DataService.getCollection('users').catch(() => []),
@@ -60,7 +80,10 @@ export async function POST(request: Request) {
       DataService.getCollection('meetings').catch(() => []),
       DataService.getCollection('tickets').catch(() => []),
       db.leaveRequest.findMany({ where: { status: 'Approved' } }).catch(() => []),
+      listPublicHolidays().catch(() => []),
     ]);
+
+    const holidayForDate = (holidays || []).find((h) => h.date === rawDate) || null;
 
     const approvedLeaveByUser = new Map<string, { type: string; reason: string }>();
     for (const lv of approvedLeaves || []) {
@@ -268,6 +291,7 @@ export async function POST(request: Request) {
 
         const myItems = userItemsMap.get(uid) || [];
 
+        let userTitle = title;
         let bodyText: string;
         if (dayStatus) {
           bodyText = `You are on ${dayStatus} for ${rawDate}.${leaveNote ? ` ${leaveNote}` : ''}`;
@@ -275,6 +299,12 @@ export async function POST(request: Request) {
           const preview = myItems.slice(0, 2).join(', ');
           const extra = myItems.length > 2 ? ` +${myItems.length - 2} more` : '';
           bodyText = `You have ${myItems.length} assignment${myItems.length > 1 ? 's' : ''} for ${rawDate}: ${preview}${extra}.`;
+        } else if (holidayForDate) {
+          userTitle = `🎉 ${holidayForDate.type}: ${holidayForDate.name} (${rawDate})`;
+          bodyText = holidayGreeting(holidayForDate.name, holidayForDate.note);
+        } else if (isSundayDate(rawDate)) {
+          userTitle = `☀️ Sunday — Weekly Holiday (${rawDate})`;
+          bodyText = '☀️ Happy Sunday! Enjoy your well-deserved weekly rest day.';
         } else {
           bodyText = `The daily schedule for ${rawDate} has been finalized. Tap to view the schedule.`;
         }
@@ -283,7 +313,7 @@ export async function POST(request: Request) {
           await db.appNotification.create({
             data: {
               userId: uid,
-              title,
+              title: userTitle,
               body: bodyText,
               url,
               read: false,
@@ -294,7 +324,7 @@ export async function POST(request: Request) {
           console.warn('[ScheduleNotify] Failed to save AppNotification:', err?.message || err);
         }
 
-        await sendFcmPushToUser(uid, title, bodyText, url).catch(() => {});
+        await sendFcmPushToUser(uid, userTitle, bodyText, url).catch(() => {});
       })
     );
 

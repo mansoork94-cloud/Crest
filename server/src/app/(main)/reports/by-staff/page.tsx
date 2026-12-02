@@ -146,7 +146,10 @@ export default function ReportByStaffPage() {
         if (!mounted || isLoading || !dateRange || !staffUsers || !projects || !appointments || !tickets || !siteVisits || !troubleshootings || !amcs || !meetings || !generalTasks || !inspections || !ppmReports || !weights) return [];
 
         const staffToConsider = selectedStaffId ? staffUsers.filter(s => s.uid === selectedStaffId) : staffUsers;
-        const overallStart = weights.calculationStartDate ? startOfDay(new Date(weights.calculationStartDate)) : null;
+        const rawCalcStart = weights.calculationStartDate ? String(weights.calculationStartDate) : '';
+        const overallStart = rawCalcStart
+            ? (rawCalcStart.includes('T') ? new Date(rawCalcStart) : startOfDay(new Date(rawCalcStart)))
+            : null;
 
         const w = {
             projectWork: weights?.projectWork ?? 10,

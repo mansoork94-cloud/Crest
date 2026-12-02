@@ -64,9 +64,22 @@ export async function GET() {
     }
 
     const now = new Date();
-    const monthRange = { start: startOfMonth(now), end: endOfDay(now) };
-    const startCalc = safeDate(weights?.calculationStartDate);
-    const overallRange = startCalc ? { start: startOfDay(startCalc), end: endOfDay(now) } : null;
+    const rawCalcStart = weights?.calculationStartDate ? String(weights.calculationStartDate) : '';
+    const startCalc = safeDate(rawCalcStart);
+    const effectiveStart = startCalc
+      ? rawCalcStart.includes('T')
+        ? startCalc
+        : startOfDay(startCalc)
+      : null;
+
+    if (effectiveStart && effectiveStart > endOfDay(now)) {
+      return NextResponse.json({ isEnabled: true, overallPoints: 0, monthlyPoints: 0 });
+    }
+
+    const monthStart = startOfMonth(now);
+    const effectiveMonthStart = effectiveStart && effectiveStart > monthStart ? effectiveStart : monthStart;
+    const monthRange = { start: effectiveMonthStart, end: endOfDay(now) };
+    const overallRange = effectiveStart ? { start: effectiveStart, end: endOfDay(now) } : null;
 
     const w = {
       projectWork: Number(weights?.projectWork ?? 10),

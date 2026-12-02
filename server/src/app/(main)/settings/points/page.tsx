@@ -357,12 +357,17 @@ export default function PointConfigurationPage() {
           <CardContent className="p-4 pt-2 space-y-2.5">
             <Input
               type="date"
-              value={formData.calculationStartDate || ''}
+              value={formData.calculationStartDate ? formData.calculationStartDate.slice(0, 10) : ''}
               onChange={(e) =>
                 setFormData((prev) => ({ ...prev, calculationStartDate: e.target.value }))
               }
               className="h-9 text-xs"
             />
+            {formData.calculationStartDate && formData.calculationStartDate.includes('T') && (
+              <p className="text-[11px] font-semibold text-red-600 bg-red-50 border border-red-100 rounded-lg px-2.5 py-1.5">
+                All users reset to 0 from {new Date(formData.calculationStartDate).toLocaleString()}. Save changes to apply.
+              </p>
+            )}
             <div className="flex flex-wrap gap-1.5">
               <Button type="button" variant="outline" size="sm" onClick={setStartOfMonth} className="h-7 text-[11px]">
                 This Month
@@ -374,10 +379,15 @@ export default function PointConfigurationPage() {
                 type="button"
                 variant="ghost"
                 size="sm"
-                onClick={() => setFormData((prev) => ({ ...prev, calculationStartDate: '' }))}
-                className="h-7 text-[11px] text-red-600 hover:bg-red-50"
+                onClick={() =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    calculationStartDate: new Date().toISOString(),
+                  }))
+                }
+                className="h-7 text-[11px] text-red-600 hover:bg-red-50 font-semibold"
               >
-                Clear (Lifetime)
+                Clear (Reset All to 0)
               </Button>
             </div>
           </CardContent>

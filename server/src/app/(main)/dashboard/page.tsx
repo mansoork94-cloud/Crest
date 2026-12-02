@@ -226,11 +226,22 @@ export default function DashboardPage() {
     if (!mounted || !allUsers || !projects || !troubleshootings || !amcs || !generalTasks || !inspections || !siteVisits || !ppmReports || !weights) return [];
 
     const now = new Date();
-    const monthRange = { start: startOfMonth(now), end: endOfDay(now) };
-    
-    const overallRange = weights?.calculationStartDate 
-        ? { start: startOfDay(new Date(weights.calculationStartDate)), end: endOfDay(now) }
+    const rawCalcStart = weights?.calculationStartDate ? String(weights.calculationStartDate) : '';
+    const parsedCalcStart = rawCalcStart ? new Date(rawCalcStart) : null;
+    const effectiveStart =
+      parsedCalcStart && !Number.isNaN(parsedCalcStart.getTime())
+        ? rawCalcStart.includes('T')
+          ? parsedCalcStart
+          : startOfDay(parsedCalcStart)
         : null;
+
+    const monthStart = startOfMonth(now);
+    const effectiveMonthStart = effectiveStart && effectiveStart > monthStart ? effectiveStart : monthStart;
+    const endToday = endOfDay(now);
+    const monthRange = { start: effectiveMonthStart > endToday ? endToday : effectiveMonthStart, end: endToday };
+    const overallRange = effectiveStart
+      ? { start: effectiveStart > endToday ? endToday : effectiveStart, end: endToday }
+      : null;
 
     const w = {
       projectWork: weights?.projectWork ?? 10,

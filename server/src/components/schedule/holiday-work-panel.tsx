@@ -15,6 +15,7 @@ import {
   Sun,
   Trash2,
   AlertCircle,
+  BellRing,
 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -407,10 +408,37 @@ export function HolidayWorkPanel({
   onDeleteHoliday,
   onOpenGiveLeave,
 }: HolidayWorkPanelProps) {
+  const { toast } = useToast();
   const [holidayTypeFilter, setHolidayTypeFilter] = useState<'all' | 'public' | 'normal'>('all');
   const [lieuFilter, setLieuFilter] = useState<'all' | 'owed' | 'given'>('all');
   const [staffFilter, setStaffFilter] = useState<string>('all');
   const [search, setSearch] = useState('');
+  const [notifyingHolidayId, setNotifyingHolidayId] = useState<string | null>(null);
+
+  const handleNotifyHoliday = async (h: PublicHolidayItem) => {
+    setNotifyingHolidayId(h.id);
+    try {
+      const res = await fetch('/api/admin/holidays', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'notify', id: h.id }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || 'Failed to notify staff');
+      toast({
+        title: 'Holiday Notification Sent',
+        description: `Notified ${data.notifiedCount ?? 'all'} active staff about ${h.name} (${h.date}).`,
+      });
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Notification Failed',
+        description: err?.message || 'Could not send holiday notification.',
+      });
+    } finally {
+      setNotifyingHolidayId(null);
+    }
+  };
 
   const userById = useMemo(() => {
     const map = new Map<string, UserProfile>();
@@ -632,6 +660,19 @@ export function HolidayWorkPanel({
                   </Badge>
                   {canEdit && (
                     <div className="inline-flex items-center gap-1 ml-1">
+                      <button
+                        type="button"
+                        onClick={() => handleNotifyHoliday(h)}
+                        disabled={notifyingHolidayId === h.id}
+                        className="text-amber-600 hover:text-amber-700 p-0.5 rounded disabled:opacity-50"
+                        title="Send holiday push notification to all staff"
+                      >
+                        {notifyingHolidayId === h.id ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <BellRing className="h-3.5 w-3.5" />
+                        )}
+                      </button>
                       <button
                         type="button"
                         onClick={() => onEditHoliday(h)}
