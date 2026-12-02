@@ -352,6 +352,8 @@ export interface DailyScheduleItem {
   time?: string | null;
   note?: string | null;
   teammates: string;
+  status?: string | null;
+  isCompleted?: boolean;
 }
 
 export interface DailyScheduleSummary {

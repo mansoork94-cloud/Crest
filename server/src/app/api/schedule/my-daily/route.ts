@@ -216,6 +216,8 @@ export async function GET() {
       time: string | null;
       note: string | null;
       teammates: string;
+      status: string | null;
+      isCompleted: boolean;
     }> = [];
     const seenKeys = new Set<string>();
 
@@ -227,7 +229,9 @@ export async function GET() {
       title: string,
       subtitle: string,
       defaultUids: string[],
-      fallbackTime?: string | null
+      fallbackTime?: string | null,
+      itemStatus?: string | null,
+      isCompleted: boolean = false
     ) => {
       const catOverrideMap = assignments?.[categoryKey] || {};
       const hasOverride = Object.prototype.hasOwnProperty.call(catOverrideMap, id);
@@ -255,6 +259,8 @@ export async function GET() {
         time: times?.[categoryKey]?.[id] || fallbackTime || null,
         note: notes?.[categoryKey]?.[id] || null,
         teammates,
+        status: itemStatus || null,
+        isCompleted,
       });
     };
 
@@ -293,12 +299,14 @@ export async function GET() {
       }
     }
 
-    // 2. Troubleshootings (scheduled on targetDate or explicitly overridden)
+    // 2. Troubleshootings (scheduled on targetDate or explicitly overridden — keep Resolved ones so they show a tick mark!)
     for (const ts of troubleshootings || []) {
       const hasOverride = Object.prototype.hasOwnProperty.call(assignments?.troubleshootings || {}, ts.id);
       const isForDate = sameDate(ts.sessionDate, targetDate) || sameDate(ts.date, targetDate);
-      const isOpen = !['resolved', 'cancelled'].includes(String(ts.status || '').toLowerCase());
-      if (!hasOverride && !(isForDate && isOpen)) continue;
+      const statusLower = String(ts.status || '').toLowerCase();
+      const isCancelled = statusLower === 'cancelled';
+      const isResolved = statusLower === 'resolved' || statusLower === 'completed';
+      if (!hasOverride && (!isForDate || isCancelled)) continue;
 
       const defaultUids = Array.from(
         new Set([
@@ -315,7 +323,10 @@ export async function GET() {
         ts.id,
         ts.title || 'Troubleshooting Session',
         [ts.clientName, ts.supportType].filter(Boolean).join(' • '),
-        defaultUids
+        defaultUids,
+        null,
+        ts.status || null,
+        isResolved
       );
     }
 
@@ -323,8 +334,9 @@ export async function GET() {
     for (const gt of generalTasks || []) {
       const hasOverride = Object.prototype.hasOwnProperty.call(assignments?.generalTasks || {}, gt.id);
       const isForDate = sameDate(gt.taskDate, targetDate) || sameDate(gt.dueDate, targetDate);
-      const isOpen = !['done', 'cancelled'].includes(String(gt.status || '').toLowerCase());
-      if (!hasOverride && !(isForDate && isOpen)) continue;
+      const statusLower = String(gt.status || '').toLowerCase();
+      const isDone = statusLower === 'done' || statusLower === 'completed';
+      if (!hasOverride && (!isForDate || statusLower === 'cancelled')) continue;
 
       const defaultUids = Array.from(
         new Set([
@@ -343,7 +355,9 @@ export async function GET() {
         gt.title || gt.name || 'General Task',
         [gt.clientName, gt.priority].filter(Boolean).join(' • '),
         defaultUids,
-        gt.timeIn || null
+        gt.timeIn || null,
+        gt.status || null,
+        isDone
       );
     }
 
@@ -359,6 +373,7 @@ export async function GET() {
         const defaultUids = Array.from(
           new Set([...extractUids(v.members), ...extractUids(v.technicianUids)])
         );
+        const isDone = String(v.status || '').toLowerCase() === 'completed';
         pushIfAssigned(
           'ppmVisits',
           'PPM Visit',
@@ -366,7 +381,10 @@ export async function GET() {
           amc.id,
           amc.name || 'PPM Visit',
           [amc.clientName, v.scheduledDate].filter(Boolean).join(' • '),
-          defaultUids
+          defaultUids,
+          null,
+          v.status || null,
+          isDone
         );
       }
     }
@@ -378,6 +396,7 @@ export async function GET() {
       if (!hasOverride && !isForDate) continue;
 
       const defaultUids = Array.from(new Set([...extractUids(sv.memberUids), ...extractUids(sv.members)]));
+      const isDone = String(sv.status || '').toLowerCase() === 'completed';
       pushIfAssigned(
         'siteVisits',
         'Site Visit',
@@ -386,7 +405,9 @@ export async function GET() {
         sv.title || 'Site Visit',
         sv.clientName || '',
         defaultUids,
-        sv.time || null
+        sv.time || null,
+        sv.status || null,
+        isDone
       );
     }
 
@@ -404,6 +425,7 @@ export async function GET() {
           ...(insp.assignedToUid ? [insp.assignedToUid] : []),
         ])
       );
+      const isDone = String(insp.status || '').toLowerCase() === 'completed';
       pushIfAssigned(
         'inspections',
         'Inspection',
@@ -411,7 +433,10 @@ export async function GET() {
         insp.id,
         insp.title || 'Inspection',
         insp.siteName || '',
-        defaultUids
+        defaultUids,
+        null,
+        insp.status || null,
+        isDone
       );
     }
 

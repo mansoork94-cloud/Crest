@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { CalendarDays, Clock, ChevronRight, Users } from 'lucide-react';
+import { CalendarDays, Clock, ChevronRight, Users, CheckCircle2 } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 interface DailyScheduleItem {
   category: string;
@@ -15,6 +16,8 @@ interface DailyScheduleItem {
   time?: string | null;
   note?: string | null;
   teammates?: string;
+  status?: string | null;
+  isCompleted?: boolean;
 }
 
 interface DailyScheduleResponse {
@@ -97,19 +100,44 @@ export function DashboardScheduleCard() {
             {items.map((item, idx) => (
               <div
                 key={`${item.category}-${item.itemId}-${idx}`}
-                className="p-3 rounded-xl border border-gray-100 bg-[#fafcfb] space-y-1"
+                className={cn(
+                  'p-3 rounded-xl border space-y-1 transition-colors',
+                  item.isCompleted
+                    ? 'border-emerald-200 bg-emerald-50/50'
+                    : 'border-gray-100 bg-[#fafcfb]'
+                )}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <Badge variant="outline" className="text-[9px] font-extrabold uppercase bg-emerald-50 text-[#2e5b3e] border-emerald-200">
-                    {item.category}
-                  </Badge>
+                  <div className="flex items-center gap-1.5">
+                    <Badge variant="outline" className="text-[9px] font-extrabold uppercase bg-emerald-50 text-[#2e5b3e] border-emerald-200">
+                      {item.category}
+                    </Badge>
+                    {item.isCompleted && (
+                      <Badge className="text-[9px] font-extrabold uppercase bg-emerald-600 hover:bg-emerald-600 text-white px-1.5 py-0 gap-0.5">
+                        <CheckCircle2 className="h-2.5 w-2.5" />
+                        {item.status || 'Resolved'}
+                      </Badge>
+                    )}
+                  </div>
                   {item.time && (
                     <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700">
                       <Clock className="h-3 w-3" /> {item.time}
                     </span>
                   )}
                 </div>
-                <p className="text-xs font-bold text-gray-900 line-clamp-1">{item.title}</p>
+                <div className="flex items-center gap-1.5">
+                  {item.isCompleted && (
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                  )}
+                  <p
+                    className={cn(
+                      'text-xs font-bold line-clamp-1',
+                      item.isCompleted ? 'text-emerald-900 line-through decoration-emerald-500/60' : 'text-gray-900'
+                    )}
+                  >
+                    {item.title}
+                  </p>
+                </div>
                 {item.subtitle && (
                   <p className="text-[11px] text-gray-500 line-clamp-1">{item.subtitle}</p>
                 )}

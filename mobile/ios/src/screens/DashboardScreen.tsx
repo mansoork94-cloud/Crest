@@ -344,12 +344,44 @@ export function DashboardScreen({
                 }}
               >
                 <View style={styles.scheduleRowTop}>
-                  <View style={styles.catBadge}>
-                    <Text style={styles.catBadgeText}>{item.category.toUpperCase()}</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <View style={styles.catBadge}>
+                      <Text style={styles.catBadgeText}>{item.category.toUpperCase()}</Text>
+                    </View>
+                    {item.isCompleted ? (
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 3,
+                          backgroundColor: '#DCFCE7',
+                          paddingHorizontal: 6,
+                          paddingVertical: 2,
+                          borderRadius: 8,
+                        }}
+                      >
+                        <Ionicons name="checkmark-circle" size={12} color="#15803D" />
+                        <Text style={{ fontSize: 9, fontWeight: '800', color: '#15803D' }}>
+                          {(item.status || 'RESOLVED').toUpperCase()}
+                        </Text>
+                      </View>
+                    ) : null}
                   </View>
                   {item.time ? <Text style={styles.scheduleTime}>{item.time}</Text> : null}
                 </View>
-                <Text style={styles.scheduleItemTitle}>{item.title}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                  {item.isCompleted ? (
+                    <Ionicons name="checkmark-circle" size={16} color="#16A34A" />
+                  ) : null}
+                  <Text
+                    style={[
+                      styles.scheduleItemTitle,
+                      item.isCompleted ? { color: '#15803D', textDecorationLine: 'line-through' } : null,
+                    ]}
+                  >
+                    {item.title}
+                  </Text>
+                </View>
                 {item.subtitle ? (
                   <Text style={styles.scheduleItemSub}>{item.subtitle}</Text>
                 ) : null}

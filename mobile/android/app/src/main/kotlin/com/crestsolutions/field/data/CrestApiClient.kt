@@ -870,7 +870,9 @@ class CrestApiClient(context: Context) {
                     subtitle = item.optString("subtitle", ""),
                     time = item.optString("time").takeIf { it.isNotBlank() && it != "null" },
                     note = item.optString("note").takeIf { it.isNotBlank() && it != "null" },
-                    teammates = item.optString("teammates", "")
+                    teammates = item.optString("teammates", ""),
+                    status = item.optString("status").takeIf { it.isNotBlank() && it != "null" },
+                    isCompleted = item.optBoolean("isCompleted", false)
                 )
             )
         }

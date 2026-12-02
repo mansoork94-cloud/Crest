@@ -187,7 +187,9 @@ data class DailyScheduleEntry(
     val subtitle: String,
     val time: String?,
     val note: String?,
-    val teammates: String
+    val teammates: String,
+    val status: String? = null,
+    val isCompleted: Boolean = false
 )
 
 data class DailyScheduleSummary(

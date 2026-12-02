@@ -4,6 +4,7 @@ import { sendFcmPushToUser } from '@/lib/fcm';
 import { notifyAssignmentsOnCreate } from '@/lib/assignment-notifications';
 import { notifyPointsAchievedOnCreate } from '@/lib/points-notifications';
 import { notifyAdminsOnUserModuleChange } from '@/lib/admin-update-notifications';
+import { syncScheduleAssignmentsToModules } from '@/lib/schedule-assignment-sync';
 
 export async function GET(
   request: Request,
@@ -33,6 +34,9 @@ export async function POST(
         { error: `Failed to save record in ${collection}`, data: null },
         { status: 422 }
       );
+    }
+    if (collection.toLowerCase() === 'schedules' && (body?.assignments || (created as any)?.assignments)) {
+      await syncScheduleAssignmentsToModules(body?.assignments || (created as any)?.assignments).catch(() => {});
     }
     if (!skipNotifications) {
       const lowerCol = collection.toLowerCase();

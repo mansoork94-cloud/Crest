@@ -9,6 +9,7 @@ import {
   notifyPointsAchievedOnUpdate,
 } from '@/lib/points-notifications';
 import { notifyAdminsOnUserModuleChange } from '@/lib/admin-update-notifications';
+import { syncScheduleAssignmentsToModules } from '@/lib/schedule-assignment-sync';
 
 export async function GET(
   request: Request,
@@ -47,6 +48,10 @@ export async function PATCH(
     const previousDoc = shouldFetchPrevious ? await DataService.getDoc(collection, id) : null;
 
     const updated = await DataService.updateDoc(collection, id, body);
+
+    if (updated && collection.toLowerCase() === 'schedules' && (body?.assignments || (updated as any)?.assignments)) {
+      await syncScheduleAssignmentsToModules(body?.assignments || (updated as any)?.assignments).catch(() => {});
+    }
 
     if (updated && isAssignmentTrackedCollection(collection)) {
       notifyAssignmentsOnUpdate(collection, previousDoc, updated).catch(() => {});
