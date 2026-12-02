@@ -264,12 +264,31 @@ export async function GET() {
       });
     };
 
+    const hasUserLoggedWorkOnDate = (rawLogs: any): boolean => {
+      const logs = parseJson<any[]>(rawLogs, []);
+      return logs.some((log: any) => {
+        if (!sameDate(log?.date, targetDate)) return false;
+        if (log?.createdByUid === uid) return true;
+        const logUsers = parseJson<any[]>(log?.users, []);
+        return logUsers.some((u: any) => (u?.uid || u?.id) === uid);
+      });
+    };
+
+    const areAllScopesDone = (rawScopes: any): boolean => {
+      const scopes = parseJson<any[]>(rawScopes, []);
+      const allTasks = scopes.flatMap((ws: any) => (Array.isArray(ws?.tasks) ? ws.tasks : []));
+      return allTasks.length > 0 && allTasks.every((t: any) => String(t?.status || '').toLowerCase() === 'done');
+    };
+
     // 1. Projects & Multi-Site Projects — ONLY show when explicitly assigned on this day's schedule
     for (const p of projects || []) {
       const hasExplicitOverride =
         Object.prototype.hasOwnProperty.call(assignments?.projects || {}, p.id);
 
       if (hasExplicitOverride) {
+        const projAllDone = areAllScopesDone(p.workScopes);
+        const projLoggedToday = hasUserLoggedWorkOnDate(p.groupWorkLogs);
+        const projCompleted = projAllDone || projLoggedToday;
         pushIfAssigned(
           'projects',
           'Project',
@@ -277,7 +296,10 @@ export async function GET() {
           p.id,
           p.name || 'Project',
           p.clientName || p.category || '',
-          []
+          [],
+          null,
+          projAllDone ? 'Completed' : projLoggedToday ? 'Logged' : null,
+          projCompleted
         );
       }
 
@@ -286,6 +308,9 @@ export async function GET() {
         if (!site?.id) continue;
         const hasSiteOverride = Object.prototype.hasOwnProperty.call(assignments?.projectSites || {}, site.id);
         if (hasSiteOverride) {
+          const siteAllDone = areAllScopesDone(site.workScopes);
+          const siteLoggedToday = hasUserLoggedWorkOnDate(site.groupWorkLogs) || hasUserLoggedWorkOnDate(p.groupWorkLogs);
+          const siteCompleted = siteAllDone || siteLoggedToday;
           pushIfAssigned(
             'projectSites',
             'Project',
@@ -293,7 +318,10 @@ export async function GET() {
             p.id,
             `${p.name || 'Project'} • ${site.name || 'Site'}`,
             p.clientName || p.category || '',
-            []
+            [],
+            null,
+            siteAllDone ? 'Completed' : siteLoggedToday ? 'Logged' : null,
+            siteCompleted
           );
         }
       }
@@ -447,6 +475,8 @@ export async function GET() {
       if (!hasOverride && !isForDate) continue;
 
       const defaultUids = Array.from(new Set([...extractUids(m.memberUids), ...extractUids(m.members)]));
+      const mStatus = String(m.status || '').toLowerCase();
+      const isDone = mStatus === 'completed' || mStatus === 'done';
       pushIfAssigned(
         'meetings',
         'Meeting',
@@ -455,7 +485,9 @@ export async function GET() {
         m.title || m.subject || 'Meeting',
         m.clientName || m.location || '',
         defaultUids,
-        m.time || null
+        m.time || null,
+        m.status || null,
+        isDone
       );
     }
 
@@ -472,6 +504,8 @@ export async function GET() {
           ...(tk.assignedToUid ? [tk.assignedToUid] : []),
         ])
       );
+      const tkStatus = String(tk.status || '').toLowerCase();
+      const isDone = tkStatus === 'resolved' || tkStatus === 'closed' || tkStatus === 'completed';
       pushIfAssigned(
         'tickets',
         'Ticket',
@@ -479,7 +513,10 @@ export async function GET() {
         tk.id,
         tk.title || tk.subject || 'Support Ticket',
         tk.clientName || '',
-        defaultUids
+        defaultUids,
+        null,
+        tk.status || null,
+        isDone
       );
     }
 

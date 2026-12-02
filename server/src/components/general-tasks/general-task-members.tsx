@@ -38,14 +38,31 @@ export default function GeneralTaskMembers({ task }: GeneralTaskMembersProps) {
   const { profile: currentUser } = useAuth();
   const { toast } = useToast();
 
-  const [members, setMembers] = useState<GeneralTaskMember[]>(Array.isArray(task.members) ? task.members : []);
+  const normalizeMembers = (raw: any): GeneralTaskMember[] => {
+    if (!Array.isArray(raw)) return [];
+    const seen = new Set<string>();
+    const out: GeneralTaskMember[] = [];
+    for (const m of raw) {
+      const uid = String(m?.uid || m?.userId || m?.id || '').trim();
+      if (!uid || seen.has(uid)) continue;
+      seen.add(uid);
+      out.push({
+        uid,
+        displayName: m?.displayName || 'No Name',
+        role: (m?.role || 'viewer') as GeneralTaskRole,
+      });
+    }
+    return out;
+  };
+
+  const [members, setMembers] = useState<GeneralTaskMember[]>(() => normalizeMembers(task.members));
   const [newMemberId, setNewMemberId] = useState('');
   const [newMemberRole, setNewMemberRole] = useState<GeneralTaskRole>('viewer');
   const [memberToRemove, setMemberToRemove] = useState<GeneralTaskMember | null>(null);
   const [openUserPopover, setOpenUserPopover] = useState(false);
 
   useEffect(() => {
-    setMembers(Array.isArray(task.members) ? task.members : []);
+    setMembers(normalizeMembers(task.members));
   }, [task.members]);
 
   const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
@@ -209,8 +226,8 @@ export default function GeneralTaskMembers({ task }: GeneralTaskMembersProps) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {members.map(member => (
-                <TableRow key={member.uid}>
+              {members.map((member, idx) => (
+                <TableRow key={member.uid || `member-${idx}`}>
                   <TableCell>
                     <div className="flex items-center gap-3">
                       <Avatar>
