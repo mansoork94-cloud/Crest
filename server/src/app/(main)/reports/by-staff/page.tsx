@@ -89,10 +89,21 @@ export default function ReportByStaffPage() {
 
     const isAdmin = profile?.role === 'admin';
 
+    const [showAllStaff, setShowAllStaff] = useState(false);
+
     const staffUsers = useMemo(() => {
         if (!allUsers) return [];
-        return allUsers.filter(u => ['manager', 'project staff', 'sales'].includes(u.role));
-    }, [allUsers]);
+        return allUsers.filter(u => {
+            const isActive = String(u.status || '').toLowerCase() === 'active';
+            const jobType = String(u.jobType || '').toLowerCase();
+            if (!isActive || jobType === 'resigned' || jobType === 'terminated') return false;
+            const role = String(u.role || '').trim().toLowerCase();
+            if (showAllStaff) {
+                return ['manager', 'project staff', 'sales', 'office-staff', 'admin'].includes(role);
+            }
+            return role === 'project staff';
+        });
+    }, [allUsers, showAllStaff]);
 
     const dateRange = useMemo(() => {
         if (!mounted || !startDate || !endDate) return null;
@@ -473,7 +484,18 @@ export default function ReportByStaffPage() {
                     <ArrowLeft />
                     Back
                 </Button>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
+                    <Button
+                        type="button"
+                        variant={showAllStaff ? 'default' : 'outline'}
+                        onClick={() => {
+                            setShowAllStaff((prev) => !prev);
+                            setSelectedStaffId('');
+                        }}
+                        size="sm"
+                    >
+                        {showAllStaff ? 'Showing All Staff' : 'Show All Staff'}
+                    </Button>
                     <Button variant="outline" onClick={handleClearFilters} size="sm">
                         <FilterX className="h-4 w-4 mr-2" />
                         Clear All

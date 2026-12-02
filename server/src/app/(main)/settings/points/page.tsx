@@ -242,6 +242,36 @@ export default function PointConfigurationPage() {
     setFormData((prev) => ({ ...prev, calculationStartDate: `${now.getFullYear()}-01-01` }));
   };
 
+  const handleResetAllPointsToZero = async () => {
+    const resetIso = new Date().toISOString();
+    const nextData = { ...formData, calculationStartDate: resetIso };
+    setFormData(nextData);
+    if (!firestore || !weightsRef) return;
+    setIsSaving(true);
+    try {
+      await setDoc(
+        weightsRef,
+        {
+          ...nextData,
+          updatedAt: resetIso,
+        },
+        { merge: true }
+      );
+      toast({
+        title: 'All Points Cleared (Reset to 0)',
+        description: 'Every user now starts from 0 points (Overall & This Month). Only new work completed from now onward will earn points.',
+      });
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Reset Failed',
+        description: error.message || 'Could not reset points.',
+      });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   if (isLoading) {
     return (
       <div className="max-w-5xl mx-auto p-4 space-y-4">
@@ -365,7 +395,7 @@ export default function PointConfigurationPage() {
             />
             {formData.calculationStartDate && formData.calculationStartDate.includes('T') && (
               <p className="text-[11px] font-semibold text-red-600 bg-red-50 border border-red-100 rounded-lg px-2.5 py-1.5">
-                All users reset to 0 from {new Date(formData.calculationStartDate).toLocaleString()}. Save changes to apply.
+                All users reset to 0 from {new Date(formData.calculationStartDate).toLocaleString()}.
               </p>
             )}
             <div className="flex flex-wrap gap-1.5">
@@ -379,15 +409,11 @@ export default function PointConfigurationPage() {
                 type="button"
                 variant="ghost"
                 size="sm"
-                onClick={() =>
-                  setFormData((prev) => ({
-                    ...prev,
-                    calculationStartDate: new Date().toISOString(),
-                  }))
-                }
+                disabled={isSaving}
+                onClick={handleResetAllPointsToZero}
                 className="h-7 text-[11px] text-red-600 hover:bg-red-50 font-semibold"
               >
-                Clear (Reset All to 0)
+                {isSaving ? 'Resetting...' : 'Clear All Points (Reset to 0)'}
               </Button>
             </div>
           </CardContent>
