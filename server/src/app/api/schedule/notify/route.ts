@@ -47,6 +47,7 @@ export async function POST(request: Request) {
       inspections,
       meetings,
       tickets,
+      approvedLeaves,
     ] = await Promise.all([
       DataService.getScheduleById(rawDate).catch(() => null),
       DataService.getCollection('users').catch(() => []),
@@ -58,7 +59,23 @@ export async function POST(request: Request) {
       DataService.getCollection('inspections').catch(() => []),
       DataService.getCollection('meetings').catch(() => []),
       DataService.getCollection('tickets').catch(() => []),
+      db.leaveRequest.findMany({ where: { status: 'Approved' } }).catch(() => []),
     ]);
+
+    const approvedLeaveByUser = new Map<string, { type: string; reason: string }>();
+    for (const lv of approvedLeaves || []) {
+      const s = String(lv.startDate || '').slice(0, 10);
+      const e = String(lv.endDate || s).slice(0, 10);
+      const rt = String(lv.requestType || 'Leave').toLowerCase();
+      if (!s || rawDate < s || rawDate > e) continue;
+      if (!rt.includes('leave') && !rt.includes('lieu') && !rt.includes('off')) continue;
+      if (lv.userId) {
+        approvedLeaveByUser.set(lv.userId, {
+          type: lv.requestType || 'Approved Leave',
+          reason: lv.reason || '',
+        });
+      }
+    }
 
     const activeUsers = (users || []).filter(
       (u: any) =>
@@ -245,7 +262,12 @@ export async function POST(request: Request) {
         if (!uid) return;
 
         let dayStatus: string | null = null;
-        if (offDayUids.includes(uid)) dayStatus = 'Off Day';
+        let leaveNote: string = offDayNote;
+        const approvedLeave = approvedLeaveByUser.get(uid);
+        if (approvedLeave) {
+          dayStatus = approvedLeave.type;
+          if (approvedLeave.reason) leaveNote = approvedLeave.reason;
+        } else if (offDayUids.includes(uid)) dayStatus = 'Off Day';
         else if (dayInLieuUids.includes(uid)) dayStatus = 'Day in Lieu';
         else if (restDaySwapUids.includes(uid)) dayStatus = 'Rest Day Swap';
 
@@ -253,7 +275,7 @@ export async function POST(request: Request) {
 
         let bodyText: string;
         if (dayStatus) {
-          bodyText = `You are marked ${dayStatus} for ${rawDate}.${offDayNote ? ` ${offDayNote}` : ''}`;
+          bodyText = `You are on ${dayStatus} for ${rawDate}.${leaveNote ? ` ${leaveNote}` : ''}`;
         } else if (myItems.length > 0) {
           const preview = myItems.slice(0, 2).join(', ');
           const extra = myItems.length > 2 ? ` +${myItems.length - 2} more` : '';

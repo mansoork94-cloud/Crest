@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { verifySessionToken } from '@/lib/auth';
 import { db } from '@/lib/db';
+import { DataService } from '@/services/data-service';
+import { sendFcmPushToUser } from '@/lib/fcm';
 import { deletePublicHoliday, listPublicHolidays, updatePublicHoliday, upsertPublicHoliday } from '@/lib/holidays';
 
 async function getSessionUser() {
@@ -90,6 +92,40 @@ export async function POST(request: Request) {
         createdByName: user.displayName || user.email,
       });
       savedHolidays.push(h);
+    }
+
+    // Notify all active staff about the newly announced holiday (in-app + FCM push)
+    try {
+      const activeStaff = await db.user.findMany({
+        where: { status: 'active' },
+        select: { id: true, role: true },
+      });
+      const dateLabel = startDate === endDate ? startDate : `${startDate} to ${endDate}`;
+      const title = `${type}: ${name} (${dateLabel})`;
+      const bodyText = `${name} (${type}) has been announced for ${dateLabel}.${note ? ` ${note}` : ''}`;
+      const url = '/schedule';
+
+      await Promise.all(
+        activeStaff
+          .filter((u) => String(u.role || '').toLowerCase() !== 'client')
+          .map(async (u) => {
+            await db.appNotification
+              .create({
+                data: {
+                  userId: u.id,
+                  title,
+                  body: bodyText,
+                  url,
+                  read: false,
+                },
+              })
+              .catch(() => {});
+            await sendFcmPushToUser(u.id, title, bodyText, url).catch(() => {});
+          })
+      );
+      DataService.invalidateCache('appNotifications');
+    } catch (notifyErr: any) {
+      console.warn('[Holidays POST] Notification warning:', notifyErr?.message || notifyErr);
     }
 
     return NextResponse.json({ holiday: savedHolidays[0], holidays: savedHolidays });

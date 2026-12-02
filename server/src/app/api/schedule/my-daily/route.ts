@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { verifySessionToken } from '@/lib/auth';
+import { db } from '@/lib/db';
 import { DataService } from '@/services/data-service';
 
 function parseJson<T>(raw: any, fallback: T): T {
@@ -137,7 +138,18 @@ export async function GET() {
     const restDaySwapUids = parseJson<string[]>(chosen.restDaySwapUids, []);
 
     let dayStatus: string | null = null;
-    if (offDayUids.includes(uid)) dayStatus = 'Off Day';
+    const userApprovedLeaves = await db.leaveRequest
+      .findMany({ where: { userId: uid, status: 'Approved' } })
+      .catch(() => []);
+    const matchingLeave = userApprovedLeaves.find((lv) => {
+      const s = String(lv.startDate || '').slice(0, 10);
+      const e = String(lv.endDate || s).slice(0, 10);
+      const rt = String(lv.requestType || 'Leave').toLowerCase();
+      return s && targetDate >= s && targetDate <= e && (rt.includes('leave') || rt.includes('lieu') || rt.includes('off'));
+    });
+
+    if (matchingLeave) dayStatus = matchingLeave.requestType || 'Approved Leave';
+    else if (offDayUids.includes(uid)) dayStatus = 'Off Day';
     else if (dayInLieuUids.includes(uid)) dayStatus = 'Day in Lieu';
     else if (restDaySwapUids.includes(uid)) dayStatus = 'Rest Day Swap';
 
