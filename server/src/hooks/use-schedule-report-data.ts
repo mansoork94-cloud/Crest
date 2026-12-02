@@ -353,10 +353,14 @@ export function useScheduleReportData(date: string | null, includeAllRoles = fal
             memberUids = members.map(m => m.uid);
         }
 
-        const effectiveAssistanceUids = (troubleshooting.assistanceUids || []).filter(uid => {
-            const user = allUsers.find(u => u.uid === uid);
-            return !offDayUids.includes(uid) && isEligibleStaff(user, includeAllRoles);
-        });
+        // If the daily schedule explicitly overrides staff for this troubleshooting (e.g. Wipe All Staff -> []),
+        // respect the override instead of keeping old assistanceUids assigned.
+        const effectiveAssistanceUids = assignedUids
+            ? []
+            : (troubleshooting.assistanceUids || []).filter(uid => {
+                const user = allUsers.find(u => u.uid === uid);
+                return !offDayUids.includes(uid) && isEligibleStaff(user, includeAllRoles);
+            });
 
         return { ...troubleshooting, members, memberUids, assistanceUids: effectiveAssistanceUids, timeAtSite: timeAtSite || '', note: note || '' };
       });
