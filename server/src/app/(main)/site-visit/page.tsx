@@ -1,6 +1,7 @@
 'use client';
 
 import { isAssignedToRecord } from '@/lib/access-filter';
+import { ModuleRemindButton } from '@/components/reminders/module-remind-button';
 
 import { useState, useMemo } from 'react';
 import { Button } from "@/components/ui/button";
@@ -473,17 +474,23 @@ export default function SiteVisitPage() {
                     )}
 
                     <TableCell className="py-3 pr-5 text-right" onClick={(e) => e.stopPropagation()}>
-                      {canEdit && (
-                        <Button 
-                          variant="ghost" 
-                          size="icon" 
-                          className="h-7 w-7 rounded-lg text-gray-400 hover:text-[#52ab76] hover:bg-emerald-50 opacity-80 group-hover:opacity-100 transition-all"
-                          onClick={() => router.push(`/site-visit/${visit.id}/edit`)}
-                          title="Edit Site Visit"
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </Button>
-                      )}
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        {canManageGlobal &&
+                          !['completed', 'cancelled', 'closed'].includes(
+                            String(visit.status || '').toLowerCase()
+                          ) && <ModuleRemindButton module="siteVisits" itemId={visit.id} compact />}
+                        {canEdit && (
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            className="h-7 w-7 rounded-lg text-gray-400 hover:text-[#52ab76] hover:bg-emerald-50 opacity-80 group-hover:opacity-100 transition-all"
+                            onClick={() => router.push(`/site-visit/${visit.id}/edit`)}
+                            title="Edit Site Visit"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
+                      </div>
                     </TableCell>
                   </TableRow>
                 );
@@ -554,14 +561,19 @@ export default function SiteVisitPage() {
           </p>
         </div>
 
-        {canCreate && (
-          <Button asChild className="rounded-lg px-4 h-8.5 text-xs font-bold bg-[#52ab76] hover:bg-[#439663] text-white shadow-xs transition-all">
-            <Link href="/site-visit/new">
-              <Plus className="mr-1.5 h-3.5 w-3.5" />
-              Create Site Visit
-            </Link>
-          </Button>
-        )}
+        <div className="flex items-center gap-2 flex-wrap">
+          {canManageGlobal && plannedVisits.length > 0 && (
+            <ModuleRemindButton module="siteVisits" pendingCount={plannedVisits.length} />
+          )}
+          {canCreate && (
+            <Button asChild className="rounded-lg px-4 h-8.5 text-xs font-bold bg-[#52ab76] hover:bg-[#439663] text-white shadow-xs transition-all">
+              <Link href="/site-visit/new">
+                <Plus className="mr-1.5 h-3.5 w-3.5" />
+                Create Site Visit
+              </Link>
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* KPI Cards Grid */}

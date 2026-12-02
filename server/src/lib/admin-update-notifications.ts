@@ -2,6 +2,8 @@ import { cookies } from 'next/headers';
 import { db } from '@/lib/db';
 import { verifySessionToken } from '@/lib/auth';
 import { sendFcmPushToUser } from '@/lib/fcm';
+import { DataService } from '@/services/data-service';
+import { getRoleModulePermission, mergeWithDefaultMatrix } from '@/lib/permissions';
 
 const IGNORED_COLLECTIONS = new Set([
   'appnotifications',
@@ -185,6 +187,14 @@ function buildDetailSummary(
     if ((key === 'amcs' || key === 'amc') && Array.isArray(patchBody.ppmVisits)) {
       parts.push('PPM visit updated');
     }
+    if (
+      (key === 'troubleshooting' || key === 'troubleshootings') &&
+      typeof (patchBody.resolvedSummary ?? record?.resolvedSummary) === 'string' &&
+      String(patchBody.resolvedSummary ?? record?.resolvedSummary).trim()
+    ) {
+      const summaryText = String(patchBody.resolvedSummary ?? record?.resolvedSummary).trim();
+      parts.push(summaryText.length > 90 ? `${summaryText.slice(0, 87)}...` : summaryText);
+    }
   } else if (action === 'created' && typeof record?.status === 'string' && record.status.trim()) {
     parts.push(`Status: ${record.status}`);
   }
@@ -222,22 +232,51 @@ export async function notifyAdminsOnUserModuleChange(params: {
     select: { id: true, role: true },
   });
 
-  const targetIds = recipients
-    .filter((u) => u.id !== actor.id && isAdminOrManagerRole(u.role))
-    .map((u) => u.id);
+  const colKey = collection.toLowerCase().replace(/[-_\s]/g, '');
+  const isTroubleshooting = colKey === 'troubleshooting' || colKey === 'troubleshootings';
+  const isMatrixAlertModule = [
+    'troubleshooting',
+    'troubleshootings',
+    'generaltasks',
+    'generaltask',
+    'sitevisits',
+    'sitevisit',
+    'inspections',
+    'inspection',
+  ].includes(colKey);
+  const nextStatus = String(patchBody?.status ?? record?.status ?? '').trim().toLowerCase();
+  const prevStatus = String(previous?.status ?? '').trim().toLowerCase();
+  const isResolvedNow = isTroubleshooting && nextStatus === 'resolved' && nextStatus !== prevStatus;
+  const isCompletedNow =
+    ['done', 'completed', 'resolved'].includes(nextStatus) && nextStatus !== prevStatus;
+
+  let targetIds: string[];
+  if (isMatrixAlertModule) {
+    const savedMatrix = await DataService.getDoc('rolePermissions', 'matrix').catch(() => null);
+    const matrix = mergeWithDefaultMatrix(savedMatrix?.matrix || null);
+    targetIds = recipients
+      .filter((u) => {
+        if (u.id === actor.id) return false;
+        const perm = getRoleModulePermission(matrix, u.role, 'troubleshooting_alerts');
+        return perm !== 'none';
+      })
+      .map((u) => u.id);
+  } else {
+    targetIds = recipients
+      .filter((u) => u.id !== actor.id && isAdminOrManagerRole(u.role))
+      .map((u) => u.id);
+  }
 
   if (targetIds.length === 0) return;
 
   const actorName = actor.displayName || actor.email || 'User';
   const { label, url } = getModuleMeta(collection, recordId || record?.id);
-  const nextStatus = String(patchBody?.status ?? record?.status ?? '').trim().toLowerCase();
-  const prevStatus = String(previous?.status ?? '').trim().toLowerCase();
-  const isCompletedNow =
-    ['done', 'completed', 'resolved'].includes(nextStatus) && nextStatus !== prevStatus;
 
   const title =
     action === 'created'
       ? `New ${label} by ${actorName}`
+      : isResolvedNow
+      ? `Troubleshooting Resolved by ${actorName}`
       : isCompletedNow
       ? `${label} Completed by ${actorName}`
       : `${label} Updated by ${actorName}`;

@@ -45,6 +45,7 @@ export function ManagerDashboardScreen({
   isBusy,
   refreshing,
   onRefresh,
+  onCreateSchedule,
   onBroadcastSchedule,
   onRemindNotCheckedIn,
   onReviewRequest,
@@ -66,6 +67,7 @@ export function ManagerDashboardScreen({
   isBusy: boolean;
   refreshing: boolean;
   onRefresh: () => void;
+  onCreateSchedule?: (date: string) => void;
   onBroadcastSchedule: (date: string) => void;
   onRemindNotCheckedIn: (userIds: string[]) => void;
   onReviewRequest: (id: string, status: 'Approved' | 'Rejected') => void;
@@ -165,6 +167,16 @@ export function ManagerDashboardScreen({
         </TouchableOpacity>
 
         <View style={styles.heroActions}>
+          {onCreateSchedule && (
+            <TouchableOpacity
+              style={[styles.primaryBtn, { backgroundColor: '#10B981' }, isBusy && { opacity: 0.6 }]}
+              disabled={isBusy}
+              onPress={() => onCreateSchedule(todayStr)}
+            >
+              <Ionicons name="calendar" size={15} color="#06291E" />
+              <Text style={[styles.primaryBtnText, { color: '#06291E' }]}>New Schedule</Text>
+            </TouchableOpacity>
+          )}
           <TouchableOpacity
             style={[styles.primaryBtn, isBusy && { opacity: 0.6 }]}
             disabled={isBusy}
@@ -173,17 +185,17 @@ export function ManagerDashboardScreen({
             <Ionicons name="notifications" size={15} color="#FFFFFF" />
             <Text style={styles.primaryBtnText}>Push Plan</Text>
           </TouchableOpacity>
-          {notInList.length > 0 && (
-            <TouchableOpacity
-              style={[styles.outlineBtn, isBusy && { opacity: 0.6 }]}
-              disabled={isBusy}
-              onPress={() => onRemindNotCheckedIn(notInList.map((u) => u.uid))}
-            >
-              <Ionicons name="alarm-outline" size={15} color="#FFFFFF" />
-              <Text style={styles.outlineBtnText}>Remind ({notInList.length})</Text>
-            </TouchableOpacity>
-          )}
         </View>
+        {notInList.length > 0 && (
+          <TouchableOpacity
+            style={[styles.outlineBtn, { marginTop: 8, justifyContent: 'center' }, isBusy && { opacity: 0.6 }]}
+            disabled={isBusy}
+            onPress={() => onRemindNotCheckedIn(notInList.map((u) => u.uid))}
+          >
+            <Ionicons name="alarm-outline" size={15} color="#FFFFFF" />
+            <Text style={styles.outlineBtnText}>Remind Not Checked In ({notInList.length})</Text>
+          </TouchableOpacity>
+        )}
       </View>
 
       {/* Needs Attention 2x2 Grid */}

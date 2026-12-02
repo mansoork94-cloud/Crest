@@ -236,7 +236,8 @@ data class GeneralTaskItem(
     val dueDate: String,
     val timeIn: String,
     val timeOut: String?,
-    val assignedNames: String
+    val assignedNames: String,
+    val assistanceUids: List<String> = emptyList()
 )
 
 data class TroubleshootingItem(
@@ -361,4 +362,17 @@ data class AdminMobileSummary(
     val salesCompaniesCount: Int = 0,
     val tickets: List<AdminTicketRecord> = emptyList(),
     val purchaseRequests: List<AdminPurchaseRequestRecord> = emptyList()
+)
+
+data class ScheduleDraft(
+    val date: String = "",
+    val offDayUids: List<String> = emptyList(),
+    val dayInLieuUids: List<String> = emptyList(),
+    val restDaySwapUids: List<String> = emptyList(),
+    val offDayNote: String = "",
+    val assignments: Map<String, Map<String, List<String>>> = emptyMap(),
+    val times: Map<String, Map<String, String>> = emptyMap(),
+    val notes: Map<String, Map<String, String>> = emptyMap(),
+    val approvedLeaveUids: List<String> = emptyList(),
+    val isExisting: Boolean = false
 )

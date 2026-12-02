@@ -30,6 +30,9 @@ export function TasksScreen({
   initialSubTab,
   focusedItemId,
   onFocusConsumed,
+  canRemind = false,
+  onRemindTroubleshooting,
+  onRemindGeneralTask,
   onUpdateTroubleshooting,
   onUpdateGeneralTask,
 }: {
@@ -40,6 +43,9 @@ export function TasksScreen({
   initialSubTab: TasksSubTab;
   focusedItemId?: string | null;
   onFocusConsumed: () => void;
+  canRemind?: boolean;
+  onRemindTroubleshooting?: (troubleshootingId?: string) => Promise<void>;
+  onRemindGeneralTask?: (taskId?: string) => Promise<void>;
   onUpdateTroubleshooting: (
     id: string,
     status: string,
@@ -54,7 +60,8 @@ export function TasksScreen({
     status: string,
     timeIn: string | null,
     timeOut: string | null,
-    description: string
+    description: string,
+    assistanceStaff: { uid: string; displayName: string }[]
   ) => Promise<void>;
 }) {
   const [subTab, setSubTab] = useState<TasksSubTab>(initialSubTab);
@@ -280,6 +287,31 @@ export function TasksScreen({
               />
             </View>
 
+            {canRemind && tsOpenCount > 0 && onRemindTroubleshooting && (
+              <TouchableOpacity
+                style={[
+                  {
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6,
+                    backgroundColor: '#D97706',
+                    paddingVertical: 10,
+                    borderRadius: 12,
+                    marginBottom: 8,
+                  },
+                  isBusy && { opacity: 0.6 },
+                ]}
+                disabled={isBusy}
+                onPress={() => onRemindTroubleshooting()}
+              >
+                <Ionicons name="notifications" size={15} color="#FFFFFF" />
+                <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>
+                  Remind Assigned Users ({tsOpenCount} Unresolved)
+                </Text>
+              </TouchableOpacity>
+            )}
+
             {filteredTs.length === 0 ? (
               <EmptyStateCard
                 title={`No ${tsFilter === 'All' ? '' : tsFilter + ' '}Tickets`}
@@ -299,6 +331,35 @@ export function TasksScreen({
                     </Text>
                     <StatusPill status={item.status} />
                   </View>
+
+                  {canRemind &&
+                    onRemindTroubleshooting &&
+                    !['resolved', 'completed', 'cancelled', 'closed'].includes(
+                      item.status.toLowerCase()
+                    ) && (
+                      <TouchableOpacity
+                        style={{
+                          alignSelf: 'flex-end',
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 4,
+                          borderWidth: 1,
+                          borderColor: '#F59E0B',
+                          backgroundColor: '#FFFBEB',
+                          paddingHorizontal: 10,
+                          paddingVertical: 5,
+                          borderRadius: 9,
+                          marginTop: 4,
+                        }}
+                        disabled={isBusy}
+                        onPress={() => onRemindTroubleshooting(item.id)}
+                      >
+                        <Ionicons name="notifications-outline" size={12} color="#B45309" />
+                        <Text style={{ fontSize: 11, fontWeight: '700', color: '#B45309' }}>
+                          Remind Assigned User
+                        </Text>
+                      </TouchableOpacity>
+                    )}
 
                   {(item.clientName || item.projectName) && (
                     <Text style={styles.cardMeta} numberOfLines={1}>
@@ -396,6 +457,31 @@ export function TasksScreen({
               />
             </View>
 
+            {canRemind && gtOpenCount > 0 && onRemindGeneralTask && (
+              <TouchableOpacity
+                style={[
+                  {
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6,
+                    backgroundColor: '#D97706',
+                    paddingVertical: 10,
+                    borderRadius: 12,
+                    marginBottom: 8,
+                  },
+                  isBusy && { opacity: 0.6 },
+                ]}
+                disabled={isBusy}
+                onPress={() => onRemindGeneralTask()}
+              >
+                <Ionicons name="notifications" size={15} color="#FFFFFF" />
+                <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>
+                  Remind Assigned Users ({gtOpenCount} Pending)
+                </Text>
+              </TouchableOpacity>
+            )}
+
             {filteredGt.length === 0 ? (
               <EmptyStateCard
                 title="No General Tasks"
@@ -415,6 +501,35 @@ export function TasksScreen({
                     </Text>
                     <StatusPill status={item.status} />
                   </View>
+
+                  {canRemind &&
+                    onRemindGeneralTask &&
+                    !['done', 'completed', 'cancelled', 'closed'].includes(
+                      item.status.toLowerCase()
+                    ) && (
+                      <TouchableOpacity
+                        style={{
+                          alignSelf: 'flex-end',
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 4,
+                          borderWidth: 1,
+                          borderColor: '#F59E0B',
+                          backgroundColor: '#FFFBEB',
+                          paddingHorizontal: 10,
+                          paddingVertical: 5,
+                          borderRadius: 9,
+                          marginTop: 4,
+                        }}
+                        disabled={isBusy}
+                        onPress={() => onRemindGeneralTask(item.id)}
+                      >
+                        <Ionicons name="notifications-outline" size={12} color="#B45309" />
+                        <Text style={{ fontSize: 11, fontWeight: '700', color: '#B45309' }}>
+                          Remind Assigned User
+                        </Text>
+                      </TouchableOpacity>
+                    )}
 
                   {(item.clientName || item.projectName) && (
                     <Text style={styles.cardMeta} numberOfLines={1}>
@@ -438,6 +553,15 @@ export function TasksScreen({
                       </Text>
                     </View>
                   )}
+
+                  {item.assistanceNames ? (
+                    <View style={styles.infoRow}>
+                      <Ionicons name="people-outline" size={13} color={Colors.textMuted} />
+                      <Text style={styles.infoText} numberOfLines={1}>
+                        Assist: {item.assistanceNames}
+                      </Text>
+                    </View>
+                  ) : null}
 
                   {item.description ? (
                     <Text style={styles.notesPreview} numberOfLines={2}>
@@ -489,15 +613,17 @@ export function TasksScreen({
       {editingGt && (
         <GeneralTaskModal
           item={editingGt}
+          staffUsers={staffUsers}
           isBusy={isBusy}
           onClose={() => setEditingGt(null)}
-          onSave={async (status, timeIn, timeOut, description) => {
+          onSave={async (status, timeIn, timeOut, description, assistanceStaff) => {
             await onUpdateGeneralTask(
               editingGt.id,
               status,
               timeIn,
               timeOut,
-              description
+              description,
+              assistanceStaff
             );
             setEditingGt(null);
           }}
@@ -710,30 +836,64 @@ function TroubleshootingModal({
   );
 }
 
+function formatLocalDateTimeNow(): string {
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(
+    now.getHours()
+  )}:${pad(now.getMinutes())}`;
+}
+
 function GeneralTaskModal({
   item,
+  staffUsers,
   isBusy,
   onClose,
   onSave,
 }: {
   item: GeneralTaskItem;
+  staffUsers: StaffUser[];
   isBusy: boolean;
   onClose: () => void;
   onSave: (
     status: string,
     timeIn: string | null,
     timeOut: string | null,
-    description: string
+    description: string,
+    assistanceStaff: { uid: string; displayName: string }[]
   ) => Promise<void>;
 }) {
   const [status, setStatus] = useState(item.status || 'To-do');
   const [timeIn, setTimeIn] = useState(item.timeIn || '');
   const [timeOut, setTimeOut] = useState(item.timeOut || '');
   const [description, setDescription] = useState(item.description || '');
+  const [selectedAssistUids, setSelectedAssistUids] = useState<string[]>(
+    item.assistanceUids || []
+  );
+
+  const projectStaffOnly = useMemo(
+    () => staffUsers.filter((u) => (u.role || '').toLowerCase() === 'project staff'),
+    [staffUsers]
+  );
+
+  const toggleStaff = (uid: string) => {
+    setSelectedAssistUids((prev) =>
+      prev.includes(uid) ? prev.filter((id) => id !== uid) : [...prev, uid]
+    );
+  };
 
   const handleSave = async () => {
+    const selectedStaff = staffUsers
+      .filter((u) => selectedAssistUids.includes(u.uid))
+      .map((u) => ({ uid: u.uid, displayName: u.displayName }));
     try {
-      await onSave(status, timeIn.trim() || null, timeOut.trim() || null, description.trim());
+      await onSave(
+        status,
+        timeIn.trim() || null,
+        timeOut.trim() || null,
+        description.trim(),
+        selectedStaff
+      );
     } catch (e: any) {
       Alert.alert('Update Failed', e?.message || 'Could not update general task.');
     }
@@ -782,24 +942,108 @@ function GeneralTaskModal({
             })}
           </View>
 
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            }}
+          >
+            <Text style={styles.fieldLabel}>Assistance Staff (Optional)</Text>
+            {selectedAssistUids.length > 0 && (
+              <TouchableOpacity onPress={() => setSelectedAssistUids([])}>
+                <Text style={{ fontSize: 11, fontWeight: '700', color: Colors.green }}>
+                  Clear ({selectedAssistUids.length})
+                </Text>
+              </TouchableOpacity>
+            )}
+          </View>
+          {projectStaffOnly.length === 0 ? (
+            <Text style={{ fontSize: 12, color: Colors.textMuted, marginBottom: 4 }}>
+              Select project staff for assistance... (No project staff available)
+            </Text>
+          ) : (
+            <View style={styles.staffWrap}>
+              {projectStaffOnly.map((staff) => {
+                const selected = selectedAssistUids.includes(staff.uid);
+                return (
+                  <TouchableOpacity
+                    key={staff.uid}
+                    style={[styles.staffChip, selected && styles.staffChipSelected]}
+                    onPress={() => toggleStaff(staff.uid)}
+                  >
+                    <Text
+                      style={[
+                        styles.staffChipText,
+                        selected && styles.staffChipTextSelected,
+                      ]}
+                    >
+                      {staff.displayName}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          )}
+
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 6,
+              marginTop: 8,
+            }}
+          >
+            <Ionicons name="time-outline" size={15} color={Colors.green} />
+            <Text style={{ fontSize: 11, fontWeight: '800', color: Colors.forest }}>
+              TIMING & TASK DETAILS
+            </Text>
+          </View>
+
           <View style={styles.twoCol}>
             <View style={styles.col}>
-              <Text style={styles.fieldLabel}>Time In (HH:MM)</Text>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                }}
+              >
+                <Text style={styles.fieldLabel}>Time In (Date & Time)</Text>
+                <TouchableOpacity onPress={() => setTimeIn(formatLocalDateTimeNow())}>
+                  <Text style={{ fontSize: 11, fontWeight: '700', color: Colors.green }}>
+                    Now
+                  </Text>
+                </TouchableOpacity>
+              </View>
               <TextInput
                 style={styles.input}
                 value={timeIn}
                 onChangeText={setTimeIn}
-                placeholder="09:00"
+                placeholder="YYYY-MM-DDTHH:mm"
                 placeholderTextColor={Colors.textMuted}
               />
             </View>
             <View style={styles.col}>
-              <Text style={styles.fieldLabel}>Time Out (HH:MM)</Text>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                }}
+              >
+                <Text style={styles.fieldLabel}>Time Out (Date & Time)</Text>
+                <TouchableOpacity onPress={() => setTimeOut(formatLocalDateTimeNow())}>
+                  <Text style={{ fontSize: 11, fontWeight: '700', color: Colors.green }}>
+                    Now
+                  </Text>
+                </TouchableOpacity>
+              </View>
               <TextInput
                 style={styles.input}
                 value={timeOut}
                 onChangeText={setTimeOut}
-                placeholder="12:00"
+                placeholder="YYYY-MM-DDTHH:mm"
                 placeholderTextColor={Colors.textMuted}
               />
             </View>

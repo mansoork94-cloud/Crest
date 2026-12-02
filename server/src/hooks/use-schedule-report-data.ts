@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 import { useDoc, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
-import type { UserProfile, Project, AMC, Appointment, Meeting, SiteVisit, Ticket, Troubleshooting, GeneralTask, Inspection, Schedule, ProjectMember, PPMVisitMember, ProjectHandover, CompanyProfile } from '@/lib/types';
+import type { UserProfile, Project, AMC, Appointment, Meeting, SiteVisit, Ticket, Troubleshooting, GeneralTask, Inspection, Schedule, ProjectMember, PPMVisitMember, ProjectHandover, CompanyProfile, LeaveRequest } from '@/lib/types';
 
 function getOrdinalSuffix(i: number) {
     const j = i % 10, k = i % 100;
@@ -70,12 +70,35 @@ export function useScheduleReportData(date: string | null, includeAllRoles = fal
   const inspectionsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'inspections') : null), [firestore]);
   const { data: inspections, isLoading: areInspectionsLoading } = useCollection<Inspection>(inspectionsCollection);
 
+  const leaveRequestsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'leave-requests') : null), [firestore]);
+  const { data: leaveRequests, isLoading: isLeaveRequestsLoading } = useCollection<LeaveRequest>(leaveRequestsCollection);
+
   const scheduleForDate = useMemo(() => {
     if (!existingSchedules || !date) return null;
     return existingSchedules.find(s => s.date === date);
   }, [existingSchedules, date]);
 
-  const offDayUids = useMemo(() => scheduleForDate?.offDayUids || [], [scheduleForDate]);
+  const approvedLeaveRequestsForDate = useMemo(() => {
+    if (!leaveRequests || !date) return [];
+    const targetDate = String(date).slice(0, 10);
+    return leaveRequests.filter((req) => {
+      if (String(req.status || '').toLowerCase() !== 'approved') return false;
+      const reqType = String(req.requestType || 'Leave').trim().toLowerCase();
+      if (reqType !== 'leave') return false;
+      const start = String(req.startDate || '').slice(0, 10);
+      const end = String(req.endDate || req.startDate || '').slice(0, 10);
+      if (!start) return false;
+      return targetDate >= start && targetDate <= (end || start);
+    });
+  }, [leaveRequests, date]);
+
+  const approvedLeaveUids = useMemo(() => {
+    return Array.from(new Set(approvedLeaveRequestsForDate.map((r) => r.userId).filter(Boolean)));
+  }, [approvedLeaveRequestsForDate]);
+
+  const offDayUids = useMemo(() => {
+    return Array.from(new Set([...(scheduleForDate?.offDayUids || []), ...approvedLeaveUids]));
+  }, [scheduleForDate, approvedLeaveUids]);
 
   const scheduledVisitsForDate = useMemo(() => {
     if (!amcs || !date || !allUsers) return [];
@@ -597,7 +620,7 @@ function getSafeWorkScopes(wsData: any): any[] {
     }, [date, allUsers, scheduledVisitsForDate, scheduledAppointmentsForDate, scheduledMeetingsForDate, scheduledSiteVisitsForDate, scheduledTicketsForDate, scheduledTasksByProject, scheduledTroubleshootingsForDate, scheduledGeneralTasksForDate, scheduledInspectionsForDate, includeAllRoles]);
 
   return {
-    isLoading: isProjectsLoading || isAmcsLoading || isAppointmentsLoading || isSiteVisitsLoading || isTicketsLoading || isHandoversLoading || isUsersLoading || isTroubleshootingsLoading || isCompanyProfileLoading || isMeetingsLoading || areGeneralTasksLoading || areInspectionsLoading || isSchedulesLoading,
-    allUsers, companyProfile, activeProjects, schedulableProjectItems, scheduledVisitsForDate, scheduledAppointmentsForDate, scheduledMeetingsForDate, scheduledSiteVisitsForDate, scheduledTicketsForDate, scheduledTasksByProject, scheduledTasksByClient, amcs, appointments, meetings, siteVisits, troubleshootings, tickets, generalTasks, inspections, scheduledTroubleshootingsForDate, scheduledGeneralTasksForDate, scheduledInspectionsForDate, activitiesByMember, scheduleForDate,
+    isLoading: isProjectsLoading || isAmcsLoading || isAppointmentsLoading || isSiteVisitsLoading || isTicketsLoading || isHandoversLoading || isUsersLoading || isTroubleshootingsLoading || isCompanyProfileLoading || isMeetingsLoading || areGeneralTasksLoading || areInspectionsLoading || isSchedulesLoading || isLeaveRequestsLoading,
+    allUsers, companyProfile, activeProjects, schedulableProjectItems, scheduledVisitsForDate, scheduledAppointmentsForDate, scheduledMeetingsForDate, scheduledSiteVisitsForDate, scheduledTicketsForDate, scheduledTasksByProject, scheduledTasksByClient, amcs, appointments, meetings, siteVisits, troubleshootings, tickets, generalTasks, inspections, scheduledTroubleshootingsForDate, scheduledGeneralTasksForDate, scheduledInspectionsForDate, activitiesByMember, scheduleForDate, leaveRequests, approvedLeaveRequestsForDate, approvedLeaveUids,
   };
 }

@@ -606,6 +606,20 @@ class CrestApiClient(context: Context) {
                 val m = membersArr.optJSONObject(idx) ?: continue
                 m.optString("displayName").takeIf { it.isNotBlank() && it != "null" }?.let { names.add(it) }
             }
+            val assistanceList = mutableListOf<String>()
+            val assistUidsArr = o.optJSONArray("assistanceUids") ?: JSONArray()
+            for (idx in 0 until assistUidsArr.length()) {
+                assistUidsArr.optString(idx).takeIf { it.isNotBlank() && it != "null" }?.let {
+                    if (!assistanceList.contains(it)) assistanceList.add(it)
+                }
+            }
+            val assistArr = o.optJSONArray("assistance") ?: JSONArray()
+            for (idx in 0 until assistArr.length()) {
+                val a = assistArr.optJSONObject(idx) ?: continue
+                a.optString("uid").takeIf { it.isNotBlank() && it != "null" }?.let {
+                    if (!assistanceList.contains(it)) assistanceList.add(it)
+                }
+            }
 
             if (!isAdminOrManager && !assignedUids.contains(userId)) continue
 
@@ -622,7 +636,8 @@ class CrestApiClient(context: Context) {
                     dueDate = o.optString("dueDate", ""),
                     timeIn = o.optString("timeIn", ""),
                     timeOut = o.optString("timeOut").takeIf { it.isNotBlank() && it != "null" },
-                    assignedNames = names.joinToString(", ")
+                    assignedNames = names.joinToString(", "),
+                    assistanceUids = assistanceList
                 )
             )
         }
@@ -635,13 +650,25 @@ class CrestApiClient(context: Context) {
         timeIn: String,
         timeOut: String?,
         description: String,
+        assistanceStaff: List<StaffUser>,
         user: UserSession
     ): Result<Unit> = runCatching {
+        val assistUids = JSONArray(assistanceStaff.map { it.uid })
+        val assistObjs = JSONArray().apply {
+            assistanceStaff.forEach { st ->
+                put(JSONObject().apply {
+                    put("uid", st.uid)
+                    put("displayName", st.displayName)
+                })
+            }
+        }
         val payload = JSONObject().apply {
             put("status", status)
             put("timeIn", timeIn)
             put("timeOut", timeOut ?: "")
             put("description", description)
+            put("assistanceUids", assistUids)
+            put("assistance", assistObjs)
             put("updatedByUid", user.uid)
             put("updatedByName", user.displayName)
             put("updatedAt", Instant.now().toString())
@@ -930,6 +957,37 @@ class CrestApiClient(context: Context) {
         }
         val res = request("PATCH", "/api/db/troubleshooting/$id", payload)
         if (res.code !in 200..299) throw Exception("Failed to update troubleshooting (${res.code})")
+    }
+
+    suspend fun remindTroubleshooting(troubleshootingId: String? = null): Result<Pair<Int, Int>> = runCatching {
+        val payload = JSONObject().apply {
+            if (!troubleshootingId.isNullOrBlank()) put("troubleshootingId", troubleshootingId)
+        }
+        val res = request("POST", "/api/troubleshooting/remind", payload)
+        if (res.code !in 200..299) {
+            val err = runCatching { JSONObject(res.body).optString("error") }.getOrNull()
+            throw Exception(err?.takeIf { it.isNotBlank() } ?: "Failed to send reminder (${res.code})")
+        }
+        val obj = runCatching { JSONObject(res.body) }.getOrNull()
+        val notified = obj?.optInt("notifiedUsers", 0) ?: 0
+        val unresolved = obj?.optInt("unresolvedCount", 0) ?: 0
+        Pair(notified, unresolved)
+    }
+
+    suspend fun remindModule(module: String, itemId: String? = null): Result<Pair<Int, Int>> = runCatching {
+        val payload = JSONObject().apply {
+            put("module", module)
+            if (!itemId.isNullOrBlank()) put("itemId", itemId)
+        }
+        val res = request("POST", "/api/reminders/send", payload)
+        if (res.code !in 200..299) {
+            val err = runCatching { JSONObject(res.body).optString("error") }.getOrNull()
+            throw Exception(err?.takeIf { it.isNotBlank() } ?: "Failed to send reminder (${res.code})")
+        }
+        val obj = runCatching { JSONObject(res.body) }.getOrNull()
+        val notified = obj?.optInt("notifiedUsers", 0) ?: 0
+        val unresolved = obj?.optInt("unresolvedCount", 0) ?: 0
+        Pair(notified, unresolved)
     }
 
     suspend fun getMyProfile(): Result<UserProfileDetails> = runCatching {
@@ -1299,6 +1357,179 @@ class CrestApiClient(context: Context) {
         val res = request("POST", "/api/schedule/notify", payload)
         if (res.code !in 200..299) throw Exception("Failed to notify schedule (${res.code})")
         runCatching { JSONObject(res.body).optInt("notifiedCount", 0) }.getOrDefault(0)
+    }
+
+    suspend fun getScheduleDraft(date: String): Result<ScheduleDraft> = runCatching {
+        val targetDate = date.trim().take(10)
+        var isExisting = false
+        var offDayUids = listOf<String>()
+        var dayInLieuUids = listOf<String>()
+        var restDaySwapUids = listOf<String>()
+        var offDayNote = ""
+        val assignments = mutableMapOf<String, Map<String, List<String>>>()
+        val times = mutableMapOf<String, Map<String, String>>()
+        val notes = mutableMapOf<String, Map<String, String>>()
+
+        val schedRes = request("GET", "/api/db/schedules/$targetDate")
+        if (schedRes.code in 200..299) {
+            val dataObj = runCatching { JSONObject(schedRes.body).optJSONObject("data") }.getOrNull()
+            if (dataObj != null) {
+                isExisting = true
+                offDayUids = parseStringList(dataObj.opt("offDayUids"))
+                dayInLieuUids = parseStringList(dataObj.opt("dayInLieuUids"))
+                restDaySwapUids = parseStringList(dataObj.opt("restDaySwapUids"))
+                offDayNote = dataObj.optString("offDayNote", "").takeIf { it != "null" } ?: ""
+
+                val assignObj = parseJsonObject(dataObj.opt("assignments"))
+                assignObj?.keys()?.forEach { cat ->
+                    val catObj = assignObj.optJSONObject(cat) ?: return@forEach
+                    val catMap = mutableMapOf<String, List<String>>()
+                    catObj.keys().forEach { entityId ->
+                        catMap[entityId] = parseStringList(catObj.opt(entityId))
+                    }
+                    assignments[cat] = catMap
+                }
+
+                val timesObj = parseJsonObject(dataObj.opt("times"))
+                timesObj?.keys()?.forEach { cat ->
+                    val catObj = timesObj.optJSONObject(cat) ?: return@forEach
+                    val catMap = mutableMapOf<String, String>()
+                    catObj.keys().forEach { entityId ->
+                        val v = catObj.optString(entityId, "").takeIf { it != "null" } ?: ""
+                        if (v.isNotBlank()) catMap[entityId] = v
+                    }
+                    times[cat] = catMap
+                }
+
+                val notesObj = parseJsonObject(dataObj.opt("notes"))
+                notesObj?.keys()?.forEach { cat ->
+                    val catObj = notesObj.optJSONObject(cat) ?: return@forEach
+                    val catMap = mutableMapOf<String, String>()
+                    catObj.keys().forEach { entityId ->
+                        val v = catObj.optString(entityId, "").takeIf { it != "null" } ?: ""
+                        if (v.isNotBlank()) catMap[entityId] = v
+                    }
+                    notes[cat] = catMap
+                }
+            }
+        }
+
+        // Also fetch approved leave requests covering targetDate
+        val approvedLeaveUidSet = linkedSetOf<String>()
+        val leaveRes = request("GET", "/api/attendance/requests?scope=all&status=Approved")
+        if (leaveRes.code in 200..299) {
+            val arr = runCatching { JSONObject(leaveRes.body).optJSONArray("data") }.getOrNull()
+            if (arr != null) {
+                for (i in 0 until arr.length()) {
+                    val o = arr.optJSONObject(i) ?: continue
+                    val reqType = o.optString("requestType", "Leave").trim()
+                    if (!reqType.equals("Leave", ignoreCase = true) && reqType.isNotBlank()) continue
+                    val start = o.optString("startDate", "").trim().take(10)
+                    val end = o.optString("endDate", start).trim().take(10).ifBlank { start }
+                    val uid = o.optString("userId", "").trim()
+                    if (uid.isNotBlank() && start.isNotBlank() && targetDate >= start && targetDate <= end) {
+                        approvedLeaveUidSet.add(uid)
+                    }
+                }
+            }
+        }
+
+        ScheduleDraft(
+            date = targetDate,
+            offDayUids = (offDayUids + approvedLeaveUidSet).distinct(),
+            dayInLieuUids = dayInLieuUids,
+            restDaySwapUids = restDaySwapUids,
+            offDayNote = offDayNote,
+            assignments = assignments,
+            times = times,
+            notes = notes,
+            approvedLeaveUids = approvedLeaveUidSet.toList(),
+            isExisting = isExisting
+        )
+    }
+
+    suspend fun saveScheduleDraft(
+        draft: ScheduleDraft,
+        createdByUid: String,
+        createdByName: String,
+        notifyStaff: Boolean
+    ): Result<Int?> = runCatching {
+        val targetDate = draft.date.trim().take(10)
+        val mergedOff = (draft.offDayUids + draft.approvedLeaveUids).distinct()
+
+        val assignJson = JSONObject()
+        draft.assignments.forEach { (cat, catMap) ->
+            val catObj = JSONObject()
+            catMap.forEach { (entityId, uids) ->
+                catObj.put(entityId, JSONArray(uids.filter { it !in mergedOff }))
+            }
+            assignJson.put(cat, catObj)
+        }
+
+        val timesJson = JSONObject()
+        draft.times.forEach { (cat, catMap) ->
+            val catObj = JSONObject()
+            catMap.forEach { (entityId, t) ->
+                if (t.isNotBlank()) catObj.put(entityId, t)
+            }
+            timesJson.put(cat, catObj)
+        }
+
+        val notesJson = JSONObject()
+        draft.notes.forEach { (cat, catMap) ->
+            val catObj = JSONObject()
+            catMap.forEach { (entityId, n) ->
+                if (n.isNotBlank()) catObj.put(entityId, n)
+            }
+            notesJson.put(cat, catObj)
+        }
+
+        val payload = JSONObject().apply {
+            put("date", targetDate)
+            put("offDayUids", JSONArray(mergedOff))
+            put("dayInLieuUids", JSONArray(draft.dayInLieuUids))
+            put("restDaySwapUids", JSONArray(draft.restDaySwapUids))
+            put("offDayNote", draft.offDayNote)
+            put("assignments", assignJson)
+            put("times", timesJson)
+            put("notes", notesJson)
+            put("createdBy", JSONObject().apply {
+                put("uid", createdByUid)
+                put("displayName", createdByName)
+            })
+            put("updatedAt", java.time.Instant.now().toString())
+        }
+
+        val res = request("PATCH", "/api/db/schedules/$targetDate", payload)
+        if (res.code !in 200..299) {
+            throw Exception("Failed to save schedule (${res.code})")
+        }
+
+        if (notifyStaff) {
+            broadcastSchedulePush(targetDate).getOrNull()
+        } else {
+            null
+        }
+    }
+
+    private fun parseJsonObject(raw: Any?): JSONObject? = when (raw) {
+        is JSONObject -> raw
+        is String -> runCatching { JSONObject(raw) }.getOrNull()
+        else -> null
+    }
+
+    private fun parseStringList(raw: Any?): List<String> {
+        val arr = when (raw) {
+            is JSONArray -> raw
+            is String -> runCatching { JSONArray(raw) }.getOrNull()
+            else -> null
+        } ?: return emptyList()
+        val out = mutableListOf<String>()
+        for (i in 0 until arr.length()) {
+            val s = arr.optString(i, "").trim()
+            if (s.isNotBlank() && s != "null") out.add(s)
+        }
+        return out
     }
 
     suspend fun sendCheckInReminderPush(userIds: List<String>): Result<Int> = runCatching {

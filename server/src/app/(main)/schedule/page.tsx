@@ -142,6 +142,7 @@ export default function SchedulePage() {
     scheduledInspectionsForDate,
     scheduleForDate,
     allUsers,
+    approvedLeaveUids,
   } = useScheduleReportData(selectedDate, true, false);
 
   const canEditSchedules = useMemo(() => {
@@ -271,13 +272,14 @@ export default function SchedulePage() {
   }, [allUsers]);
 
   const offSet = useMemo(() => new Set(scheduleForDate?.offDayUids || []), [scheduleForDate]);
+  const approvedLeaveSet = useMemo(() => new Set(approvedLeaveUids || []), [approvedLeaveUids]);
   const lieuSet = useMemo(() => new Set(scheduleForDate?.dayInLieuUids || []), [scheduleForDate]);
   const swapSet = useMemo(() => new Set(scheduleForDate?.restDaySwapUids || []), [scheduleForDate]);
 
   const assignedMembers = useMemo(() => {
     const q = boardSearch.trim().toLowerCase();
     return (activitiesByMember || [])
-      .filter((m) => m.activities.length > 0 && !offSet.has(m.userId) && !lieuSet.has(m.userId) && !swapSet.has(m.userId))
+      .filter((m) => m.activities.length > 0 && !offSet.has(m.userId) && !approvedLeaveSet.has(m.userId) && !lieuSet.has(m.userId) && !swapSet.has(m.userId))
       .filter((m) => {
         if (!q) return true;
         return (
@@ -285,13 +287,19 @@ export default function SchedulePage() {
           m.activities.some((a) => a.title.toLowerCase().includes(q) || a.type.toLowerCase().includes(q))
         );
       });
-  }, [activitiesByMember, offSet, lieuSet, swapSet, boardSearch]);
+  }, [activitiesByMember, offSet, approvedLeaveSet, lieuSet, swapSet, boardSearch]);
 
   const offAndLeaveMembers = useMemo(() => {
-    const ids = Array.from(new Set([...offSet, ...lieuSet, ...swapSet]));
+    const ids = Array.from(new Set([...offSet, ...approvedLeaveSet, ...lieuSet, ...swapSet]));
     return ids.map((uid) => {
       const u = activeFieldUsers.find((user) => user.uid === uid) || allUsers?.find((user) => user.uid === uid);
-      const status = swapSet.has(uid) ? 'Rest Day Swap' : lieuSet.has(uid) ? 'Day in Lieu' : 'Off Day';
+      const status = approvedLeaveSet.has(uid)
+        ? 'Approved Leave'
+        : swapSet.has(uid)
+        ? 'Rest Day Swap'
+        : lieuSet.has(uid)
+        ? 'Day in Lieu'
+        : 'Off Day';
       return {
         uid,
         name: u?.displayName || u?.email || 'Unknown Staff',
@@ -300,14 +308,14 @@ export default function SchedulePage() {
         status,
       };
     });
-  }, [offSet, lieuSet, swapSet, activeFieldUsers, allUsers]);
+  }, [offSet, approvedLeaveSet, lieuSet, swapSet, activeFieldUsers, allUsers]);
 
   const unassignedMembers = useMemo(() => {
     const assignedIds = new Set(assignedMembers.map((m) => m.userId));
     return activeFieldUsers.filter(
-      (u) => !assignedIds.has(u.uid) && !offSet.has(u.uid) && !lieuSet.has(u.uid) && !swapSet.has(u.uid)
+      (u) => !assignedIds.has(u.uid) && !offSet.has(u.uid) && !approvedLeaveSet.has(u.uid) && !lieuSet.has(u.uid) && !swapSet.has(u.uid)
     );
-  }, [activeFieldUsers, assignedMembers, offSet, lieuSet, swapSet]);
+  }, [activeFieldUsers, assignedMembers, offSet, approvedLeaveSet, lieuSet, swapSet]);
 
   const categoryGroups = useMemo(() => {
     const groups: Array<{
@@ -1183,12 +1191,12 @@ export default function SchedulePage() {
                               }}
                               className="text-left group"
                             >
-                              <p className="text-sm font-bold text-gray-900 group-hover:text-[#2e5b3e]">
-                                {s.date}
+                              <div className="flex items-center text-sm font-bold text-gray-900 group-hover:text-[#2e5b3e]">
+                                <span>{s.date}</span>
                                 {s.date === todayStr && (
                                   <Badge className="ml-2 bg-emerald-100 text-emerald-800 text-[9px]">Today</Badge>
                                 )}
-                              </p>
+                              </div>
                               <p className="text-[11px] text-gray-500">
                                 {format(safeParseDate(s.date), 'EEEE, MMM dd, yyyy')}
                               </p>

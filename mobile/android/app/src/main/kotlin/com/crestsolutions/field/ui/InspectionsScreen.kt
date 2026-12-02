@@ -1,5 +1,6 @@
 package com.crestsolutions.field.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -22,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.LocationCity
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -30,6 +32,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -62,6 +65,8 @@ fun InspectionsScreen(
     isBusy: Boolean,
     focusedInspectionId: String? = null,
     onFocusConsumed: () -> Unit = {},
+    canRemind: Boolean = false,
+    onRemind: (inspectionId: String?) -> Unit = {},
     onUpdateInspection: (id: String, updates: InspectionUpdatePayload) -> Unit
 ) {
     var search by remember { mutableStateOf("") }
@@ -99,13 +104,38 @@ fun InspectionsScreen(
         item { Spacer(modifier = Modifier.height(4.dp)) }
 
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                KpiMiniCard("Total", inspections.size.toString(), Modifier.weight(1f))
-                KpiMiniCard("Scheduled", inspections.count { it.status.equals("Scheduled", true) }.toString(), Modifier.weight(1f))
-                KpiMiniCard("Completed", inspections.count { it.status.equals("Completed", true) }.toString(), Modifier.weight(1f))
+            val pendingCount = inspections.count {
+                it.status.lowercase() !in setOf("completed", "cancelled", "closed")
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    KpiMiniCard("Total", inspections.size.toString(), Modifier.weight(1f))
+                    KpiMiniCard("Scheduled", inspections.count { it.status.equals("Scheduled", true) }.toString(), Modifier.weight(1f))
+                    KpiMiniCard("Completed", inspections.count { it.status.equals("Completed", true) }.toString(), Modifier.weight(1f))
+                }
+                if (canRemind && pendingCount > 0) {
+                    Button(
+                        onClick = { onRemind(null) },
+                        enabled = !isBusy,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFFD97706),
+                            contentColor = Color.White
+                        )
+                    ) {
+                        Icon(Icons.Default.NotificationsActive, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.size(6.dp))
+                        Text(
+                            text = "Remind Assigned Users ($pendingCount Pending)",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
             }
         }
 
@@ -211,6 +241,34 @@ fun InspectionsScreen(
                                             isCancelled -> Color(0xFFB91C1C)
                                             else -> Color(0xFF0369A1)
                                         }
+                                    )
+                                }
+                            }
+                        }
+
+                        if (canRemind && !isCompleted && !isCancelled) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End
+                            ) {
+                                OutlinedButton(
+                                    onClick = { onRemind(insp.id) },
+                                    enabled = !isBusy,
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = BorderStroke(1.dp, Color(0xFFF59E0B))
+                                ) {
+                                    Icon(
+                                        Icons.Default.NotificationsActive,
+                                        contentDescription = null,
+                                        tint = Color(0xFFB45309),
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Spacer(modifier = Modifier.size(5.dp))
+                                    Text(
+                                        text = "Remind Assigned User",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFFB45309)
                                     )
                                 }
                             }

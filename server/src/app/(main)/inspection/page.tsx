@@ -51,6 +51,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { isAssignedToRecord } from '@/lib/access-filter';
+import { ModuleRemindButton } from '@/components/reminders/module-remind-button';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 
 export default function InspectionsPage() {
@@ -422,15 +423,21 @@ export default function InspectionsPage() {
                       )}
 
                       <TableCell className="py-3 pr-5 text-right" onClick={(e) => e.stopPropagation()}>
-                        <Button 
-                          variant="ghost" 
-                          size="icon" 
-                          className="h-7 w-7 rounded-lg text-gray-400 hover:text-[#52ab76] hover:bg-emerald-50 opacity-80 group-hover:opacity-100 transition-all"
-                          onClick={() => router.push(`/inspection/${req.id}/edit`)}
-                          title="Edit Inspection"
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </Button>
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          {canManage &&
+                            !['completed', 'cancelled', 'closed'].includes(
+                              String(req.status || '').toLowerCase()
+                            ) && <ModuleRemindButton module="inspections" itemId={req.id} compact />}
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            className="h-7 w-7 rounded-lg text-gray-400 hover:text-[#52ab76] hover:bg-emerald-50 opacity-80 group-hover:opacity-100 transition-all"
+                            onClick={() => router.push(`/inspection/${req.id}/edit`)}
+                            title="Edit Inspection"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
                       </TableCell>
                     </TableRow>
                   );
@@ -501,14 +508,22 @@ export default function InspectionsPage() {
                 </p>
               </div>
 
-              {canManage && (
-                <Button asChild className="rounded-lg px-4 h-8.5 text-xs font-bold bg-[#52ab76] hover:bg-[#439663] text-white shadow-xs transition-all">
-                  <Link href="/inspection/new">
-                    <Plus className="mr-1.5 h-3.5 w-3.5" />
-                    Create Inspection
-                  </Link>
-                </Button>
-              )}
+              <div className="flex items-center gap-2 flex-wrap">
+                {canManage && scheduledInspections.length + inProgressInspections.length > 0 && (
+                  <ModuleRemindButton
+                    module="inspections"
+                    pendingCount={scheduledInspections.length + inProgressInspections.length}
+                  />
+                )}
+                {canManage && (
+                  <Button asChild className="rounded-lg px-4 h-8.5 text-xs font-bold bg-[#52ab76] hover:bg-[#439663] text-white shadow-xs transition-all">
+                    <Link href="/inspection/new">
+                      <Plus className="mr-1.5 h-3.5 w-3.5" />
+                      Create Inspection
+                    </Link>
+                  </Button>
+                )}
+              </div>
             </div>
 
             {/* KPI Cards Grid */}

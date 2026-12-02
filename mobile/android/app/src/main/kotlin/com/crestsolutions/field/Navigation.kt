@@ -93,6 +93,7 @@ import com.crestsolutions.field.ui.InspectionsScreen
 import com.crestsolutions.field.ui.LoginScreen
 import com.crestsolutions.field.ui.ManagerDashboardScreen
 import com.crestsolutions.field.ui.ProfileDialog
+import com.crestsolutions.field.ui.ScheduleBuilderDialog
 import com.crestsolutions.field.ui.ToolsScreen
 import com.crestsolutions.field.ui.PpmScreen
 import com.crestsolutions.field.ui.ProjectsScreen
@@ -211,6 +212,7 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
     var selectedTab by remember { mutableIntStateOf(0) }
     var adminOpsSub by remember { mutableIntStateOf(0) } // 0 = Projects, 1 = Tasks
     var showProfileDialog by remember { mutableStateOf(false) }
+    var scheduleBuilderDate by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(currentUser.uid, isAdminMode, isManagerMode) {
         if (isAdminMode || isManagerMode) {
@@ -396,6 +398,7 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                         amcs = state.amcs,
                         tools = state.tools,
                         isBusy = state.isActionBusy,
+                        onCreateSchedule = { date -> scheduleBuilderDate = date },
                         onBroadcastSchedule = { date -> viewModel.broadcastSchedulePush(date) },
                         onRemindNotCheckedIn = { uids -> viewModel.sendCheckInReminderPush(uids) },
                         onReviewRequest = { reqId, status -> viewModel.reviewAttendanceRequest(reqId, status) },
@@ -454,17 +457,22 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                                     isBusy = state.isActionBusy,
                                     focusedTroubleshootingId = focusedItemId,
                                     onFocusConsumed = { focusedItemId = null },
+                                    canRemind = isAdminMode || isManagerMode,
+                                    onRemind = { id -> viewModel.remindTroubleshooting(id) },
                                     onUpdateTroubleshooting = { id, status, timeIn, timeOut, summary, assistanceUids ->
                                         viewModel.updateTroubleshooting(id, status, timeIn, timeOut, summary, assistanceUids)
                                     }
                                 )
                                 else -> GeneralTasksScreen(
                                     tasks = state.generalTasks,
+                                    staffUsers = state.staffUsers,
                                     isBusy = state.isActionBusy,
                                     focusedTaskId = focusedItemId,
                                     onFocusConsumed = { focusedItemId = null },
-                                    onUpdateGeneralTask = { id, status, timeIn, timeOut, desc ->
-                                        viewModel.updateGeneralTask(id, status, timeIn, timeOut, desc)
+                                    canRemind = isAdminMode || isManagerMode,
+                                    onRemind = { id -> viewModel.remindModule("generalTasks", id) },
+                                    onUpdateGeneralTask = { id, status, timeIn, timeOut, desc, assistanceUids ->
+                                        viewModel.updateGeneralTask(id, status, timeIn, timeOut, desc, assistanceUids)
                                     }
                                 )
                             }
@@ -495,6 +503,8 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                                 1 -> SiteVisitsScreen(
                                     visits = state.siteVisits,
                                     isBusy = state.isActionBusy,
+                                    canRemind = isAdminMode || isManagerMode,
+                                    onRemind = { id -> viewModel.remindModule("siteVisits", id) },
                                     onUpdateStatus = { id, status -> viewModel.updateSiteVisitStatus(id, status) }
                                 )
                                 2 -> InspectionsScreen(
@@ -502,6 +512,8 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                                     isBusy = state.isActionBusy,
                                     focusedInspectionId = focusedItemId,
                                     onFocusConsumed = { focusedItemId = null },
+                                    canRemind = isAdminMode || isManagerMode,
+                                    onRemind = { id -> viewModel.remindModule("inspections", id) },
                                     onUpdateInspection = { inspId, updates ->
                                         viewModel.updateInspection(inspId, updates)
                                     }
@@ -544,6 +556,7 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                     tools = state.tools,
                     notifications = state.notifications,
                     isBusy = state.isActionBusy,
+                    onCreateSchedule = { date -> scheduleBuilderDate = date },
                     onBroadcastSchedule = { date -> viewModel.broadcastSchedulePush(date) },
                     onRemindNotCheckedIn = { uids -> viewModel.sendCheckInReminderPush(uids) },
                     onReviewRequest = { reqId, status -> viewModel.reviewAttendanceRequest(reqId, status) },
@@ -662,6 +675,8 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                                 isBusy = state.isActionBusy,
                                 focusedTroubleshootingId = if (selectedTab == 3 && tasksSubTab == 0) focusedItemId else null,
                                 onFocusConsumed = { focusedItemId = null },
+                                canRemind = isAdminMode || isManagerMode,
+                                onRemind = { id -> viewModel.remindTroubleshooting(id) },
                                 onUpdateTroubleshooting = { id, status, timeIn, timeOut, summary, assistanceUids ->
                                     viewModel.updateTroubleshooting(id, status, timeIn, timeOut, summary, assistanceUids)
                                 }
@@ -669,11 +684,14 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                         } else {
                             GeneralTasksScreen(
                                 tasks = state.generalTasks,
+                                staffUsers = state.staffUsers,
                                 isBusy = state.isActionBusy,
                                 focusedTaskId = if (selectedTab == 3 && tasksSubTab == 1) focusedItemId else null,
                                 onFocusConsumed = { focusedItemId = null },
-                                onUpdateGeneralTask = { id, status, timeIn, timeOut, desc ->
-                                    viewModel.updateGeneralTask(id, status, timeIn, timeOut, desc)
+                                canRemind = isAdminMode || isManagerMode,
+                                onRemind = { id -> viewModel.remindModule("generalTasks", id) },
+                                onUpdateGeneralTask = { id, status, timeIn, timeOut, desc, assistanceUids ->
+                                    viewModel.updateGeneralTask(id, status, timeIn, timeOut, desc, assistanceUids)
                                 }
                             )
                         }
@@ -721,6 +739,8 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                             1 -> SiteVisitsScreen(
                                 visits = state.siteVisits,
                                 isBusy = state.isActionBusy,
+                                canRemind = isAdminMode || isManagerMode,
+                                onRemind = { id -> viewModel.remindModule("siteVisits", id) },
                                 onUpdateStatus = { id, status -> viewModel.updateSiteVisitStatus(id, status) }
                             )
                             2 -> InspectionsScreen(
@@ -728,6 +748,8 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                                 isBusy = state.isActionBusy,
                                 focusedInspectionId = if (selectedTab == 4 && fieldSubTab == 2) focusedItemId else null,
                                 onFocusConsumed = { focusedItemId = null },
+                                canRemind = isAdminMode || isManagerMode,
+                                onRemind = { id -> viewModel.remindModule("inspections", id) },
                                 onUpdateInspection = { id, updates ->
                                     viewModel.updateInspection(id, updates)
                                 }
@@ -842,6 +864,29 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                     Text("Close")
                 }
             }
+        )
+    }
+
+    scheduleBuilderDate?.let { initDate ->
+        ScheduleBuilderDialog(
+            initialDate = initDate,
+            draft = state.scheduleDraft,
+            isLoadingDraft = state.isLoadingScheduleDraft,
+            isBusy = state.isActionBusy,
+            staffUsers = state.staffUsers,
+            projects = state.projects,
+            troubleshootingList = state.troubleshootingList,
+            generalTasks = state.generalTasks,
+            siteVisits = state.siteVisits,
+            inspections = state.inspections,
+            amcs = state.amcs,
+            onLoadDate = { d -> viewModel.loadScheduleDraft(d) },
+            onSave = { draft, notify ->
+                viewModel.saveScheduleDraft(draft, notify) {
+                    scheduleBuilderDate = null
+                }
+            },
+            onDismiss = { scheduleBuilderDate = null }
         )
     }
 }

@@ -17,6 +17,7 @@ import com.crestsolutions.field.data.GeneralTaskItem
 import com.crestsolutions.field.data.InspectionItemData
 import com.crestsolutions.field.data.ProjectItem
 import com.crestsolutions.field.data.SiteVisitItem
+import com.crestsolutions.field.data.ScheduleDraft
 import com.crestsolutions.field.data.StaffUser
 import com.crestsolutions.field.data.ToolItem
 import com.crestsolutions.field.data.TroubleshootingItem
@@ -62,7 +63,9 @@ data class FieldUiState(
     val staffUsers: List<StaffUser> = emptyList(),
     val points: UserPointsSummary = UserPointsSummary(),
     val dailySchedule: DailyScheduleSummary = DailyScheduleSummary(),
-    val notifications: List<AppNotificationItem> = emptyList()
+    val notifications: List<AppNotificationItem> = emptyList(),
+    val scheduleDraft: ScheduleDraft? = null,
+    val isLoadingScheduleDraft: Boolean = false
 )
 
 class FieldViewModel(application: Application) : AndroidViewModel(application) {
@@ -472,6 +475,42 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun remindTroubleshooting(troubleshootingId: String? = null) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isActionBusy = true, errorMessage = null) }
+            api.remindTroubleshooting(troubleshootingId)
+                .onSuccess { (notified, unresolved) ->
+                    val msg = if (notified > 0) {
+                        "Reminder sent to $notified assigned user(s) ($unresolved unresolved)"
+                    } else {
+                        "No assigned users found to remind"
+                    }
+                    _uiState.update { it.copy(isActionBusy = false, statusMessage = msg) }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(isActionBusy = false, errorMessage = err.message) }
+                }
+        }
+    }
+
+    fun remindModule(module: String, itemId: String? = null) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isActionBusy = true, errorMessage = null) }
+            api.remindModule(module, itemId)
+                .onSuccess { (notified, unresolved) ->
+                    val msg = if (notified > 0) {
+                        "Reminder sent to $notified assigned user(s) ($unresolved pending)"
+                    } else {
+                        "No assigned users found to remind"
+                    }
+                    _uiState.update { it.copy(isActionBusy = false, statusMessage = msg) }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(isActionBusy = false, errorMessage = err.message) }
+                }
+        }
+    }
+
     fun updatePpmVisit(amcId: String, visitId: String, status: String, notes: String) {
         val currentUser = _uiState.value.user ?: return
         viewModelScope.launch {
@@ -500,12 +539,17 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
         status: String,
         timeIn: String,
         timeOut: String?,
-        description: String
+        description: String,
+        assistanceUids: List<String> = emptyList()
     ) {
         val currentUser = _uiState.value.user ?: return
+        val staffByUid = _uiState.value.staffUsers.associateBy { it.uid }
+        val assistanceStaff = assistanceUids.mapNotNull { uid ->
+            staffByUid[uid] ?: StaffUser(uid = uid, displayName = uid, email = "", role = "project staff")
+        }
         viewModelScope.launch {
             _uiState.update { it.copy(isActionBusy = true, errorMessage = null) }
-            api.updateGeneralTask(id, status, timeIn, timeOut, description, currentUser)
+            api.updateGeneralTask(id, status, timeIn, timeOut, description, assistanceStaff, currentUser)
                 .onSuccess {
                     val updatedTasks = api.getGeneralTasks(currentUser.uid, currentUser.role).getOrElse { _uiState.value.generalTasks }
                     val updatedPoints = api.getMyPoints().getOrElse { _uiState.value.points }
@@ -734,6 +778,55 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
                 .onFailure { err ->
                     _uiState.update { it.copy(isActionBusy = false, errorMessage = err.message) }
                 }
+        }
+    }
+
+    fun loadScheduleDraft(date: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingScheduleDraft = true, errorMessage = null) }
+            api.getScheduleDraft(date)
+                .onSuccess { draft ->
+                    _uiState.update { it.copy(scheduleDraft = draft, isLoadingScheduleDraft = false) }
+                }
+                .onFailure { err ->
+                    _uiState.update {
+                        it.copy(
+                            isLoadingScheduleDraft = false,
+                            scheduleDraft = ScheduleDraft(date = date),
+                            errorMessage = err.message
+                        )
+                    }
+                }
+        }
+    }
+
+    fun saveScheduleDraft(draft: ScheduleDraft, notifyStaff: Boolean, onDone: () -> Unit = {}) {
+        val currentUser = _uiState.value.user ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isActionBusy = true, errorMessage = null) }
+            api.saveScheduleDraft(
+                draft = draft,
+                createdByUid = currentUser.uid,
+                createdByName = currentUser.displayName.ifBlank { currentUser.email },
+                notifyStaff = notifyStaff
+            ).onSuccess { notifiedCount ->
+                loadAdminData()
+                val msg = if (notifyStaff && notifiedCount != null) {
+                    "Schedule saved for ${draft.date} & sent to $notifiedCount staff"
+                } else {
+                    "Schedule saved for ${draft.date}"
+                }
+                _uiState.update {
+                    it.copy(
+                        isActionBusy = false,
+                        scheduleDraft = draft.copy(isExisting = true),
+                        statusMessage = msg
+                    )
+                }
+                onDone()
+            }.onFailure { err ->
+                _uiState.update { it.copy(isActionBusy = false, errorMessage = err.message) }
+            }
         }
     }
 

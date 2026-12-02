@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Business
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Group
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Search
@@ -80,6 +81,8 @@ fun TroubleshootingScreen(
     isBusy: Boolean,
     focusedTroubleshootingId: String? = null,
     onFocusConsumed: () -> Unit = {},
+    canRemind: Boolean = false,
+    onRemind: (troubleshootingId: String?) -> Unit = {},
     onUpdateTroubleshooting: (
         id: String,
         status: String,
@@ -131,21 +134,46 @@ fun TroubleshootingScreen(
         item { Spacer(modifier = Modifier.height(4.dp)) }
 
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                KpiMiniCard("Total", items.size.toString(), Modifier.weight(1f))
-                KpiMiniCard(
-                    "Active",
-                    items.count { it.status.equals("Pending", true) || it.status.equals("In Progress", true) }.toString(),
-                    Modifier.weight(1f)
-                )
-                KpiMiniCard(
-                    "Resolved",
-                    items.count { it.status.equals("Resolved", true) }.toString(),
-                    Modifier.weight(1f)
-                )
+            val unresolvedCount = items.count {
+                it.status.lowercase() !in setOf("resolved", "completed", "cancelled", "closed")
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    KpiMiniCard("Total", items.size.toString(), Modifier.weight(1f))
+                    KpiMiniCard(
+                        "Active",
+                        unresolvedCount.toString(),
+                        Modifier.weight(1f)
+                    )
+                    KpiMiniCard(
+                        "Resolved",
+                        items.count { it.status.equals("Resolved", true) }.toString(),
+                        Modifier.weight(1f)
+                    )
+                }
+                if (canRemind && unresolvedCount > 0) {
+                    Button(
+                        onClick = { onRemind(null) },
+                        enabled = !isBusy,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFFD97706),
+                            contentColor = Color.White
+                        )
+                    ) {
+                        Icon(Icons.Default.NotificationsActive, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.size(6.dp))
+                        Text(
+                            text = "Remind Assigned Users ($unresolvedCount Unresolved)",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
             }
         }
 
@@ -228,6 +256,34 @@ fun TroubleshootingScreen(
                                     fontWeight = FontWeight.Bold,
                                     color = badgeText
                                 )
+                            }
+                        }
+
+                        if (canRemind && ts.status.lowercase() !in setOf("resolved", "completed", "cancelled", "closed")) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End
+                            ) {
+                                OutlinedButton(
+                                    onClick = { onRemind(ts.id) },
+                                    enabled = !isBusy,
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = BorderStroke(1.dp, Color(0xFFF59E0B))
+                                ) {
+                                    Icon(
+                                        Icons.Default.NotificationsActive,
+                                        contentDescription = null,
+                                        tint = Color(0xFFB45309),
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Spacer(modifier = Modifier.size(5.dp))
+                                    Text(
+                                        text = "Remind Assigned User",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFFB45309)
+                                    )
+                                }
                             }
                         }
 
@@ -721,13 +777,13 @@ private fun parseLocalDateTimeOrNull(raw: String?): LocalDateTime? {
         ?: runCatching { LocalDateTime.parse(trimmed) }.getOrNull()
 }
 
-private fun formatDateTimeForDisplay(raw: String?): String {
+internal fun formatDateTimeForDisplay(raw: String?): String {
     if (raw.isNullOrBlank()) return ""
     val parsed = parseLocalDateTimeOrNull(raw) ?: return raw
     return parsed.format(DISPLAY_DATE_TIME_FORMAT)
 }
 
-private fun calculateDurationLabel(timeIn: String, timeOut: String): String? {
+internal fun calculateDurationLabel(timeIn: String, timeOut: String): String? {
     val start = parseLocalDateTimeOrNull(timeIn) ?: return null
     val end = parseLocalDateTimeOrNull(timeOut) ?: return null
     val minutes = Duration.between(start, end).toMinutes()
@@ -762,7 +818,7 @@ private fun openDateTimePicker(
 }
 
 @Composable
-private fun DateTimePickerField(
+internal fun DateTimePickerField(
     label: String,
     value: String,
     enabled: Boolean = true,

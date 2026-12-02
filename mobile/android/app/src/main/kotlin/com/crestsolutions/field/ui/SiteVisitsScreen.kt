@@ -2,6 +2,7 @@ package com.crestsolutions.field.ui
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Business
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.LocationOn
@@ -53,6 +55,8 @@ import com.crestsolutions.field.ui.theme.CrestMintBg
 fun SiteVisitsScreen(
     visits: List<SiteVisitItem>,
     isBusy: Boolean,
+    canRemind: Boolean = false,
+    onRemind: (visitId: String?) -> Unit = {},
     onUpdateStatus: (visitId: String, status: String) -> Unit
 ) {
     val context = LocalContext.current
@@ -79,13 +83,38 @@ fun SiteVisitsScreen(
         item { Spacer(modifier = Modifier.height(4.dp)) }
 
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                KpiMiniCard("Total", visits.size.toString(), Modifier.weight(1f))
-                KpiMiniCard("Planned", visits.count { it.status.equals("planned", true) }.toString(), Modifier.weight(1f))
-                KpiMiniCard("Completed", visits.count { it.status.equals("completed", true) }.toString(), Modifier.weight(1f))
+            val pendingCount = visits.count {
+                it.status.lowercase() !in setOf("completed", "cancelled", "closed")
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    KpiMiniCard("Total", visits.size.toString(), Modifier.weight(1f))
+                    KpiMiniCard("Planned", visits.count { it.status.equals("planned", true) }.toString(), Modifier.weight(1f))
+                    KpiMiniCard("Completed", visits.count { it.status.equals("completed", true) }.toString(), Modifier.weight(1f))
+                }
+                if (canRemind && pendingCount > 0) {
+                    Button(
+                        onClick = { onRemind(null) },
+                        enabled = !isBusy,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFFD97706),
+                            contentColor = Color.White
+                        )
+                    ) {
+                        Icon(Icons.Default.NotificationsActive, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.size(6.dp))
+                        Text(
+                            text = "Remind Assigned Users ($pendingCount Pending)",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
             }
         }
 
@@ -157,6 +186,34 @@ fun SiteVisitsScreen(
                                     fontWeight = FontWeight.Bold,
                                     color = if (isCompleted) CrestForest else Color(0xFF92400E)
                                 )
+                            }
+                        }
+
+                        if (canRemind && !isCompleted && !visit.status.equals("cancelled", true)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End
+                            ) {
+                                OutlinedButton(
+                                    onClick = { onRemind(visit.id) },
+                                    enabled = !isBusy,
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = BorderStroke(1.dp, Color(0xFFF59E0B))
+                                ) {
+                                    Icon(
+                                        Icons.Default.NotificationsActive,
+                                        contentDescription = null,
+                                        tint = Color(0xFFB45309),
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Spacer(modifier = Modifier.size(5.dp))
+                                    Text(
+                                        text = "Remind Assigned User",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFFB45309)
+                                    )
+                                }
                             }
                         }
 

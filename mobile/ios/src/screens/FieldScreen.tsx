@@ -51,6 +51,8 @@ export function FieldScreen({
   initialSubTab,
   focusedInspectionId,
   onFocusConsumed,
+  canRemind = false,
+  onRemindModule,
   onUpdatePpmVisit,
   onUpdateSiteVisit,
   onUpdateInspection,
@@ -67,6 +69,8 @@ export function FieldScreen({
   initialSubTab: FieldSubTab;
   focusedInspectionId?: string | null;
   onFocusConsumed: () => void;
+  canRemind?: boolean;
+  onRemindModule?: (module: 'siteVisits' | 'inspections', itemId?: string) => Promise<void>;
   onUpdatePpmVisit: (
     amcId: string,
     visitId: string,
@@ -321,6 +325,33 @@ export function FieldScreen({
                     <StatusPill status={sv.status} />
                   </View>
 
+                  {canRemind &&
+                    onRemindModule &&
+                    !['completed', 'cancelled', 'closed'].includes(sv.status.toLowerCase()) && (
+                      <TouchableOpacity
+                        style={{
+                          alignSelf: 'flex-end',
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 4,
+                          borderWidth: 1,
+                          borderColor: '#F59E0B',
+                          backgroundColor: '#FFFBEB',
+                          paddingHorizontal: 10,
+                          paddingVertical: 5,
+                          borderRadius: 9,
+                          marginTop: 4,
+                        }}
+                        disabled={isBusy}
+                        onPress={() => onRemindModule('siteVisits', sv.id)}
+                      >
+                        <Ionicons name="notifications-outline" size={12} color="#B45309" />
+                        <Text style={{ fontSize: 11, fontWeight: '700', color: '#B45309' }}>
+                          Remind Assigned User
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+
                   {(sv.clientName || sv.projectName) && (
                     <Text style={styles.cardMeta}>
                       {[sv.clientName, sv.projectName].filter(Boolean).join(' • ')}
@@ -384,6 +415,42 @@ export function FieldScreen({
               />
             </View>
 
+            {canRemind &&
+              onRemindModule &&
+              inspections.some(
+                (i) => !['completed', 'cancelled', 'closed'].includes(i.status.toLowerCase())
+              ) && (
+                <TouchableOpacity
+                  style={[
+                    {
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 6,
+                      backgroundColor: '#D97706',
+                      paddingVertical: 10,
+                      borderRadius: 12,
+                      marginBottom: 8,
+                    },
+                    isBusy && { opacity: 0.6 },
+                  ]}
+                  disabled={isBusy}
+                  onPress={() => onRemindModule('inspections')}
+                >
+                  <Ionicons name="notifications" size={15} color="#FFFFFF" />
+                  <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>
+                    Remind Assigned Users (
+                    {
+                      inspections.filter(
+                        (i) =>
+                          !['completed', 'cancelled', 'closed'].includes(i.status.toLowerCase())
+                      ).length
+                    }{' '}
+                    Pending)
+                  </Text>
+                </TouchableOpacity>
+              )}
+
             {inspections.length === 0 ? (
               <EmptyStateCard
                 title="No Assigned Inspections"
@@ -403,6 +470,33 @@ export function FieldScreen({
                     </Text>
                     <StatusPill status={insp.status} />
                   </View>
+
+                  {canRemind &&
+                    onRemindModule &&
+                    !['completed', 'cancelled', 'closed'].includes(insp.status.toLowerCase()) && (
+                      <TouchableOpacity
+                        style={{
+                          alignSelf: 'flex-end',
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 4,
+                          borderWidth: 1,
+                          borderColor: '#F59E0B',
+                          backgroundColor: '#FFFBEB',
+                          paddingHorizontal: 10,
+                          paddingVertical: 5,
+                          borderRadius: 9,
+                          marginTop: 4,
+                        }}
+                        disabled={isBusy}
+                        onPress={() => onRemindModule('inspections', insp.id)}
+                      >
+                        <Ionicons name="notifications-outline" size={12} color="#B45309" />
+                        <Text style={{ fontSize: 11, fontWeight: '700', color: '#B45309' }}>
+                          Remind Assigned User
+                        </Text>
+                      </TouchableOpacity>
+                    )}
 
                   {insp.siteName ? (
                     <Text style={styles.cardMeta}>{insp.siteName}</Text>

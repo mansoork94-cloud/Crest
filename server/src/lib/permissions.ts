@@ -15,6 +15,7 @@ export type CrestModuleKey =
   | 'projects'
   | 'amc_field'
   | 'troubleshooting'
+  | 'troubleshooting_alerts'
   | 'general_tasks'
   | 'tools_assets'
   | 'schedule'
@@ -95,6 +96,7 @@ export const CREST_MODULES: Array<{
   { key: 'projects', label: 'Projects & Deliverables', category: 'Operations' },
   { key: 'amc_field', label: 'AMC / PPM / Site Visits / Inspections', category: 'Field & Store' },
   { key: 'troubleshooting', label: 'Troubleshooting & Tickets', category: 'Operations' },
+  { key: 'troubleshooting_alerts', label: 'Module Completion Alerts & Reminders (TS / Tasks / Visits / Inspections)', category: 'Operations' },
   { key: 'general_tasks', label: 'General Tasks', category: 'Operations' },
   { key: 'tools_assets', label: 'Tools & Assets / Store', category: 'Field & Store' },
   { key: 'schedule', label: 'Daily Schedule & Dispatch', category: 'HR & Admin' },
@@ -113,6 +115,7 @@ export const DEFAULT_PERMISSION_MATRIX: PermissionMatrix = {
     projects: 'full',
     amc_field: 'full',
     troubleshooting: 'full',
+    troubleshooting_alerts: 'full',
     general_tasks: 'full',
     tools_assets: 'full',
     schedule: 'full',
@@ -129,6 +132,7 @@ export const DEFAULT_PERMISSION_MATRIX: PermissionMatrix = {
     projects: 'full',
     amc_field: 'full',
     troubleshooting: 'full',
+    troubleshooting_alerts: 'full',
     general_tasks: 'full',
     tools_assets: 'full',
     schedule: 'full',
@@ -145,6 +149,7 @@ export const DEFAULT_PERMISSION_MATRIX: PermissionMatrix = {
     projects: 'assigned',
     amc_field: 'assigned',
     troubleshooting: 'assigned',
+    troubleshooting_alerts: 'none',
     general_tasks: 'assigned',
     tools_assets: 'assigned',
     schedule: 'view',
@@ -161,6 +166,7 @@ export const DEFAULT_PERMISSION_MATRIX: PermissionMatrix = {
     projects: 'assigned',
     amc_field: 'assigned',
     troubleshooting: 'assigned',
+    troubleshooting_alerts: 'none',
     general_tasks: 'assigned',
     tools_assets: 'assigned',
     schedule: 'view',
@@ -177,6 +183,7 @@ export const DEFAULT_PERMISSION_MATRIX: PermissionMatrix = {
     projects: 'view',
     amc_field: 'none',
     troubleshooting: 'none',
+    troubleshooting_alerts: 'none',
     general_tasks: 'assigned',
     tools_assets: 'full',
     schedule: 'none',
@@ -193,6 +200,7 @@ export const DEFAULT_PERMISSION_MATRIX: PermissionMatrix = {
     projects: 'full',
     amc_field: 'view',
     troubleshooting: 'full',
+    troubleshooting_alerts: 'none',
     general_tasks: 'full',
     tools_assets: 'view',
     schedule: 'full',
@@ -209,6 +217,7 @@ export const DEFAULT_PERMISSION_MATRIX: PermissionMatrix = {
     projects: 'view',
     amc_field: 'none',
     troubleshooting: 'none',
+    troubleshooting_alerts: 'none',
     general_tasks: 'assigned',
     tools_assets: 'none',
     schedule: 'none',
@@ -225,6 +234,7 @@ export const DEFAULT_PERMISSION_MATRIX: PermissionMatrix = {
     projects: 'view',
     amc_field: 'view',
     troubleshooting: 'assigned',
+    troubleshooting_alerts: 'none',
     general_tasks: 'none',
     tools_assets: 'none',
     schedule: 'none',
@@ -254,4 +264,22 @@ export function mergeWithDefaultMatrix(saved: any): PermissionMatrix {
     }
   }
   return result as PermissionMatrix;
+}
+
+export function normalizeRoleForMatrix(role?: string | null): CrestRoleKey | null {
+  const r = String(role || '').trim().toLowerCase();
+  if (r === 'administrator') return 'admin';
+  const match = CREST_ROLES.find((item) => item.key === r);
+  return match ? match.key : null;
+}
+
+export function getRoleModulePermission(
+  matrix: PermissionMatrix,
+  role?: string | null,
+  mod?: CrestModuleKey
+): PermissionLevel {
+  if (!mod) return 'none';
+  const key = normalizeRoleForMatrix(role);
+  if (!key) return 'none';
+  return matrix[key]?.[mod] || 'none';
 }

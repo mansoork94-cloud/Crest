@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Shield
@@ -80,6 +81,7 @@ fun AdminOverviewScreen(
     amcs: List<AmcItem>,
     tools: List<ToolItem>,
     isBusy: Boolean,
+    onCreateSchedule: (String) -> Unit = {},
     onBroadcastSchedule: (String) -> Unit,
     onRemindNotCheckedIn: (List<String>) -> Unit,
     onReviewRequest: (String, String) -> Unit,
@@ -148,6 +150,20 @@ fun AdminOverviewScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Button(
+                            onClick = { onCreateSchedule(todayStr) },
+                            enabled = !isBusy,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF10B981),
+                                contentColor = Color(0xFF06291E)
+                            )
+                        ) {
+                            Icon(Icons.Default.CalendarMonth, null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.size(5.dp))
+                            Text("New Schedule", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                        }
+                        Button(
                             onClick = { onBroadcastSchedule(todayStr) },
                             enabled = !isBusy,
                             modifier = Modifier.weight(1f),
@@ -158,20 +174,21 @@ fun AdminOverviewScreen(
                             )
                         ) {
                             Icon(Icons.Default.NotificationsActive, null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.size(6.dp))
-                            Text("Push Schedule", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                            Spacer(modifier = Modifier.size(5.dp))
+                            Text("Push Schedule", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
                         }
-                        val missingCount = summary?.notCheckedIn?.size ?: 0
-                        if (missingCount > 0) {
-                            OutlinedButton(
-                                onClick = { onRemindNotCheckedIn(summary!!.notCheckedIn.map { it.uid }) },
-                                enabled = !isBusy,
-                                shape = RoundedCornerShape(10.dp)
-                            ) {
-                                Icon(Icons.Default.Alarm, null, tint = Color.White, modifier = Modifier.size(15.dp))
-                                Spacer(modifier = Modifier.size(4.dp))
-                                Text("Remind ($missingCount)", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            }
+                    }
+                    val missingCount = summary?.notCheckedIn?.size ?: 0
+                    if (missingCount > 0) {
+                        OutlinedButton(
+                            onClick = { onRemindNotCheckedIn(summary!!.notCheckedIn.map { it.uid }) },
+                            enabled = !isBusy,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Icon(Icons.Default.Alarm, null, tint = Color.White, modifier = Modifier.size(15.dp))
+                            Spacer(modifier = Modifier.size(4.dp))
+                            Text("Remind Not Checked In ($missingCount)", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }

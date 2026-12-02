@@ -589,6 +589,37 @@ export class CrestApiClient {
     if (!res.ok) throw new Error(res.json?.error || 'Failed to update troubleshooting');
   }
 
+  async remindTroubleshooting(
+    troubleshootingId?: string
+  ): Promise<{ notifiedUsers: number; unresolvedCount: number }> {
+    const res = await this.request(
+      'POST',
+      '/api/troubleshooting/remind',
+      troubleshootingId ? { troubleshootingId } : {}
+    );
+    if (!res.ok) throw new Error(res.json?.error || 'Failed to send reminder');
+    return {
+      notifiedUsers: Number(res.json?.notifiedUsers) || 0,
+      unresolvedCount: Number(res.json?.unresolvedCount) || 0,
+    };
+  }
+
+  async remindModule(
+    module: 'troubleshooting' | 'generalTasks' | 'siteVisits' | 'inspections',
+    itemId?: string
+  ): Promise<{ notifiedUsers: number; unresolvedCount: number }> {
+    const res = await this.request(
+      'POST',
+      '/api/reminders/send',
+      itemId ? { module, itemId } : { module }
+    );
+    if (!res.ok) throw new Error(res.json?.error || 'Failed to send reminder');
+    return {
+      notifiedUsers: Number(res.json?.notifiedUsers) || 0,
+      unresolvedCount: Number(res.json?.unresolvedCount) || 0,
+    };
+  }
+
   async getGeneralTasks(userId: string, userRole = ''): Promise<GeneralTaskItem[]> {
     const res = await this.request('GET', '/api/db/generalTasks');
     if (!res.ok) return [];
@@ -596,19 +627,36 @@ export class CrestApiClient {
     const isPrivileged = this.isPrivilegedRole(userRole);
     return arr
       .filter((o: any) => isPrivileged || this.collectAssignedUids(o).has(userId))
-      .map((o: any) => ({
-        id: o.id,
-        title: o.title || 'General Task',
-        description: o.description || '',
-        clientName: cleanStr(o.clientName),
-        projectName: cleanStr(o.projectName),
-        status: o.status || 'To-do',
-        priority: o.priority || 'Medium',
-        taskDate: cleanStr(o.taskDate),
-        dueDate: o.dueDate || '',
-        timeIn: cleanStr(o.timeIn),
-        timeOut: cleanStr(o.timeOut),
-      }))
+      .map((o: any) => {
+        const assistUidSet = new Set<string>();
+        const assistNameList: string[] = [];
+        for (const u of safeArray(o.assistanceUids)) {
+          if (typeof u === 'string' && u.trim()) assistUidSet.add(u.trim());
+        }
+        for (const a of safeArray(o.assistance)) {
+          if (a && typeof a === 'object') {
+            if (typeof a.uid === 'string' && a.uid.trim()) assistUidSet.add(a.uid.trim());
+            if (typeof a.displayName === 'string' && a.displayName.trim()) {
+              assistNameList.push(a.displayName.trim());
+            }
+          }
+        }
+        return {
+          id: o.id,
+          title: o.title || 'General Task',
+          description: o.description || '',
+          clientName: cleanStr(o.clientName),
+          projectName: cleanStr(o.projectName),
+          status: o.status || 'To-do',
+          priority: o.priority || 'Medium',
+          taskDate: cleanStr(o.taskDate),
+          dueDate: o.dueDate || '',
+          timeIn: cleanStr(o.timeIn),
+          timeOut: cleanStr(o.timeOut),
+          assistanceUids: Array.from(assistUidSet),
+          assistanceNames: assistNameList.join(', '),
+        };
+      })
       .sort((a, b) => b.dueDate.localeCompare(a.dueDate));
   }
 
@@ -618,13 +666,19 @@ export class CrestApiClient {
     timeIn: string | null,
     timeOut: string | null,
     description: string,
-    updatedByUid: string
+    updatedByUid: string,
+    assistanceStaff: { uid: string; displayName: string }[] = []
   ): Promise<void> {
     const res = await this.request('PATCH', `/api/db/generalTasks/${id}`, {
       status,
       timeIn: timeIn || null,
       timeOut: timeOut || null,
       description,
+      assistanceUids: assistanceStaff.map((s) => s.uid),
+      assistance: assistanceStaff.map((s) => ({
+        uid: s.uid,
+        displayName: s.displayName,
+      })),
       updatedByUid,
       updatedAt: new Date().toISOString(),
     });
@@ -950,6 +1004,124 @@ export class CrestApiClient {
     } catch {
       return null;
     }
+  }
+
+  async getScheduleDraft(date: string): Promise<import('../types').ScheduleDraft> {
+    const targetDate = String(date || '').trim().slice(0, 10);
+    let isExisting = false;
+    let offDayUids: string[] = [];
+    let dayInLieuUids: string[] = [];
+    let restDaySwapUids: string[] = [];
+    let offDayNote = '';
+    let assignments: Record<string, Record<string, string[]>> = {};
+    let times: Record<string, Record<string, string>> = {};
+    let notes: Record<string, Record<string, string>> = {};
+
+    const parseJson = (val: any, fallback: any) => {
+      if (val == null) return fallback;
+      if (typeof val === 'string') {
+        try {
+          return JSON.parse(val);
+        } catch {
+          return fallback;
+        }
+      }
+      return val;
+    };
+
+    try {
+      const schedRes = await this.request('GET', `/api/db/schedules/${encodeURIComponent(targetDate)}`);
+      const d = schedRes.ok ? schedRes.json?.data : null;
+      if (d && typeof d === 'object') {
+        isExisting = true;
+        offDayUids = safeArray(parseJson(d.offDayUids, [])).filter((x: any) => typeof x === 'string');
+        dayInLieuUids = safeArray(parseJson(d.dayInLieuUids, [])).filter((x: any) => typeof x === 'string');
+        restDaySwapUids = safeArray(parseJson(d.restDaySwapUids, [])).filter((x: any) => typeof x === 'string');
+        offDayNote = cleanStr(d.offDayNote) || '';
+        const rawAssign = parseJson(d.assignments, {});
+        if (rawAssign && typeof rawAssign === 'object') assignments = rawAssign;
+        const rawTimes = parseJson(d.times, {});
+        if (rawTimes && typeof rawTimes === 'object') times = rawTimes;
+        const rawNotes = parseJson(d.notes, {});
+        if (rawNotes && typeof rawNotes === 'object') notes = rawNotes;
+      }
+    } catch {}
+
+    const approvedLeaveUidSet = new Set<string>();
+    try {
+      const leaveRes = await this.request('GET', '/api/attendance/requests?scope=all&status=Approved');
+      if (leaveRes.ok) {
+        const list = safeArray(leaveRes.json?.data);
+        for (const req of list) {
+          const rType = String(req?.requestType || 'Leave').trim().toLowerCase();
+          if (rType && rType !== 'leave') continue;
+          const start = String(req?.startDate || '').trim().slice(0, 10);
+          const end = String(req?.endDate || start).trim().slice(0, 10) || start;
+          const uid = String(req?.userId || '').trim();
+          if (uid && start && targetDate >= start && targetDate <= end) {
+            approvedLeaveUidSet.add(uid);
+          }
+        }
+      }
+    } catch {}
+
+    const approvedLeaveUids = Array.from(approvedLeaveUidSet);
+    return {
+      date: targetDate,
+      offDayUids: Array.from(new Set([...offDayUids, ...approvedLeaveUids])),
+      dayInLieuUids,
+      restDaySwapUids,
+      offDayNote,
+      assignments,
+      times,
+      notes,
+      approvedLeaveUids,
+      isExisting,
+    };
+  }
+
+  async saveScheduleDraft(
+    draft: import('../types').ScheduleDraft,
+    createdByUid: string,
+    createdByName: string,
+    notifyStaff: boolean
+  ): Promise<{ notifiedCount: number | null }> {
+    const targetDate = String(draft.date || '').trim().slice(0, 10);
+    const mergedOff = Array.from(new Set([...draft.offDayUids, ...draft.approvedLeaveUids]));
+    const blocked = new Set(mergedOff);
+
+    const cleanedAssignments: Record<string, Record<string, string[]>> = {};
+    for (const [cat, catMap] of Object.entries(draft.assignments || {})) {
+      cleanedAssignments[cat] = {};
+      for (const [entityId, uids] of Object.entries(catMap || {})) {
+        cleanedAssignments[cat][entityId] = (uids || []).filter((uid) => !blocked.has(uid));
+      }
+    }
+
+    const res = await this.request('PATCH', `/api/db/schedules/${encodeURIComponent(targetDate)}`, {
+      date: targetDate,
+      offDayUids: mergedOff,
+      dayInLieuUids: draft.dayInLieuUids || [],
+      restDaySwapUids: draft.restDaySwapUids || [],
+      offDayNote: draft.offDayNote || '',
+      assignments: cleanedAssignments,
+      times: draft.times || {},
+      notes: draft.notes || {},
+      createdBy: { uid: createdByUid, displayName: createdByName },
+      updatedAt: new Date().toISOString(),
+    });
+    if (!res.ok) throw new Error(res.json?.error || 'Failed to save schedule');
+
+    let notifiedCount: number | null = null;
+    if (notifyStaff) {
+      try {
+        const notifyRes = await this.request('POST', '/api/schedule/notify', { date: targetDate });
+        if (notifyRes.ok && typeof notifyRes.json?.notifiedCount === 'number') {
+          notifiedCount = notifyRes.json.notifiedCount;
+        }
+      } catch {}
+    }
+    return { notifiedCount };
   }
 
   async broadcastSchedulePush(date: string): Promise<number> {

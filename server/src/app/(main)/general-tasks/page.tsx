@@ -1,6 +1,7 @@
 'use client';
 
 import { isAssignedToRecord } from '@/lib/access-filter';
+import { ModuleRemindButton } from '@/components/reminders/module-remind-button';
 
 import { useState, useMemo, useEffect } from 'react';
 import { Button } from "@/components/ui/button";
@@ -530,12 +531,18 @@ export default function GeneralTasksPage() {
                     )}
 
                     <TableCell className="py-3 pr-5 text-right">
-                      <Badge variant="outline" className={`text-[10px] font-bold border px-2.5 py-0.5 rounded-full inline-flex items-center gap-1 ${statusBadgeStyles[task.status] || 'bg-gray-100 text-gray-800'}`}>
-                        {task.status === 'Done' && <CheckCircle2 className="h-3 w-3" />}
-                        {task.status === 'In Progress' && <Clock className="h-3 w-3" />}
-                        {task.status === 'To-do' && <ListTodo className="h-3 w-3" />}
-                        {task.status}
-                      </Badge>
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        <Badge variant="outline" className={`text-[10px] font-bold border px-2.5 py-0.5 rounded-full inline-flex items-center gap-1 ${statusBadgeStyles[task.status] || 'bg-gray-100 text-gray-800'}`}>
+                          {task.status === 'Done' && <CheckCircle2 className="h-3 w-3" />}
+                          {task.status === 'In Progress' && <Clock className="h-3 w-3" />}
+                          {task.status === 'To-do' && <ListTodo className="h-3 w-3" />}
+                          {task.status}
+                        </Badge>
+                        {canBatchManage &&
+                          !['done', 'completed', 'cancelled', 'closed'].includes(
+                            String(task.status || '').toLowerCase()
+                          ) && <ModuleRemindButton module="generalTasks" itemId={task.id} compact />}
+                      </div>
                     </TableCell>
                   </TableRow>
                 );
@@ -588,14 +595,29 @@ export default function GeneralTasksPage() {
           </p>
         </div>
 
-        {canManage && (
-          <Button asChild className="rounded-lg px-4 h-8.5 text-xs font-bold bg-[#52ab76] hover:bg-[#439663] text-white shadow-xs transition-all">
-            <Link href="/general-tasks/new">
-              <Plus className="mr-1.5 h-3.5 w-3.5" />
-              Create General Task
-            </Link>
-          </Button>
-        )}
+        <div className="flex items-center gap-2 flex-wrap">
+          {canBatchManage &&
+            visibleTasks.some(
+              (t) => !['done', 'completed', 'cancelled', 'closed'].includes(String(t.status || '').toLowerCase())
+            ) && (
+              <ModuleRemindButton
+                module="generalTasks"
+                pendingCount={
+                  visibleTasks.filter(
+                    (t) => !['done', 'completed', 'cancelled', 'closed'].includes(String(t.status || '').toLowerCase())
+                  ).length
+                }
+              />
+            )}
+          {canManage && (
+            <Button asChild className="rounded-lg px-4 h-8.5 text-xs font-bold bg-[#52ab76] hover:bg-[#439663] text-white shadow-xs transition-all">
+              <Link href="/general-tasks/new">
+                <Plus className="mr-1.5 h-3.5 w-3.5" />
+                Create General Task
+              </Link>
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* KPI Cards Grid */}

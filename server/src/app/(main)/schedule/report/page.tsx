@@ -33,14 +33,19 @@ function ScheduleReportContent() {
         scheduledGeneralTasksForDate,
         scheduledInspectionsForDate,
         scheduleForDate,
-        allUsers
+        allUsers,
+        approvedLeaveUids,
     } = useScheduleReportData(date, true, true);
+
+    const effectiveOffDayUids = useMemo(() => {
+        return Array.from(new Set([...(scheduleForDate?.offDayUids || []), ...(approvedLeaveUids || [])]));
+    }, [scheduleForDate, approvedLeaveUids]);
 
     // Logic to group members by identical schedules
     const memberGroups = useMemo(() => {
         if (!activitiesByMember || activitiesByMember.length === 0) return [];
 
-        const activeMembers = activitiesByMember.filter(m => !scheduleForDate?.offDayUids?.includes(m.userId));
+        const activeMembers = activitiesByMember.filter(m => !effectiveOffDayUids.includes(m.userId));
         
         const groups: Record<string, { 
             members: {userName: string, photoURL: string | null}[], 
@@ -61,20 +66,20 @@ function ScheduleReportContent() {
         });
 
         return Object.values(groups);
-    }, [activitiesByMember, scheduleForDate]);
+    }, [activitiesByMember, effectiveOffDayUids]);
 
     const activitiesByCategory = useMemo(() => {
         if (!date) return [];
         const cats: any[] = [];
 
-        // Off Day
-        if ((scheduleForDate?.offDayUids && scheduleForDate.offDayUids.length > 0) || scheduleForDate?.offDayNote) {
-            const offStaff = (scheduleForDate?.offDayUids || []).map(uid => {
+        // Off Day / Approved Leave
+        if (effectiveOffDayUids.length > 0 || scheduleForDate?.offDayNote) {
+            const offStaff = effectiveOffDayUids.map(uid => {
                 const u = allUsers?.find(user => user.uid === uid);
                 return u?.displayName || u?.email || 'Unknown';
             });
             cats.push({
-                type: 'Off Day',
+                type: 'Off Day / Leave',
                 icon: <Moon className="h-5 w-5" />,
                 items: [{
                     title: 'Staff on Leave',
@@ -196,7 +201,7 @@ function ScheduleReportContent() {
         }
 
         return cats;
-    }, [date, scheduleForDate, allUsers, scheduledVisitsForDate, scheduledMeetingsForDate, scheduledAppointmentsForDate, scheduledSiteVisitsForDate, scheduledTasksByProject, scheduledTicketsForDate, scheduledTroubleshootingsForDate, scheduledGeneralTasksForDate, scheduledInspectionsForDate]);
+    }, [date, scheduleForDate, effectiveOffDayUids, allUsers, scheduledVisitsForDate, scheduledMeetingsForDate, scheduledAppointmentsForDate, scheduledSiteVisitsForDate, scheduledTasksByProject, scheduledTicketsForDate, scheduledTroubleshootingsForDate, scheduledGeneralTasksForDate, scheduledInspectionsForDate]);
 
     // Calculate total activity count to decide scaling
     const totalActivities = useMemo(() => {
@@ -247,7 +252,7 @@ function ScheduleReportContent() {
     }
     
     const reportDate = format(new Date(date), 'PPP');
-    const hasContent = memberGroups.length > 0 || (scheduleForDate?.offDayUids && scheduleForDate.offDayUids.length > 0) || scheduleForDate?.offDayNote;
+    const hasContent = memberGroups.length > 0 || effectiveOffDayUids.length > 0 || scheduleForDate?.offDayNote;
 
     return (
         <div className={cn("report-wrapper", scaleClass)}>
@@ -334,21 +339,21 @@ function ScheduleReportContent() {
                             <p className="text-muted-foreground text-base">No activities scheduled for {reportDate}.</p>
                         ) : viewMode === 'members' ? (
                             <div className="space-y-6 print:space-y-1">
-                                {/* Off Day Section */}
-                                {((scheduleForDate?.offDayUids && scheduleForDate.offDayUids.length > 0) || scheduleForDate?.offDayNote) && (
+                                {/* Off Day / Leave Section */}
+                                {(effectiveOffDayUids.length > 0 || scheduleForDate?.offDayNote) && (
                                     <div className="mb-6 print:mb-1 p-4 print:p-2 border rounded-md bg-muted/30 border-muted-foreground/10 break-inside-avoid">
                                         <div className="flex items-center gap-2 mb-1">
                                             <Moon className="h-4 w-4 text-foreground print:h-3 print:w-3" />
-                                            <span className="text-xs print:text-[7pt] font-black uppercase tracking-wider">Off-Day Staff</span>
+                                            <span className="text-xs print:text-[7pt] font-black uppercase tracking-wider">Off-Day / Leave Staff</span>
                                         </div>
                                         <p className="text-base print:text-[8pt] font-medium text-primary">
-                                            {scheduleForDate?.offDayUids && scheduleForDate.offDayUids.length > 0 ? scheduleForDate.offDayUids.map((uid, index) => {
+                                            {effectiveOffDayUids.length > 0 ? effectiveOffDayUids.map((uid, index) => {
                                                 const user = allUsers?.find(u => u.uid === uid);
                                                 if (!user) return null;
                                                 return (
                                                     <span key={uid} className="mx-0.5">
                                                         {user.displayName || user.email}
-                                                        {index < (scheduleForDate.offDayUids?.length || 0) - 1 ? ', ' : ''}
+                                                        {index < effectiveOffDayUids.length - 1 ? ', ' : ''}
                                                     </span>
                                                 );
                                             }) : <span className="italic text-muted-foreground">N/A</span>}

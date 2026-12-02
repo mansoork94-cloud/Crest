@@ -42,6 +42,7 @@ export function AdminOverviewScreen({
   amcs,
   tools,
   isBusy,
+  onCreateSchedule,
   onBroadcastSchedule,
   onRemindNotCheckedIn,
   onReviewRequest,
@@ -55,6 +56,7 @@ export function AdminOverviewScreen({
   amcs: AmcItem[];
   tools: ToolItem[];
   isBusy: boolean;
+  onCreateSchedule?: (date: string) => void;
   onBroadcastSchedule: (date: string) => void;
   onRemindNotCheckedIn: (uids: string[]) => void;
   onReviewRequest: (id: string, status: 'Approved' | 'Rejected') => void;
@@ -87,27 +89,40 @@ export function AdminOverviewScreen({
         </View>
 
         <View style={styles.quickActionRow}>
+          {onCreateSchedule && (
+            <TouchableOpacity
+              style={[
+                styles.goldBtn,
+                { backgroundColor: '#10B981' },
+              ]}
+              disabled={isBusy}
+              onPress={() => onCreateSchedule(todayStr)}
+            >
+              <Ionicons name="calendar-outline" size={15} color="#06291E" />
+              <Text style={[styles.goldBtnText, { color: '#06291E' }]}>New Schedule</Text>
+            </TouchableOpacity>
+          )}
           <TouchableOpacity
             style={styles.goldBtn}
             disabled={isBusy}
             onPress={() => onBroadcastSchedule(todayStr)}
           >
             <Ionicons name="notifications-outline" size={15} color="#0F172A" />
-            <Text style={styles.goldBtnText}>Push Today&apos;s Schedule</Text>
+            <Text style={styles.goldBtnText}>Push Schedule</Text>
           </TouchableOpacity>
-          {(summary?.notCheckedIn?.length || 0) > 0 && (
-            <TouchableOpacity
-              style={styles.outlineHeroBtn}
-              disabled={isBusy}
-              onPress={() => onRemindNotCheckedIn(summary!.notCheckedIn.map((u) => u.uid))}
-            >
-              <Ionicons name="alarm-outline" size={15} color="#FFF" />
-              <Text style={styles.outlineHeroBtnText}>
-                Remind ({summary!.notCheckedIn.length})
-              </Text>
-            </TouchableOpacity>
-          )}
         </View>
+        {(summary?.notCheckedIn?.length || 0) > 0 && (
+          <TouchableOpacity
+            style={[styles.outlineHeroBtn, { marginTop: 8, justifyContent: 'center' }]}
+            disabled={isBusy}
+            onPress={() => onRemindNotCheckedIn(summary!.notCheckedIn.map((u) => u.uid))}
+          >
+            <Ionicons name="alarm-outline" size={15} color="#FFF" />
+            <Text style={styles.outlineHeroBtnText}>
+              Remind Not Checked In ({summary!.notCheckedIn.length})
+            </Text>
+          </TouchableOpacity>
+        )}
       </View>
 
       {/* 6-KPI Command Grid */}

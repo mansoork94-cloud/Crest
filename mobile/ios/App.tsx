@@ -23,6 +23,7 @@ import { ProjectsScreen } from './src/screens/ProjectsScreen';
 import { TasksScreen, TasksSubTab } from './src/screens/TasksScreen';
 import { FieldScreen, FieldSubTab } from './src/screens/FieldScreen';
 import { ProfileModal } from './src/screens/ProfileScreen';
+import { ScheduleBuilderModal } from './src/screens/ScheduleBuilderModal';
 import {
   AdminBusinessScreen,
   AdminOverviewScreen,
@@ -123,6 +124,7 @@ function CrestAppRoot() {
 
   const [showNotifModal, setShowNotifModal] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
+  const [scheduleBuilderDate, setScheduleBuilderDate] = useState<string | null>(null);
   const [bannerMsg, setBannerMsg] = useState<string | null>(null);
 
   // Domain state
@@ -374,6 +376,43 @@ function CrestAppRoot() {
   const isManagerMode = userRoleLower === 'manager';
   const isDarkChrome = isAdminMode || isManagerMode;
 
+  const handleRemindModule = async (
+    module: 'troubleshooting' | 'generalTasks' | 'siteVisits' | 'inspections',
+    itemId?: string
+  ) => {
+    setIsBusy(true);
+    try {
+      const { notifiedUsers, unresolvedCount } = await crestApi.remindModule(module, itemId);
+      showToast(
+        notifiedUsers > 0
+          ? `Reminder sent to ${notifiedUsers} user(s) (${unresolvedCount} pending)`
+          : 'No assigned users found to remind'
+      );
+    } catch (e: any) {
+      Alert.alert('Reminder Failed', e?.message || 'Could not send reminder.');
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleRemindTroubleshooting = async (troubleshootingId?: string) => {
+    setIsBusy(true);
+    try {
+      const { notifiedUsers, unresolvedCount } = await crestApi.remindTroubleshooting(
+        troubleshootingId
+      );
+      showToast(
+        notifiedUsers > 0
+          ? `Reminder sent to ${notifiedUsers} user(s) (${unresolvedCount} unresolved)`
+          : 'No assigned users found to remind'
+      );
+    } catch (e: any) {
+      Alert.alert('Reminder Failed', e?.message || 'Could not send reminder.');
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
   const handleBroadcastSchedule = async (date: string) => {
     setIsBusy(true);
     try {
@@ -534,6 +573,7 @@ function CrestAppRoot() {
             amcs={amcs}
             tools={tools}
             isBusy={isBusy}
+            onCreateSchedule={(d) => setScheduleBuilderDate(d)}
             onBroadcastSchedule={handleBroadcastSchedule}
             onRemindNotCheckedIn={handleRemindNotCheckedIn}
             onReviewRequest={handleAdminReviewRequest}
@@ -660,6 +700,9 @@ function CrestAppRoot() {
                 initialSubTab={tasksSubTab}
                 focusedItemId={focusedTaskId}
                 onFocusConsumed={() => setFocusedTaskId(null)}
+                canRemind={isAdminMode || isManagerMode}
+                onRemindTroubleshooting={handleRemindTroubleshooting}
+                onRemindGeneralTask={(id) => handleRemindModule('generalTasks', id)}
                 onUpdateTroubleshooting={async (
                   id,
                   status,
@@ -687,7 +730,14 @@ function CrestAppRoot() {
                     setIsBusy(false);
                   }
                 }}
-                onUpdateGeneralTask={async (id, status, timeIn, timeOut, description) => {
+                onUpdateGeneralTask={async (
+                  id,
+                  status,
+                  timeIn,
+                  timeOut,
+                  description,
+                  assistanceStaff
+                ) => {
                   setIsBusy(true);
                   try {
                     await crestApi.updateGeneralTask(
@@ -696,7 +746,8 @@ function CrestAppRoot() {
                       timeIn,
                       timeOut,
                       description,
-                      user.uid
+                      user.uid,
+                      assistanceStaff
                     );
                     await loadAllData(user, true);
                     showToast('General task updated');
@@ -725,6 +776,7 @@ function CrestAppRoot() {
             isBusy={isBusy}
             refreshing={refreshing}
             onRefresh={() => loadAllData(user)}
+            onCreateSchedule={(d) => setScheduleBuilderDate(d)}
             onBroadcastSchedule={handleBroadcastSchedule}
             onRemindNotCheckedIn={handleRemindNotCheckedIn}
             onReviewRequest={handleAdminReviewRequest}
@@ -878,6 +930,9 @@ function CrestAppRoot() {
             initialSubTab={tasksSubTab}
             focusedItemId={focusedTaskId}
             onFocusConsumed={() => setFocusedTaskId(null)}
+            canRemind={isAdminMode || isManagerMode}
+            onRemindTroubleshooting={handleRemindTroubleshooting}
+            onRemindGeneralTask={(id) => handleRemindModule('generalTasks', id)}
             onUpdateTroubleshooting={async (
               id,
               status,
@@ -905,7 +960,14 @@ function CrestAppRoot() {
                 setIsBusy(false);
               }
             }}
-            onUpdateGeneralTask={async (id, status, timeIn, timeOut, description) => {
+            onUpdateGeneralTask={async (
+              id,
+              status,
+              timeIn,
+              timeOut,
+              description,
+              assistanceStaff
+            ) => {
               setIsBusy(true);
               try {
                 await crestApi.updateGeneralTask(
@@ -914,7 +976,8 @@ function CrestAppRoot() {
                   timeIn,
                   timeOut,
                   description,
-                  user.uid
+                  user.uid,
+                  assistanceStaff
                 );
                 await loadAllData(user, true);
                 showToast('General task updated');
@@ -938,6 +1001,8 @@ function CrestAppRoot() {
             initialSubTab={fieldSubTab}
             focusedInspectionId={focusedInspectionId}
             onFocusConsumed={() => setFocusedInspectionId(null)}
+            canRemind={isAdminMode || isManagerMode}
+            onRemindModule={(mod, id) => handleRemindModule(mod, id)}
             onUpdatePpmVisit={async (amcId, visitId, status, notes) => {
               setIsBusy(true);
               try {
@@ -1117,6 +1182,41 @@ function CrestAppRoot() {
           </ScrollView>
         </View>
       </Modal>
+
+      {/* Mobile Schedule Planner Modal (Admin & Manager) */}
+      <ScheduleBuilderModal
+        visible={!!scheduleBuilderDate}
+        initialDate={scheduleBuilderDate || new Date().toISOString().slice(0, 10)}
+        isBusy={isBusy}
+        staffUsers={staffUsers}
+        projects={projects}
+        troubleshootingList={troubleshootingList}
+        generalTasks={generalTasks}
+        siteVisits={siteVisits}
+        inspections={inspections}
+        amcs={amcs}
+        onLoadDraft={(d) => crestApi.getScheduleDraft(d)}
+        onSaveDraft={async (draft, notifyStaff) => {
+          setIsBusy(true);
+          try {
+            const { notifiedCount } = await crestApi.saveScheduleDraft(
+              draft,
+              user.uid,
+              user.displayName || user.email,
+              notifyStaff
+            );
+            await loadAllData(user, true);
+            showToast(
+              notifyStaff && notifiedCount !== null
+                ? `Schedule saved & sent to ${notifiedCount} staff`
+                : `Schedule saved for ${draft.date}`
+            );
+          } finally {
+            setIsBusy(false);
+          }
+        }}
+        onClose={() => setScheduleBuilderDate(null)}
+      />
     </SafeAreaView>
   );
 }

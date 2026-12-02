@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.FactCheck
 import androidx.compose.material.icons.filled.Folder
@@ -80,6 +81,7 @@ fun ManagerDashboardScreen(
     tools: List<ToolItem>,
     notifications: List<AppNotificationItem>,
     isBusy: Boolean,
+    onCreateSchedule: (String) -> Unit = {},
     onBroadcastSchedule: (String) -> Unit,
     onRemindNotCheckedIn: (List<String>) -> Unit,
     onReviewRequest: (String, String) -> Unit,
@@ -227,6 +229,20 @@ fun ManagerDashboardScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Button(
+                            onClick = { onCreateSchedule(todayStr) },
+                            enabled = !isBusy,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF10B981),
+                                contentColor = Color(0xFF06291E)
+                            )
+                        ) {
+                            Icon(Icons.Default.CalendarToday, null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.size(5.dp))
+                            Text("New Schedule", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                        }
+                        Button(
                             onClick = { onBroadcastSchedule(todayStr) },
                             enabled = !isBusy,
                             modifier = Modifier.weight(1f),
@@ -237,19 +253,20 @@ fun ManagerDashboardScreen(
                             )
                         ) {
                             Icon(Icons.Default.NotificationsActive, null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.size(6.dp))
-                            Text("Push Plan", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Spacer(modifier = Modifier.size(5.dp))
+                            Text("Push Plan", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
-                        if (notInList.isNotEmpty()) {
-                            OutlinedButton(
-                                onClick = { onRemindNotCheckedIn(notInList.map { it.uid }) },
-                                enabled = !isBusy,
-                                shape = RoundedCornerShape(10.dp)
-                            ) {
-                                Icon(Icons.Default.Alarm, null, tint = Color.White, modifier = Modifier.size(15.dp))
-                                Spacer(modifier = Modifier.size(4.dp))
-                                Text("Remind (${notInList.size})", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            }
+                    }
+                    if (notInList.isNotEmpty()) {
+                        OutlinedButton(
+                            onClick = { onRemindNotCheckedIn(notInList.map { it.uid }) },
+                            enabled = !isBusy,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Icon(Icons.Default.Alarm, null, tint = Color.White, modifier = Modifier.size(15.dp))
+                            Spacer(modifier = Modifier.size(4.dp))
+                            Text("Remind Not Checked In (${notInList.size})", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }

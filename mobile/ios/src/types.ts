@@ -331,6 +331,8 @@ export interface GeneralTaskItem {
   dueDate: string;
   timeIn?: string | null;
   timeOut?: string | null;
+  assistanceUids: string[];
+  assistanceNames: string;
 }
 
 export interface DailyScheduleItem {
@@ -381,4 +383,17 @@ export interface ToolItem {
   returnDate?: string | null;
   description?: string | null;
   history: ToolTransferLog[];
+}
+
+export interface ScheduleDraft {
+  date: string;
+  offDayUids: string[];
+  dayInLieuUids: string[];
+  restDaySwapUids: string[];
+  offDayNote: string;
+  assignments: Record<string, Record<string, string[]>>;
+  times: Record<string, Record<string, string>>;
+  notes: Record<string, Record<string, string>>;
+  approvedLeaveUids: string[];
+  isExisting: boolean;
 }

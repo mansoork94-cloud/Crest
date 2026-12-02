@@ -1,6 +1,7 @@
 'use client';
 
 import { isAssignedToRecord } from '@/lib/access-filter';
+import { apiFetch } from '@/lib/api-client';
 
 import { useState, useMemo, useEffect } from 'react';
 import { Button } from "@/components/ui/button";
@@ -21,7 +22,9 @@ import {
   Users, 
   Activity, 
   AlertCircle, 
-  Tag 
+  Tag,
+  BellRing,
+  Loader2
 } from "lucide-react";
 import Link from 'next/link';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, updateDocumentNonBlocking } from '@/firebase';
@@ -70,6 +73,38 @@ export default function TroubleshootingPage() {
   const { profile, isLoading: isAuthLoading } = useAuth();
   const [selectedTroubleshootingIds, setSelectedTroubleshootingIds] = useState<string[]>([]);
   const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
+  const [remindingTarget, setRemindingTarget] = useState<string | null>(null);
+
+  const handleSendReminder = async (troubleshootingId?: string) => {
+    const key = troubleshootingId || 'ALL';
+    setRemindingTarget(key);
+    try {
+      const res = await apiFetch('/api/troubleshooting/remind', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(troubleshootingId ? { troubleshootingId } : {}),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(json?.error || 'Failed to send reminder.');
+      }
+      toast({
+        title: troubleshootingId ? 'Reminder Sent' : 'Unresolved Reminders Sent',
+        description:
+          json?.notifiedUsers > 0
+            ? `Notified ${json.notifiedUsers} assigned user(s) for ${json.unresolvedCount} unresolved entry(s).`
+            : json?.message || 'No assigned users found to notify.',
+      });
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Reminder Failed',
+        description: err?.message || 'Could not send reminder.',
+      });
+    } finally {
+      setRemindingTarget(null);
+    }
+  };
   const [searchTerm, setSearchTerm] = useState('');
 
   type SortableKey = keyof Troubleshooting;
@@ -552,13 +587,39 @@ export default function TroubleshootingPage() {
                     )}
 
                     <TableCell className="py-3 pr-5 text-right">
-                      <Badge variant="outline" className={`text-[10px] font-bold border px-2.5 py-0.5 rounded-full inline-flex items-center gap-1 ${statusBadgeStyles[troubleshooting.status] || 'bg-gray-100 text-gray-800'}`}>
-                        {troubleshooting.status === 'Resolved' && <CheckCircle2 className="h-3 w-3" />}
-                        {troubleshooting.status === 'In Progress' && <Clock className="h-3 w-3" />}
-                        {troubleshooting.status === 'Pending' && <AlertCircle className="h-3 w-3" />}
-                        {troubleshooting.status === 'Cancelled' && <XCircle className="h-3 w-3" />}
-                        {troubleshooting.status}
-                      </Badge>
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        <Badge variant="outline" className={`text-[10px] font-bold border px-2.5 py-0.5 rounded-full inline-flex items-center gap-1 ${statusBadgeStyles[troubleshooting.status] || 'bg-gray-100 text-gray-800'}`}>
+                          {troubleshooting.status === 'Resolved' && <CheckCircle2 className="h-3 w-3" />}
+                          {troubleshooting.status === 'In Progress' && <Clock className="h-3 w-3" />}
+                          {troubleshooting.status === 'Pending' && <AlertCircle className="h-3 w-3" />}
+                          {troubleshooting.status === 'Cancelled' && <XCircle className="h-3 w-3" />}
+                          {troubleshooting.status}
+                        </Badge>
+                        {canManageGlobal &&
+                          !['resolved', 'completed', 'cancelled', 'closed'].includes(
+                            String(troubleshooting.status || '').toLowerCase()
+                          ) && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={remindingTarget !== null}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleSendReminder(troubleshooting.id);
+                              }}
+                              title="Send reminder to assigned user(s)"
+                              className="h-7 px-2 rounded-lg text-[10px] font-bold border-amber-200 bg-amber-50/80 text-amber-800 hover:bg-amber-100 gap-1"
+                            >
+                              {remindingTarget === troubleshooting.id ? (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              ) : (
+                                <BellRing className="h-3 w-3" />
+                              )}
+                              Remind
+                            </Button>
+                          )}
+                      </div>
                     </TableCell>
                   </TableRow>
                 );
@@ -611,14 +672,32 @@ export default function TroubleshootingPage() {
           </p>
         </div>
 
-        {canCreateTroubleshooting && (
-          <Button asChild className="rounded-lg px-4 h-8.5 text-xs font-bold bg-[#52ab76] hover:bg-[#439663] text-white shadow-xs transition-all">
-            <Link href="/troubleshooting/new">
-              <Plus className="mr-1.5 h-3.5 w-3.5" />
-              Create Session
-            </Link>
-          </Button>
-        )}
+        <div className="flex items-center gap-2 flex-wrap">
+          {canManageGlobal && activeTroubleshootings.length > 0 && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={remindingTarget !== null}
+              onClick={() => handleSendReminder()}
+              className="rounded-lg px-3.5 h-8.5 text-xs font-bold border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 gap-1.5"
+            >
+              {remindingTarget === 'ALL' ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <BellRing className="h-3.5 w-3.5" />
+              )}
+              Remind Unresolved ({activeTroubleshootings.length})
+            </Button>
+          )}
+          {canCreateTroubleshooting && (
+            <Button asChild className="rounded-lg px-4 h-8.5 text-xs font-bold bg-[#52ab76] hover:bg-[#439663] text-white shadow-xs transition-all">
+              <Link href="/troubleshooting/new">
+                <Plus className="mr-1.5 h-3.5 w-3.5" />
+                Create Session
+              </Link>
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* KPI Cards Grid */}
