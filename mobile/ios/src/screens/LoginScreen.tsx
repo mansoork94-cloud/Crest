@@ -36,7 +36,8 @@ export function LoginScreen({
     password: string;
   }) => Promise<string>;
 }) {
-  const serverUrl = initialServerUrl;
+  const [serverUrl, setServerUrl] = useState(initialServerUrl);
+  const [showServerField, setShowServerField] = useState(false);
   const [isSignUpMode, setIsSignUpMode] = useState(false);
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -251,6 +252,44 @@ export function LoginScreen({
               </Text>
             </TouchableOpacity>
           </View>
+
+          {showServerField && (
+            <View style={{ marginTop: 12 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Text style={styles.label}>Server URL</Text>
+                {serverUrl !== 'https://crestapi.infratechme.com' && (
+                  <TouchableOpacity onPress={() => setServerUrl('https://crestapi.infratechme.com')}>
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: Colors.green }}>Reset Default</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+              <TextInput
+                style={styles.input}
+                value={serverUrl}
+                onChangeText={setServerUrl}
+                placeholder="https://crestapi.infratechme.com"
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="url"
+              />
+            </View>
+          )}
+
+          <TouchableOpacity
+            onPress={() => setShowServerField((prev) => !prev)}
+            style={{
+              flexDirection: 'row',
+              justifyContent: 'center',
+              alignItems: 'center',
+              marginTop: 10,
+              gap: 5,
+            }}
+          >
+            <Ionicons name="cloud-outline" size={14} color={Colors.textMuted} />
+            <Text style={{ fontSize: 11, fontWeight: '600', color: Colors.textMuted }}>
+              {showServerField ? 'Hide Server Settings' : 'Server Settings'}
+            </Text>
+          </TouchableOpacity>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>

@@ -284,7 +284,12 @@ data class AdminUserRecord(
     val jobTitle: String = "",
     val role: String = "project staff",
     val status: String = "active",
-    val dutyStatus: String = "on-duty"
+    val dutyStatus: String = "on-duty",
+    val lastLoginAt: String? = null,
+    val lastPlatform: String? = null,
+    val lastDeviceModel: String? = null,
+    val lastOsVersion: String? = null,
+    val lastIp: String? = null
 )
 
 data class AdminLiveAttendanceItem(

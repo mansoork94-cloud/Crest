@@ -30,7 +30,8 @@ const ALL_STAFF_ROLES = new Set([
 const isEligibleStaff = (user: UserProfile | undefined, includeAllRoles: boolean) => {
     if (!user) return false;
     const jobType = String(user.jobType || '').toLowerCase();
-    const isInactive = jobType === 'resigned' || jobType === 'terminated';
+    const dutyStatus = String(user.dutyStatus || '').toLowerCase();
+    const isInactive = jobType === 'resigned' || jobType === 'terminated' || dutyStatus === 'on-vacation';
     const isStatusActive = String(user.status || '').toLowerCase() === 'active';
     if (!isStatusActive || isInactive) return false;
 

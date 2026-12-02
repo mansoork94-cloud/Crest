@@ -11,24 +11,7 @@ class NotificationPollWorker(
 ) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result {
-        val api = CrestApiClient(applicationContext)
-        val userId = api.savedUserId ?: return Result.success()
-
-        val result = api.getNotifications(userId)
-        val list = result.getOrNull() ?: return Result.retry()
-
-        list.filter { !it.read }.take(5).forEach { notif ->
-            if (!CrestNotificationHelper.hasShown(applicationContext, notif.id)) {
-                CrestNotificationHelper.showNotification(
-                    context = applicationContext,
-                    notificationKey = notif.id,
-                    title = notif.title,
-                    body = notif.body
-                )
-                CrestNotificationHelper.markShown(applicationContext, notif.id)
-            }
-        }
-
+        // Disabled: FCM is the single source of OS push notifications (prevents duplicate alerts)
         return Result.success()
     }
 }

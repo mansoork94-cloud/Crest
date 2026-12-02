@@ -72,6 +72,11 @@ export interface AdminUserRecord {
   role: string;
   status: string;
   dutyStatus: string;
+  lastLoginAt?: string | null;
+  lastPlatform?: string | null;
+  lastDeviceModel?: string | null;
+  lastOsVersion?: string | null;
+  lastIp?: string | null;
 }
 
 export interface AdminLiveAttendanceItem {

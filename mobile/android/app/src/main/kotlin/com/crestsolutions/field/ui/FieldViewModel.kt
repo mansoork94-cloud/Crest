@@ -109,8 +109,8 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
     private fun startNotifications(userId: String) {
         CrestNotificationHelper.ensureChannel(appContext)
         NotificationForegroundService.stop(appContext)
-        CrestNotificationHelper.cancelAlarmPolling(appContext)
-        CrestNotificationHelper.scheduleBackgroundPolling(appContext)
+        // Cancel legacy local polling notifications — FCM is the single push notification source
+        CrestNotificationHelper.cancelBackgroundPolling(appContext)
         registerDeviceFcmToken()
 
         // Real-time background sync every 5s while app is open
@@ -199,18 +199,9 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    // Disabled: FCM handles all OS push notifications to avoid duplicates
     private fun dispatchNewSystemNotifications(list: List<AppNotificationItem>) {
-        list.filter { !it.read }.take(5).forEach { notif ->
-            if (!CrestNotificationHelper.hasShown(appContext, notif.id)) {
-                CrestNotificationHelper.showNotification(
-                    context = appContext,
-                    notificationKey = notif.id,
-                    title = notif.title,
-                    body = notif.body
-                )
-                CrestNotificationHelper.markShown(appContext, notif.id)
-            }
-        }
+        // No-op: in-app notification bell/badge is still updated via state.notifications
     }
 
     fun signup(

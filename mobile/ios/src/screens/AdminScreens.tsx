@@ -645,6 +645,25 @@ export function AdminPeopleScreen({
                       {u.phoneNumber ? (
                         <Text style={styles.cardSub}>Tel: {u.phoneNumber}</Text>
                       ) : null}
+                      {(u.lastDeviceModel || u.lastPlatform || u.lastLoginAt) ? (
+                        <Text style={[styles.cardSub, { color: '#0F766E', marginTop: 2, fontSize: 10 }]}>
+                          📱 {[
+                            u.lastPlatform,
+                            u.lastDeviceModel,
+                            u.lastLoginAt
+                              ? new Date(u.lastLoginAt).toLocaleString([], {
+                                  month: 'short',
+                                  day: '2-digit',
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                })
+                              : null,
+                            u.lastIp,
+                          ]
+                            .filter(Boolean)
+                            .join(' • ')}
+                        </Text>
+                      ) : null}
                     </View>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                       {canManageUsers && onEditUser && (

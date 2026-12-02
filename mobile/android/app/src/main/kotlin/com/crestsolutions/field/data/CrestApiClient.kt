@@ -1,6 +1,7 @@
 package com.crestsolutions.field.data
 
 import android.content.Context
+import android.os.Build
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -101,9 +102,22 @@ class CrestApiClient(context: Context) {
     }
 
     suspend fun login(email: String, password: String): Result<UserSession> = runCatching {
+        val deviceModel = listOf(Build.MANUFACTURER, Build.MODEL)
+            .map { it.orEmpty().trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .joinToString(" ")
+            .replaceFirstChar { it.uppercase() }
+        val deviceInfo = JSONObject().apply {
+            put("platform", "Android")
+            put("deviceModel", deviceModel.ifBlank { "Android Device" })
+            put("osVersion", "Android ${Build.VERSION.RELEASE ?: ""}".trim())
+            put("appVersion", "4.7")
+        }
         val payload = JSONObject().apply {
             put("email", email.trim())
             put("password", password)
+            put("deviceInfo", deviceInfo)
         }
         val res = request("POST", "/api/auth/login", payload)
         val json = JSONObject(res.body.ifBlank { "{}" })
@@ -890,8 +904,10 @@ class CrestApiClient(context: Context) {
             val role = o.optString("role", "").trim()
             val status = o.optString("status", "").trim()
             val jobType = o.optString("jobType", "").trim()
+            val dutyStatus = o.optString("dutyStatus", "").trim()
             if (!status.equals("active", ignoreCase = true)) continue
             if (jobType.equals("Resigned", ignoreCase = true) || jobType.equals("Terminated", ignoreCase = true)) continue
+            if (dutyStatus.equals("on-vacation", ignoreCase = true)) continue
             if (role.equals("client", ignoreCase = true)) continue
             val uid = o.optString("uid").takeIf { it.isNotBlank() && it != "null" }
                 ?: o.optString("id").takeIf { it.isNotBlank() && it != "null" }
@@ -1267,7 +1283,12 @@ class CrestApiClient(context: Context) {
                     jobTitle = u.optString("jobTitle", ""),
                     role = u.optString("role", "project staff"),
                     status = u.optString("status", "active"),
-                    dutyStatus = u.optString("dutyStatus", "on-duty")
+                    dutyStatus = u.optString("dutyStatus", "on-duty"),
+                    lastLoginAt = u.optString("lastLoginAt").takeIf { it.isNotBlank() && it != "null" },
+                    lastPlatform = u.optString("lastPlatform").takeIf { it.isNotBlank() && it != "null" },
+                    lastDeviceModel = u.optString("lastDeviceModel").takeIf { it.isNotBlank() && it != "null" },
+                    lastOsVersion = u.optString("lastOsVersion").takeIf { it.isNotBlank() && it != "null" },
+                    lastIp = u.optString("lastIp").takeIf { it.isNotBlank() && it != "null" }
                 )
             }
         }

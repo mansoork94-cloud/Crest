@@ -3,6 +3,7 @@ import { cookies } from 'next/headers';
 import { verifySessionToken } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { getRoleModulePermission, mergeWithDefaultMatrix } from '@/lib/permissions';
+import { getLatestDeviceByUser } from '@/lib/device-logins';
 
 async function getAuthenticatedAdmin() {
   const cookieStore = await cookies();
@@ -57,6 +58,7 @@ export async function GET() {
           status: true,
           dutyStatus: true,
           jobType: true,
+          lastLoginAt: true,
         },
       }),
       db.timeAttendance.findMany({
@@ -97,22 +99,32 @@ export async function GET() {
       }),
     ]);
 
+    const latestDeviceMap = await getLatestDeviceByUser().catch(() => ({} as Record<string, any>));
+
     const userMap = new Map(
-      users.map((u) => [
-        u.id,
-        {
-          uid: u.id,
-          email: u.email,
-          displayName: u.displayName || `${u.firstName || ''} ${u.lastName || ''}`.trim() || u.email,
-          photoURL: u.photoURL || null,
-          phoneNumber: u.phoneNumber || '',
-          jobTitle: u.jobTitle || '',
-          role: u.role,
-          status: u.status,
-          dutyStatus: u.dutyStatus || 'on-duty',
-          jobType: u.jobType || '',
-        },
-      ])
+      users.map((u) => {
+        const dev = latestDeviceMap[u.id] || null;
+        return [
+          u.id,
+          {
+            uid: u.id,
+            email: u.email,
+            displayName: u.displayName || `${u.firstName || ''} ${u.lastName || ''}`.trim() || u.email,
+            photoURL: u.photoURL || null,
+            phoneNumber: u.phoneNumber || '',
+            jobTitle: u.jobTitle || '',
+            role: u.role,
+            status: u.status,
+            dutyStatus: u.dutyStatus || 'on-duty',
+            jobType: u.jobType || '',
+            lastLoginAt: dev?.loginAt || u.lastLoginAt || null,
+            lastPlatform: dev?.platform || null,
+            lastDeviceModel: dev?.deviceModel || null,
+            lastOsVersion: dev?.osVersion || null,
+            lastIp: dev?.ipAddress || null,
+          },
+        ];
+      })
     );
 
     const todaySchedule = schedules.find((s) => s.date === todayStr) || null;

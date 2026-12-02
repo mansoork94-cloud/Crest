@@ -253,7 +253,7 @@ export function DashboardScreen({
         <View style={styles.scheduleHeader}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Ionicons name="calendar-outline" size={16} color={Colors.forest} />
-            <Text style={styles.scheduleTitle}>TODAY&apos;S SCHEDULE</Text>
+            <Text style={styles.scheduleTitle}>SCHEDULE</Text>
             {(dailySchedule?.items.length || 0) > 0 && (
               <View style={styles.countBadge}>
                 <Text style={styles.countBadgeText}>

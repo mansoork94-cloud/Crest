@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
 import {
   AdminMobileSummary,
   AmcItem,
@@ -126,9 +127,16 @@ export class CrestApiClient {
   }
 
   async login(email: string, password: string): Promise<UserSession> {
+    const isIos = Platform.OS === 'ios';
     const res = await this.request('POST', '/api/auth/login', {
       email: email.trim(),
       password,
+      deviceInfo: {
+        platform: isIos ? 'iOS' : 'Android',
+        deviceModel: isIos ? 'iPhone / iPad' : 'Android Device',
+        osVersion: `${isIos ? 'iOS' : 'Android'} ${Platform.Version}`,
+        appVersion: '4.7',
+      },
     });
     if (!res.ok || !res.json?.user) {
       throw new Error(res.json?.error || `Login failed (${res.status})`);
@@ -253,11 +261,13 @@ export class CrestApiClient {
       .filter((u: any) => {
         const status = String(u.status || '').trim().toLowerCase();
         const jobType = String(u.jobType || '').trim().toLowerCase();
+        const dutyStatus = String(u.dutyStatus || '').trim().toLowerCase();
         const role = String(u.role || '').trim().toLowerCase();
         return (
           status === 'active' &&
           jobType !== 'resigned' &&
           jobType !== 'terminated' &&
+          dutyStatus !== 'on-vacation' &&
           role !== 'client'
         );
       })

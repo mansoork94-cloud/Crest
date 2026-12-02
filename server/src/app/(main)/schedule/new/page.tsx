@@ -10,7 +10,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, setDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc, deleteDoc } from 'firebase/firestore';
 import type { Schedule, UserProfile, WorkLogUser, ProjectMember, PPMVisitMember, Project, UserDutyStatus } from '@/lib/types';
-import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList, ShieldQuestion, FolderKanban, Video, ClipboardCheck, Moon, RefreshCw, Replace, Info, Users, UserCheck, UserMinus, Search, Trash2, Clock, RotateCcw, ShieldAlert, Eraser, Building, Check, ChevronsUpDown, PlusCircle, X, LayoutGrid, Filter, ChevronRight, ChevronLeft, ArrowRightLeft, Copy, Sparkles, AlertTriangle, BarChart3 } from 'lucide-react';
+import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList, ShieldQuestion, FolderKanban, Video, ClipboardCheck, Moon, RefreshCw, Replace, Info, Users, UserCheck, UserMinus, Search, Trash2, Clock, RotateCcw, ShieldAlert, Eraser, Building, Check, ChevronsUpDown, PlusCircle, X, LayoutGrid, Filter, ChevronRight, ChevronLeft, ArrowRightLeft, Copy, Sparkles, AlertTriangle, BarChart3, BellRing } from 'lucide-react';
 import Link from 'next/link';
 import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
 import { useProjects } from '@/context/projects-context';
@@ -249,7 +249,8 @@ function CreateScheduleContent() {
     return allUsers.filter(user => {
         const isStatusActive = String(user.status || '').toLowerCase() === 'active';
         const jobType = String(user.jobType || '').toLowerCase();
-        const isNotSeparated = jobType !== 'resigned' && jobType !== 'terminated';
+        const dutyStatus = String(user.dutyStatus || '').toLowerCase();
+        const isNotSeparated = jobType !== 'resigned' && jobType !== 'terminated' && dutyStatus !== 'on-vacation';
         if (!isStatusActive || !isNotSeparated) return false;
 
         const role = String(user.role || '').trim().toLowerCase();
@@ -587,7 +588,7 @@ function CreateScheduleContent() {
 
   const [isFinalizing, setIsFinalizing] = useState(false);
 
-  const handleSaveOrUpdate = async () => {
+  const handleSaveOrUpdate = async (shouldNotify = true) => {
     if (!date) {
       toast({ variant: 'destructive', title: 'Error', description: 'Please select a date.' });
       return;
@@ -601,27 +602,30 @@ function CreateScheduleContent() {
       await apiUpdateDoc(`schedules/${encodeURIComponent(date)}`, baseData);
 
       let notifiedCount: number | null = null;
-      try {
-        const notifyRes = await fetch('/api/schedule/notify', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ date }),
-        });
-        if (notifyRes.ok) {
-          const notifyJson = await notifyRes.json().catch(() => null);
-          if (typeof notifyJson?.notifiedCount === 'number') {
-            notifiedCount = notifyJson.notifiedCount;
+      if (shouldNotify) {
+        try {
+          const notifyRes = await fetch('/api/schedule/notify', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ date }),
+          });
+          if (notifyRes.ok) {
+            const notifyJson = await notifyRes.json().catch(() => null);
+            if (typeof notifyJson?.notifiedCount === 'number') {
+              notifiedCount = notifyJson.notifiedCount;
+            }
           }
+        } catch (notifyErr) {
+          console.warn('Daily schedule notify failed:', notifyErr);
         }
-      } catch (notifyErr) {
-        console.warn('Daily schedule notify failed:', notifyErr);
       }
 
       toast({
-        title: 'Schedule Finalized',
-        description: notifiedCount !== null
-          ? `Schedule for ${date} saved and notification sent to ${notifiedCount} user(s).`
-          : `All assignments for ${date} have been saved.`,
+        title: shouldNotify ? 'Schedule Confirmed & Notified' : 'Schedule Confirmed',
+        description:
+          shouldNotify && notifiedCount !== null
+            ? `Schedule for ${date} saved and notification sent to ${notifiedCount} user(s).`
+            : `All assignments for ${date} have been saved (no notification sent).`,
       });
       router.push('/schedule');
     } catch (err: any) {
@@ -822,11 +826,22 @@ function CreateScheduleContent() {
             </Button>
 
             <Button
-              onClick={handleSaveOrUpdate}
+              type="button"
+              onClick={() => handleSaveOrUpdate(false)}
+              disabled={!date || isLoading || isFinalizing}
+              className="rounded-xl px-4 h-8.5 text-xs font-extrabold bg-white/15 hover:bg-white/25 text-white border border-white/25 shadow-xs transition-all"
+            >
+              <Check className="mr-1.5 h-3.5 w-3.5" />
+              {isFinalizing ? 'Saving...' : 'Confirm'}
+            </Button>
+
+            <Button
+              type="button"
+              onClick={() => handleSaveOrUpdate(true)}
               disabled={!date || isLoading || isFinalizing}
               className="rounded-xl px-4 h-8.5 text-xs font-extrabold bg-emerald-400 hover:bg-emerald-300 text-[#0f291e] shadow-md transition-all"
             >
-              <Check className="mr-1.5 h-3.5 w-3.5" />
+              <BellRing className="mr-1.5 h-3.5 w-3.5" />
               {isFinalizing ? 'Saving & Notifying...' : (isEditing ? 'Confirm & Notify' : 'Save & Notify')}
             </Button>
           </div>
@@ -2003,10 +2018,25 @@ function CreateScheduleContent() {
                     })}
                 </TabsContent>
             </CardContent>
-            <CardFooter className="justify-end bg-[#fafcfb] border-t border-gray-100 py-3.5 px-4 sm:px-5">
-              <Button onClick={handleSaveOrUpdate} disabled={!date || isLoading || isFinalizing} className="rounded-xl px-6 h-9 text-xs font-bold bg-[#52ab76] hover:bg-[#439663] text-white shadow-xs transition-all">
+            <CardFooter className="justify-end gap-2.5 bg-[#fafcfb] border-t border-gray-100 py-3.5 px-4 sm:px-5">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => handleSaveOrUpdate(false)}
+                disabled={!date || isLoading || isFinalizing}
+                className="rounded-xl px-5 h-9 text-xs font-bold border-emerald-300 text-[#2e5b3e] hover:bg-emerald-50 transition-all"
+              >
                 <Check className="mr-1.5 h-3.5 w-3.5" />
-                {isFinalizing ? 'Saving & Notifying...' : (isEditing ? 'Confirm & Notify Staff' : 'Save & Notify Staff')}
+                {isFinalizing ? 'Saving...' : 'Confirm'}
+              </Button>
+              <Button
+                type="button"
+                onClick={() => handleSaveOrUpdate(true)}
+                disabled={!date || isLoading || isFinalizing}
+                className="rounded-xl px-6 h-9 text-xs font-bold bg-[#52ab76] hover:bg-[#439663] text-white shadow-xs transition-all"
+              >
+                <BellRing className="mr-1.5 h-3.5 w-3.5" />
+                {isFinalizing ? 'Saving & Notifying...' : (isEditing ? 'Confirm & Notify' : 'Save & Notify')}
               </Button>
             </CardFooter>
           </Tabs>

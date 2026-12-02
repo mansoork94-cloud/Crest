@@ -102,6 +102,7 @@ export default function SchedulePage() {
   const [activeTab, setActiveTab] = useState<'board' | 'week' | 'archive'>('board');
   const [boardGroupMode, setBoardGroupMode] = useState<'staff' | 'category'>('staff');
   const [boardSearch, setBoardSearch] = useState('');
+  const [showAllStaff, setShowAllStaff] = useState(false);
 
   const [selectedScheduleIds, setSelectedScheduleIds] = useState<string[]>([]);
   const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
@@ -143,7 +144,7 @@ export default function SchedulePage() {
     scheduleForDate,
     allUsers,
     approvedLeaveUids,
-  } = useScheduleReportData(selectedDate, true, false);
+  } = useScheduleReportData(selectedDate, showAllStaff, false);
 
   const canEditSchedules = useMemo(() => {
     if (!profile) return false;
@@ -260,16 +261,27 @@ export default function SchedulePage() {
     setShowBatchDeleteConfirm(false);
   };
 
-  // Staff lists for selected date
+  // Staff lists for selected date (Project Staff only by default; toggleable to all active staff)
   const activeFieldUsers = useMemo(() => {
-    return (allUsers || []).filter(
-      (u) =>
-        String(u.status || '').toLowerCase() === 'active' &&
-        u.role !== 'client' &&
-        u.jobType !== 'Terminated' &&
-        u.jobType !== 'Resigned'
-    );
-  }, [allUsers]);
+    const allStaffRoles = new Set([
+      'project staff',
+      'admin',
+      'administrator',
+      'manager',
+      'supervisor',
+      'office-staff',
+      'office staff',
+      'sales',
+    ]);
+    return (allUsers || []).filter((u) => {
+      const isStatusActive = String(u.status || '').toLowerCase() === 'active';
+      const jobType = String(u.jobType || '').toLowerCase();
+      const dutyStatus = String(u.dutyStatus || '').toLowerCase();
+      if (!isStatusActive || jobType === 'terminated' || jobType === 'resigned' || dutyStatus === 'on-vacation') return false;
+      const role = String(u.role || '').trim().toLowerCase();
+      return showAllStaff ? allStaffRoles.has(role) : role === 'project staff';
+    });
+  }, [allUsers, showAllStaff]);
 
   const offSet = useMemo(() => new Set(scheduleForDate?.offDayUids || []), [scheduleForDate]);
   const approvedLeaveSet = useMemo(() => new Set(approvedLeaveUids || []), [approvedLeaveUids]);
@@ -744,7 +756,22 @@ export default function SchedulePage() {
           </TabsList>
 
           {activeTab === 'board' && (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant={showAllStaff ? 'default' : 'outline'}
+                onClick={() => setShowAllStaff((prev) => !prev)}
+                className={cn(
+                  'h-8.5 text-xs font-bold rounded-lg px-3',
+                  showAllStaff
+                    ? 'bg-[#2e5b3e] hover:bg-[#244931] text-white'
+                    : 'bg-white border-gray-200 text-gray-700 hover:bg-emerald-50 hover:text-[#2e5b3e]'
+                )}
+              >
+                <Users className="h-3.5 w-3.5 mr-1.5" />
+                {showAllStaff ? 'Showing All Staff' : 'Show All Staff'}
+              </Button>
               <div className="relative w-56">
                 <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-gray-400" />
                 <Input

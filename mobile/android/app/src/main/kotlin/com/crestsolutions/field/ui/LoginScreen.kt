@@ -84,7 +84,8 @@ fun LoginScreen(
     var confirmPassword by remember { mutableStateOf("") }
     var localError by remember { mutableStateOf<String?>(null) }
     var passwordVisible by remember { mutableStateOf(false) }
-    val serverUrl = initialServerUrl
+    var showServerField by remember { mutableStateOf(false) }
+    var serverUrl by remember(initialServerUrl) { mutableStateOf(initialServerUrl) }
 
     Box(
         modifier = Modifier
@@ -310,6 +311,28 @@ fun LoginScreen(
                         }
                     }
 
+                    if (showServerField) {
+                        OutlinedTextField(
+                            value = serverUrl,
+                            onValueChange = { serverUrl = it; localError = null },
+                            label = { Text("Server URL") },
+                            placeholder = { Text("https://crestapi.infratechme.com") },
+                            leadingIcon = { Icon(Icons.Default.Cloud, contentDescription = null, tint = Color(0xFF6B7280)) },
+                            trailingIcon = {
+                                if (serverUrl != "https://crestapi.infratechme.com") {
+                                    TextButton(onClick = { serverUrl = "https://crestapi.infratechme.com" }) {
+                                        Text("Reset", fontSize = 11.sp, color = CrestGreen)
+                                    }
+                                }
+                            },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                            colors = fieldColors,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp)
+                        )
+                    }
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.Center,
@@ -329,6 +352,27 @@ fun LoginScreen(
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = CrestGreen
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(onClick = { showServerField = !showServerField }) {
+                            Icon(
+                                imageVector = Icons.Default.Cloud,
+                                contentDescription = null,
+                                tint = Color(0xFF6B7280),
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = if (showServerField) "  Hide Server Settings" else "  Server Settings",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF6B7280)
                             )
                         }
                     }

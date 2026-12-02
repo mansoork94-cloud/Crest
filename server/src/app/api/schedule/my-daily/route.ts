@@ -23,11 +23,31 @@ function extractUids(raw: any): string[] {
   return [];
 }
 
-function getLocalDateString(d = new Date()): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
+function getDubaiNowParts(now = new Date()): {
+  todayStr: string;
+  tomorrowStr: string;
+  hour: number;
+} {
+  // Always evaluate 6:00 PM cutoff in Asia/Dubai (UAE, UTC+4)
+  const fmt = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Dubai',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    hour12: false,
+  });
+  const parts = fmt.formatToParts(now);
+  const get = (type: string) => parts.find((p) => p.type === type)?.value || '00';
+  const y = Number(get('year'));
+  const m = Number(get('month'));
+  const d = Number(get('day'));
+  const hour = Number(get('hour')) % 24;
+
+  const todayStr = `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  const tomorrowUtc = new Date(Date.UTC(y, m - 1, d + 1));
+  const tomorrowStr = `${tomorrowUtc.getUTCFullYear()}-${String(tomorrowUtc.getUTCMonth() + 1).padStart(2, '0')}-${String(tomorrowUtc.getUTCDate()).padStart(2, '0')}`;
+  return { todayStr, tomorrowStr, hour };
 }
 
 function sameDate(val: any, targetDate: string): boolean {
@@ -72,16 +92,22 @@ export async function GET() {
       DataService.getCollection('tickets').catch(() => []),
     ]);
 
-    const todayStr = getLocalDateString();
+    const { todayStr, tomorrowStr, hour: dubaiHour } = getDubaiNowParts();
 
     const sortedSchedules = [...(schedules || [])]
       .filter((s: any) => s?.date)
       .sort((a: any, b: any) => String(b.date).localeCompare(String(a.date)));
 
+    const todaySchedule = sortedSchedules.find((s: any) => String(s.date).startsWith(todayStr)) || null;
+    const tomorrowSchedule = sortedSchedules.find((s: any) => String(s.date).startsWith(tomorrowStr)) || null;
+    const latestOnOrBeforeToday =
+      sortedSchedules.find((s: any) => String(s.date).slice(0, 10) <= todayStr) || null;
+
+    // After 6:00 PM (18:00), automatically display tomorrow's schedule if assigned
     const chosen =
-      sortedSchedules.find((s: any) => String(s.date).startsWith(todayStr)) ||
-      sortedSchedules[0] ||
-      null;
+      dubaiHour >= 18
+        ? tomorrowSchedule || todaySchedule || latestOnOrBeforeToday || sortedSchedules[0] || null
+        : todaySchedule || latestOnOrBeforeToday || sortedSchedules[0] || null;
 
     if (!chosen) {
       return NextResponse.json({

@@ -79,6 +79,15 @@ private fun fmtIso(iso: String?): String {
     }.getOrElse { iso.takeLast(8) }
 }
 
+private fun fmtIsoDateTime(iso: String?): String? {
+    if (iso.isNullOrBlank()) return null
+    return runCatching {
+        DateTimeFormatter.ofPattern("MMM dd, hh:mm a")
+            .withZone(ZoneId.systemDefault())
+            .format(Instant.parse(iso))
+    }.getOrElse { iso.take(16).replace("T", " ") }
+}
+
 @Composable
 fun AdminOverviewScreen(
     summary: AdminMobileSummary?,
@@ -687,6 +696,19 @@ fun AdminPeopleScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(u.displayName, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                     Text("${u.role.uppercase()} • ${u.email}", fontSize = 11.sp, color = Color.Gray)
+                                    val devSummary = listOfNotNull(
+                                        u.lastPlatform,
+                                        u.lastDeviceModel,
+                                        fmtIsoDateTime(u.lastLoginAt)
+                                    ).joinToString(" • ")
+                                    if (devSummary.isNotBlank()) {
+                                        Text(
+                                            text = "📱 $devSummary${if (!u.lastIp.isNullOrBlank()) " • ${u.lastIp}" else ""}",
+                                            fontSize = 10.sp,
+                                            color = Color(0xFF0F766E),
+                                            modifier = Modifier.padding(top = 3.dp)
+                                        )
+                                    }
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                                     if (canManageUsers) {

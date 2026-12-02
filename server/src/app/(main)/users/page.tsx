@@ -35,7 +35,10 @@ import {
   KeyRound,
   Eye,
   EyeOff,
-  Loader2
+  Loader2,
+  Smartphone,
+  Monitor,
+  Globe
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -106,6 +109,55 @@ export default function UsersPage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
+
+  // Device & Login Activity state
+  type DeviceLoginRecord = {
+    id: string;
+    userId: string;
+    platform: string;
+    deviceModel: string;
+    osVersion: string;
+    appVersion: string;
+    ipAddress: string;
+    userAgent: string;
+    loginAt?: string;
+    loggedInAt?: string;
+  };
+  const [latestDevicesByUser, setLatestDevicesByUser] = useState<Record<string, DeviceLoginRecord>>({});
+  const [deviceDialogUser, setDeviceDialogUser] = useState<UserProfile | null>(null);
+  const [deviceHistory, setDeviceHistory] = useState<DeviceLoginRecord[]>([]);
+  const [isLoadingDeviceHistory, setIsLoadingDeviceHistory] = useState(false);
+
+  useEffect(() => {
+    if (!currentUserProfile || currentUserProfile.role !== 'admin') return;
+    fetch('/api/admin/device-logins')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.latestByUser) {
+          setLatestDevicesByUser(data.latestByUser);
+        }
+      })
+      .catch(() => {});
+  }, [currentUserProfile]);
+
+  const openDeviceHistoryDialog = async (user: UserProfile) => {
+    const userId = user.id || user.uid;
+    setDeviceDialogUser(user);
+    setDeviceHistory([]);
+    setIsLoadingDeviceHistory(true);
+    try {
+      const res = await fetch(`/api/admin/device-logins?userId=${encodeURIComponent(userId)}`);
+      if (res.ok) {
+        const data = await res.json();
+        const rows = Array.isArray(data?.history) ? data.history : Array.isArray(data?.data) ? data.data : [];
+        setDeviceHistory(rows);
+      }
+    } catch {
+      setDeviceHistory([]);
+    } finally {
+      setIsLoadingDeviceHistory(false);
+    }
+  };
   
   const [columnVisibility, setColumnVisibility] = useState({
     phoneNumber: true,
@@ -533,7 +585,7 @@ export default function UsersPage() {
           {columnVisibility.role && <TableHead className="py-3.5 hidden md:table-cell font-bold text-xs">Role</TableHead>}
           {columnVisibility.dutyStatus && (activeTab !== 'client' && activeTab !== 'inactive') && <TableHead className="py-3.5 font-bold text-xs">Duty Status</TableHead>}
           {columnVisibility.status && <TableHead className="py-3.5 font-bold text-xs">Account Status</TableHead>}
-          {columnVisibility.lastLogin && <TableHead className="py-3.5 hidden sm:table-cell font-bold text-xs">Last Active</TableHead>}
+          {columnVisibility.lastLogin && <TableHead className="py-3.5 hidden sm:table-cell font-bold text-xs">Last Login &amp; Device</TableHead>}
           <TableHead className="py-3.5 pr-6 text-right font-bold text-xs">Actions</TableHead>
         </TableRow>
       </TableHeader>
@@ -638,21 +690,51 @@ export default function UsersPage() {
                 </TableCell>
               )}
 
-              {columnVisibility.lastLogin && (
-                <TableCell className="py-3.5 hidden sm:table-cell">
-                  {user.lastLoginAt ? (
-                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                      <Clock className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                      <span>{format(new Date(user.lastLoginAt), 'MMM dd, p')}</span>
+              {columnVisibility.lastLogin && (() => {
+                const latestDev = latestDevicesByUser[userId];
+                const loginTime = latestDev?.loginAt || latestDev?.loggedInAt || user.lastLoginAt;
+                const isMobilePlatform = latestDev?.platform === 'Android' || latestDev?.platform === 'iOS';
+                return (
+                <TableCell className="py-3.5 hidden sm:table-cell" onClick={(e) => { e.stopPropagation(); openDeviceHistoryDialog(user); }}>
+                  {latestDev || loginTime ? (
+                    <div className="space-y-0.5 cursor-pointer group/dev">
+                      {latestDev && (
+                        <div className="flex items-center gap-1.5 text-xs font-medium text-foreground/90 group-hover/dev:text-primary transition-colors">
+                          {isMobilePlatform ? (
+                            <Smartphone className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+                          ) : (
+                            <Monitor className="h-3.5 w-3.5 text-blue-500 shrink-0" />
+                          )}
+                          <span className="truncate max-w-[160px]" title={`${latestDev.platform} • ${latestDev.deviceModel}`}>
+                            {latestDev.deviceModel || latestDev.platform}
+                          </span>
+                        </div>
+                      )}
+                      {loginTime && (
+                        <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                          <Clock className="h-3 w-3 text-muted-foreground shrink-0" />
+                          <span>{format(new Date(loginTime), 'MMM dd, p')}</span>
+                        </div>
+                      )}
                     </div>
                   ) : (
-                    <span className="text-xs text-muted-foreground italic">Never</span>
+                    <span className="text-xs text-muted-foreground italic">No logins recorded</span>
                   )}
                 </TableCell>
-              )}
+                );
+              })()}
 
               <TableCell className="py-3.5 pr-6 text-right" onClick={(e) => e.stopPropagation()}>
                 <div className="flex items-center justify-end gap-1">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8 rounded-xl opacity-80 group-hover:opacity-100 hover:bg-blue-500/10 hover:text-blue-600 transition-all"
+                    onClick={() => openDeviceHistoryDialog(user)}
+                    title="Device & Login Activity"
+                  >
+                    <Smartphone className="h-3.5 w-3.5" />
+                  </Button>
                   <Button
                     variant="ghost"
                     size="icon"
@@ -1038,6 +1120,102 @@ export default function UsersPage() {
                 : passwordDialogMode === 'all'
                   ? 'Update All Passwords'
                   : 'Set New Password'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Device & Login Activity Dialog */}
+      <Dialog open={Boolean(deviceDialogUser)} onOpenChange={(open) => { if (!open) setDeviceDialogUser(null); }}>
+        <DialogContent className="sm:max-w-lg rounded-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Smartphone className="h-5 w-5 text-primary" />
+              Device &amp; Login Activity
+            </DialogTitle>
+            <DialogDescription>
+              Recent logins and device details for{' '}
+              <strong className="text-foreground">
+                {deviceDialogUser?.displayName || deviceDialogUser?.email}
+              </strong>{' '}
+              ({deviceDialogUser?.email})
+            </DialogDescription>
+          </DialogHeader>
+          <div className="max-h-[420px] overflow-y-auto space-y-2.5 py-2 pr-1">
+            {isLoadingDeviceHistory ? (
+              <div className="flex items-center justify-center py-10 text-muted-foreground gap-2 text-sm">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Loading device login history...
+              </div>
+            ) : deviceHistory.length === 0 ? (
+              <div className="text-center py-10 space-y-1">
+                <p className="text-sm font-medium text-foreground">No device logins recorded yet</p>
+                <p className="text-xs text-muted-foreground">
+                  Device details will appear here automatically the next time this user signs in on Web, Android, or iOS.
+                </p>
+              </div>
+            ) : (
+              deviceHistory.map((item, idx) => {
+                const isMobile = item.platform === 'Android' || item.platform === 'iOS';
+                return (
+                  <div
+                    key={item.id}
+                    className={cn(
+                      "rounded-xl border p-3 space-y-1.5",
+                      idx === 0 ? "border-primary/30 bg-primary/5" : "border-border/60 bg-muted/20"
+                    )}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        {isMobile ? (
+                          <Smartphone className="h-4 w-4 text-emerald-500 shrink-0" />
+                        ) : (
+                          <Monitor className="h-4 w-4 text-blue-500 shrink-0" />
+                        )}
+                        <span className="font-semibold text-sm truncate">
+                          {item.deviceModel || item.platform}
+                        </span>
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            "text-[10px] font-bold px-2 py-0 rounded-full",
+                            item.platform === 'Android'
+                              ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/30"
+                              : item.platform === 'iOS'
+                                ? "bg-purple-500/10 text-purple-600 border-purple-500/30"
+                                : "bg-blue-500/10 text-blue-600 border-blue-500/30"
+                          )}
+                        >
+                          {item.platform}
+                        </Badge>
+                        {idx === 0 && (
+                          <Badge variant="outline" className="text-[10px] font-bold px-2 py-0 rounded-full bg-primary/10 text-primary border-primary/20">
+                            Latest
+                          </Badge>
+                        )}
+                      </div>
+                      <span className="text-[11px] text-muted-foreground shrink-0">
+                        {(item.loginAt || item.loggedInAt) ? format(new Date((item.loginAt || item.loggedInAt)!), 'MMM dd, yyyy p') : '—'}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground pl-6">
+                      {item.osVersion && <span>OS: <strong className="text-foreground/80 font-medium">{item.osVersion}</strong></span>}
+                      {item.appVersion && <span>App: <strong className="text-foreground/80 font-medium">v{item.appVersion}</strong></span>}
+                      {item.ipAddress && (
+                        <span className="inline-flex items-center gap-1">
+                          <Globe className="h-3 w-3" />
+                          <span className="font-mono text-[11px]">{item.ipAddress}</span>
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeviceDialogUser(null)} className="rounded-xl">
+              Close
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -382,7 +382,7 @@ fun DashboardScreen(
                                 modifier = Modifier.size(15.dp)
                             )
                             Text(
-                                text = if (dailySchedule.isToday) "TODAY'S SCHEDULE" else "DAILY SCHEDULE",
+                                text = "SCHEDULE",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = CrestForest,

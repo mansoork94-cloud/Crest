@@ -2,10 +2,12 @@ import { NextResponse } from 'next/server';
 import { DataService } from '@/services/data-service';
 import { verifyPassword, createSessionToken } from '@/lib/auth';
 import { COOKIE_NAME, sessionCookieOptions } from '@/lib/session-cookie';
+import { extractClientIp, recordUserDeviceLogin } from '@/lib/device-logins';
 
 export async function POST(request: Request) {
   try {
-    const { email, password } = await request.json();
+    const body = await request.json();
+    const { email, password, deviceInfo } = body || {};
 
     if (!email || !password) {
       return NextResponse.json({ error: 'Email and password are required' }, { status: 400 });
@@ -49,6 +51,16 @@ export async function POST(request: Request) {
     const isHttps = forwardedProto === 'https' || request.url.startsWith('https://');
 
     response.cookies.set(COOKIE_NAME, token, sessionCookieOptions(isHttps));
+
+    // Record device & login metadata (also updates User.lastLoginAt)
+    await recordUserDeviceLogin({
+      userId: user.id,
+      userEmail: user.email,
+      userName: user.displayName || `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email,
+      deviceInfo: deviceInfo && typeof deviceInfo === 'object' ? deviceInfo : null,
+      ipAddress: extractClientIp(request),
+      userAgent: request.headers.get('user-agent') || '',
+    }).catch(() => {});
 
     return response;
   } catch (error: any) {
