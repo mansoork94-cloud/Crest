@@ -193,6 +193,9 @@ export default function DashboardPage() {
   const reportsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'ppm-reports') : null), [firestore]);
   const { data: ppmReports } = useCollection<PPMReport>(reportsCollection);
 
+  const schedulesCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'schedules') : null), [firestore]);
+  const { data: schedules } = useCollection<any>(schedulesCollection);
+
   const weightsRef = useMemoFirebase(() => (firestore ? doc(firestore, 'pointWeights', 'main') : null), [firestore]);
   const { data: weights } = useDoc<PointWeights>(weightsRef);
 
@@ -260,10 +263,70 @@ export default function DashboardPage() {
         u.jobType !== 'Resigned' && u.jobType !== 'Terminated'
     );
 
+    // Build schedule assignment lookup across all saved daily schedules
+    const schedUidsByCat = {
+        troubleshootings: new Map<string, Set<string>>(),
+        generalTasks: new Map<string, Set<string>>(),
+        ppmVisits: new Map<string, Set<string>>(),
+        inspections: new Map<string, Set<string>>(),
+        siteVisits: new Map<string, Set<string>>(),
+    };
+    const schedProjDatesByUser = new Map<string, Map<string, Set<string>>>(); // uid -> projectId -> Set<date>
+    const siteToProj = new Map<string, string>();
+    (projects || []).forEach((p: any) => {
+        (p.projectSites || []).forEach((s: any) => {
+            if (s?.id) siteToProj.set(s.id, p.id);
+        });
+    });
+
+    (schedules || []).forEach((sched: any) => {
+        const dStr = String(sched?.date || '').slice(0, 10);
+        const asg = sched?.assignments && typeof sched.assignments === 'object' ? sched.assignments : {};
+        const offSet = new Set<string>([...(sched?.offDayUids || []), ...(sched?.dayInLieuUids || [])]);
+
+        if (dStr) {
+            const recordProjDate = (uid: string, projId: string) => {
+                if (!uid || !projId || offSet.has(uid)) return;
+                let pMap = schedProjDatesByUser.get(uid);
+                if (!pMap) { pMap = new Map(); schedProjDatesByUser.set(uid, pMap); }
+                let dSet = pMap.get(projId);
+                if (!dSet) { dSet = new Set(); pMap.set(projId, dSet); }
+                dSet.add(dStr);
+            };
+            Object.entries(asg.projects || {}).forEach(([projId, uids]: any) => {
+                if (Array.isArray(uids)) uids.forEach((uid: string) => recordProjDate(uid, projId));
+            });
+            Object.entries(asg.projectSites || {}).forEach(([siteId, uids]: any) => {
+                const parentId = siteToProj.get(siteId);
+                if (parentId && Array.isArray(uids)) uids.forEach((uid: string) => recordProjDate(uid, parentId));
+            });
+        }
+
+        (['troubleshootings', 'generalTasks', 'ppmVisits', 'inspections', 'siteVisits'] as const).forEach(cat => {
+            Object.entries(asg[cat] || {}).forEach(([itemId, uids]: any) => {
+                if (!Array.isArray(uids)) return;
+                let set = schedUidsByCat[cat].get(itemId);
+                if (!set) { set = new Set(); schedUidsByCat[cat].set(itemId, set); }
+                uids.forEach((uid: string) => { if (uid && !offSet.has(uid)) set!.add(uid); });
+            });
+        });
+    });
+
+    const latestValidDate = (...vals: any[]): Date | null => {
+        let best: Date | null = null;
+        for (const v of vals) {
+            if (!v) continue;
+            const d = new Date(v);
+            if (!Number.isNaN(d.getTime()) && (!best || d > best)) best = d;
+        }
+        return best;
+    };
+
     return eligibleStaff.map(staff => {
         let overallPoints = 0;
         let monthlyPoints = 0;
         const staffId = staff.uid;
+        const userSchedProjs = schedProjDatesByUser.get(staffId);
 
         projects.forEach(p => {
             const overallUniqueDates = new Set<string>();
@@ -272,61 +335,99 @@ export default function DashboardPage() {
             const dailyRate = (w.projectWork || 0) + (isLead ? (w.projectLead || 0) : 0);
 
             (p.groupWorkLogs || []).forEach(log => {
-                const logDate = new Date(log.date);
+                const logDate = latestValidDate(log.date, (log as any).createdAt);
+                if (!logDate) return;
                 if (log.users.some(u => u.uid === staffId)) {
-                    if (isWithinInterval(logDate, monthRange)) {
-                        monthlyUniqueDates.add(log.date);
-                    }
-                    if (!overallRange || isWithinInterval(logDate, overallRange)) {
-                        overallUniqueDates.add(log.date);
-                    }
+                    if (isWithinInterval(logDate, monthRange)) monthlyUniqueDates.add(String(log.date).slice(0, 10));
+                    if (!overallRange || isWithinInterval(logDate, overallRange)) overallUniqueDates.add(String(log.date).slice(0, 10));
                 }
                 if (log.createdByUid === staffId) {
-                    if (isWithinInterval(logDate, monthRange)) {
-                        monthlyPoints += (w.appUpdate || 0);
-                    }
-                    if (!overallRange || isWithinInterval(logDate, overallRange)) {
-                        overallPoints += (w.appUpdate || 0);
-                    }
+                    if (isWithinInterval(logDate, monthRange)) monthlyPoints += (w.appUpdate || 0);
+                    if (!overallRange || isWithinInterval(logDate, overallRange)) overallPoints += (w.appUpdate || 0);
                 }
             });
+
+            (userSchedProjs?.get(p.id) || []).forEach(dStr => {
+                const sDate = latestValidDate(dStr);
+                if (!sDate) return;
+                if (isWithinInterval(sDate, monthRange)) monthlyUniqueDates.add(dStr);
+                if (!overallRange || isWithinInterval(sDate, overallRange)) overallUniqueDates.add(dStr);
+            });
+
             monthlyPoints += (monthlyUniqueDates.size * dailyRate);
             overallPoints += (overallUniqueDates.size * dailyRate);
         });
 
-        (troubleshootings || []).forEach(ts => {
-            (ts.logs || []).forEach(log => {
-                const logDate = new Date(log.date);
-                if (log.userId === staffId) {
-                    if (isWithinInterval(logDate, monthRange)) monthlyPoints += (w.troubleshooting || 0);
-                    if (!overallRange || isWithinInterval(logDate, overallRange)) overallPoints += (w.troubleshooting || 0);
+        (troubleshootings || []).forEach((ts: any) => {
+            if (String(ts?.status || '').toLowerCase() === 'resolved') {
+                const tsDate = latestValidDate(ts.date || ts.sessionDate, ts.updatedAt);
+                const isSched = schedUidsByCat.troubleshootings.get(ts.id)?.has(staffId) ?? false;
+                const isAssigned =
+                    isSched ||
+                    (ts.memberUids || []).includes(staffId) ||
+                    (ts.members || []).some((m: any) => m?.uid === staffId) ||
+                    (ts.assistanceUids || []).includes(staffId);
+                if (tsDate && isAssigned) {
+                    if (isWithinInterval(tsDate, monthRange)) monthlyPoints += (w.troubleshooting || 0);
+                    if (!overallRange || isWithinInterval(tsDate, overallRange)) overallPoints += (w.troubleshooting || 0);
                 }
-            });
+            }
         });
 
-        (amcs || []).forEach(amc => {
-            (amc.ppmVisits || []).forEach(visit => {
-                if (visit.technicianUids?.includes(staffId) && visit.status === 'Completed' && visit.completedAt) {
-                    const vDate = new Date(visit.completedAt);
+        (amcs || []).forEach((amc: any) => {
+            (amc.ppmVisits || []).forEach((visit: any) => {
+                const isSched = visit?.id ? (schedUidsByCat.ppmVisits.get(visit.id)?.has(staffId) ?? false) : false;
+                const isAssigned =
+                    isSched ||
+                    visit.technicianUids?.includes(staffId) ||
+                    (visit.members || []).some((m: any) => m?.uid === staffId);
+                const vDate = latestValidDate(visit.scheduledDate, visit.completedAt);
+                if (isAssigned && String(visit.status || '').toLowerCase() === 'completed' && vDate) {
                     if (isWithinInterval(vDate, monthRange)) monthlyPoints += (w.ppmVisit || 0);
                     if (!overallRange || isWithinInterval(vDate, overallRange)) overallPoints += (w.ppmVisit || 0);
                 }
             });
         });
 
-        (inspections || []).forEach(insp => {
-            if (insp.assignedToUid === staffId && insp.status === 'Completed' && insp.updatedAt) {
-                const iDate = new Date(insp.updatedAt);
+        (inspections || []).forEach((insp: any) => {
+            const isSched = schedUidsByCat.inspections.get(insp.id)?.has(staffId) ?? false;
+            const isAssigned =
+                isSched ||
+                insp.assignedToUid === staffId ||
+                (insp.inspectorUids || []).includes(staffId) ||
+                (insp.inspectors || []).some((m: any) => m?.uid === staffId);
+            const iDate = latestValidDate(insp.date, insp.updatedAt);
+            if (isAssigned && String(insp.status || '').toLowerCase() === 'completed' && iDate) {
                 if (isWithinInterval(iDate, monthRange)) monthlyPoints += (w.inspection || 0);
                 if (!overallRange || isWithinInterval(iDate, overallRange)) overallPoints += (w.inspection || 0);
             }
         });
 
-        (generalTasks || []).forEach(task => {
-            if (task.assignedToUid === staffId && task.status === 'Done' && task.updatedAt) {
-                const tDate = new Date(task.updatedAt);
+        (generalTasks || []).forEach((task: any) => {
+            const isSched = schedUidsByCat.generalTasks.get(task.id)?.has(staffId) ?? false;
+            const isAssigned =
+                isSched ||
+                task.assignedToUid === staffId ||
+                (task.memberUids || []).includes(staffId) ||
+                (task.assistanceUids || []).includes(staffId);
+            const tDate = latestValidDate(task.dueDate || task.taskDate, task.updatedAt);
+            const st = String(task.status || '').toLowerCase();
+            if (isAssigned && (st === 'done' || st === 'completed') && tDate) {
                 if (isWithinInterval(tDate, monthRange)) monthlyPoints += (w.generalTask || 0);
                 if (!overallRange || isWithinInterval(tDate, overallRange)) overallPoints += (w.generalTask || 0);
+            }
+        });
+
+        (siteVisits || []).forEach((sv: any) => {
+            const isSched = schedUidsByCat.siteVisits.get(sv.id)?.has(staffId) ?? false;
+            const isAssigned =
+                isSched ||
+                (sv.memberUids || []).includes(staffId) ||
+                (sv.members || []).some((m: any) => m?.uid === staffId);
+            const vDate = latestValidDate(sv.date, sv.updatedAt);
+            if (isAssigned && String(sv.status || '').toLowerCase() === 'completed' && vDate) {
+                if (isWithinInterval(vDate, monthRange)) monthlyPoints += (w.siteVisit || 0);
+                if (!overallRange || isWithinInterval(vDate, overallRange)) overallPoints += (w.siteVisit || 0);
             }
         });
 
@@ -339,7 +440,7 @@ export default function DashboardPage() {
             monthlyPoints: Math.round(monthlyPoints)
         };
     }).sort((a, b) => b.overallPoints - a.overallPoints).slice(0, 8);
-  }, [mounted, allUsers, projects, troubleshootings, amcs, generalTasks, inspections, siteVisits, ppmReports, weights]);
+  }, [mounted, allUsers, projects, troubleshootings, amcs, generalTasks, inspections, siteVisits, ppmReports, schedules, weights]);
 
   const staffList = useMemo(() => {
     if (!isAdmin) return [];

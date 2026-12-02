@@ -18,6 +18,20 @@ function parseArray(raw: any): any[] {
   return [];
 }
 
+function parseObj(raw: any): Record<string, any> {
+  if (!raw) return {};
+  if (typeof raw === 'object' && !Array.isArray(raw)) return raw;
+  if (typeof raw === 'string') {
+    try {
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+  return {};
+}
+
 function safeDate(val: any): Date | null {
   if (!val) return null;
   const d = new Date(val);
@@ -47,6 +61,7 @@ export async function GET() {
       inspections,
       siteVisits,
       ppmReports,
+      schedules,
     ] = await Promise.all([
       DataService.getDoc('pointWeights', 'main').catch(() => null),
       DataService.getCollection('projects').catch(() => []),
@@ -56,6 +71,7 @@ export async function GET() {
       DataService.getCollection('inspections').catch(() => []),
       DataService.getCollection('siteVisits').catch(() => []),
       DataService.getCollection('ppm-reports').catch(() => []),
+      DataService.getCollection('schedules').catch(() => []),
     ]);
 
     const isEnabled = weights?.isEnabled ?? true;
@@ -95,7 +111,79 @@ export async function GET() {
     let overallPoints = 0;
     let monthlyPoints = 0;
 
-    // 1. Projects
+    // Build schedule assignment lookup across all saved daily schedules
+    const scheduledUidsByCategory = {
+      troubleshootings: new Map<string, Set<string>>(),
+      generalTasks: new Map<string, Set<string>>(),
+      ppmVisits: new Map<string, Set<string>>(),
+      inspections: new Map<string, Set<string>>(),
+      siteVisits: new Map<string, Set<string>>(),
+    };
+    const scheduledProjectDates = new Map<string, Set<string>>(); // projectId -> Set<YYYY-MM-DD>
+    const siteToProjectId = new Map<string, string>();
+    for (const p of projects || []) {
+      for (const site of parseArray(p.projectSites)) {
+        if (site?.id) siteToProjectId.set(site.id, p.id);
+      }
+    }
+
+    for (const sched of schedules || []) {
+      const schedDateStr = String(sched?.date || '').slice(0, 10);
+      const schedAssignments = parseObj(sched?.assignments);
+      const offUids = new Set<string>([
+        ...parseArray(sched?.offDayUids),
+        ...parseArray(sched?.dayInLieuUids),
+      ]);
+
+      // Track project & projectSite dates where targetUserId was scheduled
+      if (schedDateStr && !offUids.has(targetUserId)) {
+        for (const [projId, uids] of Object.entries(parseObj(schedAssignments.projects))) {
+          if (Array.isArray(uids) && uids.includes(targetUserId)) {
+            let set = scheduledProjectDates.get(projId);
+            if (!set) {
+              set = new Set<string>();
+              scheduledProjectDates.set(projId, set);
+            }
+            set.add(schedDateStr);
+          }
+        }
+        for (const [siteId, uids] of Object.entries(parseObj(schedAssignments.projectSites))) {
+          const parentProjId = siteToProjectId.get(siteId);
+          if (parentProjId && Array.isArray(uids) && uids.includes(targetUserId)) {
+            let set = scheduledProjectDates.get(parentProjId);
+            if (!set) {
+              set = new Set<string>();
+              scheduledProjectDates.set(parentProjId, set);
+            }
+            set.add(schedDateStr);
+          }
+        }
+      }
+
+      // Track other module assignments
+      for (const catKey of ['troubleshootings', 'generalTasks', 'ppmVisits', 'inspections', 'siteVisits'] as const) {
+        const catMap = parseObj(schedAssignments[catKey]);
+        const targetMap = scheduledUidsByCategory[catKey];
+        for (const [itemId, uids] of Object.entries(catMap)) {
+          if (!Array.isArray(uids) || uids.length === 0) continue;
+          let set = targetMap.get(itemId);
+          if (!set) {
+            set = new Set<string>();
+            targetMap.set(itemId, set);
+          }
+          uids.forEach((uid) => {
+            if (typeof uid === 'string' && uid && !offUids.has(uid)) set!.add(uid);
+          });
+        }
+      }
+    }
+
+    const latestDate = (a: Date | null, b: Date | null): Date | null => {
+      if (a && b) return b > a ? b : a;
+      return b || a;
+    };
+
+    // 1. Projects (work logs + scheduled project dates, deduplicated by date)
     for (const p of projects || []) {
       const overallUniqueDates = new Set<string>();
       const monthlyUniqueDates = new Set<string>();
@@ -105,17 +193,28 @@ export async function GET() {
 
       for (const log of parseArray(p.groupWorkLogs)) {
         const logDate = safeDate(log?.date);
-        if (!logDate) continue;
+        const createdAt = safeDate(log?.createdAt);
+        const effectiveDate = latestDate(logDate, createdAt);
+        if (!effectiveDate) continue;
         const users = parseArray(log?.users);
         if (users.some((u: any) => u?.uid === targetUserId || u?.id === targetUserId)) {
-          if (isWithinInterval(logDate, monthRange)) monthlyUniqueDates.add(String(log.date));
-          if (!overallRange || isWithinInterval(logDate, overallRange)) overallUniqueDates.add(String(log.date));
+          if (isWithinInterval(effectiveDate, monthRange)) monthlyUniqueDates.add(String(log.date).slice(0, 10));
+          if (!overallRange || isWithinInterval(effectiveDate, overallRange)) overallUniqueDates.add(String(log.date).slice(0, 10));
         }
         if (log?.createdByUid === targetUserId) {
-          if (isWithinInterval(logDate, monthRange)) monthlyPoints += w.appUpdate;
-          if (!overallRange || isWithinInterval(logDate, overallRange)) overallPoints += w.appUpdate;
+          if (isWithinInterval(effectiveDate, monthRange)) monthlyPoints += w.appUpdate;
+          if (!overallRange || isWithinInterval(effectiveDate, overallRange)) overallPoints += w.appUpdate;
         }
       }
+
+      // Include scheduled dates for this project (deduplicated with work log dates)
+      for (const dStr of scheduledProjectDates.get(p.id) || []) {
+        const sDate = safeDate(dStr);
+        if (!sDate) continue;
+        if (isWithinInterval(sDate, monthRange)) monthlyUniqueDates.add(dStr);
+        if (!overallRange || isWithinInterval(sDate, overallRange)) overallUniqueDates.add(dStr);
+      }
+
       overallPoints += overallUniqueDates.size * dailyRate;
       monthlyPoints += monthlyUniqueDates.size * dailyRate;
     }
@@ -125,18 +224,21 @@ export async function GET() {
       if (String(ts?.status || '').toLowerCase() === 'resolved') {
         const tsDate = safeDate(ts.date || ts.sessionDate);
         const updateDate = safeDate(ts.updatedAt);
+        const effectiveDate = latestDate(tsDate, updateDate);
         const memberUids = parseArray(ts.memberUids);
         const memberObjUids = parseArray(ts.members).map((m: any) => m?.uid).filter(Boolean);
         const assistanceUids = parseArray(ts.assistanceUids);
+        const isScheduled = scheduledUidsByCategory.troubleshootings.get(ts.id)?.has(targetUserId) ?? false;
         const isAssigned =
+          isScheduled ||
           memberUids.includes(targetUserId) ||
           memberObjUids.includes(targetUserId) ||
           assistanceUids.includes(targetUserId) ||
           ts.assistanceUid === targetUserId;
 
-        if (tsDate && isAssigned) {
-          if (isWithinInterval(tsDate, monthRange)) monthlyPoints += w.troubleshooting;
-          if (!overallRange || isWithinInterval(tsDate, overallRange)) overallPoints += w.troubleshooting;
+        if (effectiveDate && isAssigned) {
+          if (isWithinInterval(effectiveDate, monthRange)) monthlyPoints += w.troubleshooting;
+          if (!overallRange || isWithinInterval(effectiveDate, overallRange)) overallPoints += w.troubleshooting;
         }
         if (updateDate && ts.updatedByUid === targetUserId) {
           if (isWithinInterval(updateDate, monthRange)) monthlyPoints += w.appUpdate;
@@ -148,10 +250,14 @@ export async function GET() {
     // 3. AMC PPM Visits
     for (const amc of amcs || []) {
       for (const v of parseArray(amc?.ppmVisits)) {
-        const visitDate = safeDate(v?.scheduledDate || v?.completedAt);
+        const visitDate = latestDate(safeDate(v?.scheduledDate), safeDate(v?.completedAt));
         const vMembers = parseArray(v?.members);
         const techUids = parseArray(v?.technicianUids);
-        const isAssigned = vMembers.some((m: any) => m?.uid === targetUserId) || techUids.includes(targetUserId);
+        const isScheduled = v?.id ? (scheduledUidsByCategory.ppmVisits.get(v.id)?.has(targetUserId) ?? false) : false;
+        const isAssigned =
+          isScheduled ||
+          vMembers.some((m: any) => m?.uid === targetUserId) ||
+          techUids.includes(targetUserId);
         if (String(v?.status || '').toLowerCase() === 'completed' && isAssigned && visitDate) {
           if (isWithinInterval(visitDate, monthRange)) monthlyPoints += w.ppmVisit;
           if (!overallRange || isWithinInterval(visitDate, overallRange)) overallPoints += w.ppmVisit;
@@ -170,15 +276,18 @@ export async function GET() {
 
     // 5. General Tasks
     for (const gt of generalTasks || []) {
-      const gtDate = safeDate(gt?.dueDate);
+      const gtDate = latestDate(safeDate(gt?.dueDate || gt?.taskDate), safeDate(gt?.updatedAt));
       if (!gtDate) continue;
       const memberUids = parseArray(gt.memberUids);
       const assistanceUids = parseArray(gt.assistanceUids);
+      const isScheduled = scheduledUidsByCategory.generalTasks.get(gt.id)?.has(targetUserId) ?? false;
       const isAssigned =
+        isScheduled ||
         memberUids.includes(targetUserId) ||
         assistanceUids.includes(targetUserId) ||
         gt.assignedToUid === targetUserId;
-      if (String(gt?.status || '').toLowerCase() === 'done' && isAssigned) {
+      const gtStatus = String(gt?.status || '').toLowerCase();
+      if ((gtStatus === 'done' || gtStatus === 'completed') && isAssigned) {
         if (isWithinInterval(gtDate, monthRange)) monthlyPoints += w.generalTask;
         if (!overallRange || isWithinInterval(gtDate, overallRange)) overallPoints += w.generalTask;
       }
@@ -191,10 +300,16 @@ export async function GET() {
 
     // 6. Inspections
     for (const insp of inspections || []) {
-      const iDate = safeDate(insp?.date);
+      const iDate = latestDate(safeDate(insp?.date), safeDate(insp?.updatedAt));
       const updateDate = safeDate(insp?.updatedAt);
       const inspectorUids = parseArray(insp?.inspectorUids);
-      const isAssigned = inspectorUids.includes(targetUserId) || insp?.assignedToUid === targetUserId;
+      const inspectorObjUids = parseArray(insp?.inspectors).map((m: any) => m?.uid).filter(Boolean);
+      const isScheduled = scheduledUidsByCategory.inspections.get(insp.id)?.has(targetUserId) ?? false;
+      const isAssigned =
+        isScheduled ||
+        inspectorUids.includes(targetUserId) ||
+        inspectorObjUids.includes(targetUserId) ||
+        insp?.assignedToUid === targetUserId;
       if (String(insp?.status || '').toLowerCase() === 'completed' && isAssigned && iDate) {
         if (isWithinInterval(iDate, monthRange)) monthlyPoints += w.inspection;
         if (!overallRange || isWithinInterval(iDate, overallRange)) overallPoints += w.inspection;
@@ -207,10 +322,14 @@ export async function GET() {
 
     // 7. Site Visits
     for (const v of siteVisits || []) {
-      const vDate = safeDate(v?.date);
+      const vDate = latestDate(safeDate(v?.date), safeDate(v?.updatedAt));
       const memberUids = parseArray(v?.memberUids);
       const memberObjUids = parseArray(v?.members).map((m: any) => m?.uid).filter(Boolean);
-      const isAssigned = memberUids.includes(targetUserId) || memberObjUids.includes(targetUserId);
+      const isScheduled = scheduledUidsByCategory.siteVisits.get(v.id)?.has(targetUserId) ?? false;
+      const isAssigned =
+        isScheduled ||
+        memberUids.includes(targetUserId) ||
+        memberObjUids.includes(targetUserId);
       if (String(v?.status || '').toLowerCase() === 'completed' && isAssigned && vDate) {
         if (isWithinInterval(vDate, monthRange)) monthlyPoints += w.siteVisit;
         if (!overallRange || isWithinInterval(vDate, overallRange)) overallPoints += w.siteVisit;
