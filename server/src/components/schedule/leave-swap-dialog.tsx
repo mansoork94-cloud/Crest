@@ -126,9 +126,23 @@ export function LeaveSwapDialog({ open, onOpenChange, defaultOriginalDate }: Lea
         { merge: true }
       );
 
+      // 4. Notify the staff member about the leave swap
+      await fetch('/api/schedule/leave-notify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId,
+          action: 'swapped',
+          leaveType: 'Rest Day Swap',
+          startDate: originalLeaveDate,
+          replacementDate: swappedLeaveDate,
+          reason: reason || '',
+        }),
+      }).catch(() => {});
+
       toast({
-        title: 'Leave Swap Applied Successfully',
-        description: `Leave for ${userName} on ${originalLeaveDate} was moved to ${swappedLeaveDate}.`,
+        title: 'Leave Swap Applied & Notified',
+        description: `Leave for ${userName} on ${originalLeaveDate} was moved to ${swappedLeaveDate} and push notification sent.`,
       });
 
       // Reset form

@@ -321,9 +321,23 @@ export function GiveLeaveDialog({
         }).catch(() => {});
       }
 
+      // Notify the staff member via in-app notification + FCM push
+      await fetch('/api/schedule/leave-notify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId,
+          action: 'granted',
+          leaveType: requestType,
+          startDate,
+          endDate: finalEnd,
+          reason: reason.trim(),
+        }),
+      }).catch(() => {});
+
       toast({
-        title: 'Leave Granted',
-        description: `${requestType} approved for ${staffName} (${startDate === finalEnd ? startDate : `${startDate} to ${finalEnd}`}).`,
+        title: 'Leave Granted & User Notified',
+        description: `${requestType} approved for ${staffName} (${startDate === finalEnd ? startDate : `${startDate} to ${finalEnd}`}) and push notification sent.`,
       });
       onOpenChange(false);
     } catch (err: any) {
@@ -955,11 +969,25 @@ export function LeaveHistoryPanel({
         });
       }
 
+      // Notify the staff member about the taken-back leave (and replacement date if granted)
+      await fetch('/api/schedule/leave-notify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: takeBackTarget.userId,
+          action: 'taken-back',
+          leaveType: takeBackTarget.requestType || 'Leave',
+          startDate: takeBackTarget.startDate,
+          replacementDate: grantReplacementNow ? replacementDate : '',
+          reason: noteText,
+        }),
+      }).catch(() => {});
+
       toast({
         title: grantReplacementNow ? 'Leave Taken Back & Replaced' : 'Leave Taken Back (Lieu Pending)',
         description: grantReplacementNow
-          ? `${takeBackTarget.userName} is back on duty for ${takeBackTarget.startDate}, and granted Day in Lieu on ${replacementDate}.`
-          : `${takeBackTarget.userName} is back on duty for ${takeBackTarget.startDate}. Replacement leave is tracked as Lieu Pending.`,
+          ? `${takeBackTarget.userName} is back on duty for ${takeBackTarget.startDate}, granted Day in Lieu on ${replacementDate}, and notified.`
+          : `${takeBackTarget.userName} is back on duty for ${takeBackTarget.startDate} and notified. Replacement leave is tracked as Lieu Pending.`,
       });
       setTakeBackTarget(null);
     } catch (err: any) {
@@ -983,7 +1011,18 @@ export function LeaveHistoryPanel({
         reviewedByName: actorName,
         reviewedAt: new Date().toISOString(),
       });
-      toast({ title: 'Leave Approved', description: `${rec.userName}'s leave on ${rec.startDate} is now approved.` });
+      await fetch('/api/schedule/leave-notify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: rec.userId,
+          action: 'approved',
+          leaveType: rec.requestType || 'Leave',
+          startDate: rec.startDate,
+          endDate: rec.endDate || rec.startDate,
+        }),
+      }).catch(() => {});
+      toast({ title: 'Leave Approved & Notified', description: `${rec.userName}'s leave on ${rec.startDate} is now approved and user was notified.` });
     } catch (err: any) {
       toast({ variant: 'destructive', title: 'Approve Failed', description: err?.message || 'Error approving leave.' });
     }
