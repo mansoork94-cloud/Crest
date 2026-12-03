@@ -5,6 +5,7 @@ import { isPrivilegedRole, isAssignedToRecord, getUserIdentity, listIncludesUser
 import { useProjects } from '@/context/projects-context';
 import { DashboardScheduleCard } from '@/components/dashboard/dashboard-schedule-card';
 import { DashboardLeaveBalanceCard } from '@/components/dashboard/dashboard-leave-balance-card';
+import { HeroCompanyIdentity } from '@/components/dashboard/dashboard-company-info-card';
 import { AdminCommandDashboard } from '@/components/dashboard/admin-command-dashboard';
 import { PageHeroBanner } from '@/components/layout/page-hero-banner';
 import { useCollection, useFirestore, useMemoFirebase, useAuth, useDoc, updateDocumentNonBlocking } from '@/firebase';
@@ -684,19 +685,25 @@ export default function DashboardPage() {
     return (
       <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5" suppressHydrationWarning>
         {/* Top Header Bar */}
-        <PageHeroBanner
-          title={companyProfile?.name || 'Operational Matrix'}
-          subtitle="Real-time technical project delivery, service telemetry, and personnel operational status."
-          badge="Live Telemetry"
-          actions={
-            <Button asChild className="rounded-xl px-4 h-9 text-xs font-bold bg-white text-[#1d442d] hover:bg-emerald-50 shadow-xs transition-all">
-              <Link href="/schedule/new">
-                <CalendarPlus className="mr-1.5 h-3.5 w-3.5" />
-                Deployment
-              </Link>
-            </Button>
-          }
-        />
+        <div className="rounded-2xl bg-gradient-to-r from-[#173824] via-[#224d33] to-[#2e5b3e] text-white p-5 sm:p-6 shadow-md">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <HeroCompanyIdentity companyProfile={companyProfile} />
+            <div className="flex items-center gap-2 shrink-0 flex-wrap">
+              <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-white/15 border border-white/20 text-emerald-50">
+                Live Telemetry
+              </span>
+              <Button asChild className="rounded-xl px-4 h-9 text-xs font-bold bg-white text-[#1d442d] hover:bg-emerald-50 shadow-xs transition-all">
+                <Link href="/schedule/new">
+                  <CalendarPlus className="mr-1.5 h-3.5 w-3.5" />
+                  Deployment
+                </Link>
+              </Button>
+            </div>
+          </div>
+          <div className="mt-3.5 pt-3 border-t border-white/15 text-xs text-emerald-100/90">
+            Real-time technical project delivery, service telemetry, and personnel operational status.
+          </div>
+        </div>
 
         {/* KPI Cards Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -1154,34 +1161,24 @@ export default function DashboardPage() {
   return (
     <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5" suppressHydrationWarning>
       {/* Top Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          {companyProfile?.logoUrl && (
-            <div className="bg-white p-2 rounded-xl border border-gray-100 shadow-2xs shrink-0">
-              <img src={companyProfile.logoUrl} alt="Logo" className="h-9 w-auto object-contain" />
-            </div>
-          )}
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900 dark:text-foreground">
-                {companyProfile?.name || 'Customer Portal'}
-              </h1>
-              <Badge variant="outline" className="rounded-full px-2.5 py-0.5 text-xs font-bold bg-emerald-50 text-[#2e5b3e] border border-emerald-200/80">
-                Client Hub
-              </Badge>
-            </div>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Welcome back, <span className="font-semibold text-foreground">{profile?.displayName || profile?.email}</span>
-            </p>
+      <div className="rounded-2xl bg-gradient-to-r from-[#173824] via-[#224d33] to-[#2e5b3e] text-white p-5 sm:p-6 shadow-md">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <HeroCompanyIdentity companyProfile={companyProfile} />
+          <div className="flex items-center gap-2 shrink-0 flex-wrap">
+            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-white/15 border border-white/20 text-emerald-50">
+              Client Hub
+            </span>
+            <Button asChild className="rounded-xl px-4 h-9 text-xs font-bold bg-white text-[#1d442d] hover:bg-emerald-50 shadow-xs transition-all">
+              <Link href="/tickets/new">
+                <PlusCircle className="mr-1.5 h-3.5 w-3.5" />
+                Submit Support Request
+              </Link>
+            </Button>
           </div>
         </div>
-
-        <Button asChild className="rounded-lg px-4 h-9 text-xs font-bold bg-[#52ab76] hover:bg-[#439663] text-white shadow-xs transition-all">
-          <Link href="/tickets/new">
-            <PlusCircle className="mr-1.5 h-3.5 w-3.5" />
-            Submit Support Request
-          </Link>
-        </Button>
+        <div className="mt-3.5 pt-3 border-t border-white/15 text-xs text-emerald-100/90">
+          Welcome back, {profile?.displayName || profile?.email}
+        </div>
       </div>
 
       {/* KPI Cards Grid */}

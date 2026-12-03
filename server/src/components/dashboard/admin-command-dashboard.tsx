@@ -30,9 +30,12 @@ import {
   X,
 } from 'lucide-react';
 import {
-  Bar,
-  BarChart,
+  Area,
+  AreaChart,
   CartesianGrid,
+  Cell,
+  Pie,
+  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -48,6 +51,7 @@ import { cn } from '@/lib/utils';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import AdminHandoverNotification from '@/components/dashboard/admin-handover-notification';
+import { HeroCompanyIdentity } from '@/components/dashboard/dashboard-company-info-card';
 import {
   GiveLeaveDialog,
   LeaveHistoryPanel,
@@ -220,6 +224,7 @@ export function AdminCommandDashboard({
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isReminding, setIsReminding] = useState(false);
   const [reviewingId, setReviewingId] = useState<string | null>(null);
+  const [workloadChartMode, setWorkloadChartMode] = useState<'donut' | 'area'>('donut');
 
   // Live clock tick every 30s for on-shift durations
   useEffect(() => {
@@ -431,38 +436,51 @@ export function AdminCommandDashboard({
 
   // Workload Chart Data
   const workloadChartData = useMemo(
-    () => [
-      {
-        module: 'Projects',
-        Active: activeProjectsList.length,
-        Completed: Math.max(0, allProjectsCount - activeProjectsList.length),
-      },
-      {
-        module: 'Trouble',
-        Active: openTs.length,
-        Completed: Math.max(0, troubleshootings.length - openTs.length),
-      },
-      {
-        module: 'Tasks',
-        Active: openTasks.length,
-        Completed: Math.max(0, generalTasks.length - openTasks.length),
-      },
-      {
-        module: 'Inspect',
-        Active: openInspections.length,
-        Completed: Math.max(0, inspections.length - openInspections.length),
-      },
-      {
-        module: 'Visits',
-        Active: openSiteVisits.length,
-        Completed: Math.max(0, siteVisits.length - openSiteVisits.length),
-      },
-      {
-        module: 'Tickets',
-        Active: openTickets.length,
-        Completed: Math.max(0, tickets.length - openTickets.length),
-      },
-    ],
+    () => {
+      const raw = [
+        {
+          module: 'Projects',
+          Active: activeProjectsList.length,
+          Completed: Math.max(0, allProjectsCount - activeProjectsList.length),
+          color: '#10b981',
+        },
+        {
+          module: 'Trouble',
+          Active: openTs.length,
+          Completed: Math.max(0, troubleshootings.length - openTs.length),
+          color: '#f43f5e',
+        },
+        {
+          module: 'Tasks',
+          Active: openTasks.length,
+          Completed: Math.max(0, generalTasks.length - openTasks.length),
+          color: '#f59e0b',
+        },
+        {
+          module: 'Inspect',
+          Active: openInspections.length,
+          Completed: Math.max(0, inspections.length - openInspections.length),
+          color: '#6366f1',
+        },
+        {
+          module: 'Visits',
+          Active: openSiteVisits.length,
+          Completed: Math.max(0, siteVisits.length - openSiteVisits.length),
+          color: '#06b6d4',
+        },
+        {
+          module: 'Tickets',
+          Active: openTickets.length,
+          Completed: Math.max(0, tickets.length - openTickets.length),
+          color: '#8b5cf6',
+        },
+      ];
+      return raw.map((item) => {
+        const total = item.Active + item.Completed;
+        const pct = total > 0 ? Math.round((item.Completed / total) * 100) : 100;
+        return { ...item, total, pct };
+      });
+    },
     [
       activeProjectsList.length,
       allProjectsCount,
@@ -479,25 +497,37 @@ export function AdminCommandDashboard({
     ]
   );
 
+  const workloadTotals = useMemo(() => {
+    const totalActive = workloadChartData.reduce((s, d) => s + d.Active, 0);
+    const totalCompleted = workloadChartData.reduce((s, d) => s + d.Completed, 0);
+    const total = totalActive + totalCompleted;
+    const pct = total > 0 ? Math.round((totalCompleted / total) * 100) : 100;
+    return { totalActive, totalCompleted, total, pct };
+  }, [workloadChartData]);
+
   const acceptedHandovers = useMemo(
     () => (handovers || []).filter((h) => h.status === 'accepted'),
     [handovers]
   );
 
   return (
-    <div className="space-y-5 pb-12 max-w-[1440px] mx-auto p-3 sm:p-5" suppressHydrationWarning>
-      {/* 1. EXECUTIVE FOREST-GREEN COMMAND HERO */}
-      <div className="rounded-2xl bg-gradient-to-r from-[#173824] via-[#224d33] to-[#2e5b3e] text-white p-5 sm:p-6 shadow-md">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-white/15 border border-white/20 text-emerald-100">
-                <Sparkles className="h-3 w-3 text-amber-300" />
-                {companyProfile?.name || 'CREST'} Command Center
+    <div
+      className="flex flex-col gap-2.5 p-2.5 sm:p-3 max-w-[1600px] mx-auto xl:h-[calc(100vh-4rem)] xl:overflow-hidden"
+      suppressHydrationWarning
+    >
+      {/* 1. COMPACT EXECUTIVE FOREST-GREEN COMMAND HERO */}
+      <div className="rounded-xl bg-gradient-to-r from-[#173824] via-[#224d33] to-[#2e5b3e] text-white px-4 py-2.5 shadow-sm shrink-0">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+          <HeroCompanyIdentity companyProfile={companyProfile} compact={true} />
+
+          <div className="flex items-center gap-2 flex-wrap shrink-0">
+            <div className="hidden xl:flex items-center gap-1.5 mr-1">
+              <span className="text-xs font-extrabold text-white">
+                {greeting}, {firstName}
               </span>
               <span
                 className={cn(
-                  'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border',
+                  'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold border',
                   opsHealthScore >= 85
                     ? 'bg-emerald-400/20 border-emerald-300/40 text-emerald-100'
                     : opsHealthScore >= 65
@@ -505,675 +535,714 @@ export function AdminCommandDashboard({
                       : 'bg-rose-400/20 border-rose-300/40 text-rose-100'
                 )}
               >
-                <Activity className="h-3 w-3" />
-                Ops Health: {opsHealthScore}%
+                <Activity className="h-2.5 w-2.5" />
+                Ops {opsHealthScore}%
               </span>
               {specialDay && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-400/25 border border-amber-300/40 text-amber-100">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-400/25 border border-amber-300/40 text-amber-100">
                   {specialDay.emoji} {specialDay.title}
                 </span>
               )}
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-              {greeting}, {firstName}
-            </h1>
-            <p className="text-xs sm:text-sm text-emerald-100/90">
-              {format(new Date(), 'EEEE, dd MMMM yyyy')} • Live workforce telemetry, risk alerts, and company-wide operations.
-            </p>
-          </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
             <Button
               size="sm"
               onClick={() => loadLiveTelemetry(false)}
               disabled={isRefreshing}
-              className="rounded-xl h-9 px-3 text-xs font-bold bg-white/15 hover:bg-white/25 text-white border border-white/20"
+              className="rounded-lg h-7 px-2.5 text-[11px] font-bold bg-white/15 hover:bg-white/25 text-white border border-white/20"
             >
-              <RefreshCw className={cn('h-3.5 w-3.5 mr-1.5', isRefreshing && 'animate-spin')} />
+              <RefreshCw className={cn('h-3 w-3 mr-1', isRefreshing && 'animate-spin')} />
               Refresh
             </Button>
             <Button
               asChild
               size="sm"
-              className="rounded-xl h-9 px-3.5 text-xs font-bold bg-amber-400 hover:bg-amber-300 text-amber-950 shadow-xs"
+              className="rounded-lg h-7 px-2.5 text-[11px] font-bold bg-amber-400 hover:bg-amber-300 text-amber-950 shadow-xs"
             >
               <Link href="/announcements">
-                <Megaphone className="h-3.5 w-3.5 mr-1.5" />
+                <Megaphone className="h-3 w-3 mr-1" />
                 Announce
               </Link>
             </Button>
             <Button
               asChild
               size="sm"
-              className="rounded-xl h-9 px-4 text-xs font-bold bg-white text-[#173824] hover:bg-emerald-50 shadow-xs"
+              className="rounded-lg h-7 px-3 text-[11px] font-bold bg-white text-[#173824] hover:bg-emerald-50 shadow-xs"
             >
               <Link href="/schedule/new">
-                <CalendarPlus className="h-3.5 w-3.5 mr-1.5" />
-                Create Day Plan
+                <CalendarPlus className="h-3 w-3 mr-1" />
+                Day Plan
               </Link>
             </Button>
           </div>
         </div>
 
-        {/* Quick Command Links Strip */}
-        <div className="mt-4 pt-3.5 border-t border-white/15 flex flex-wrap items-center gap-2">
-          {[
-            { href: '/schedule', label: 'Daily Dispatch', icon: CalendarCheck },
-            { href: '/attendance', label: 'Live Attendance', icon: Clock },
-            { href: '/reports', label: 'Executive Reports', icon: BarChart3 },
-            { href: '/reports/by-staff', label: 'Staff Points Audit', icon: Trophy },
-            { href: '/tools-and-assets', label: 'Tools & Asset Audit', icon: ShieldCheck },
-          ].map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-semibold text-emerald-50 transition-colors"
-            >
-              <item.icon className="h-3.5 w-3.5 text-emerald-200" />
-              {item.label}
-            </Link>
-          ))}
+        {/* Slim Quick Links + Inline Bottleneck Alert Chips */}
+        <div className="mt-2 pt-2 border-t border-white/15 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {[
+              { href: '/schedule', label: 'Dispatch', icon: CalendarCheck },
+              { href: '/attendance', label: 'Attendance', icon: Clock },
+              { href: '/reports', label: 'Reports', icon: BarChart3 },
+              { href: '/reports/by-staff', label: 'Staff Points', icon: Trophy },
+              { href: '/tools-and-assets', label: 'Assets', icon: ShieldCheck },
+            ].map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-white/10 hover:bg-white/20 border border-white/15 text-[10px] font-semibold text-emerald-50 transition-colors"
+              >
+                <item.icon className="h-3 w-3 text-emerald-200" />
+                {item.label}
+              </Link>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {liveSummary && !liveSummary.todayScheduleConfigured && (
+              <Link
+                href={`/schedule/new?date=${todayStr}`}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-400/25 border border-amber-300/40 text-[10px] font-bold text-amber-100 hover:bg-amber-400/35"
+              >
+                <AlertTriangle className="h-3 w-3" />
+                Plan Not Saved
+              </Link>
+            )}
+            {notCheckedInList.length > 0 && (
+              <span className="inline-flex items-center gap-1.5 pl-2 pr-1 py-0.5 rounded-md bg-rose-500/30 border border-rose-300/40 text-[10px] font-bold text-rose-50">
+                <Clock className="h-3 w-3" />
+                {notCheckedInList.length} Not In
+                <button
+                  type="button"
+                  disabled={isReminding}
+                  onClick={handleRemindNotCheckedIn}
+                  className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-rose-600 hover:bg-rose-500 text-[9px] font-extrabold text-white"
+                >
+                  {isReminding ? <Loader2 className="h-2.5 w-2.5 animate-spin" /> : <BellRing className="h-2.5 w-2.5" />}
+                  Remind
+                </button>
+              </span>
+            )}
+            {pendingRequests.length > 0 && (
+              <Link
+                href="/attendance?tab=requests"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-500/30 border border-blue-300/40 text-[10px] font-bold text-blue-50 hover:bg-blue-500/40"
+              >
+                <ClipboardList className="h-3 w-3" />
+                {pendingRequests.length} Pending Req
+              </Link>
+            )}
+            {overdueTasks.length > 0 && (
+              <Link
+                href="/general-tasks"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-orange-500/30 border border-orange-300/40 text-[10px] font-bold text-orange-50 hover:bg-orange-500/40"
+              >
+                <ShieldAlert className="h-3 w-3" />
+                {overdueTasks.length} Overdue
+              </Link>
+            )}
+            {assetAudit?.window?.isVerificationWindow && pendingAssetStaffCount > 0 && (
+              <Link
+                href="/tools-and-assets"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-500/30 border border-purple-300/40 text-[10px] font-bold text-purple-50 hover:bg-purple-500/40"
+              >
+                <ShieldCheck className="h-3 w-3" />
+                {pendingAssetStaffCount} Asset Audit
+              </Link>
+            )}
+            <span className="text-[10px] text-emerald-100/80 font-medium hidden sm:inline">
+              {format(new Date(), 'EEE, dd MMM yyyy')}
+            </span>
+          </div>
         </div>
       </div>
 
       {/* Handover Alert if present */}
       {acceptedHandovers.length > 0 && (
-        <AdminHandoverNotification handovers={acceptedHandovers} />
-      )}
-
-      {/* 2. SMART INTELLIGENCE & BOTTLENECK ALERTS STRIP */}
-      {(
-        (liveSummary && !liveSummary.todayScheduleConfigured) ||
-        notCheckedInList.length > 0 ||
-        pendingRequests.length > 0 ||
-        overdueTasks.length > 0 ||
-        (assetAudit?.window?.isVerificationWindow && pendingAssetStaffCount > 0)
-      ) && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-          {liveSummary && !liveSummary.todayScheduleConfigured && (
-            <Link
-              href={`/schedule/new?date=${todayStr}`}
-              className="flex items-center justify-between gap-2 p-3 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100/80 transition-colors"
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <AlertTriangle className="h-4 w-4 text-amber-700 shrink-0" />
-                <div className="min-w-0">
-                  <p className="text-xs font-extrabold text-amber-950 truncate">Today&apos;s Plan Not Saved</p>
-                  <p className="text-[11px] text-amber-800 truncate">Click to configure schedule</p>
-                </div>
-              </div>
-              <ArrowRight className="h-4 w-4 text-amber-700 shrink-0" />
-            </Link>
-          )}
-
-          {notCheckedInList.length > 0 && (
-            <div className="flex items-center justify-between gap-2 p-3 rounded-xl border border-rose-200 bg-rose-50">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <Clock className="h-4 w-4 text-rose-700 shrink-0" />
-                <div className="min-w-0">
-                  <p className="text-xs font-extrabold text-rose-950 truncate">
-                    {notCheckedInList.length} Staff Not Checked In
-                  </p>
-                  <p className="text-[11px] text-rose-700 truncate">Send instant check-in alert</p>
-                </div>
-              </div>
-              <Button
-                size="sm"
-                disabled={isReminding}
-                onClick={handleRemindNotCheckedIn}
-                className="h-7 px-2.5 text-[11px] font-bold rounded-lg bg-rose-600 hover:bg-rose-700 text-white shrink-0"
-              >
-                {isReminding ? <Loader2 className="h-3 w-3 animate-spin" /> : <BellRing className="h-3 w-3 mr-1" />}
-                Remind
-              </Button>
-            </div>
-          )}
-
-          {pendingRequests.length > 0 && (
-            <Link
-              href="/attendance?tab=requests"
-              className="flex items-center justify-between gap-2 p-3 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100/80 transition-colors"
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <ClipboardList className="h-4 w-4 text-blue-700 shrink-0" />
-                <div className="min-w-0">
-                  <p className="text-xs font-extrabold text-blue-950 truncate">
-                    {pendingRequests.length} Pending Leave/Time Req
-                  </p>
-                  <p className="text-[11px] text-blue-700 truncate">Awaiting your approval</p>
-                </div>
-              </div>
-              <ArrowRight className="h-4 w-4 text-blue-700 shrink-0" />
-            </Link>
-          )}
-
-          {overdueTasks.length > 0 && (
-            <Link
-              href="/general-tasks"
-              className="flex items-center justify-between gap-2 p-3 rounded-xl border border-orange-200 bg-orange-50 hover:bg-orange-100/80 transition-colors"
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <ShieldAlert className="h-4 w-4 text-orange-700 shrink-0" />
-                <div className="min-w-0">
-                  <p className="text-xs font-extrabold text-orange-950 truncate">
-                    {overdueTasks.length} Overdue Task(s)
-                  </p>
-                  <p className="text-[11px] text-orange-700 truncate">Past due date — review now</p>
-                </div>
-              </div>
-              <ArrowRight className="h-4 w-4 text-orange-700 shrink-0" />
-            </Link>
-          )}
-
-          {assetAudit?.window?.isVerificationWindow && pendingAssetStaffCount > 0 && (
-            <Link
-              href="/tools-and-assets"
-              className="flex items-center justify-between gap-2 p-3 rounded-xl border border-purple-200 bg-purple-50 hover:bg-purple-100/80 transition-colors"
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <ShieldCheck className="h-4 w-4 text-purple-700 shrink-0" />
-                <div className="min-w-0">
-                  <p className="text-xs font-extrabold text-purple-950 truncate">
-                    Asset Audit: {pendingAssetStaffCount} Pending
-                  </p>
-                  <p className="text-[11px] text-purple-700 truncate">
-                    Due before {assetAudit.window.deadlineDate}
-                  </p>
-                </div>
-              </div>
-              <ArrowRight className="h-4 w-4 text-purple-700 shrink-0" />
-            </Link>
-          )}
+        <div className="shrink-0">
+          <AdminHandoverNotification handovers={acceptedHandovers} />
         </div>
       )}
 
-      {/* 3. EXECUTIVE 6-KPI PULSE ROW */}
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+      {/* 2. SLIM 6-KPI PULSE ROW */}
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2 shrink-0">
         <Link href="/attendance" className="block">
-          <Card className="rounded-xl border border-gray-100 shadow-2xs hover:border-emerald-300 transition-colors bg-white h-full">
-            <CardContent className="p-3.5 space-y-2">
+          <Card className="rounded-xl border border-gray-100 shadow-2xs hover:border-emerald-300 transition-colors bg-white">
+            <CardContent className="p-2.5 space-y-1">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-gray-500">On Shift Now</span>
-                <div className="p-1.5 rounded-lg bg-emerald-50 text-[#2e5b3e]">
-                  <Users className="h-4 w-4" />
-                </div>
+                <span className="text-[9px] font-bold uppercase tracking-wider text-gray-500">On Shift Now</span>
+                <Users className="h-3.5 w-3.5 text-[#2e5b3e]" />
               </div>
-              <div className="flex items-baseline gap-1.5">
-                <span className="text-2xl font-black text-[#173824]">{onShiftList.length}</span>
-                <span className="text-xs font-semibold text-gray-400">/ {totalTrackableStaff}</span>
+              <div className="flex items-baseline justify-between gap-1">
+                <span className="text-lg font-black text-[#173824] leading-none">
+                  {onShiftList.length}
+                  <span className="text-[11px] font-semibold text-gray-400"> / {totalTrackableStaff}</span>
+                </span>
+                <span className="text-[10px] font-bold text-emerald-700">{readinessPct}%</span>
               </div>
-              <Progress value={readinessPct} className="h-1.5 bg-emerald-100" />
             </CardContent>
           </Card>
         </Link>
 
         <Link href="/projects" className="block">
-          <Card className="rounded-xl border border-gray-100 shadow-2xs hover:border-emerald-300 transition-colors bg-white h-full">
-            <CardContent className="p-3.5 space-y-1.5">
+          <Card className="rounded-xl border border-gray-100 shadow-2xs hover:border-blue-300 transition-colors bg-white">
+            <CardContent className="p-2.5 space-y-1">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-gray-500">Active Projects</span>
-                <div className="p-1.5 rounded-lg bg-blue-50 text-blue-600">
-                  <FolderKanban className="h-4 w-4" />
-                </div>
+                <span className="text-[9px] font-bold uppercase tracking-wider text-gray-500">Active Projects</span>
+                <FolderKanban className="h-3.5 w-3.5 text-blue-600" />
               </div>
-              <p className="text-2xl font-black text-gray-900">{activeProjectsList.length}</p>
-              <p className="text-[11px] font-semibold text-emerald-700">Avg {avgProjectProgress}% complete</p>
+              <div className="flex items-baseline justify-between gap-1">
+                <span className="text-lg font-black text-gray-900 leading-none">{activeProjectsList.length}</span>
+                <span className="text-[10px] font-semibold text-emerald-700 truncate">Avg {avgProjectProgress}%</span>
+              </div>
             </CardContent>
           </Card>
         </Link>
 
         <Link href="/troubleshooting" className="block">
-          <Card className="rounded-xl border border-gray-100 shadow-2xs hover:border-rose-300 transition-colors bg-white h-full">
-            <CardContent className="p-3.5 space-y-1.5">
+          <Card className="rounded-xl border border-gray-100 shadow-2xs hover:border-rose-300 transition-colors bg-white">
+            <CardContent className="p-2.5 space-y-1">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-gray-500">Troubleshooting</span>
-                <div className="p-1.5 rounded-lg bg-rose-50 text-rose-600">
-                  <Wrench className="h-4 w-4" />
-                </div>
+                <span className="text-[9px] font-bold uppercase tracking-wider text-gray-500">Troubleshooting</span>
+                <Wrench className="h-3.5 w-3.5 text-rose-600" />
               </div>
-              <p className="text-2xl font-black text-gray-900">{openTs.length}</p>
-              <p className="text-[11px] font-semibold text-rose-600">
-                {highPriorityTs.length > 0 ? `${highPriorityTs.length} High Priority` : 'No critical escalations'}
-              </p>
+              <div className="flex items-baseline justify-between gap-1">
+                <span className="text-lg font-black text-gray-900 leading-none">{openTs.length}</span>
+                <span className="text-[10px] font-semibold text-rose-600 truncate">
+                  {highPriorityTs.length > 0 ? `${highPriorityTs.length} High` : 'No critical'}
+                </span>
+              </div>
             </CardContent>
           </Card>
         </Link>
 
         <Link href="/general-tasks" className="block">
-          <Card className="rounded-xl border border-gray-100 shadow-2xs hover:border-amber-300 transition-colors bg-white h-full">
-            <CardContent className="p-3.5 space-y-1.5">
+          <Card className="rounded-xl border border-gray-100 shadow-2xs hover:border-amber-300 transition-colors bg-white">
+            <CardContent className="p-2.5 space-y-1">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-gray-500">Open Tasks</span>
-                <div className="p-1.5 rounded-lg bg-amber-50 text-amber-600">
-                  <ClipboardList className="h-4 w-4" />
-                </div>
+                <span className="text-[9px] font-bold uppercase tracking-wider text-gray-500">Open Tasks</span>
+                <ClipboardList className="h-3.5 w-3.5 text-amber-600" />
               </div>
-              <p className="text-2xl font-black text-gray-900">{openTasks.length}</p>
-              <p className={cn('text-[11px] font-semibold', overdueTasks.length > 0 ? 'text-rose-600' : 'text-gray-500')}>
-                {overdueTasks.length > 0 ? `${overdueTasks.length} overdue` : 'All on schedule'}
-              </p>
+              <div className="flex items-baseline justify-between gap-1">
+                <span className="text-lg font-black text-gray-900 leading-none">{openTasks.length}</span>
+                <span className={cn('text-[10px] font-semibold truncate', overdueTasks.length > 0 ? 'text-rose-600' : 'text-gray-500')}>
+                  {overdueTasks.length > 0 ? `${overdueTasks.length} overdue` : 'On track'}
+                </span>
+              </div>
             </CardContent>
           </Card>
         </Link>
 
         <Link href="/amc" className="block">
-          <Card className="rounded-xl border border-gray-100 shadow-2xs hover:border-indigo-300 transition-colors bg-white h-full">
-            <CardContent className="p-3.5 space-y-1.5">
+          <Card className="rounded-xl border border-gray-100 shadow-2xs hover:border-indigo-300 transition-colors bg-white">
+            <CardContent className="p-2.5 space-y-1">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-gray-500">Active AMCs</span>
-                <div className="p-1.5 rounded-lg bg-indigo-50 text-indigo-600">
-                  <ShieldCheck className="h-4 w-4" />
-                </div>
+                <span className="text-[9px] font-bold uppercase tracking-wider text-gray-500">Active AMCs</span>
+                <ShieldCheck className="h-3.5 w-3.5 text-indigo-600" />
               </div>
-              <p className="text-2xl font-black text-gray-900">{amcs.length}</p>
-              <p className="text-[11px] font-semibold text-indigo-700">
-                {upcoming7DayItems.filter((i) => i.type === 'PPM').length} PPM in next 7d
-              </p>
+              <div className="flex items-baseline justify-between gap-1">
+                <span className="text-lg font-black text-gray-900 leading-none">{amcs.length}</span>
+                <span className="text-[10px] font-semibold text-indigo-700 truncate">
+                  {upcoming7DayItems.filter((i) => i.type === 'PPM').length} PPM 7d
+                </span>
+              </div>
             </CardContent>
           </Card>
         </Link>
 
         <Link href="/tickets" className="block">
-          <Card className="rounded-xl border border-gray-100 shadow-2xs hover:border-cyan-300 transition-colors bg-white h-full">
-            <CardContent className="p-3.5 space-y-1.5">
+          <Card className="rounded-xl border border-gray-100 shadow-2xs hover:border-cyan-300 transition-colors bg-white">
+            <CardContent className="p-2.5 space-y-1">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-gray-500">Open Tickets</span>
-                <div className="p-1.5 rounded-lg bg-cyan-50 text-cyan-600">
-                  <LifeBuoy className="h-4 w-4" />
-                </div>
+                <span className="text-[9px] font-bold uppercase tracking-wider text-gray-500">Open Tickets</span>
+                <LifeBuoy className="h-3.5 w-3.5 text-cyan-600" />
               </div>
-              <p className="text-2xl font-black text-gray-900">{openTickets.length}</p>
-              <p className="text-[11px] font-semibold text-gray-500">
-                {liveSummary?.clients?.length || 0} enterprise clients
-              </p>
+              <div className="flex items-baseline justify-between gap-1">
+                <span className="text-lg font-black text-gray-900 leading-none">{openTickets.length}</span>
+                <span className="text-[10px] font-semibold text-gray-500 truncate">
+                  {liveSummary?.clients?.length || 0} clients
+                </span>
+              </div>
             </CardContent>
           </Card>
         </Link>
       </div>
 
-      {/* 4. MAIN INTELLIGENCE GRID: LIVE WORKFORCE PULSE + WORKLOAD DISTRIBUTION CHART */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
-        {/* Live Workforce & Instant Approvals (5 cols) */}
-        <Card className="xl:col-span-5 rounded-2xl border border-gray-100 shadow-xs bg-white overflow-hidden flex flex-col">
-          <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-5 flex flex-row items-center justify-between">
-            <div>
-              <CardTitle className="text-sm font-extrabold text-gray-900 flex items-center gap-2">
+      {/* 3. SINGLE-SCREEN 2-ROW BENTO COCKPIT */}
+      <div className="flex-1 min-h-0 grid grid-cols-1 xl:grid-rows-2 gap-2.5">
+        {/* UPPER BENTO ROW: LIVE WORKFORCE + COMPACT WORKLOAD CHART + LEAVE/LIEU TRACKER */}
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-2.5 min-h-0">
+          {/* Live Workforce & Instant Approvals (4 cols) */}
+          <Card className="xl:col-span-4 rounded-xl border border-gray-100 shadow-xs bg-white overflow-hidden flex flex-col min-h-0">
+            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-2 px-3 flex flex-row items-center justify-between shrink-0">
+              <CardTitle className="text-xs font-extrabold text-gray-900 flex items-center gap-1.5">
                 <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
                 Live Workforce &amp; Approvals
               </CardTitle>
-              <CardDescription className="text-[11px]">
-                Real-time check-ins ({readinessPct}% readiness) &amp; pending requests
-              </CardDescription>
-            </div>
-            <Button asChild variant="ghost" size="sm" className="h-7 text-xs font-bold text-[#2e5b3e]">
-              <Link href="/attendance">View All</Link>
-            </Button>
-          </CardHeader>
+              <Button asChild variant="ghost" size="sm" className="h-6 px-1.5 text-[10px] font-bold text-[#2e5b3e]">
+                <Link href="/attendance">All</Link>
+              </Button>
+            </CardHeader>
 
-          <CardContent className="p-4 space-y-4 flex-1">
-            {/* On Shift Now Pills */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-800">
+            <CardContent className="p-2.5 space-y-2 flex-1 min-h-0 overflow-y-auto">
+              <div className="space-y-1">
+                <span className="text-[9px] font-extrabold uppercase tracking-wider text-emerald-800">
                   On Shift Now ({onShiftList.length})
                 </span>
+                {onShiftList.length === 0 ? (
+                  <p className="text-[11px] text-gray-400 italic">No staff currently checked in.</p>
+                ) : (
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {onShiftList.map((att) => (
+                      <div
+                        key={att.id}
+                        className="flex items-center justify-between px-2 py-1 rounded-lg bg-emerald-50/70 border border-emerald-200/70"
+                      >
+                        <span className="text-[11px] font-bold text-gray-900 truncate">{att.userName}</span>
+                        <span className="text-[9px] font-mono font-bold text-emerald-800 shrink-0 ml-1">
+                          {formatElapsedCompact(att.checkInTime, nowMs)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
-              {onShiftList.length === 0 ? (
-                <p className="text-xs text-gray-400 italic">No staff currently checked in.</p>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-40 overflow-y-auto pr-1">
-                  {onShiftList.map((att) => (
-                    <div
-                      key={att.id}
-                      className="flex items-center justify-between px-2.5 py-2 rounded-xl bg-emerald-50/70 border border-emerald-200/70"
-                    >
-                      <span className="text-xs font-bold text-gray-900 truncate">{att.userName}</span>
-                      <span className="text-[10px] font-mono font-bold text-emerald-800 shrink-0 ml-1">
-                        {formatElapsedCompact(att.checkInTime, nowMs)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
 
-            {/* Inline Pending Approvals */}
-            <div className="space-y-2 pt-2 border-t border-gray-100">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-800">
+              <div className="space-y-1 pt-1.5 border-t border-gray-100">
+                <span className="text-[9px] font-extrabold uppercase tracking-wider text-amber-800">
                   Pending Approvals ({pendingRequests.length})
                 </span>
+                {pendingRequests.length === 0 ? (
+                  <div className="flex items-center gap-1.5 text-[11px] text-emerald-700 bg-emerald-50/50 rounded-lg px-2 py-1.5">
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                    All leave &amp; attendance requests cleared.
+                  </div>
+                ) : (
+                  <div className="space-y-1">
+                    {pendingRequests.slice(0, 4).map((req) => (
+                      <div
+                        key={req.id}
+                        className="px-2 py-1.5 rounded-lg border border-amber-200/70 bg-amber-50/40 flex items-center justify-between gap-1.5"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-[11px] font-bold text-gray-900 truncate leading-tight">
+                            {req.userName} • <span className="text-[#2e5b3e]">{req.requestType}</span>
+                          </p>
+                          <p className="text-[9px] text-gray-500 truncate leading-tight">
+                            {req.startDate === req.endDate ? req.startDate : `${req.startDate} → ${req.endDate}`} — {req.reason}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <Button
+                            size="icon"
+                            disabled={reviewingId === req.id}
+                            onClick={() => handleQuickReview(req.id, 'Approved')}
+                            className="h-6 w-6 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white"
+                            title="Approve"
+                          >
+                            <Check className="h-3 w-3" />
+                          </Button>
+                          <Button
+                            size="icon"
+                            disabled={reviewingId === req.id}
+                            onClick={() => handleQuickReview(req.id, 'Rejected')}
+                            className="h-6 w-6 rounded-md bg-rose-600 hover:bg-rose-700 text-white"
+                            title="Reject"
+                          >
+                            <X className="h-3 w-3" />
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
-              {pendingRequests.length === 0 ? (
-                <div className="flex items-center gap-2 text-xs text-emerald-700 bg-emerald-50/50 rounded-xl p-2.5">
-                  <CheckCircle2 className="h-4 w-4 shrink-0" />
-                  All leave &amp; attendance requests are cleared.
+            </CardContent>
+          </Card>
+
+          {/* High-Attraction Workload Intelligence (Donut Ring + Gradient Area Toggle) (4 cols) */}
+          <Card className="xl:col-span-4 rounded-xl border border-gray-100 shadow-xs bg-white overflow-hidden flex flex-col min-h-0">
+            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-2 px-3 flex flex-row items-center justify-between shrink-0">
+              <CardTitle className="text-xs font-extrabold text-gray-900 flex items-center gap-1.5">
+                <Sparkles className="h-3.5 w-3.5 text-emerald-600" />
+                Workload Intelligence
+              </CardTitle>
+              <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-0.5 border border-slate-200/70">
+                <button
+                  type="button"
+                  onClick={() => setWorkloadChartMode('donut')}
+                  className={cn(
+                    'px-2 py-0.5 rounded-md text-[10px] font-bold transition-all',
+                    workloadChartMode === 'donut'
+                      ? 'bg-[#2e5b3e] text-white shadow-2xs'
+                      : 'text-gray-600 hover:text-gray-900'
+                  )}
+                >
+                  Ring
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setWorkloadChartMode('area')}
+                  className={cn(
+                    'px-2 py-0.5 rounded-md text-[10px] font-bold transition-all',
+                    workloadChartMode === 'area'
+                      ? 'bg-[#2e5b3e] text-white shadow-2xs'
+                      : 'text-gray-600 hover:text-gray-900'
+                  )}
+                >
+                  Wave
+                </button>
+              </div>
+            </CardHeader>
+            <CardContent className="p-2.5 flex-1 min-h-[165px] flex items-center">
+              {workloadChartMode === 'donut' ? (
+                <div className="grid grid-cols-12 gap-2 items-center w-full h-full">
+                  {/* Vibrant Multi-Color Donut Ring */}
+                  <div className="col-span-5 relative h-[155px] flex items-center justify-center">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <PieChart>
+                        <Pie
+                          data={workloadChartData.filter((d) => d.total > 0)}
+                          dataKey="total"
+                          nameKey="module"
+                          cx="50%"
+                          cy="50%"
+                          innerRadius="58%"
+                          outerRadius="88%"
+                          paddingAngle={3}
+                          cornerRadius={5}
+                          stroke="none"
+                        >
+                          {workloadChartData
+                            .filter((d) => d.total > 0)
+                            .map((entry) => (
+                              <Cell key={entry.module} fill={entry.color} />
+                            ))}
+                        </Pie>
+                        <Tooltip
+                          formatter={(val: any, name: any, props: any) => [
+                            `${props?.payload?.Active ?? 0} Active • ${props?.payload?.Completed ?? 0} Done`,
+                            name,
+                          ]}
+                          contentStyle={{
+                            borderRadius: 10,
+                            border: '1px solid #e2e8f0',
+                            fontSize: 10,
+                            fontWeight: 700,
+                            padding: '5px 8px',
+                          }}
+                        />
+                      </PieChart>
+                    </ResponsiveContainer>
+                    <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                      <span className="text-lg font-black text-[#173824] leading-none">
+                        {workloadTotals.pct}%
+                      </span>
+                      <span className="text-[9px] font-bold uppercase tracking-wider text-gray-400 mt-0.5">
+                        {workloadTotals.total} ops
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Color-Coded Completion Stream */}
+                  <div className="col-span-7 space-y-1.5 pr-1">
+                    {workloadChartData.map((d) => (
+                      <div key={d.module} className="space-y-0.5">
+                        <div className="flex items-center justify-between text-[10px]">
+                          <span className="flex items-center gap-1.5 font-bold text-gray-800 truncate">
+                            <span
+                              className="h-2 w-2 rounded-full shrink-0"
+                              style={{ backgroundColor: d.color }}
+                            />
+                            {d.module}
+                          </span>
+                          <span className="font-mono text-[9px] font-bold text-gray-500 shrink-0">
+                            <span className={d.Active > 0 ? 'text-rose-600' : 'text-gray-400'}>
+                              {d.Active} act
+                            </span>
+                            {' / '}
+                            <span className="text-emerald-700">{d.Completed} done</span>
+                          </span>
+                        </div>
+                        <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                          <div
+                            className="h-full rounded-full transition-all duration-500"
+                            style={{
+                              width: `${d.total > 0 ? Math.max(6, d.pct) : 0}%`,
+                              background: `linear-gradient(90deg, ${d.color}99, ${d.color})`,
+                            }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               ) : (
-                <div className="space-y-2 max-h-52 overflow-y-auto pr-1">
-                  {pendingRequests.slice(0, 4).map((req) => (
-                    <div
-                      key={req.id}
-                      className="p-2.5 rounded-xl border border-amber-200/70 bg-amber-50/40 flex items-center justify-between gap-2"
+                <div className="w-full h-[160px]">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart data={workloadChartData} margin={{ top: 8, right: 8, left: -24, bottom: 0 }}>
+                      <defs>
+                        <linearGradient id="crestDoneGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#10b981" stopOpacity={0.45} />
+                          <stop offset="95%" stopColor="#10b981" stopOpacity={0.02} />
+                        </linearGradient>
+                        <linearGradient id="crestActiveGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.5} />
+                          <stop offset="95%" stopColor="#f59e0b" stopOpacity={0.03} />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+                      <XAxis dataKey="module" tick={{ fontSize: 10, fill: '#475569', fontWeight: 600 }} axisLine={false} tickLine={false} />
+                      <YAxis tick={{ fontSize: 9, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
+                      <Tooltip
+                        contentStyle={{
+                          borderRadius: 10,
+                          border: '1px solid #e2e8f0',
+                          fontSize: 11,
+                          fontWeight: 700,
+                          padding: '6px 10px',
+                        }}
+                      />
+                      <Area
+                        type="monotone"
+                        dataKey="Completed"
+                        stroke="#10b981"
+                        strokeWidth={2.5}
+                        fill="url(#crestDoneGrad)"
+                        dot={{ r: 3.5, fill: '#10b981', strokeWidth: 2, stroke: '#fff' }}
+                        activeDot={{ r: 5 }}
+                      />
+                      <Area
+                        type="monotone"
+                        dataKey="Active"
+                        stroke="#f59e0b"
+                        strokeWidth={2.5}
+                        fill="url(#crestActiveGrad)"
+                        dot={{ r: 3.5, fill: '#f59e0b', strokeWidth: 2, stroke: '#fff' }}
+                        activeDot={{ r: 5 }}
+                      />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Compact Staff Leave, Holiday Work & Lieu Tracker (4 cols) */}
+          <div className="xl:col-span-4 min-h-0 flex flex-col">
+            <LeaveHistoryPanel
+              leaveRequests={leaveRequests || []}
+              staffUsers={activeStaffForLeave}
+              holidays={publicHolidays}
+              schedules={schedules || []}
+              attendances={attendances || []}
+              selectedDate={todayStr}
+              canEdit={true}
+              compact={true}
+              onOpenGiveLeave={(prefill) => {
+                setGiveLeavePrefill(prefill || { startDate: todayStr });
+                setShowGiveLeaveDialog(true);
+              }}
+            />
+          </div>
+        </div>
+
+        {/* LOWER BENTO ROW: PROJECTS + LEADERBOARD + 7-DAY RADAR + ANNOUNCEMENTS */}
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-2.5 min-h-0">
+          {/* Project Delivery Health (4 cols) */}
+          <Card className="xl:col-span-4 rounded-xl border border-gray-100 shadow-xs bg-white overflow-hidden flex flex-col min-h-0">
+            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-2 px-3 flex flex-row items-center justify-between shrink-0">
+              <CardTitle className="text-xs font-extrabold text-gray-900 flex items-center gap-1.5">
+                <FolderKanban className="h-3.5 w-3.5 text-[#2e5b3e]" />
+                Project Delivery Health
+              </CardTitle>
+              <Button asChild variant="ghost" size="sm" className="h-6 px-1.5 text-[10px] font-bold text-[#2e5b3e]">
+                <Link href="/projects">All</Link>
+              </Button>
+            </CardHeader>
+            <CardContent className="p-2.5 space-y-1.5 flex-1 min-h-0 overflow-y-auto">
+              {activeProjectsList.length === 0 ? (
+                <p className="text-[11px] text-gray-500 text-center py-6">No active projects in progress.</p>
+              ) : (
+                activeProjectsList.slice(0, 8).map((proj) => {
+                  const pct = Math.round(proj.progress || 0);
+                  const statusBadge =
+                    pct >= 80
+                      ? { label: 'Near Finish', cls: 'bg-emerald-50 text-emerald-800 border-emerald-200' }
+                      : pct >= 35
+                        ? { label: 'On Track', cls: 'bg-blue-50 text-blue-800 border-blue-200' }
+                        : { label: 'Focus', cls: 'bg-amber-50 text-amber-800 border-amber-200' };
+                  return (
+                    <Link
+                      key={proj.id}
+                      href={`/projects/${proj.id}`}
+                      className="block px-2.5 py-1.5 rounded-lg border border-gray-100 hover:border-emerald-200 hover:bg-emerald-50/20 transition-all space-y-1"
                     >
-                      <div className="min-w-0">
-                        <p className="text-xs font-bold text-gray-900 truncate">
-                          {req.userName} • <span className="text-[#2e5b3e]">{req.requestType}</span>
-                        </p>
-                        <p className="text-[11px] text-gray-500 truncate">
-                          {req.startDate === req.endDate ? req.startDate : `${req.startDate} → ${req.endDate}`} — {req.reason}
-                        </p>
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-[11px] font-bold text-gray-900 truncate">{proj.name}</p>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <Badge variant="outline" className={cn('text-[9px] font-bold px-1.5 py-0', statusBadge.cls)}>
+                            {statusBadge.label}
+                          </Badge>
+                          <span className="text-[11px] font-black text-[#173824] w-7 text-right">{pct}%</span>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-1 shrink-0">
-                        <Button
-                          size="icon"
-                          disabled={reviewingId === req.id}
-                          onClick={() => handleQuickReview(req.id, 'Approved')}
-                          className="h-7 w-7 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white"
-                          title="Approve"
-                        >
-                          <Check className="h-3.5 w-3.5" />
-                        </Button>
-                        <Button
-                          size="icon"
-                          disabled={reviewingId === req.id}
-                          onClick={() => handleQuickReview(req.id, 'Rejected')}
-                          className="h-7 w-7 rounded-lg bg-rose-600 hover:bg-rose-700 text-white"
-                          title="Reject"
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </Button>
+                      <Progress value={pct} className="h-1 bg-slate-100" />
+                    </Link>
+                  );
+                })
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Monthly Staff Performance Leaderboard (3 cols) */}
+          <Card className="xl:col-span-3 rounded-xl border border-gray-100 shadow-xs bg-white overflow-hidden flex flex-col min-h-0">
+            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-2 px-3 flex flex-row items-center justify-between shrink-0">
+              <CardTitle className="text-xs font-extrabold text-gray-900 flex items-center gap-1.5">
+                <Trophy className="h-3.5 w-3.5 text-amber-500" />
+                Top Staff Leaderboard
+              </CardTitle>
+              <Button asChild variant="ghost" size="sm" className="h-6 px-1.5 text-[10px] font-bold text-[#2e5b3e]">
+                <Link href="/reports/by-staff">Audit</Link>
+              </Button>
+            </CardHeader>
+            <CardContent className="p-2.5 space-y-1.5 flex-1 min-h-0 overflow-y-auto">
+              {staffPerformance.length === 0 ? (
+                <p className="text-[11px] text-gray-500 text-center py-6">No staff points yet.</p>
+              ) : (
+                staffPerformance.slice(0, 8).map((st, idx) => (
+                  <div
+                    key={st.uid}
+                    className="flex items-center justify-between px-2 py-1.5 rounded-lg border border-gray-100 bg-[#fafcfb]"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className={cn(
+                          'h-5 w-5 rounded-full flex items-center justify-center text-[10px] font-black shrink-0',
+                          idx === 0
+                            ? 'bg-amber-400 text-amber-950'
+                            : idx === 1
+                              ? 'bg-slate-300 text-slate-800'
+                              : idx === 2
+                                ? 'bg-orange-300 text-orange-950'
+                                : 'bg-slate-100 text-slate-600'
+                        )}
+                      >
+                        {idx + 1}
+                      </span>
+                      <Avatar className="h-6 w-6 border border-gray-200 shrink-0">
+                        <AvatarImage src={st.photoURL || undefined} />
+                        <AvatarFallback className="text-[9px] font-bold bg-emerald-50 text-[#2e5b3e]">
+                          {st.name.charAt(0)}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-bold text-gray-900 truncate leading-tight">{st.name}</p>
+                        <p className="text-[9px] text-gray-500 capitalize leading-tight">{st.role || 'Staff'}</p>
                       </div>
                     </div>
+                    <div className="text-right shrink-0">
+                      <p className="text-xs font-black text-[#2e5b3e] leading-tight">{st.monthlyPoints} pts</p>
+                      <p className="text-[9px] text-gray-400 leading-tight">{st.totalPoints} tot</p>
+                    </div>
+                  </div>
+                ))
+              )}
+            </CardContent>
+          </Card>
+
+          {/* 7-Day Field Operations Radar (3 cols) */}
+          <Card className="xl:col-span-3 rounded-xl border border-gray-100 shadow-xs bg-white overflow-hidden flex flex-col min-h-0">
+            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-2 px-3 flex flex-row items-center justify-between shrink-0">
+              <CardTitle className="text-xs font-extrabold text-gray-900 flex items-center gap-1.5">
+                <ClipboardCheck className="h-3.5 w-3.5 text-[#2e5b3e]" />
+                7-Day Field Radar
+              </CardTitle>
+              <Badge variant="secondary" className="text-[9px] font-bold px-1.5 py-0">
+                {upcoming7DayItems.length}
+              </Badge>
+            </CardHeader>
+            <CardContent className="p-2.5 flex-1 min-h-0 overflow-y-auto">
+              {upcoming7DayItems.length === 0 ? (
+                <p className="text-[11px] text-gray-500 text-center py-6">No PPMs, inspections, or visits in next 7 days.</p>
+              ) : (
+                <div className="divide-y divide-gray-100">
+                  {upcoming7DayItems.map((item) => (
+                    <Link
+                      key={item.id}
+                      href={item.href}
+                      className="py-1.5 flex items-center justify-between gap-2 hover:bg-slate-50/80 px-1.5 rounded-md transition-colors"
+                    >
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            'text-[9px] font-bold px-1.5 py-0 shrink-0',
+                            item.type === 'PPM'
+                              ? 'bg-blue-50 text-blue-700 border-blue-200'
+                              : item.type === 'Inspection'
+                                ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                          )}
+                        >
+                          {item.type}
+                        </Badge>
+                        <p className="text-[11px] font-bold text-gray-900 truncate">{item.title}</p>
+                      </div>
+                      <span className="text-[10px] font-mono font-bold text-gray-600 shrink-0">{item.date.slice(5)}</span>
+                    </Link>
                   ))}
                 </div>
               )}
-            </div>
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
 
-        {/* Operational Workload Chart (7 cols) */}
-        <Card className="xl:col-span-7 rounded-2xl border border-gray-100 shadow-xs bg-white overflow-hidden">
-          <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-5 flex flex-row items-center justify-between">
-            <div>
-              <CardTitle className="text-sm font-extrabold text-gray-900 flex items-center gap-2">
-                <BarChart3 className="h-4 w-4 text-[#2e5b3e]" />
-                Cross-Module Workload Intelligence
+          {/* Recent Broadcast Announcements (2 cols) */}
+          <Card className="xl:col-span-2 rounded-xl border border-gray-100 shadow-xs bg-white overflow-hidden flex flex-col min-h-0">
+            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-2 px-3 flex flex-row items-center justify-between shrink-0">
+              <CardTitle className="text-xs font-extrabold text-gray-900 flex items-center gap-1.5 truncate">
+                <Megaphone className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                <span className="truncate">Broadcasts</span>
               </CardTitle>
-              <CardDescription className="text-[11px]">
-                Active backlog vs completed volume across all 6 operational streams
-              </CardDescription>
-            </div>
-            <div className="flex items-center gap-3 text-[11px] font-semibold">
-              <span className="flex items-center gap-1.5 text-gray-600">
-                <span className="h-2.5 w-2.5 rounded-sm bg-[#2e5b3e]" /> Active
-              </span>
-              <span className="flex items-center gap-1.5 text-gray-600">
-                <span className="h-2.5 w-2.5 rounded-sm bg-[#a7d7ba]" /> Completed
-              </span>
-            </div>
-          </CardHeader>
-          <CardContent className="p-4 h-[290px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={workloadChartData} margin={{ top: 10, right: 10, left: -15, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
-                <XAxis dataKey="module" tick={{ fontSize: 11, fill: '#475569', fontWeight: 600 }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
-                <Tooltip
-                  contentStyle={{
-                    borderRadius: 12,
-                    border: '1px solid #e2e8f0',
-                    fontSize: 12,
-                    fontWeight: 600,
-                  }}
-                />
-                <Bar dataKey="Active" fill="#2e5b3e" radius={[6, 6, 0, 0]} maxBarSize={36} />
-                <Bar dataKey="Completed" fill="#a7d7ba" radius={[6, 6, 0, 0]} maxBarSize={36} />
-              </BarChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* 5. PROJECT DELIVERY HEALTH + MONTHLY STAFF LEADERBOARD */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* Project Delivery Health (7 cols) */}
-        <Card className="lg:col-span-7 rounded-2xl border border-gray-100 shadow-xs bg-white overflow-hidden">
-          <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-5 flex flex-row items-center justify-between">
-            <div>
-              <CardTitle className="text-sm font-extrabold text-gray-900 flex items-center gap-2">
-                <FolderKanban className="h-4 w-4 text-[#2e5b3e]" />
-                Project Delivery Health
-              </CardTitle>
-              <CardDescription className="text-[11px]">
-                Live completion progress of active technical projects
-              </CardDescription>
-            </div>
-            <Button asChild variant="ghost" size="sm" className="h-7 text-xs font-bold text-[#2e5b3e]">
-              <Link href="/projects">All Projects</Link>
-            </Button>
-          </CardHeader>
-          <CardContent className="p-4 space-y-3">
-            {activeProjectsList.length === 0 ? (
-              <p className="text-xs text-gray-500 text-center py-8">No active projects in progress.</p>
-            ) : (
-              activeProjectsList.slice(0, 6).map((proj) => {
-                const pct = Math.round(proj.progress || 0);
-                const statusBadge =
-                  pct >= 80
-                    ? { label: 'Near Finish', cls: 'bg-emerald-50 text-emerald-800 border-emerald-200' }
-                    : pct >= 35
-                      ? { label: 'On Track', cls: 'bg-blue-50 text-blue-800 border-blue-200' }
-                      : { label: 'Early / Focus', cls: 'bg-amber-50 text-amber-800 border-amber-200' };
-                return (
-                  <Link
-                    key={proj.id}
-                    href={`/projects/${proj.id}`}
-                    className="block p-3 rounded-xl border border-gray-100 hover:border-emerald-200 hover:bg-emerald-50/20 transition-all space-y-2"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="text-xs font-bold text-gray-900 truncate">{proj.name}</p>
-                        <p className="text-[11px] text-gray-500 truncate">{proj.clientName || 'Internal Client'}</p>
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <Badge variant="outline" className={cn('text-[10px] font-bold', statusBadge.cls)}>
-                          {statusBadge.label}
-                        </Badge>
-                        <span className="text-xs font-black text-[#173824] w-9 text-right">{pct}%</span>
-                      </div>
-                    </div>
-                    <Progress value={pct} className="h-1.5 bg-slate-100" />
-                  </Link>
-                );
-              })
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Monthly Staff Performance Leaderboard (5 cols) */}
-        <Card className="lg:col-span-5 rounded-2xl border border-gray-100 shadow-xs bg-white overflow-hidden">
-          <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-5 flex flex-row items-center justify-between">
-            <div>
-              <CardTitle className="text-sm font-extrabold text-gray-900 flex items-center gap-2">
-                <Trophy className="h-4 w-4 text-amber-500" />
-                Top Staff Leaderboard
-              </CardTitle>
-              <CardDescription className="text-[11px]">
-                Schedule-aware monthly performance points
-              </CardDescription>
-            </div>
-            <Button asChild variant="ghost" size="sm" className="h-7 text-xs font-bold text-[#2e5b3e]">
-              <Link href="/reports/by-staff">Full Audit</Link>
-            </Button>
-          </CardHeader>
-          <CardContent className="p-4 space-y-2.5">
-            {staffPerformance.length === 0 ? (
-              <p className="text-xs text-gray-500 text-center py-8">No staff points recorded yet.</p>
-            ) : (
-              staffPerformance.slice(0, 6).map((st, idx) => (
-                <div
-                  key={st.uid}
-                  className="flex items-center justify-between p-2.5 rounded-xl border border-gray-100 bg-[#fafcfb]"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span
-                      className={cn(
-                        'h-6 w-6 rounded-full flex items-center justify-center text-[11px] font-black shrink-0',
-                        idx === 0
-                          ? 'bg-amber-400 text-amber-950'
-                          : idx === 1
-                            ? 'bg-slate-300 text-slate-800'
-                            : idx === 2
-                              ? 'bg-orange-300 text-orange-950'
-                              : 'bg-slate-100 text-slate-600'
-                      )}
-                    >
-                      {idx + 1}
-                    </span>
-                    <Avatar className="h-8 w-8 border border-gray-200 shrink-0">
-                      <AvatarImage src={st.photoURL || undefined} />
-                      <AvatarFallback className="text-xs font-bold bg-emerald-50 text-[#2e5b3e]">
-                        {st.name.charAt(0)}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold text-gray-900 truncate">{st.name}</p>
-                      <p className="text-[10px] text-gray-500 capitalize">{st.role || 'Staff'}</p>
-                    </div>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <p className="text-sm font-black text-[#2e5b3e]">{st.monthlyPoints} pts</p>
-                    <p className="text-[10px] text-gray-400">{st.totalPoints} total</p>
-                  </div>
+              <Button asChild variant="ghost" size="sm" className="h-6 px-1.5 text-[10px] font-bold text-[#2e5b3e] shrink-0">
+                <Link href="/announcements">Post</Link>
+              </Button>
+            </CardHeader>
+            <CardContent className="p-2 space-y-1.5 flex-1 min-h-0 overflow-y-auto">
+              {announcements.length === 0 ? (
+                <div className="text-center py-5 space-y-1.5">
+                  <p className="text-[11px] text-gray-500">No announcements.</p>
+                  <Button asChild size="sm" variant="outline" className="h-6 px-2 text-[10px] font-bold rounded-md">
+                    <Link href="/announcements">Publish</Link>
+                  </Button>
                 </div>
-              ))
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* 6. 7-DAY FIELD RADAR + RECENT ANNOUNCEMENTS */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* Upcoming 7-Day Field Radar */}
-        <Card className="lg:col-span-7 rounded-2xl border border-gray-100 shadow-xs bg-white overflow-hidden">
-          <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-5 flex flex-row items-center justify-between">
-            <div>
-              <CardTitle className="text-sm font-extrabold text-gray-900 flex items-center gap-2">
-                <ClipboardCheck className="h-4 w-4 text-[#2e5b3e]" />
-                7-Day Field Operations Radar
-              </CardTitle>
-              <CardDescription className="text-[11px]">
-                Upcoming PPM visits, inspections, and site visits in the next 7 days
-              </CardDescription>
-            </div>
-            <Badge variant="secondary" className="text-[10px] font-bold">
-              {upcoming7DayItems.length} Upcoming
-            </Badge>
-          </CardHeader>
-          <CardContent className="p-4">
-            {upcoming7DayItems.length === 0 ? (
-              <p className="text-xs text-gray-500 text-center py-6">No PPMs, inspections, or site visits due in the next 7 days.</p>
-            ) : (
-              <div className="divide-y divide-gray-100">
-                {upcoming7DayItems.map((item) => (
-                  <Link
-                    key={item.id}
-                    href={item.href}
-                    className="py-2.5 flex items-center justify-between gap-3 hover:bg-slate-50/80 px-2 rounded-lg transition-colors"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
+              ) : (
+                announcements.slice(0, 4).map((ann) => (
+                  <div key={ann.id} className="p-2 rounded-lg border border-gray-100 bg-[#fafcfb] space-y-0.5">
+                    <div className="flex items-center justify-between gap-1">
+                      <p className="text-[11px] font-bold text-gray-900 truncate">{ann.title}</p>
                       <Badge
                         variant="outline"
                         className={cn(
-                          'text-[10px] font-bold shrink-0',
-                          item.type === 'PPM'
-                            ? 'bg-blue-50 text-blue-700 border-blue-200'
-                            : item.type === 'Inspection'
+                          'text-[8px] font-extrabold uppercase px-1 py-0 shrink-0',
+                          ann.priority === 'urgent'
+                            ? 'bg-rose-50 text-rose-700 border-rose-200'
+                            : ann.priority === 'important'
                               ? 'bg-amber-50 text-amber-800 border-amber-200'
                               : 'bg-emerald-50 text-emerald-800 border-emerald-200'
                         )}
                       >
-                        {item.type}
+                        {ann.priority}
                       </Badge>
-                      <div className="min-w-0">
-                        <p className="text-xs font-bold text-gray-900 truncate">{item.title}</p>
-                        <p className="text-[11px] text-gray-500 truncate">{item.subtitle}</p>
-                      </div>
                     </div>
-                    <span className="text-[11px] font-mono font-bold text-gray-600 shrink-0">{item.date}</span>
-                  </Link>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Recent Broadcast Announcements */}
-        <Card className="lg:col-span-5 rounded-2xl border border-gray-100 shadow-xs bg-white overflow-hidden">
-          <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-5 flex flex-row items-center justify-between">
-            <div>
-              <CardTitle className="text-sm font-extrabold text-gray-900 flex items-center gap-2">
-                <Megaphone className="h-4 w-4 text-amber-600" />
-                Recent Announcements
-              </CardTitle>
-              <CardDescription className="text-[11px]">
-                Role-targeted company broadcasts
-              </CardDescription>
-            </div>
-            <Button asChild variant="ghost" size="sm" className="h-7 text-xs font-bold text-[#2e5b3e]">
-              <Link href="/announcements">Manage</Link>
-            </Button>
-          </CardHeader>
-          <CardContent className="p-4 space-y-2.5">
-            {announcements.length === 0 ? (
-              <div className="text-center py-6 space-y-2">
-                <p className="text-xs text-gray-500">No announcements published yet.</p>
-                <Button asChild size="sm" variant="outline" className="h-8 text-xs font-bold rounded-lg">
-                  <Link href="/announcements">Publish First Broadcast</Link>
-                </Button>
-              </div>
-            ) : (
-              announcements.slice(0, 4).map((ann) => (
-                <div key={ann.id} className="p-2.5 rounded-xl border border-gray-100 bg-[#fafcfb] space-y-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-xs font-bold text-gray-900 truncate">{ann.title}</p>
-                    <Badge
-                      variant="outline"
-                      className={cn(
-                        'text-[9px] font-extrabold uppercase shrink-0',
-                        ann.priority === 'urgent'
-                          ? 'bg-rose-50 text-rose-700 border-rose-200'
-                          : ann.priority === 'important'
-                            ? 'bg-amber-50 text-amber-800 border-amber-200'
-                            : 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                      )}
-                    >
-                      {ann.priority}
-                    </Badge>
+                    <p className="text-[10px] text-gray-600 line-clamp-2 leading-snug">{ann.message}</p>
                   </div>
-                  <p className="text-[11px] text-gray-600 line-clamp-2">{ann.message}</p>
-                </div>
-              ))
-            )}
-          </CardContent>
-        </Card>
+                ))
+              )}
+            </CardContent>
+          </Card>
+        </div>
       </div>
-      {/* 7. STAFF LEAVE & TAKE-BACK HISTORY */}
-      <LeaveHistoryPanel
-        leaveRequests={leaveRequests || []}
-        staffUsers={activeStaffForLeave}
-        holidays={publicHolidays}
-        schedules={schedules || []}
-        attendances={attendances || []}
-        selectedDate={todayStr}
-        canEdit={true}
-        onOpenGiveLeave={(prefill) => {
-          setGiveLeavePrefill(prefill || { startDate: todayStr });
-          setShowGiveLeaveDialog(true);
-        }}
-      />
-
       <GiveLeaveDialog
         open={showGiveLeaveDialog}
         onOpenChange={(open) => {

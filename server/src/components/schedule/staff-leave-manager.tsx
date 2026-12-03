@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo, useState, useEffect } from 'react';
+import Link from 'next/link';
 import { format } from 'date-fns';
 import {
   CalendarPlus,
@@ -654,6 +655,7 @@ interface LeaveHistoryPanelProps {
   selectedDate: string;
   canEdit: boolean;
   onOpenGiveLeave: (prefill?: GiveLeavePrefill) => void;
+  compact?: boolean;
 }
 
 function countInclusiveDays(start?: string | null, end?: string | null): number {
@@ -675,6 +677,7 @@ export function LeaveHistoryPanel({
   selectedDate,
   canEdit,
   onOpenGiveLeave,
+  compact = false,
 }: LeaveHistoryPanelProps) {
   const { profile, user } = useAuth();
   const { toast } = useToast();
@@ -1118,6 +1121,286 @@ export function LeaveHistoryPanel({
       </Badge>
     );
   };
+
+  const takeBackModal = (
+    <Dialog open={Boolean(takeBackTarget)} onOpenChange={(open) => { if (!open) setTakeBackTarget(null); }}>
+      <DialogContent className="sm:max-w-md rounded-2xl">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 text-amber-800">
+            <Undo2 className="h-5 w-5 text-amber-600" />
+            Take Back Leave (Recall to Work)
+          </DialogTitle>
+          <DialogDescription className="text-xs">
+            Cancel{' '}
+            <strong className="text-foreground">{takeBackTarget?.userName}</strong>&apos;s approved{' '}
+            <strong>{takeBackTarget?.requestType || 'Leave'}</strong> on{' '}
+            <strong className="text-foreground">{formatShortDate(takeBackTarget?.startDate)}</strong> so they can be
+            assigned to work on this day.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-4 py-2">
+          <div className="space-y-1.5">
+            <Label className="text-xs font-bold text-gray-700">Reason / Work Note</Label>
+            <Input
+              value={takeBackReason}
+              onChange={(e) => setTakeBackReason(e.target.value)}
+              placeholder="e.g. Urgent site installation / maintenance callout"
+              className="rounded-xl h-10 text-xs"
+            />
+          </div>
+
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-3 space-y-3">
+            <div className="flex items-center space-x-2">
+              <Checkbox
+                id="grant-replacement-now"
+                checked={grantReplacementNow}
+                onCheckedChange={(v) => setGrantReplacementNow(Boolean(v))}
+              />
+              <Label htmlFor="grant-replacement-now" className="text-xs font-semibold cursor-pointer">
+                Give replacement leave (Day in Lieu) on another day now
+              </Label>
+            </div>
+
+            {grantReplacementNow ? (
+              <div className="space-y-1.5 pl-6">
+                <Label className="text-xs font-bold text-gray-700">Replacement Off-Day Date *</Label>
+                <Input
+                  type="date"
+                  value={replacementDate}
+                  onChange={(e) => setReplacementDate(e.target.value)}
+                  className="rounded-xl h-9 text-xs bg-white"
+                />
+                <p className="text-[11px] text-muted-foreground flex items-center gap-1">
+                  {formatShortDate(takeBackTarget?.startDate)} <ArrowRight className="h-3 w-3" />{' '}
+                  {replacementDate ? formatShortDate(replacementDate) : 'Choose new off-day'}
+                </p>
+              </div>
+            ) : (
+              <p className="text-[11px] text-amber-800 pl-6">
+                This leave will be marked as <strong>Taken Back • Lieu Pending</strong> so you can assign their
+                replacement off-day later from the history table.
+              </p>
+            )}
+          </div>
+        </div>
+
+        <DialogFooter className="gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setTakeBackTarget(null)}
+            disabled={isProcessingTakeBack}
+            className="rounded-xl"
+          >
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            onClick={handleConfirmTakeBack}
+            disabled={isProcessingTakeBack || (grantReplacementNow && !replacementDate)}
+            className="rounded-xl bg-amber-600 hover:bg-amber-700 text-white gap-1.5"
+          >
+            {isProcessingTakeBack ? <Loader2 className="h-4 w-4 animate-spin" /> : <Undo2 className="h-4 w-4" />}
+            {isProcessingTakeBack ? 'Updating...' : 'Confirm Take Back'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+
+  if (compact) {
+    const pendingHolidayItems = holidayWorkedRecords.filter((hw) => !hw.lieuRecord && !hw.autoSettled);
+    return (
+      <>
+        <Card className="rounded-xl border border-gray-100 shadow-xs bg-white overflow-hidden flex flex-col h-full min-h-0">
+          <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-2 px-3 shrink-0 space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <CardTitle className="text-xs font-extrabold text-gray-900 flex items-center gap-1.5 truncate">
+                <History className="h-3.5 w-3.5 text-[#2e5b3e] shrink-0" />
+                <span className="truncate">Leave, Holiday &amp; Lieu</span>
+              </CardTitle>
+              <div className="flex items-center gap-1 shrink-0">
+                {canEdit && (
+                  <Button
+                    size="sm"
+                    onClick={() => onOpenGiveLeave({ startDate: selectedDate })}
+                    className="h-6 px-2 text-[10px] font-bold rounded-md bg-[#2e5b3e] hover:bg-[#244931] text-white gap-1"
+                  >
+                    <CalendarPlus className="h-3 w-3" />
+                    Give
+                  </Button>
+                )}
+                <Button asChild variant="ghost" size="sm" className="h-6 px-1.5 text-[10px] font-bold text-[#2e5b3e]">
+                  <Link href="/schedule">All</Link>
+                </Button>
+              </div>
+            </div>
+            <div className="flex items-center gap-1 flex-wrap">
+              <span className="px-1.5 py-0.5 rounded-md text-[9px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/80">
+                Leaves: {counts.approved} ({counts.approvedDays}d)
+              </span>
+              <span className="px-1.5 py-0.5 rounded-md text-[9px] font-bold bg-purple-50 text-purple-800 border border-purple-200/80">
+                Holidays: {counts.holidayWorkedCount}
+              </span>
+              <span
+                className={cn(
+                  'px-1.5 py-0.5 rounded-md text-[9px] font-bold border',
+                  counts.totalLieuOwed > 0
+                    ? 'bg-amber-50 text-amber-800 border-amber-300'
+                    : 'bg-slate-50 text-slate-600 border-slate-200'
+                )}
+              >
+                Lieu Owed: {counts.totalLieuOwed}
+              </span>
+              {counts.takenBackReplaced > 0 && (
+                <span className="px-1.5 py-0.5 rounded-md text-[9px] font-bold bg-blue-50 text-blue-800 border border-blue-200/80">
+                  Replaced: {counts.takenBackReplaced}
+                </span>
+              )}
+            </div>
+          </CardHeader>
+
+          <CardContent className="p-2.5 flex-1 min-h-0 overflow-y-auto space-y-2">
+            {/* Staff Balance Rows */}
+            {staffSummaryRows.length > 0 && (
+              <div className="space-y-1">
+                {staffSummaryRows.map((row) => {
+                  const u = userById.get(row.userId);
+                  return (
+                    <div
+                      key={row.userId}
+                      className="flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-lg border border-gray-100 bg-[#fafcfb] hover:border-emerald-200/80 transition-colors"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <Avatar className="h-6 w-6 border shrink-0">
+                          <AvatarImage src={u?.photoURL || undefined} className="object-cover" />
+                          <AvatarFallback className="text-[9px] font-bold bg-emerald-50 text-[#2e5b3e]">
+                            {row.userName.charAt(0).toUpperCase()}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="min-w-0">
+                          <p className="text-[11px] font-bold text-gray-900 truncate leading-tight">{row.userName}</p>
+                          <p className="text-[9px] text-gray-500 leading-tight">
+                            <span className="text-emerald-700 font-semibold">{row.leaveDays}d leave</span>
+                            {' • '}
+                            <span className="text-purple-700 font-semibold">{row.holidaysWorked}d hol</span>
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1 shrink-0">
+                        {row.owedDays > 0 ? (
+                          <Badge className="bg-amber-50 text-amber-800 border border-amber-300 hover:bg-amber-50 text-[9px] font-bold px-1.5 py-0">
+                            {row.owedDays}d Owed
+                          </Badge>
+                        ) : row.advanceDays > 0 ? (
+                          <Badge className="bg-blue-50 text-blue-800 border border-blue-200 hover:bg-blue-50 text-[9px] font-bold px-1.5 py-0">
+                            Adv {row.advanceDays}d
+                          </Badge>
+                        ) : (
+                          <Badge variant="outline" className="text-[9px] text-emerald-700 bg-emerald-50/60 border-emerald-200 font-semibold px-1.5 py-0">
+                            Settled
+                          </Badge>
+                        )}
+                        {canEdit && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() =>
+                              onOpenGiveLeave({
+                                userId: row.userId,
+                                startDate: selectedDate,
+                                requestType: row.owedDays > 0 ? 'Day in Lieu' : 'Regular Leave / Off-Day',
+                              })
+                            }
+                            className="h-5 px-1.5 text-[9px] font-bold rounded border-emerald-200 text-[#2e5b3e] hover:bg-emerald-50"
+                          >
+                            Give
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Pending Holiday Lieu & Recent Leaves */}
+            {(pendingHolidayItems.length > 0 || onlyLeaveRecords.length > 0) && (
+              <div className="space-y-1 pt-1.5 border-t border-gray-100">
+                {pendingHolidayItems.slice(0, 2).map((hw) => (
+                  <div
+                    key={`${hw.userId}-${hw.date}`}
+                    className="flex items-center justify-between gap-1.5 px-2 py-1 rounded-lg border border-amber-200/80 bg-amber-50/40"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-bold text-gray-900 truncate leading-tight">{hw.userName}</p>
+                      <p className="text-[9px] text-amber-900 truncate leading-tight">
+                        {hw.holidayName} ({formatShortDate(hw.date)})
+                      </p>
+                    </div>
+                    {canEdit && (
+                      <Button
+                        size="sm"
+                        onClick={() =>
+                          onOpenGiveLeave({
+                            userId: hw.userId,
+                            requestType: 'Day in Lieu',
+                            workedOnDate: hw.date,
+                            reason: `Day in Lieu for working on ${hw.holidayName} (${hw.date})`,
+                          })
+                        }
+                        className="h-5 px-1.5 text-[9px] font-bold rounded bg-[#2e5b3e] hover:bg-[#244931] text-white shrink-0"
+                      >
+                        Grant Lieu
+                      </Button>
+                    )}
+                  </div>
+                ))}
+                {onlyLeaveRecords.slice(0, 3).map((rec) => (
+                  <div
+                    key={rec.id}
+                    className="flex items-center justify-between gap-1.5 px-2 py-1 rounded-lg border border-gray-100 bg-white"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-bold text-gray-900 truncate leading-tight">
+                        {rec.userName} <span className="font-normal text-gray-500">• {rec.requestType || 'Leave'}</span>
+                      </p>
+                      <p className="text-[9px] text-gray-500 truncate leading-tight">
+                        {formatShortDate(rec.startDate)}
+                        {rec.endDate && rec.endDate !== rec.startDate ? ` → ${formatShortDate(rec.endDate)}` : ''}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      {canEdit && rec.status === 'Approved' && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => openTakeBack(rec)}
+                          className="h-5 px-1.5 text-[9px] font-bold rounded border-amber-200 text-amber-800 hover:bg-amber-50"
+                          title="Take Back Leave"
+                        >
+                          <Undo2 className="h-2.5 w-2.5" />
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {staffSummaryRows.length === 0 && onlyLeaveRecords.length === 0 && (
+              <p className="text-[11px] text-gray-400 italic text-center py-4">
+                No leave or holiday work records yet.
+              </p>
+            )}
+          </CardContent>
+        </Card>
+        {takeBackModal}
+      </>
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -1591,90 +1874,7 @@ export function LeaveHistoryPanel({
       </Card>
 
       {/* Take Back Leave Modal */}
-      <Dialog open={Boolean(takeBackTarget)} onOpenChange={(open) => { if (!open) setTakeBackTarget(null); }}>
-        <DialogContent className="sm:max-w-md rounded-2xl">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-amber-800">
-              <Undo2 className="h-5 w-5 text-amber-600" />
-              Take Back Leave (Recall to Work)
-            </DialogTitle>
-            <DialogDescription className="text-xs">
-              Cancel{' '}
-              <strong className="text-foreground">{takeBackTarget?.userName}</strong>&apos;s approved{' '}
-              <strong>{takeBackTarget?.requestType || 'Leave'}</strong> on{' '}
-              <strong className="text-foreground">{formatShortDate(takeBackTarget?.startDate)}</strong> so they can be
-              assigned to work on this day.
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="space-y-4 py-2">
-            <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-gray-700">Reason / Work Note</Label>
-              <Input
-                value={takeBackReason}
-                onChange={(e) => setTakeBackReason(e.target.value)}
-                placeholder="e.g. Urgent site installation / maintenance callout"
-                className="rounded-xl h-10 text-xs"
-              />
-            </div>
-
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-3 space-y-3">
-              <div className="flex items-center space-x-2">
-                <Checkbox
-                  id="grant-replacement-now"
-                  checked={grantReplacementNow}
-                  onCheckedChange={(v) => setGrantReplacementNow(Boolean(v))}
-                />
-                <Label htmlFor="grant-replacement-now" className="text-xs font-semibold cursor-pointer">
-                  Give replacement leave (Day in Lieu) on another day now
-                </Label>
-              </div>
-
-              {grantReplacementNow ? (
-                <div className="space-y-1.5 pl-6">
-                  <Label className="text-xs font-bold text-gray-700">Replacement Off-Day Date *</Label>
-                  <Input
-                    type="date"
-                    value={replacementDate}
-                    onChange={(e) => setReplacementDate(e.target.value)}
-                    className="rounded-xl h-9 text-xs bg-white"
-                  />
-                  <p className="text-[11px] text-muted-foreground flex items-center gap-1">
-                    {formatShortDate(takeBackTarget?.startDate)} <ArrowRight className="h-3 w-3" />{' '}
-                    {replacementDate ? formatShortDate(replacementDate) : 'Choose new off-day'}
-                  </p>
-                </div>
-              ) : (
-                <p className="text-[11px] text-amber-800 pl-6">
-                  This leave will be marked as <strong>Taken Back • Lieu Pending</strong> so you can assign their
-                  replacement off-day later from the history table.
-                </p>
-              )}
-            </div>
-          </div>
-
-          <DialogFooter className="gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setTakeBackTarget(null)}
-              disabled={isProcessingTakeBack}
-              className="rounded-xl"
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              onClick={handleConfirmTakeBack}
-              disabled={isProcessingTakeBack || (grantReplacementNow && !replacementDate)}
-              className="rounded-xl bg-amber-600 hover:bg-amber-700 text-white gap-1.5"
-            >
-              {isProcessingTakeBack ? <Loader2 className="h-4 w-4 animate-spin" /> : <Undo2 className="h-4 w-4" />}
-              {isProcessingTakeBack ? 'Updating...' : 'Confirm Take Back'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {takeBackModal}
     </div>
   );
 }
