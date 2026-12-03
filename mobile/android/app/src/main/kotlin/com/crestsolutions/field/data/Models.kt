@@ -212,6 +212,31 @@ data class AnnouncementItem(
     val createdAt: String = ""
 )
 
+data class AssignedAssetVerificationItem(
+    val assetId: String,
+    val assetType: String = "tool",
+    val assetName: String = "",
+    val subtitle: String = "",
+    val serialOrPlate: String = "",
+    val currentCondition: String = "Good",
+    val verified: Boolean = false,
+    val verificationStatus: String = "Verified",
+    val verifiedCondition: String = "Good",
+    val note: String = ""
+)
+
+data class MonthlyAssetVerificationSummary(
+    val month: String = "",
+    val windowStartDate: String = "",
+    val deadlineDate: String = "",
+    val isVerificationWindow: Boolean = false,
+    val daysUntilWindow: Int = 0,
+    val totalAssigned: Int = 0,
+    val verifiedCount: Int = 0,
+    val pendingCount: Int = 0,
+    val myAssets: List<AssignedAssetVerificationItem> = emptyList()
+)
+
 data class DailyScheduleSummary(
     val date: String = "",
     val isToday: Boolean = true,

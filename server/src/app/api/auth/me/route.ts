@@ -34,6 +34,7 @@ export async function GET() {
         signatureURL: user.signatureURL || null,
         role: user.role,
         status: user.status,
+        dashboardSettings: user.dashboardSettings || {},
       },
     });
   } catch (error) {

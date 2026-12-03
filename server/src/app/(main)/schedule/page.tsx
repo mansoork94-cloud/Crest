@@ -872,10 +872,6 @@ export default function SchedulePage() {
                 <LayoutGrid className="h-3.5 w-3.5 mr-1.5" />
                 Live Dispatch Board
               </TabsTrigger>
-              <TabsTrigger value="week" className="rounded-lg text-xs font-bold px-3.5 py-2 data-[state=active]:bg-[#2e5b3e] data-[state=active]:text-white">
-                <CalendarDays className="h-3.5 w-3.5 mr-1.5" />
-                7-Day Planner
-              </TabsTrigger>
               <TabsTrigger value="archive" className="rounded-lg text-xs font-bold px-3.5 py-2 data-[state=active]:bg-[#2e5b3e] data-[state=active]:text-white">
                 <List className="h-3.5 w-3.5 mr-1.5" />
                 Saved Archive ({schedules?.length || 0})

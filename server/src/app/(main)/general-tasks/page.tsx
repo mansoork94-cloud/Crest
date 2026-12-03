@@ -1,5 +1,7 @@
 'use client';
 
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
+
 import { isAssignedToRecord } from '@/lib/access-filter';
 import { ModuleRemindButton } from '@/components/reminders/module-remind-button';
 
@@ -83,22 +85,40 @@ export default function GeneralTasksPage() {
     direction: 'descending'
   });
 
-  const [columnVisibility, setColumnVisibility] = useState({
-    client: true,
-    project: true,
-    members: true,
+  const DEFAULT_COLUMNS = {
+    client: false,
+    project: false,
+    members: false,
     taskDate: true,
     dueDate: true,
     createdAt: true,
     priority: true,
     status: true,
-  });
+  };
+
+  const [columnVisibility, setColumnVisibility] = useState(DEFAULT_COLUMNS);
 
   useEffect(() => {
-    if (profile?.dashboardSettings?.generalTaskColumns) {
-      setColumnVisibility(profile.dashboardSettings.generalTaskColumns);
+    if (!profile?.uid) return;
+    const savedFromDb = profile.dashboardSettings?.generalTaskColumns;
+    if (savedFromDb && typeof savedFromDb === 'object') {
+      setColumnVisibility({ ...DEFAULT_COLUMNS, ...savedFromDb });
+      return;
     }
-  }, [profile]);
+    try {
+      const localRaw = localStorage.getItem(`crest_general_task_cols_${profile.uid}`);
+      if (localRaw) {
+        const parsed = JSON.parse(localRaw);
+        if (parsed && typeof parsed === 'object') {
+          setColumnVisibility({ ...DEFAULT_COLUMNS, ...parsed });
+          return;
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+    setColumnVisibility(DEFAULT_COLUMNS);
+  }, [profile?.uid, profile?.dashboardSettings?.generalTaskColumns]);
 
   const handleColumnVisibilityChange = (key: keyof typeof columnVisibility, value: boolean) => {
     if (!profile || !firestore) return;
@@ -109,9 +129,18 @@ export default function GeneralTasksPage() {
     };
     setColumnVisibility(newVisibility);
 
+    try {
+      localStorage.setItem(`crest_general_task_cols_${profile.uid}`, JSON.stringify(newVisibility));
+    } catch {
+      // ignore storage errors
+    }
+
     const userDocRef = doc(firestore, 'users', profile.uid);
     updateDocumentNonBlocking(userDocRef, {
-      'dashboardSettings.generalTaskColumns': newVisibility,
+      dashboardSettings: {
+        ...(profile.dashboardSettings || {}),
+        generalTaskColumns: newVisibility,
+      },
     });
   };
 
@@ -582,43 +611,37 @@ export default function GeneralTasksPage() {
   return (
     <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
       {/* Top Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900">General Tasks</h1>
-            <Badge variant="outline" className="rounded-full px-2.5 py-0.5 text-xs font-bold bg-emerald-50 text-[#2e5b3e] border border-emerald-200/80">
-              {visibleTasks.length} Total
-            </Badge>
-          </div>
-          <p className="text-xs text-gray-500 mt-0.5">
-            Manage, assign, and track general operational tasks and deliverables across teams.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2 flex-wrap">
-          {canBatchManage &&
-            visibleTasks.some(
-              (t) => !['done', 'completed', 'cancelled', 'closed'].includes(String(t.status || '').toLowerCase())
-            ) && (
-              <ModuleRemindButton
-                module="generalTasks"
-                pendingCount={
-                  visibleTasks.filter(
-                    (t) => !['done', 'completed', 'cancelled', 'closed'].includes(String(t.status || '').toLowerCase())
-                  ).length
-                }
-              />
+      <PageHeroBanner
+        title="General Tasks"
+        subtitle="Manage, assign, and track general operational tasks and deliverables across teams."
+        badge={`${visibleTasks.length} Total`}
+        icon={<ListTodo className="h-5 w-5" />}
+        actions={
+          <>
+            {canBatchManage &&
+              visibleTasks.some(
+                (t) => !['done', 'completed', 'cancelled', 'closed'].includes(String(t.status || '').toLowerCase())
+              ) && (
+                <ModuleRemindButton
+                  module="generalTasks"
+                  pendingCount={
+                    visibleTasks.filter(
+                      (t) => !['done', 'completed', 'cancelled', 'closed'].includes(String(t.status || '').toLowerCase())
+                    ).length
+                  }
+                />
+              )}
+            {canManage && (
+              <Button asChild className="rounded-xl px-4 h-9 text-xs font-bold bg-white text-[#1d442d] hover:bg-emerald-50 shadow-xs transition-all">
+                <Link href="/general-tasks/new">
+                  <Plus className="mr-1.5 h-3.5 w-3.5" />
+                  Create General Task
+                </Link>
+              </Button>
             )}
-          {canManage && (
-            <Button asChild className="rounded-lg px-4 h-9 text-xs font-bold bg-[#52ab76] hover:bg-[#439663] text-white shadow-xs transition-all">
-              <Link href="/general-tasks/new">
-                <Plus className="mr-1.5 h-3.5 w-3.5" />
-                Create General Task
-              </Link>
-            </Button>
-          )}
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {/* KPI Cards Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">

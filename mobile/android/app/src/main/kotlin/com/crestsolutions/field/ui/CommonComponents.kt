@@ -23,8 +23,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Campaign
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -55,6 +57,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.crestsolutions.field.data.AnnouncementItem
+import com.crestsolutions.field.data.AssignedAssetVerificationItem
+import com.crestsolutions.field.data.MonthlyAssetVerificationSummary
 import com.crestsolutions.field.data.SpecialDayInfo
 import com.crestsolutions.field.ui.theme.CrestForest
 import com.crestsolutions.field.ui.theme.CrestGreen
@@ -694,6 +698,236 @@ fun AnnouncementsDashboardCard(
             },
             dismissButton = {
                 TextButton(onClick = { showComposer = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+}
+
+@Composable
+fun AssetVerificationDashboardCard(
+    summary: MonthlyAssetVerificationSummary,
+    isBusy: Boolean = false,
+    onSubmitVerification: (month: String, items: List<AssignedAssetVerificationItem>) -> Unit
+) {
+    if (summary.myAssets.isEmpty()) return
+
+    var showDialog by remember { mutableStateOf(false) }
+    var draftItems by remember(summary.myAssets) { mutableStateOf(summary.myAssets) }
+
+    val isDueNow = summary.isVerificationWindow && summary.pendingCount > 0
+    val allVerified = summary.pendingCount == 0
+
+    val cardBg = when {
+        isDueNow -> Color(0xFFFFFBEB)
+        allVerified -> Color(0xFFECFDF5)
+        else -> Color.White
+    }
+    val borderColor = when {
+        isDueNow -> Color(0xFFF59E0B)
+        allVerified -> Color(0xFF6EE7B7)
+        else -> Color(0xFFE2E8F0)
+    }
+    val accentColor = when {
+        isDueNow -> Color(0xFFB45309)
+        allVerified -> CrestForest
+        else -> Color(0xFF1E293B)
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = cardBg),
+        border = BorderStroke(1.dp, borderColor),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = if (allVerified) Icons.Default.CheckCircle else Icons.Default.VerifiedUser,
+                    contentDescription = null,
+                    tint = accentColor,
+                    modifier = Modifier.size(22.dp)
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = if (isDueNow) {
+                            "ASSET VERIFICATION DUE (${summary.month})"
+                        } else {
+                            "MONTHLY ASSET VERIFICATION (${summary.month})"
+                        },
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 0.6.sp,
+                        color = accentColor
+                    )
+                    Text(
+                        text = if (allVerified) {
+                            "All ${summary.totalAssigned} assigned asset(s) verified"
+                        } else {
+                            "${summary.pendingCount} of ${summary.totalAssigned} asset(s) pending verification"
+                        },
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF111827)
+                    )
+                    Text(
+                        text = "Verify in last 2 days of month (${summary.windowStartDate} – ${summary.deadlineDate})",
+                        fontSize = 11.sp,
+                        color = Color(0xFF6B7280)
+                    )
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(if (isDueNow) Color(0xFFD97706) else CrestForest)
+                    .clickable(enabled = !isBusy) {
+                        draftItems = summary.myAssets
+                        showDialog = true
+                    }
+                    .padding(horizontal = 11.dp, vertical = 7.dp)
+            ) {
+                Text(
+                    text = if (allVerified) "Review" else "Verify",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
+            }
+        }
+    }
+
+    if (showDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!isBusy) showDialog = false },
+            title = {
+                Text(
+                    text = "Verify Assigned Assets (${summary.month})",
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 16.sp
+                )
+            },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "Confirm status & condition for each assigned tool/vehicle. Damaged or Missing reports alert Management immediately.",
+                        fontSize = 11.sp,
+                        color = Color(0xFF6B7280)
+                    )
+                    draftItems.forEachIndexed { index, item ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFFF8FAFC)),
+                            border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = item.assetName,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF0F172A)
+                                )
+                                if (item.serialOrPlate.isNotBlank() || item.subtitle.isNotBlank()) {
+                                    Text(
+                                        text = listOf(item.subtitle, item.serialOrPlate.takeIf { it.isNotBlank() }?.let { "SN/Plate: $it" })
+                                            .filterNotNull()
+                                            .filter { it.isNotBlank() }
+                                            .joinToString(" • "),
+                                        fontSize = 11.sp,
+                                        color = Color(0xFF64748B)
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    listOf("Verified", "Damaged", "Missing").forEach { st ->
+                                        FilterChip(
+                                            selected = item.verificationStatus == st,
+                                            onClick = {
+                                                draftItems = draftItems.toMutableList().also { list ->
+                                                    list[index] = item.copy(
+                                                        verificationStatus = st,
+                                                        verifiedCondition = if (st == "Damaged") "Damaged" else item.verifiedCondition
+                                                    )
+                                                }
+                                            },
+                                            label = { Text(st, fontSize = 11.sp) }
+                                        )
+                                    }
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    listOf("Good", "Fair", "Needs Repair", "Damaged").forEach { cond ->
+                                        FilterChip(
+                                            selected = item.verifiedCondition == cond,
+                                            onClick = {
+                                                draftItems = draftItems.toMutableList().also { list ->
+                                                    list[index] = item.copy(verifiedCondition = cond)
+                                                }
+                                            },
+                                            label = { Text(cond, fontSize = 10.sp) }
+                                        )
+                                    }
+                                }
+                                OutlinedTextField(
+                                    value = item.note,
+                                    onValueChange = { txt ->
+                                        draftItems = draftItems.toMutableList().also { list ->
+                                            list[index] = item.copy(note = txt)
+                                        }
+                                    },
+                                    label = { Text("Note (optional)", fontSize = 11.sp) },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = !isBusy,
+                    onClick = {
+                        onSubmitVerification(summary.month, draftItems)
+                        showDialog = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = CrestForest)
+                ) {
+                    Text("Confirm & Verify (${draftItems.size})")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDialog = false }) {
                     Text("Cancel")
                 }
             }

@@ -1,5 +1,7 @@
 'use client';
 
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
+
 import { useMemo, useState } from 'react';
 import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { collection } from 'firebase/firestore';
@@ -53,8 +55,11 @@ export default function CompaniesPage() {
     }
 
     return (
-        <div className="space-y-6">
-            <h1 className="text-3xl font-headline font-bold">Companies</h1>
+        <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+            <PageHeroBanner
+                title="Companies"
+                subtitle="View all unique companies associated with your enterprise clients."
+            />
             
             <Card>
                 <CardHeader>

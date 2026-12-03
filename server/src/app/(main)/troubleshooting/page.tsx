@@ -1,5 +1,7 @@
 'use client';
 
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
+
 import { isAssignedToRecord } from '@/lib/access-filter';
 import { apiFetch } from '@/lib/api-client';
 
@@ -659,46 +661,39 @@ export default function TroubleshootingPage() {
   return (
     <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
       {/* Top Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900">Troubleshooting Matrix</h1>
-            <Badge variant="outline" className="rounded-full px-2.5 py-0.5 text-xs font-bold bg-emerald-50 text-[#2e5b3e] border border-emerald-200/80">
-              {visibleTroubleshootings.length} Total
-            </Badge>
-          </div>
-          <p className="text-xs text-gray-500 mt-0.5">
-            Monitor, manage, and resolve technical troubleshooting sessions across clients and sites.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2 flex-wrap">
-          {canManageGlobal && activeTroubleshootings.length > 0 && (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={remindingTarget !== null}
-              onClick={() => handleSendReminder()}
-              className="rounded-lg px-3.5 h-9 text-xs font-bold border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 gap-1.5"
-            >
-              {remindingTarget === 'ALL' ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <BellRing className="h-3.5 w-3.5" />
-              )}
-              Remind Unresolved ({activeTroubleshootings.length})
-            </Button>
-          )}
-          {canCreateTroubleshooting && (
-            <Button asChild className="rounded-lg px-4 h-9 text-xs font-bold bg-[#52ab76] hover:bg-[#439663] text-white shadow-xs transition-all">
-              <Link href="/troubleshooting/new">
-                <Plus className="mr-1.5 h-3.5 w-3.5" />
-                Create Session
-              </Link>
-            </Button>
-          )}
-        </div>
-      </div>
+      <PageHeroBanner
+        title="Troubleshooting Matrix"
+        subtitle="Monitor, manage, and resolve technical troubleshooting sessions across clients and sites."
+        badge={`${visibleTroubleshootings.length} Total`}
+        icon={<Wrench className="h-5 w-5" />}
+        actions={
+          <>
+            {canManageGlobal && activeTroubleshootings.length > 0 && (
+              <Button
+                type="button"
+                disabled={remindingTarget !== null}
+                onClick={() => handleSendReminder()}
+                className="rounded-xl px-3.5 h-9 text-xs font-bold bg-amber-400 hover:bg-amber-300 text-amber-950 gap-1.5 shadow-xs"
+              >
+                {remindingTarget === 'ALL' ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <BellRing className="h-3.5 w-3.5" />
+                )}
+                Remind Unresolved ({activeTroubleshootings.length})
+              </Button>
+            )}
+            {canCreateTroubleshooting && (
+              <Button asChild className="rounded-xl px-4 h-9 text-xs font-bold bg-white text-[#1d442d] hover:bg-emerald-50 shadow-xs transition-all">
+                <Link href="/troubleshooting/new">
+                  <Plus className="mr-1.5 h-3.5 w-3.5" />
+                  Create Session
+                </Link>
+              </Button>
+            )}
+          </>
+        }
+      />
 
       {/* KPI Cards Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">

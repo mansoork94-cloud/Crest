@@ -1,5 +1,7 @@
 'use client';
 
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
+
 import { useProjects } from '@/context/projects-context';
 import { useSearchParams } from 'next/navigation';
 import GroupTaskForm from '@/components/projects/group-task-form';
@@ -129,20 +131,20 @@ function GroupTasksEntryContent() {
   }
 
   return (
-    <div>
-        <Button variant="ghost" asChild className="mb-6">
-            <Link href="/schedule">
-                <ArrowLeft className="mr-2 h-4 w-4" />
-                Back to Schedule
-            </Link>
-        </Button>
-        <div className="mb-8">
-            <h1 className="text-3xl font-headline font-bold mb-2">Daily Task Entry</h1>
-            <p className="text-muted-foreground">
-                Logging work for <span className="font-bold text-foreground">{initialDate}</span>. 
-                Managing <span className="font-bold text-foreground">{selectedProjects.length}</span> active site(s)/project(s).
-            </p>
-        </div>
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <PageHeroBanner
+            title="Daily Task Entry"
+            subtitle={`Logging work for ${initialDate || 'today'} across ${selectedProjects.length} active site(s)/project(s).`}
+            badge={`${selectedProjects.length} Active`}
+            actions={
+                <Button asChild className="rounded-xl h-9 px-4 text-xs font-bold bg-white/15 hover:bg-white/25 text-white border border-white/20">
+                    <Link href="/schedule">
+                        <ArrowLeft className="mr-1.5 h-4 w-4" />
+                        Back to Schedule
+                    </Link>
+                </Button>
+            }
+        />
 
         <Accordion type="multiple" defaultValue={projectIds.length > 0 ? [projectIds[0]] : []} className="w-full space-y-6">
             {selectedProjects.map(project => (

@@ -1,5 +1,7 @@
 'use client';
 
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
+
 import { useState, useMemo, useEffect } from 'react';
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -404,33 +406,22 @@ export default function SiteDetailsPage() {
   return (
     <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 sm:p-5 rounded-xl border border-gray-100 shadow-xs">
-        <div className="flex items-center gap-3">
-          <div className="p-2 rounded-xl bg-emerald-50 border border-emerald-100/80 text-[#52ab76]">
-            <Building2 className="h-6 w-6" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900">Site Details</h1>
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-[#2e5b3e] border border-emerald-100">
-                {stats.total} total
-              </span>
-            </div>
-            <p className="text-xs text-gray-500 mt-0.5">
-              Manage technical site configurations, CCTV data, and geolocation records.
-            </p>
-          </div>
-        </div>
-
-        {canManage && (
-          <Button asChild className="bg-[#52ab76] hover:bg-[#439663] text-white rounded-lg h-9 px-4 text-xs font-semibold shadow-xs transition-colors self-start sm:self-auto">
-            <Link href="/site-details/new">
-              <Plus className="h-4 w-4 mr-1.5" />
-              Add Site Detail
-            </Link>
-          </Button>
-        )}
-      </div>
+      <PageHeroBanner
+        title="Site Details"
+        subtitle="Manage technical site configurations, CCTV data, and geolocation records."
+        badge={`${stats.total} Total`}
+        icon={<Building2 className="h-5 w-5" />}
+        actions={
+          canManage ? (
+            <Button asChild className="bg-white text-[#1d442d] hover:bg-emerald-50 rounded-xl h-9 px-4 text-xs font-bold shadow-xs transition-colors">
+              <Link href="/site-details/new">
+                <Plus className="h-4 w-4 mr-1.5" />
+                Add Site Detail
+              </Link>
+            </Button>
+          ) : undefined
+        }
+      />
 
       {/* KPI Cards Grid */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">

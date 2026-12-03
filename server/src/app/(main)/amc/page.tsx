@@ -1,5 +1,7 @@
 'use client';
 
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
+
 import { isPrivilegedRole, getUserIdentity, listIncludesUser, safeArray } from '@/lib/access-filter';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -585,28 +587,22 @@ export default function AmcPage() {
   return (
     <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
       {/* Top Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900">Annual Maintenance Contracts</h1>
-            <Badge variant="outline" className="rounded-full px-2.5 py-0.5 text-xs font-bold bg-emerald-50 text-[#2e5b3e] border border-emerald-200/80">
-              {amcs?.length || 0} Total
-            </Badge>
-          </div>
-          <p className="text-xs text-gray-500 mt-0.5">
-            Manage ADMCC and SIRA maintenance contracts, PPM visit schedules, and compliance IDs.
-          </p>
-        </div>
-
-        {canManage && (
-          <Button asChild className="rounded-lg px-4 h-9 text-xs font-bold bg-[#52ab76] hover:bg-[#439663] text-white shadow-xs transition-all">
-            <Link href="/amc/new">
-              <Plus className="mr-1.5 h-3.5 w-3.5" />
-              Add AMC
-            </Link>
-          </Button>
-        )}
-      </div>
+      <PageHeroBanner
+        title="Annual Maintenance Contracts"
+        subtitle="Manage ADMCC and SIRA maintenance contracts, PPM visit schedules, and compliance IDs."
+        badge={`${amcs?.length || 0} Total`}
+        icon={<Wrench className="h-5 w-5" />}
+        actions={
+          canManage ? (
+            <Button asChild className="rounded-xl px-4 h-9 text-xs font-bold bg-white text-[#1d442d] hover:bg-emerald-50 shadow-xs transition-all">
+              <Link href="/amc/new">
+                <Plus className="mr-1.5 h-3.5 w-3.5" />
+                Add AMC
+              </Link>
+            </Button>
+          ) : undefined
+        }
+      />
 
       {/* KPI Cards Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">

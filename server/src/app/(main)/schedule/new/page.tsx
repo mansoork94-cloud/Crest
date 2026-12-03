@@ -1317,10 +1317,6 @@ function CreateScheduleContent() {
                                                     <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Time at Site</Label>
                                                     <DebouncedInput type="time" value={visit.timeAtSite || ''} onSave={(val) => updateScheduleTime('ppmVisits', visit.id, val)} className="h-8" />
                                                 </div>
-                                                <div className="flex-1 md:w-36">
-                                                    <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Date</Label>
-                                                    <Input type="date" value={visit.scheduledDate} onChange={(e) => handlePpmVisitDateChange(visit.amcId, visit.id, e.target.value)} className="h-8" />
-                                                </div>
                                             </div>
                                         </div>
                                         <div className="space-y-1">
@@ -1379,10 +1375,6 @@ function CreateScheduleContent() {
                                                 <div className="flex-1 md:w-28">
                                                     <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Time at Site</Label>
                                                     <DebouncedInput type="time" value={meeting.timeAtSite || ''} onSave={(val) => updateScheduleTime('meetings', meeting.id, val)} className="h-8" />
-                                                </div>
-                                                <div className="flex-1 md:w-36">
-                                                    <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Date</Label>
-                                                    <Input type="date" value={meeting.date} onChange={(e) => handleMeetingDateChange(meeting.id, e.target.value)} className="h-8" />
                                                 </div>
                                             </div>
                                         </div>
@@ -1704,10 +1696,6 @@ function CreateScheduleContent() {
                                                     <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Time at Site</Label>
                                                     <DebouncedInput type="time" value={ticket.timeAtSite || ''} onSave={(val) => updateScheduleTime('tickets', ticket.id, val)} className="h-8" />
                                                 </div>
-                                                <div className="flex-1 md:w-36">
-                                                    <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Scheduled Date</Label>
-                                                    <Input type="date" value={ticket.scheduledDate || ''} onChange={(e) => handleTicketDateChange(ticket.id, e.target.value)} className="h-8" />
-                                                </div>
                                             </div>
                                         </div>
                                         <div className="space-y-1">
@@ -1767,10 +1755,6 @@ function CreateScheduleContent() {
                                                 <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Time at Site</Label>
                                                 <DebouncedInput type="time" value={session.timeAtSite || ''} onSave={(val) => updateScheduleTime('troubleshootings', session.id, val)} className="h-8" />
                                             </div>
-                                            <div className="flex-1 md:w-36">
-                                                <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Scheduled Date</Label>
-                                                <Input type="date" value={session.date} onChange={(e) => handleTroubleshootingDateChange(session.id, e.target.value)} className="h-8" />
-                                            </div>
                                         </div>
                                     </div>
                                     <div className="space-y-1">
@@ -1829,10 +1813,6 @@ function CreateScheduleContent() {
                                                     <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Time at Site</Label>
                                                     <DebouncedInput type="time" value={task.timeAtSite || ''} onSave={(val) => updateScheduleTime('generalTasks', task.id, val)} className="h-8" />
                                                 </div>
-                                                <div className="flex-1 md:w-36">
-                                                    <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Due Date</Label>
-                                                    <Input type="date" value={task.dueDate} onChange={(e) => handleGeneralTaskDateChange(task.id, e.target.value)} className="h-8" />
-                                                </div>
                                             </div>
                                         </div>
                                         <div className="space-y-1">
@@ -1887,10 +1867,6 @@ function CreateScheduleContent() {
                                                 <div className="flex-1 md:w-28">
                                                     <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Time at Site</Label>
                                                     <DebouncedInput type="time" value={inspection.timeAtSite || ''} onSave={(val) => updateScheduleTime('inspections', inspection.id, val)} className="h-8" />
-                                                </div>
-                                                <div className="flex-1 md:w-36">
-                                                    <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Date</Label>
-                                                    <Input type="date" value={inspection.date || ''} onChange={(e) => handleInspectionDateChange(inspection.id, e.target.value)} className="h-8" />
                                                 </div>
                                             </div>
                                         </div>
@@ -2078,8 +2054,8 @@ function CreateScheduleContent() {
       </div>
 
       {/* Right Sticky Live Team Roster Sidebar (Desktop xl+) */}
-      <aside className="hidden xl:block xl:col-span-4 sticky top-4">
-        <Card className="rounded-2xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+      <aside className="hidden xl:block xl:col-span-4 xl:sticky xl:top-20 xl:self-start">
+        <Card className="rounded-2xl border border-gray-100 shadow-sm overflow-hidden bg-white max-h-[calc(100vh-6rem)] flex flex-col">
           <CardHeader className="bg-[#fafcfb] border-b border-gray-100 p-4 space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">

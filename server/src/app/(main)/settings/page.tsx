@@ -1,5 +1,7 @@
 'use client';
 
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
+
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -286,34 +288,23 @@ export default function SettingsPage() {
   return (
     <div className="space-y-6 p-3 sm:p-5 max-w-[1300px] mx-auto pb-12">
       {/* Header & Search */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-xl bg-emerald-50 text-[#2e5b3e]">
-            <Settings className="h-6 w-6" />
+      <PageHeroBanner
+        title="System Settings"
+        subtitle={`Centralized configuration for ${company?.name || 'CREST'}, project templates, user accounts, and server backups.`}
+        badge={profile?.role ? String(profile.role).toUpperCase() : undefined}
+        icon={<Settings className="h-5 w-5" />}
+        actions={
+          <div className="relative w-full md:w-72">
+            <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-emerald-200" />
+            <Input
+              placeholder="Search settings..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-9 h-9 text-xs rounded-xl bg-white/15 border-white/20 text-white placeholder:text-emerald-100/70 focus-visible:ring-white/40"
+            />
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-xl sm:text-2xl font-bold text-gray-900">System Settings</h1>
-              <Badge variant="outline" className="text-[10px] font-bold uppercase bg-emerald-50 text-[#2e5b3e] border-emerald-200">
-                {profile?.role}
-              </Badge>
-            </div>
-            <p className="text-xs text-gray-500 mt-0.5">
-              Centralized configuration for {company?.name || 'CREST'}, project templates, user accounts, and server backups.
-            </p>
-          </div>
-        </div>
-
-        <div className="relative w-full md:w-72">
-          <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-          <Input
-            placeholder="Search settings..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-9 h-9 text-xs rounded-lg bg-white border-gray-200"
-          />
-        </div>
-      </div>
+        }
+      />
 
       {/* Categorized Settings Sections */}
       <div className="space-y-7">

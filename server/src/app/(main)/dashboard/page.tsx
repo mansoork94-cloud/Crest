@@ -5,6 +5,8 @@ import { isPrivilegedRole, isAssignedToRecord, getUserIdentity, listIncludesUser
 import { useProjects } from '@/context/projects-context';
 import { DashboardScheduleCard } from '@/components/dashboard/dashboard-schedule-card';
 import { DashboardLeaveBalanceCard } from '@/components/dashboard/dashboard-leave-balance-card';
+import { AdminCommandDashboard } from '@/components/dashboard/admin-command-dashboard';
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
 import { useCollection, useFirestore, useMemoFirebase, useAuth, useDoc, updateDocumentNonBlocking } from '@/firebase';
 import { collection, query, where, doc } from 'firebase/firestore';
 import type { Ticket, ProjectHandover, CompanyProfile, AMC, UserProfile, Troubleshooting, GeneralTask, Inspection, PointWeights, PPMReport, SiteVisit } from '@/lib/types';
@@ -640,36 +642,61 @@ export default function DashboardPage() {
   }
 
   // -------------------------------------------------------------
+  // EXECUTIVE ADMIN / MANAGER COMMAND CENTER
+  // -------------------------------------------------------------
+  if ((isAdmin || isManager) && profile) {
+    return (
+      <AdminCommandDashboard
+        profile={profile}
+        companyProfile={companyProfile}
+        allUsers={allUsers || []}
+        schedules={schedules || []}
+        activeProjectsList={activeProjectsList.map((p: any) => ({
+          id: p.id,
+          name: p.name,
+          clientName: p.clientName,
+          progress: p.progress || 0,
+        }))}
+        allProjectsCount={projects?.length || 0}
+        troubleshootings={troubleshootings || []}
+        generalTasks={generalTasks || []}
+        inspections={inspections || []}
+        siteVisits={siteVisits || []}
+        tickets={tickets || []}
+        amcs={amcs || []}
+        handovers={handovers || []}
+        staffPerformance={staffPerformance.map((s) => ({
+          uid: s.uid,
+          name: s.displayName || 'Staff',
+          photoURL: s.photoURL,
+          role: s.role,
+          monthlyPoints: s.monthlyPoints,
+          totalPoints: s.overallPoints,
+        }))}
+      />
+    );
+  }
+
+  // -------------------------------------------------------------
   // SYSTEM MANAGER / STAFF VIEW
   // -------------------------------------------------------------
   if (isSystemManager) {
     return (
       <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5" suppressHydrationWarning>
         {/* Top Header Bar */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900 dark:text-foreground">
-                {companyProfile?.name || 'Operational Matrix'}
-              </h1>
-              <Badge variant="outline" className="rounded-full px-2.5 py-0.5 text-xs font-bold bg-emerald-50 text-[#2e5b3e] border border-emerald-200/80">
-                Live Telemetry
-              </Badge>
-            </div>
-            <p className="text-xs text-gray-500 dark:text-muted-foreground mt-0.5">
-              Real-time technical project delivery, service telemetry, and personnel operational status.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Button asChild className="rounded-lg px-4 h-9 text-xs font-bold bg-[#52ab76] hover:bg-[#439663] text-white shadow-xs transition-all">
+        <PageHeroBanner
+          title={companyProfile?.name || 'Operational Matrix'}
+          subtitle="Real-time technical project delivery, service telemetry, and personnel operational status."
+          badge="Live Telemetry"
+          actions={
+            <Button asChild className="rounded-xl px-4 h-9 text-xs font-bold bg-white text-[#1d442d] hover:bg-emerald-50 shadow-xs transition-all">
               <Link href="/schedule/new">
                 <CalendarPlus className="mr-1.5 h-3.5 w-3.5" />
                 Deployment
               </Link>
             </Button>
-          </div>
-        </div>
+          }
+        />
 
         {/* KPI Cards Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">

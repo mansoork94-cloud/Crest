@@ -1,5 +1,7 @@
 'use client';
 
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
+
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { collection } from 'firebase/firestore';
@@ -426,28 +428,21 @@ export default function ReportsPage() {
       />
 
       {/* Screen Header & Print Button */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 print:hidden">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-gray-900 flex items-center gap-2">
-            <span className="p-2 rounded-xl bg-emerald-50 text-[#2e5b3e]">
-              <BarChart3 className="h-5 w-5" />
-            </span>
-            Executive Reports &amp; Analytics
-          </h1>
-          <p className="text-xs text-gray-500 mt-0.5">
-            Live company-wide KPIs across Projects, Field Operations, AMC, Attendance, Tools &amp; Sales.
-          </p>
-        </div>
-
-        <Button
-          size="sm"
-          onClick={() => window.print()}
-          className="h-9 rounded-lg bg-[#2e5b3e] hover:bg-[#234730] text-xs font-semibold gap-1.5"
-        >
-          <Printer className="h-4 w-4" />
-          Print / Save PDF Report
-        </Button>
-      </div>
+      <PageHeroBanner
+        title="Executive Reports & Analytics"
+        subtitle="Live company-wide KPIs across Projects, Field Operations, AMC, Attendance, Tools & Sales."
+        icon={<BarChart3 className="h-5 w-5" />}
+        actions={
+          <Button
+            size="sm"
+            onClick={() => window.print()}
+            className="h-9 rounded-xl bg-white text-[#1d442d] hover:bg-emerald-50 text-xs font-bold gap-1.5 shadow-xs"
+          >
+            <Printer className="h-4 w-4" />
+            Print / Save PDF Report
+          </Button>
+        }
+      />
 
       {/* Date Range Filter Bar */}
       <Card className="rounded-xl border border-gray-100 shadow-2xs bg-white print:hidden">

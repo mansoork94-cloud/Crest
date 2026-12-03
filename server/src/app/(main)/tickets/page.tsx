@@ -1,5 +1,7 @@
 'use client';
 
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
+
 import { isPrivilegedRole, isAssignedToRecord, safeArray } from '@/lib/access-filter';
 
 import { useState, useMemo } from 'react';
@@ -527,30 +529,26 @@ export default function TicketsPage() {
   return (
     <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
       {/* Top Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900">Support Tickets</h1>
-            <Badge variant="outline" className="rounded-full px-2.5 py-0.5 text-xs font-bold bg-emerald-50 text-[#2e5b3e] border border-emerald-200/80">
-              {enrichedTickets.length} Total
-            </Badge>
-          </div>
-          <p className="text-xs text-gray-500 mt-0.5">
-            {profile?.role === 'client'
-              ? 'Real-time overview of your submitted technical support tickets and requests.'
-              : 'Monitor, manage, and resolve technical support tickets across clients.'}
-          </p>
-        </div>
-
-        {profile?.role === 'client' && (
-          <Button asChild className="rounded-lg px-4 h-9 text-xs font-bold bg-[#52ab76] hover:bg-[#439663] text-white shadow-xs transition-all">
-            <Link href="/tickets/new">
-              <Plus className="mr-1.5 h-3.5 w-3.5" />
-              Create Ticket
-            </Link>
-          </Button>
-        )}
-      </div>
+      <PageHeroBanner
+        title="Support Tickets"
+        subtitle={
+          profile?.role === 'client'
+            ? 'Real-time overview of your submitted technical support tickets and requests.'
+            : 'Monitor, manage, and resolve technical support tickets across clients.'
+        }
+        badge={`${enrichedTickets.length} Total`}
+        icon={<LifeBuoy className="h-5 w-5" />}
+        actions={
+          profile?.role === 'client' ? (
+            <Button asChild className="rounded-xl px-4 h-9 text-xs font-bold bg-white text-[#1d442d] hover:bg-emerald-50 shadow-xs transition-all">
+              <Link href="/tickets/new">
+                <Plus className="mr-1.5 h-3.5 w-3.5" />
+                Create Ticket
+              </Link>
+            </Button>
+          ) : undefined
+        }
+      />
 
       {/* KPI Cards Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">

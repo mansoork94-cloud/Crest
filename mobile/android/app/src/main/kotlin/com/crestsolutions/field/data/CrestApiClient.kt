@@ -967,6 +967,74 @@ class CrestApiClient(context: Context) {
         if (res.code !in 200..299) throw Exception("Failed to delete announcement (${res.code})")
     }
 
+    suspend fun getMyAssetVerification(): Result<MonthlyAssetVerificationSummary> = runCatching {
+        val res = request("GET", "/api/assets/verification")
+        if (res.code !in 200..299) throw Exception("Failed to load asset verification (${res.code})")
+        val obj = JSONObject(res.body.ifBlank { "{}" })
+        val win = obj.optJSONObject("window") ?: JSONObject()
+        val arr = obj.optJSONArray("myAssets") ?: JSONArray()
+        val items = mutableListOf<AssignedAssetVerificationItem>()
+        for (i in 0 until arr.length()) {
+            val a = arr.optJSONObject(i) ?: continue
+            val v = a.optJSONObject("verification")
+            items.add(
+                AssignedAssetVerificationItem(
+                    assetId = a.optString("assetId", ""),
+                    assetType = a.optString("assetType", "tool"),
+                    assetName = a.optString("assetName", "Asset"),
+                    subtitle = a.optString("subtitle", ""),
+                    serialOrPlate = a.optString("serialOrPlate", ""),
+                    currentCondition = a.optString("currentCondition", "Good"),
+                    verified = a.optBoolean("verified", false),
+                    verificationStatus = v?.optString("verificationStatus", "Verified") ?: "Verified",
+                    verifiedCondition = v?.optString("condition", a.optString("currentCondition", "Good")) ?: "Good",
+                    note = v?.optString("note", "") ?: ""
+                )
+            )
+        }
+        MonthlyAssetVerificationSummary(
+            month = win.optString("month", ""),
+            windowStartDate = win.optString("windowStartDate", ""),
+            deadlineDate = win.optString("deadlineDate", ""),
+            isVerificationWindow = win.optBoolean("isVerificationWindow", false),
+            daysUntilWindow = win.optInt("daysUntilWindow", 0),
+            totalAssigned = obj.optInt("totalAssigned", items.size),
+            verifiedCount = obj.optInt("verifiedCount", 0),
+            pendingCount = obj.optInt("pendingCount", 0),
+            myAssets = items
+        )
+    }
+
+    suspend fun submitAssetVerification(
+        month: String,
+        items: List<AssignedAssetVerificationItem>
+    ): Result<Int> = runCatching {
+        val arr = JSONArray()
+        items.forEach { item ->
+            arr.put(
+                JSONObject().apply {
+                    put("assetId", item.assetId)
+                    put("assetType", item.assetType)
+                    put("verificationStatus", item.verificationStatus)
+                    put("condition", item.verifiedCondition)
+                    put("note", item.note)
+                }
+            )
+        }
+        val payload = JSONObject().apply {
+            if (month.isNotBlank()) put("month", month)
+            put("items", arr)
+        }
+        val res = request("POST", "/api/assets/verification", payload)
+        if (res.code !in 200..299) {
+            val serverError = runCatching { JSONObject(res.body).optString("error") }
+                .getOrNull()
+                ?.takeIf { it.isNotBlank() }
+            throw Exception(serverError ?: "Asset verification failed (${res.code})")
+        }
+        runCatching { JSONObject(res.body).optInt("verifiedCount", items.size) }.getOrDefault(items.size)
+    }
+
     suspend fun getMyLeaveBalance(): Result<LeaveBalanceSummary> = runCatching {
         val res = request("GET", "/api/leave/my-balance")
         if (res.code !in 200..299) throw Exception("Failed to load leave balance (${res.code})")

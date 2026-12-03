@@ -24,9 +24,9 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
       <UnsavedChangesProvider>
         <SidebarProvider defaultOpen={true} suppressHydrationWarning>
           <AppSidebar />
-          <div className="flex flex-1 flex-col overflow-hidden" suppressHydrationWarning>
+          <div className="flex flex-1 flex-col min-w-0 overflow-x-clip" suppressHydrationWarning>
             <AppHeader />
-            <main className="flex-1 overflow-y-auto print:overflow-visible p-3 sm:p-4 print:p-0 bg-muted/5">
+            <main className="flex-1 min-w-0 print:overflow-visible p-3 sm:p-4 print:p-0 bg-muted/5">
               {children}
             </main>
           </div>

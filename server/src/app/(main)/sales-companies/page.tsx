@@ -1,5 +1,7 @@
 'use client';
 
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
+
 import { useState, useMemo } from 'react';
 import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
@@ -288,30 +290,23 @@ export default function SalesCompaniesPage() {
   return (
     <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
       {/* Top Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900">Sales Companies</h1>
-            <Badge
-              variant="outline"
-              className="rounded-full px-2.5 py-0.5 text-xs font-bold bg-emerald-50 text-[#2e5b3e] border border-emerald-200/80"
-            >
-              {companies?.length || 0} Total
-            </Badge>
-          </div>
-          <p className="text-xs text-gray-500 mt-0.5">Manage leads and prospect organizations in the sales pipeline.</p>
-        </div>
-
-        <Button
-          asChild
-          className="rounded-lg px-4 h-9 text-xs font-bold bg-[#52ab76] hover:bg-[#439663] text-white shadow-xs transition-all"
-        >
-          <Link href="/sales-companies/new">
-            <Plus className="mr-1.5 h-3.5 w-3.5" />
-            Add Company
-          </Link>
-        </Button>
-      </div>
+      <PageHeroBanner
+        title="Sales Companies"
+        subtitle="Manage leads and prospect organizations in the sales pipeline."
+        badge={`${companies?.length || 0} Total`}
+        icon={<Building2 className="h-5 w-5" />}
+        actions={
+          <Button
+            asChild
+            className="rounded-xl px-4 h-9 text-xs font-bold bg-white text-[#1d442d] hover:bg-emerald-50 shadow-xs transition-all"
+          >
+            <Link href="/sales-companies/new">
+              <Plus className="mr-1.5 h-3.5 w-3.5" />
+              Add Company
+            </Link>
+          </Button>
+        }
+      />
 
       {/* KPI Cards Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">

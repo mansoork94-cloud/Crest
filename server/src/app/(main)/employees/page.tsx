@@ -1,11 +1,15 @@
 'use client';
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { PageHeroBanner } from "@/components/layout/page-hero-banner";
 
 export default function EmployeesPage() {
   return (
-    <div>
-      <h1 className="text-3xl font-headline font-bold mb-6">Employees</h1>
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+      <PageHeroBanner
+        title="Employees"
+        subtitle="Manage employee profiles, HR records, and department assignments."
+      />
       <Card>
         <CardHeader>
           <CardTitle>Employee Management</CardTitle>

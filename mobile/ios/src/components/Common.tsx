@@ -12,7 +12,12 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../theme';
-import { AnnouncementItem, SpecialDayInfo } from '../types';
+import {
+  AnnouncementItem,
+  AssignedAssetVerificationItem,
+  MonthlyAssetVerificationSummary,
+  SpecialDayInfo,
+} from '../types';
 
 function resolveImageUri(raw: string | null | undefined, serverBaseUrl: string): string | null {
   if (!raw) return null;
@@ -622,6 +627,223 @@ export function AnnouncementsCard({
                 }}
               >
                 <Text style={{ fontSize: 13, fontWeight: '700', color: '#FFF' }}>Publish & Notify</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+    </View>
+  );
+}
+
+export function AssetVerificationCard({
+  summary,
+  isBusy,
+  onSubmitVerification,
+}: {
+  summary?: MonthlyAssetVerificationSummary | null;
+  isBusy?: boolean;
+  onSubmitVerification?: (month: string, items: AssignedAssetVerificationItem[]) => void;
+}) {
+  const [showModal, setShowModal] = useState(false);
+  const [drafts, setDrafts] = useState<AssignedAssetVerificationItem[]>([]);
+
+  if (!summary || !summary.myAssets || summary.myAssets.length === 0) return null;
+
+  const isDueNow = summary.isVerificationWindow && summary.pendingCount > 0;
+  const allVerified = summary.pendingCount === 0;
+  const bg = isDueNow ? '#FFFBEB' : allVerified ? '#ECFDF5' : '#FFF';
+  const border = isDueNow ? '#F59E0B' : allVerified ? '#6EE7B7' : '#E2E8F0';
+  const accent = isDueNow ? '#B45309' : allVerified ? Colors.forest : '#1E293B';
+
+  const openModal = () => {
+    setDrafts(summary.myAssets.map((a) => ({ ...a })));
+    setShowModal(true);
+  };
+
+  return (
+    <View
+      style={{
+        backgroundColor: bg,
+        borderRadius: 16,
+        borderWidth: 1,
+        borderColor: border,
+        paddingHorizontal: 14,
+        paddingVertical: 12,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 10,
+      }}
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+        <Ionicons
+          name={allVerified ? 'checkmark-circle' : 'shield-checkmark'}
+          size={22}
+          color={accent}
+        />
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={{ fontSize: 10, fontWeight: '800', color: accent, letterSpacing: 0.6 }}>
+            {isDueNow
+              ? `ASSET VERIFICATION DUE (${summary.month})`
+              : `MONTHLY ASSET VERIFICATION (${summary.month})`}
+          </Text>
+          <Text style={{ fontSize: 13, fontWeight: '700', color: Colors.text }}>
+            {allVerified
+              ? `All ${summary.totalAssigned} assigned asset(s) verified`
+              : `${summary.pendingCount} of ${summary.totalAssigned} asset(s) pending`}
+          </Text>
+          <Text style={{ fontSize: 11, color: Colors.textMuted }}>
+            Last 2 days of month ({summary.windowStartDate} – {summary.deadlineDate})
+          </Text>
+        </View>
+      </View>
+
+      <TouchableOpacity
+        disabled={isBusy}
+        onPress={openModal}
+        style={{
+          backgroundColor: isDueNow ? '#D97706' : Colors.forest,
+          borderRadius: 10,
+          paddingHorizontal: 11,
+          paddingVertical: 7,
+        }}
+      >
+        <Text style={{ fontSize: 11, fontWeight: '700', color: '#FFF' }}>
+          {allVerified ? 'Review' : 'Verify'}
+        </Text>
+      </TouchableOpacity>
+
+      <Modal visible={showModal} transparent animationType="slide" onRequestClose={() => setShowModal(false)}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 18 }}>
+          <View style={{ backgroundColor: '#FFF', borderRadius: 18, padding: 18, gap: 10, maxHeight: '85%' }}>
+            <Text style={{ fontSize: 16, fontWeight: '800', color: Colors.text }}>
+              Verify Assigned Assets ({summary.month})
+            </Text>
+            <Text style={{ fontSize: 11, color: Colors.textMuted }}>
+              Confirm status & condition for each assigned tool/vehicle. Damaged or Missing alerts Management immediately.
+            </Text>
+            <ScrollView contentContainerStyle={{ gap: 10 }}>
+              {drafts.map((item, idx) => (
+                <View
+                  key={`${item.assetType}-${item.assetId}`}
+                  style={{
+                    backgroundColor: '#F8FAFC',
+                    borderRadius: 12,
+                    borderWidth: 1,
+                    borderColor: '#E2E8F0',
+                    padding: 10,
+                    gap: 6,
+                  }}
+                >
+                  <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>{item.assetName}</Text>
+                  {(item.subtitle || item.serialOrPlate) && (
+                    <Text style={{ fontSize: 11, color: '#64748B' }}>
+                      {[item.subtitle, item.serialOrPlate ? `SN/Plate: ${item.serialOrPlate}` : '']
+                        .filter(Boolean)
+                        .join(' • ')}
+                    </Text>
+                  )}
+                  <View style={{ flexDirection: 'row', gap: 6 }}>
+                    {(['Verified', 'Damaged', 'Missing'] as const).map((st) => (
+                      <TouchableOpacity
+                        key={st}
+                        onPress={() =>
+                          setDrafts((prev) =>
+                            prev.map((d, i) =>
+                              i === idx
+                                ? {
+                                    ...d,
+                                    verificationStatus: st,
+                                    verifiedCondition: st === 'Damaged' ? 'Damaged' : d.verifiedCondition,
+                                  }
+                                : d
+                            )
+                          )
+                        }
+                        style={{
+                          flex: 1,
+                          paddingVertical: 6,
+                          borderRadius: 8,
+                          alignItems: 'center',
+                          borderWidth: 1,
+                          borderColor: item.verificationStatus === st ? Colors.forest : '#CBD5E1',
+                          backgroundColor: item.verificationStatus === st ? Colors.forest : '#FFF',
+                        }}
+                      >
+                        <Text
+                          style={{
+                            fontSize: 11,
+                            fontWeight: '700',
+                            color: item.verificationStatus === st ? '#FFF' : '#334155',
+                          }}
+                        >
+                          {st}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
+                    {['Good', 'Fair', 'Needs Repair', 'Damaged'].map((cond) => (
+                      <TouchableOpacity
+                        key={cond}
+                        onPress={() =>
+                          setDrafts((prev) =>
+                            prev.map((d, i) => (i === idx ? { ...d, verifiedCondition: cond } : d))
+                          )
+                        }
+                        style={{
+                          paddingHorizontal: 8,
+                          paddingVertical: 4,
+                          borderRadius: 12,
+                          borderWidth: 1,
+                          borderColor: item.verifiedCondition === cond ? '#0284C7' : '#CBD5E1',
+                          backgroundColor: item.verifiedCondition === cond ? '#E0F2FE' : '#FFF',
+                        }}
+                      >
+                        <Text style={{ fontSize: 10, fontWeight: '600', color: '#0F172A' }}>{cond}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                  <TextInput
+                    value={item.note}
+                    onChangeText={(txt) =>
+                      setDrafts((prev) => prev.map((d, i) => (i === idx ? { ...d, note: txt } : d)))
+                    }
+                    placeholder="Optional note..."
+                    style={{
+                      borderWidth: 1,
+                      borderColor: '#CBD5E1',
+                      borderRadius: 8,
+                      paddingHorizontal: 10,
+                      paddingVertical: 6,
+                      fontSize: 12,
+                      backgroundColor: '#FFF',
+                    }}
+                  />
+                </View>
+              ))}
+            </ScrollView>
+            <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 4 }}>
+              <TouchableOpacity onPress={() => setShowModal(false)} style={{ paddingHorizontal: 14, paddingVertical: 9 }}>
+                <Text style={{ fontSize: 13, fontWeight: '700', color: '#6B7280' }}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                disabled={isBusy}
+                onPress={() => {
+                  onSubmitVerification?.(summary.month, drafts);
+                  setShowModal(false);
+                }}
+                style={{
+                  backgroundColor: Colors.forest,
+                  borderRadius: 10,
+                  paddingHorizontal: 16,
+                  paddingVertical: 9,
+                }}
+              >
+                <Text style={{ fontSize: 13, fontWeight: '700', color: '#FFF' }}>
+                  Confirm & Verify ({drafts.length})
+                </Text>
               </TouchableOpacity>
             </View>
           </View>

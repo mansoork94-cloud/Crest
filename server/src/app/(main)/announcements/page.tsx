@@ -30,6 +30,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
 
 interface AnnouncementItem {
   id: string;
@@ -213,31 +214,23 @@ export default function AnnouncementsPage() {
   return (
     <div className="space-y-6 pb-10">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-2xl bg-emerald-100 text-emerald-800 shadow-xs">
-            <Megaphone className="h-6 w-6" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-extrabold tracking-tight text-gray-900">
-              Announcements
-            </h1>
-            <p className="text-sm text-gray-500">
-              Company broadcasts & role-targeted updates with instant notifications.
-            </p>
-          </div>
-        </div>
-
-        {canPublish && (
-          <Button
-            onClick={() => setShowCreate(true)}
-            className="rounded-xl bg-[#2e5b3e] hover:bg-[#244931] font-bold h-10 px-5 shadow-sm"
-          >
-            <Plus className="mr-2 h-4 w-4" />
-            New Announcement
-          </Button>
-        )}
-      </div>
+      <PageHeroBanner
+        title="Announcements"
+        subtitle="Company broadcasts & role-targeted updates with instant mobile push notifications."
+        badge={`${announcements.length} Broadcasts`}
+        icon={<Megaphone className="h-5 w-5" />}
+        actions={
+          canPublish ? (
+            <Button
+              onClick={() => setShowCreate(true)}
+              className="rounded-xl bg-white text-[#1d442d] hover:bg-emerald-50 font-bold h-9 px-4 shadow-xs text-xs"
+            >
+              <Plus className="mr-1.5 h-4 w-4" />
+              New Announcement
+            </Button>
+          ) : undefined
+        }
+      />
 
       {/* Filter bar */}
       <Card className="rounded-2xl border border-gray-100 shadow-2xs">

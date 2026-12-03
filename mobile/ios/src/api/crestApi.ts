@@ -317,6 +317,63 @@ export class CrestApiClient {
     if (!res.ok) throw new Error(res.json?.error || 'Failed to delete announcement');
   }
 
+  async getMyAssetVerification(): Promise<import('../types').MonthlyAssetVerificationSummary | null> {
+    try {
+      const res = await this.request('GET', '/api/assets/verification');
+      if (!res.ok || !res.json) return null;
+      const win = res.json.window || {};
+      const arr = Array.isArray(res.json.myAssets) ? res.json.myAssets : [];
+      return {
+        month: String(win.month || ''),
+        windowStartDate: String(win.windowStartDate || ''),
+        deadlineDate: String(win.deadlineDate || ''),
+        isVerificationWindow: Boolean(win.isVerificationWindow),
+        daysUntilWindow: Number(win.daysUntilWindow || 0),
+        totalAssigned: Number(res.json.totalAssigned || arr.length),
+        verifiedCount: Number(res.json.verifiedCount || 0),
+        pendingCount: Number(res.json.pendingCount || 0),
+        myAssets: arr.map((a: any) => ({
+          assetId: String(a.assetId || ''),
+          assetType: a.assetType === 'vehicle' ? 'vehicle' : 'tool',
+          assetName: String(a.assetName || 'Asset'),
+          subtitle: String(a.subtitle || ''),
+          serialOrPlate: String(a.serialOrPlate || ''),
+          currentCondition: String(a.currentCondition || 'Good'),
+          verified: Boolean(a.verified),
+          verificationStatus:
+            a.verification?.verificationStatus === 'Damaged' ||
+            a.verification?.verificationStatus === 'Missing'
+              ? a.verification.verificationStatus
+              : 'Verified',
+          verifiedCondition: String(
+            a.verification?.condition || a.currentCondition || 'Good'
+          ),
+          note: String(a.verification?.note || ''),
+        })),
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  async submitAssetVerification(
+    month: string,
+    items: import('../types').AssignedAssetVerificationItem[]
+  ): Promise<number> {
+    const res = await this.request('POST', '/api/assets/verification', {
+      month,
+      items: items.map((i) => ({
+        assetId: i.assetId,
+        assetType: i.assetType,
+        verificationStatus: i.verificationStatus,
+        condition: i.verifiedCondition,
+        note: i.note,
+      })),
+    });
+    if (!res.ok) throw new Error(res.json?.error || 'Asset verification failed');
+    return Number(res.json?.verifiedCount || items.length);
+  }
+
   async getStaffUsers(): Promise<StaffUser[]> {
     const res = await this.request('GET', '/api/db/users');
     if (!res.ok) return [];

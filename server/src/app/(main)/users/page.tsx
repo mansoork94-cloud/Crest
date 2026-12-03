@@ -1,5 +1,7 @@
 'use client';
 
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
+
 import { useEffect, useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/firebase/auth/auth-provider';
@@ -801,37 +803,30 @@ export default function UsersPage() {
   return (
     <div className="space-y-6 pb-12">
       {/* Top Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl sm:text-3xl font-headline font-bold tracking-tight">User Management</h1>
-            <Badge variant="outline" className="rounded-full px-3 py-0.5 text-xs font-semibold bg-primary/5 text-primary border-primary/20">
-              {users.length} Total
-            </Badge>
-          </div>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-            Manage user roles, duty statuses, security access, and organizational accounts.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => openBulkPasswordDialog('all')}
-            className="rounded-xl px-4 h-10 font-semibold border-amber-500/40 text-amber-700 hover:bg-amber-500/10 dark:text-amber-400"
-          >
-            <KeyRound className="mr-1.5 h-4 w-4" />
-            Change All Passwords
-          </Button>
-          <Button asChild className="rounded-xl px-5 h-10 font-semibold shadow-md shadow-primary/20 transition-all hover:scale-[1.02] active:scale-[0.98]">
-            <Link href="/signup">
-              <Plus className="mr-1.5 h-4 w-4" />
-              Add New User
-            </Link>
-          </Button>
-        </div>
-      </div>
+      <PageHeroBanner
+        title="User Management"
+        subtitle="Manage user roles, duty statuses, security access, and organizational accounts."
+        badge={`${users.length} Total`}
+        icon={<Briefcase className="h-5 w-5" />}
+        actions={
+          <>
+            <Button
+              type="button"
+              onClick={() => openBulkPasswordDialog('all')}
+              className="rounded-xl px-4 h-9 text-xs font-bold bg-amber-400 hover:bg-amber-300 text-amber-950 shadow-xs"
+            >
+              <KeyRound className="mr-1.5 h-4 w-4" />
+              Change All Passwords
+            </Button>
+            <Button asChild className="rounded-xl px-4 h-9 text-xs font-bold bg-white text-[#1d442d] hover:bg-emerald-50 shadow-xs transition-all">
+              <Link href="/signup">
+                <Plus className="mr-1.5 h-4 w-4" />
+                Add New User
+              </Link>
+            </Button>
+          </>
+        }
+      />
 
       {/* KPI Cards Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

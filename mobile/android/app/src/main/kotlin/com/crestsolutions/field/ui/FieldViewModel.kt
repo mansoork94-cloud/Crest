@@ -8,12 +8,14 @@ import com.crestsolutions.field.data.AdminMobileSummary
 import com.crestsolutions.field.data.AmcItem
 import com.crestsolutions.field.data.AnnouncementItem
 import com.crestsolutions.field.data.AppNotificationItem
+import com.crestsolutions.field.data.AssignedAssetVerificationItem
 import com.crestsolutions.field.data.AttendanceRecord
 import com.crestsolutions.field.data.AttendanceRequestItem
 import com.crestsolutions.field.data.CompanyProfileInfo
 import com.crestsolutions.field.data.CrestApiClient
 import com.crestsolutions.field.data.DailyScheduleSummary
 import com.crestsolutions.field.data.LeaveBalanceSummary
+import com.crestsolutions.field.data.MonthlyAssetVerificationSummary
 import com.crestsolutions.field.data.DailyTaskLogEntry
 import com.crestsolutions.field.data.GeneralTaskItem
 import com.crestsolutions.field.data.InspectionItemData
@@ -66,6 +68,7 @@ data class FieldUiState(
     val points: UserPointsSummary = UserPointsSummary(),
     val dailySchedule: DailyScheduleSummary = DailyScheduleSummary(),
     val leaveBalance: LeaveBalanceSummary = LeaveBalanceSummary(),
+    val assetVerification: MonthlyAssetVerificationSummary = MonthlyAssetVerificationSummary(),
     val announcements: List<AnnouncementItem> = emptyList(),
     val notifications: List<AppNotificationItem> = emptyList(),
     val scheduleDraft: ScheduleDraft? = null,
@@ -330,6 +333,7 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
             val pointsResult = api.getMyPoints()
             val scheduleResult = api.getMyDailySchedule()
             val leaveBalResult = api.getMyLeaveBalance()
+            val assetVerifResult = api.getMyAssetVerification()
             val announcementsResult = api.getAnnouncements()
             val notifResult = api.getNotifications(currentUser.uid)
             val loadedProjects = projResult.getOrElse { _uiState.value.projects }
@@ -364,11 +368,32 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
                     points = pointsResult.getOrElse { state.points },
                     dailySchedule = scheduleResult.getOrElse { state.dailySchedule },
                     leaveBalance = leaveBalResult.getOrElse { state.leaveBalance },
+                    assetVerification = assetVerifResult.getOrElse { state.assetVerification },
                     announcements = announcementsResult.getOrElse { state.announcements },
                     notifications = loadedNotifications,
                     errorMessage = firstError
                 )
             }
+        }
+    }
+
+    fun submitAssetVerification(month: String, items: List<AssignedAssetVerificationItem>) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isActionBusy = true, errorMessage = null) }
+            api.submitAssetVerification(month, items)
+                .onSuccess { count ->
+                    val fresh = api.getMyAssetVerification().getOrElse { _uiState.value.assetVerification }
+                    _uiState.update {
+                        it.copy(
+                            isActionBusy = false,
+                            assetVerification = fresh,
+                            statusMessage = "Verified $count assigned asset(s)"
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(isActionBusy = false, errorMessage = err.message) }
+                }
         }
     }
 

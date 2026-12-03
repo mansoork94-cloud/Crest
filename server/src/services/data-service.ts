@@ -521,14 +521,50 @@ export class DataService {
       if (payload.projectIds !== undefined) {
         payload.projectIds = this.toJsonStr(payload.projectIds, '[]');
       }
-      if (payload.dashboardSettings !== undefined) {
-        payload.dashboardSettings = this.toJsonStr(payload.dashboardSettings, '{}');
+
+      // Support both nested `dashboardSettings` objects AND Firestore-style dot-notation keys
+      // like `'dashboardSettings.amcColumns'`, `'dashboardSettings.projectColumns'`, etc.
+      const dotDashboardEntries = Object.entries(data || {}).filter(([k]) =>
+        k.startsWith('dashboardSettings.')
+      );
+      if (dotDashboardEntries.length > 0 || payload.dashboardSettings !== undefined) {
+        const existingUser = await db.user
+          .findUnique({ where: { id }, select: { dashboardSettings: true } })
+          .catch(() => null);
+        const mergedSettings: Record<string, any> = {
+          ...(this.parseJsonIfNeeded(existingUser?.dashboardSettings, {}) || {}),
+        };
+        if (payload.dashboardSettings !== undefined) {
+          const incomingObj =
+            typeof payload.dashboardSettings === 'string'
+              ? this.parseJsonIfNeeded(payload.dashboardSettings, {})
+              : payload.dashboardSettings;
+          if (incomingObj && typeof incomingObj === 'object') {
+            Object.assign(mergedSettings, incomingObj);
+          }
+        }
+        for (const [dotKey, val] of dotDashboardEntries) {
+          const subPath = dotKey.slice('dashboardSettings.'.length).split('.').filter(Boolean);
+          if (subPath.length === 0) continue;
+          let cursor: Record<string, any> = mergedSettings;
+          for (let i = 0; i < subPath.length - 1; i++) {
+            const seg = subPath[i];
+            if (!cursor[seg] || typeof cursor[seg] !== 'object') {
+              cursor[seg] = {};
+            }
+            cursor = cursor[seg];
+          }
+          cursor[subPath[subPath.length - 1]] = val;
+        }
+        payload.dashboardSettings = this.toJsonStr(mergedSettings, '{}');
       }
+
       if (payload.email && typeof payload.email === 'string') {
         payload.email = payload.email.trim();
       }
 
       const updated = await db.user.update({ where: { id }, data: payload });
+      this.invalidateCache('users');
       return this.normalizeUser(updated);
     } catch (e: any) {
       console.warn('DB updateUser error:', e?.message || e);

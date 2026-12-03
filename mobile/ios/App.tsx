@@ -39,10 +39,12 @@ import {
   AmcItem,
   AnnouncementItem,
   AppNotificationItem,
+  AssignedAssetVerificationItem,
   AttendanceRecord,
   AttendanceRequestItem,
   CompanyProfileInfo,
   DailyScheduleSummary,
+  MonthlyAssetVerificationSummary,
   DailyTaskLogEntry,
   GeneralTaskItem,
   InspectionItemData,
@@ -145,6 +147,8 @@ function CrestAppRoot() {
   });
   const [dailySchedule, setDailySchedule] = useState<DailyScheduleSummary | null>(null);
   const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
+  const [assetVerification, setAssetVerification] =
+    useState<MonthlyAssetVerificationSummary | null>(null);
   const [leaveBalance, setLeaveBalance] = useState<LeaveBalanceSummary | null>(null);
   const [attendances, setAttendances] = useState<AttendanceRecord[]>([]);
   const [projects, setProjects] = useState<ProjectItem[]>([]);
@@ -182,6 +186,7 @@ function CrestAppRoot() {
         staffRes,
         leaveBalRes,
         announcementsRes,
+        assetVerifRes,
       ] = await Promise.all([
         crestApi.getCompanyProfile(),
         crestApi.getUserPoints(),
@@ -197,12 +202,14 @@ function CrestAppRoot() {
         crestApi.getStaffUsers(),
         crestApi.getMyLeaveBalance(),
         crestApi.getAnnouncements(),
+        crestApi.getMyAssetVerification(),
       ]);
       setCompanyProfile(profileRes);
       setPoints(pointsRes);
       setDailySchedule(scheduleRes);
       setLeaveBalance(leaveBalRes);
       setAnnouncements(announcementsRes);
+      setAssetVerification(assetVerifRes);
       setAttendances(attRes);
       setProjects(projRes);
       setTroubleshootingList(tsRes);
@@ -233,6 +240,23 @@ function CrestAppRoot() {
       if (!silent) setRefreshing(false);
     }
   }, []);
+
+  const handleSubmitAssetVerification = useCallback(
+    async (month: string, items: AssignedAssetVerificationItem[]) => {
+      setIsBusy(true);
+      try {
+        const count = await crestApi.submitAssetVerification(month, items);
+        const fresh = await crestApi.getMyAssetVerification();
+        setAssetVerification(fresh);
+        showToast(`Verified ${count} assigned asset(s)`);
+      } catch (e: any) {
+        Alert.alert('Verification Failed', e?.message || 'Could not verify assets');
+      } finally {
+        setIsBusy(false);
+      }
+    },
+    [showToast]
+  );
 
   const handlePublishAnnouncement = useCallback(
     async (payload: {
@@ -999,6 +1023,8 @@ function CrestAppRoot() {
             points={points}
             dailySchedule={dailySchedule}
             leaveBalance={leaveBalance}
+            assetVerification={assetVerification}
+            onSubmitAssetVerification={handleSubmitAssetVerification}
             announcements={announcements}
             isBusy={isBusy}
             onPublishAnnouncement={handlePublishAnnouncement}

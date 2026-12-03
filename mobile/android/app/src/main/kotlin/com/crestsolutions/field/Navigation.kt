@@ -696,6 +696,10 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                     points = state.points,
                     dailySchedule = state.dailySchedule,
                     leaveBalance = state.leaveBalance,
+                    assetVerification = state.assetVerification,
+                    onSubmitAssetVerification = { month, items ->
+                        viewModel.submitAssetVerification(month, items)
+                    },
                     announcements = state.announcements,
                     isBusy = state.isActionBusy,
                     onPublishAnnouncement = { t, m, p, roles ->

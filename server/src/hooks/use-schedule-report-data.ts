@@ -140,13 +140,6 @@ export function useScheduleReportData(date: string | null, includeAllRoles = fal
                             if (!isEligibleStaff(user, includeAllRoles)) return null;
                             return { uid, displayName: user?.displayName || user?.email || '', role: 'viewer' as PPMVisitRole };
                         }).filter((m): m is PPMVisitMember => !!m && !!m.displayName);
-                } else {
-                    membersToShow = (visit.members || [])
-                        .filter(member => !offDayUids.includes(member.uid))
-                        .filter(member => {
-                            const userProfile = allUsers.find(u => u.uid === member.uid);
-                            return isEligibleStaff(userProfile, includeAllRoles);
-                        });
                 }
                 
                 visitsForDate.push({
@@ -185,15 +178,6 @@ export function useScheduleReportData(date: string | null, includeAllRoles = fal
                 if (!isEligibleStaff(user, includeAllRoles)) return null;
                 return { uid, displayName: user?.displayName || user?.email || '', role: 'viewer' };
             }).filter(m => m && m.displayName);
-        } else {
-            members = (appointment.members || [])
-                .filter(member => member.role !== 'owner') 
-                .filter(member => !offDayUids.includes(member.uid))
-                .filter(member => {
-                    const userProfile = allUsers.find(u => u.uid === member.uid);
-                    return isEligibleStaff(userProfile, includeAllRoles);
-                });
-            memberUids = members.map(m => m.uid);
         }
 
         return { ...appointment, members, memberUids, timeAtSite: timeAtSite || '', note: note || '' };
@@ -227,15 +211,6 @@ export function useScheduleReportData(date: string | null, includeAllRoles = fal
                 if (!isEligibleStaff(user, includeAllRoles)) return null;
                 return { uid, displayName: user?.displayName || user?.email || '', role: 'viewer' };
             }).filter(m => m && m.displayName);
-        } else {
-            members = (meeting.members || [])
-                .filter(member => member.role !== 'owner')
-                .filter(member => !offDayUids.includes(member.uid))
-                .filter(member => {
-                    const userProfile = allUsers.find(u => u.uid === member.uid);
-                    return isEligibleStaff(userProfile, includeAllRoles);
-                });
-            memberUids = members.map(m => m.uid);
         }
 
         return { ...meeting, members, memberUids, timeAtSite: timeAtSite || '', note: note || '' };
@@ -269,15 +244,6 @@ export function useScheduleReportData(date: string | null, includeAllRoles = fal
                     if (!isEligibleStaff(user, includeAllRoles)) return null;
                     return { uid, displayName: user?.displayName || user?.email || '', role: 'viewer' };
                 }).filter(m => m && m.displayName);
-            } else {
-                members = (visit.members || [])
-                    .filter(member => member.role !== 'owner')
-                    .filter(member => !offDayUids.includes(member.uid))
-                    .filter(member => {
-                        const userProfile = allUsers.find(u => u.uid === member.uid);
-                        return isEligibleStaff(userProfile, includeAllRoles);
-                    });
-                memberUids = members.map(m => m.uid);
             }
 
             return { ...visit, members, memberUids, timeAtSite: timeAtSite || '', note: note || '' };
@@ -296,12 +262,7 @@ export function useScheduleReportData(date: string | null, includeAllRoles = fal
         const timeAtSite = scheduleForDate?.times?.tickets?.[ticket.id];
         const note = scheduleForDate?.notes?.tickets?.[ticket.id];
         
-        const defaultUids = (ticket.assignedToUids || []).filter(uid => {
-            const user = allUsers.find(u => u.uid === uid);
-            return isEligibleStaff(user, includeAllRoles);
-        });
-
-        const effectiveIds = (assignedUids || defaultUids).filter(uid => !offDayUids.includes(uid));
+        const effectiveIds = (assignedUids || []).filter(uid => !offDayUids.includes(uid));
 
         const assignedTo = effectiveIds.map(uid => {
             const user = allUsers.find(u => u.uid === uid);
@@ -342,25 +303,9 @@ export function useScheduleReportData(date: string | null, includeAllRoles = fal
                 if (!isEligibleStaff(user, includeAllRoles)) return null;
                 return { uid, displayName: user?.displayName || user?.email || '', role: 'viewer' };
             }).filter(m => m && m.displayName);
-        } else {
-            members = (troubleshooting.members || [])
-                .filter(member => member.role !== 'owner')
-                .filter(member => !offDayUids.includes(member.uid))
-                .filter(member => {
-                    const userProfile = allUsers.find(u => u.uid === member.uid);
-                    return isEligibleStaff(userProfile, includeAllRoles);
-                });
-            memberUids = members.map(m => m.uid);
         }
 
-        // If the daily schedule explicitly overrides staff for this troubleshooting (e.g. Wipe All Staff -> []),
-        // respect the override instead of keeping old assistanceUids assigned.
-        const effectiveAssistanceUids = assignedUids
-            ? []
-            : (troubleshooting.assistanceUids || []).filter(uid => {
-                const user = allUsers.find(u => u.uid === uid);
-                return !offDayUids.includes(uid) && isEligibleStaff(user, includeAllRoles);
-            });
+        const effectiveAssistanceUids: string[] = [];
 
         return { ...troubleshooting, members, memberUids, assistanceUids: effectiveAssistanceUids, timeAtSite: timeAtSite || '', note: note || '' };
       });
@@ -385,15 +330,7 @@ export function useScheduleReportData(date: string | null, includeAllRoles = fal
         const timeAtSite = scheduleForDate?.times?.generalTasks?.[task.id];
         const note = scheduleForDate?.notes?.generalTasks?.[task.id];
         
-        const defaultUids = (task.members || [])
-            .filter(m => m.role !== 'owner')
-            .filter(m => {
-                const user = allUsers.find(u => u.uid === m.uid);
-                return isEligibleStaff(user, includeAllRoles);
-            })
-            .map(m => m.uid);
-
-        const effectiveIds = (assignedUids || defaultUids).filter(uid => !offDayUids.includes(uid));
+        const effectiveIds = (assignedUids || []).filter(uid => !offDayUids.includes(uid));
 
         const assignedTo = effectiveIds.map(uid => {
             const user = allUsers.find(u => u.uid === uid);
@@ -424,15 +361,7 @@ export function useScheduleReportData(date: string | null, includeAllRoles = fal
             const timeAtSite = scheduleForDate?.times?.inspections?.[inspection.id];
             const note = scheduleForDate?.notes?.inspections?.[inspection.id];
             
-            const defaultUids = (inspection.inspectors || [])
-                .filter(m => m.role !== 'owner')
-                .filter(m => {
-                    const user = allUsers.find(u => u.uid === m.uid);
-                    return isEligibleStaff(user, includeAllRoles);
-                })
-                .map(m => m.uid);
-
-            const effectiveIds = (assignedUids || defaultUids).filter(uid => !offDayUids.includes(uid));
+            const effectiveIds = (assignedUids || []).filter(uid => !offDayUids.includes(uid));
 
             const inspectors = effectiveIds.map(uid => {
                 const user = allUsers.find(u => u.uid === uid);
@@ -543,15 +472,7 @@ function getSafeWorkScopes(wsData: any): any[] {
       const timeAtSite: string | undefined = times?.[assignmentCategory]?.[itemId];
       const note: string | undefined = notes?.[assignmentCategory]?.[itemId];
       
-      const defaultUids = (item.members || [])
-        .filter((m: any) => m.role !== 'owner')
-        .filter((m: any) => {
-            const user = allUsers.find(u => u.uid === m.uid);
-            return isEligibleStaff(user, includeAllRoles);
-        })
-        .map((m: any) => m.uid);
-
-      const effectiveIds: string[] = (assignedUids || defaultUids).filter((uid: string) => !offDayUids.includes(uid));
+      const effectiveIds: string[] = (assignedUids || []).filter((uid: string) => !offDayUids.includes(uid));
 
       const membersToShow = effectiveIds.map((uid: string) => {
           const user = allUsers.find(u => u.uid === uid);

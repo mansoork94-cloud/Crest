@@ -8,6 +8,8 @@ import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebas
 import { useProjects } from '@/context/projects-context';
 import { apiDeleteDoc, apiUpdateDoc } from '@/lib/api-mutations';
 import { isPrivilegedRole } from '@/lib/access-filter';
+import { MonthlyAssetVerificationPanel } from '@/components/tools/monthly-asset-verification-panel';
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
 import type { GeneralTool, Project, ToolTransferLog, UserProfile } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
@@ -510,41 +512,38 @@ export default function ToolsAndAssetsPage() {
   return (
     <div className="space-y-4 p-3 sm:p-5 max-w-[1400px] mx-auto pb-12">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-gray-900 flex items-center gap-2">
-            <span className="p-2 rounded-xl bg-emerald-50 text-[#2e5b3e]">
-              <Wrench className="h-5 w-5" />
-            </span>
-            Tools &amp; Assets
-          </h1>
-          <p className="text-xs text-gray-500 mt-0.5">
-            Project equipment deployment, staff custody tracking, and instant Issue / Transfer / Return workflow.
-          </p>
-        </div>
+      <PageHeroBanner
+        title="Tools & Assets"
+        subtitle="Project equipment deployment, staff custody tracking, and instant Issue / Transfer / Return workflow."
+        badge={`${kpis.totalItems} Assets`}
+        icon={<Wrench className="h-5 w-5" />}
+        actions={
+          <>
+            {canManage && selectedToolIds.length > 0 && (
+              <Button
+                variant="destructive"
+                size="sm"
+                className="h-9 rounded-xl text-xs font-bold gap-1.5"
+                onClick={() => setShowBatchDeleteConfirm(true)}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Delete ({selectedToolIds.length})
+              </Button>
+            )}
+            {canManage && (
+              <Button asChild size="sm" className="h-9 rounded-xl bg-white text-[#1d442d] hover:bg-emerald-50 text-xs font-bold gap-1.5 shadow-xs">
+                <Link href="/tools-and-assets/new">
+                  <Plus className="h-4 w-4" />
+                  Add Tools / Assets
+                </Link>
+              </Button>
+            )}
+          </>
+        }
+      />
 
-        <div className="flex items-center gap-2">
-          {canManage && selectedToolIds.length > 0 && (
-            <Button
-              variant="destructive"
-              size="sm"
-              className="h-9 rounded-lg text-xs font-semibold gap-1.5"
-              onClick={() => setShowBatchDeleteConfirm(true)}
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              Delete ({selectedToolIds.length})
-            </Button>
-          )}
-          {canManage && (
-            <Button asChild size="sm" className="h-9 rounded-lg bg-[#2e5b3e] hover:bg-[#234730] text-xs font-semibold gap-1.5">
-              <Link href="/tools-and-assets/new">
-                <Plus className="h-4 w-4" />
-                Add Tools / Assets
-              </Link>
-            </Button>
-          )}
-        </div>
-      </div>
+      {/* Monthly Asset Verification Banner & Team Audit */}
+      <MonthlyAssetVerificationPanel />
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">

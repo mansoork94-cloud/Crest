@@ -56,10 +56,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.crestsolutions.field.data.AmcItem
 import com.crestsolutions.field.data.AnnouncementItem
+import com.crestsolutions.field.data.AssignedAssetVerificationItem
 import com.crestsolutions.field.data.AttendanceRecord
 import com.crestsolutions.field.data.DailyScheduleSummary
 import com.crestsolutions.field.data.GeneralTaskItem
 import com.crestsolutions.field.data.InspectionItemData
+import com.crestsolutions.field.data.MonthlyAssetVerificationSummary
 import com.crestsolutions.field.data.ProjectItem
 import com.crestsolutions.field.data.SiteVisitItem
 import com.crestsolutions.field.data.TroubleshootingItem
@@ -85,6 +87,8 @@ fun DashboardScreen(
     points: UserPointsSummary,
     dailySchedule: DailyScheduleSummary,
     leaveBalance: LeaveBalanceSummary = LeaveBalanceSummary(),
+    assetVerification: MonthlyAssetVerificationSummary = MonthlyAssetVerificationSummary(),
+    onSubmitAssetVerification: (String, List<AssignedAssetVerificationItem>) -> Unit = { _, _ -> },
     announcements: List<AnnouncementItem> = emptyList(),
     isBusy: Boolean = false,
     onPublishAnnouncement: (String, String, String, List<String>) -> Unit = { _, _, _, _ -> },
@@ -426,6 +430,17 @@ fun DashboardScreen(
         dailySchedule.specialDay?.let { specialDay ->
             item {
                 SpecialDayBannerCard(specialDay = specialDay)
+            }
+        }
+
+        // Monthly Asset Verification Card (shown whenever user holds assigned assets)
+        if (assetVerification.myAssets.isNotEmpty()) {
+            item {
+                AssetVerificationDashboardCard(
+                    summary = assetVerification,
+                    isBusy = isBusy,
+                    onSubmitVerification = onSubmitAssetVerification
+                )
             }
         }
 

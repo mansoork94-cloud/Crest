@@ -9,15 +9,17 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../theme';
-import { UserAvatar, SpecialDayBanner, AnnouncementsCard } from '../components/Common';
+import { UserAvatar, SpecialDayBanner, AnnouncementsCard, AssetVerificationCard } from '../components/Common';
 import {
   AmcItem,
   AnnouncementItem,
+  AssignedAssetVerificationItem,
   AttendanceRecord,
   DailyScheduleSummary,
   GeneralTaskItem,
   InspectionItemData,
   LeaveBalanceSummary,
+  MonthlyAssetVerificationSummary,
   ProjectItem,
   SiteVisitItem,
   TroubleshootingItem,
@@ -31,6 +33,8 @@ export function DashboardScreen({
   points,
   dailySchedule,
   leaveBalance,
+  assetVerification,
+  onSubmitAssetVerification,
   announcements = [],
   isBusy = false,
   onPublishAnnouncement,
@@ -57,6 +61,8 @@ export function DashboardScreen({
   points: UserPointsSummary;
   dailySchedule: DailyScheduleSummary | null;
   leaveBalance?: LeaveBalanceSummary | null;
+  assetVerification?: MonthlyAssetVerificationSummary | null;
+  onSubmitAssetVerification?: (month: string, items: AssignedAssetVerificationItem[]) => void;
   announcements?: AnnouncementItem[];
   isBusy?: boolean;
   onPublishAnnouncement?: (payload: {
@@ -338,6 +344,13 @@ export function DashboardScreen({
       {dailySchedule?.specialDay && (
         <SpecialDayBanner specialDay={dailySchedule.specialDay} />
       )}
+
+      {/* Monthly Asset Verification Card */}
+      <AssetVerificationCard
+        summary={assetVerification}
+        isBusy={isBusy}
+        onSubmitVerification={onSubmitAssetVerification}
+      />
 
       {/* Announcements Card */}
       <AnnouncementsCard

@@ -1,5 +1,7 @@
 'use client';
 
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
+
 import { useState, useMemo, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
@@ -492,32 +494,23 @@ export default function CctvCalculatorPage() {
     <div className="max-w-7xl mx-auto space-y-5 pb-12 p-4 sm:p-6">
       {/* Header Bar */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={() => router.back()}
-            className="h-10 w-10 rounded-xl hover:bg-muted shrink-0"
-          >
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-2xl sm:text-3xl font-headline font-bold tracking-tight text-foreground">
-                CCTV Engineering Calculator
-              </h1>
-              <Badge
-                variant="outline"
-                className="text-[10px] font-bold uppercase tracking-wider border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-              >
-                <Sparkles className="h-3 w-3 mr-1" /> Live V5 Engine
-              </Badge>
-            </div>
-            <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-              Real-time storage, RAID bay sizing, ADMCC/SIRA compliance, PoE/UPS power &amp; IEC 62676-4 DORI lens analysis.
-            </p>
-          </div>
-        </div>
+        <PageHeroBanner
+          title="CCTV Engineering Calculator"
+          subtitle="Real-time storage, RAID bay sizing, ADMCC/SIRA compliance, PoE/UPS power & IEC 62676-4 DORI lens analysis."
+          badge="Live V5 Engine"
+          icon={<Calculator className="h-5 w-5" />}
+          className="w-full"
+          actions={
+            <Button
+              type="button"
+              onClick={() => router.back()}
+              className="h-9 px-3.5 rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/20 text-xs font-bold"
+            >
+              <ArrowLeft className="h-4 w-4 mr-1.5" />
+              Back
+            </Button>
+          }
+        />
 
         <div className="flex items-center gap-2 flex-wrap">
           <div className="inline-flex rounded-xl bg-muted p-1 border border-border/60">

@@ -376,6 +376,31 @@ export interface AnnouncementItem {
   createdAt: string;
 }
 
+export interface AssignedAssetVerificationItem {
+  assetId: string;
+  assetType: 'tool' | 'vehicle';
+  assetName: string;
+  subtitle: string;
+  serialOrPlate: string;
+  currentCondition: string;
+  verified: boolean;
+  verificationStatus: 'Verified' | 'Damaged' | 'Missing';
+  verifiedCondition: string;
+  note: string;
+}
+
+export interface MonthlyAssetVerificationSummary {
+  month: string;
+  windowStartDate: string;
+  deadlineDate: string;
+  isVerificationWindow: boolean;
+  daysUntilWindow: number;
+  totalAssigned: number;
+  verifiedCount: number;
+  pendingCount: number;
+  myAssets: AssignedAssetVerificationItem[];
+}
+
 export interface DailyScheduleSummary {
   date: string;
   isToday: boolean;
