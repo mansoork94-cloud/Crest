@@ -208,7 +208,12 @@ class CrestApiClient(context: Context) {
             if (lng != null) put("checkInLongitude", lng)
         }
         val res = request("POST", "/api/db/timeAttendance", payload)
-        if (res.code !in 200..299) throw Exception("Check-in failed (${res.code})")
+        if (res.code !in 200..299) {
+            val serverError = runCatching { JSONObject(res.body).optString("error") }
+                .getOrNull()
+                ?.takeIf { it.isNotBlank() }
+            throw Exception(serverError ?: "Check-in failed (${res.code})")
+        }
     }
 
     suspend fun checkOut(recordId: String, lat: Double?, lng: Double?): Result<Unit> = runCatching {
@@ -218,7 +223,12 @@ class CrestApiClient(context: Context) {
             if (lng != null) put("checkOutLongitude", lng)
         }
         val res = request("PATCH", "/api/db/timeAttendance/$recordId", payload)
-        if (res.code !in 200..299) throw Exception("Check-out failed (${res.code})")
+        if (res.code !in 200..299) {
+            val serverError = runCatching { JSONObject(res.body).optString("error") }
+                .getOrNull()
+                ?.takeIf { it.isNotBlank() }
+            throw Exception(serverError ?: "Check-out failed (${res.code})")
+        }
     }
 
     suspend fun getProjects(userId: String, userRole: String = ""): Result<List<ProjectItem>> = runCatching {
@@ -876,13 +886,85 @@ class CrestApiClient(context: Context) {
                 )
             )
         }
+        val sdObj = obj.optJSONObject("specialDay")
+        val specialDay = sdObj?.let {
+            val sdTitle = it.optString("title", "").trim()
+            if (sdTitle.isNotEmpty()) {
+                SpecialDayInfo(
+                    title = sdTitle,
+                    badge = it.optString("badge", "SPECIAL DAY"),
+                    emoji = it.optString("emoji", "🎉"),
+                    message = it.optString("message", ""),
+                    isPublicHoliday = it.optBoolean("isPublicHoliday", false)
+                )
+            } else null
+        }
         DailyScheduleSummary(
             date = obj.optString("date", ""),
             isToday = obj.optBoolean("isToday", true),
             dayStatus = obj.optString("dayStatus").takeIf { it.isNotBlank() && it != "null" },
             offDayNote = obj.optString("offDayNote").takeIf { it.isNotBlank() && it != "null" },
+            specialDay = specialDay,
             items = entries
         )
+    }
+
+    suspend fun getAnnouncements(): Result<List<AnnouncementItem>> = runCatching {
+        val res = request("GET", "/api/announcements?limit=20")
+        if (res.code !in 200..299) throw Exception("Failed to load announcements (${res.code})")
+        val obj = JSONObject(res.body.ifBlank { "{}" })
+        val arr = obj.optJSONArray("announcements") ?: JSONArray()
+        val list = mutableListOf<AnnouncementItem>()
+        for (i in 0 until arr.length()) {
+            val a = arr.optJSONObject(i) ?: continue
+            val rolesArr = a.optJSONArray("targetRoles") ?: JSONArray()
+            val roles = mutableListOf<String>()
+            for (r in 0 until rolesArr.length()) {
+                val rv = rolesArr.optString(r, "").trim()
+                if (rv.isNotEmpty()) roles.add(rv)
+            }
+            list.add(
+                AnnouncementItem(
+                    id = a.optString("id", ""),
+                    title = a.optString("title", ""),
+                    message = a.optString("message", ""),
+                    priority = a.optString("priority", "normal"),
+                    targetRoles = roles.ifEmpty { listOf("all") },
+                    createdByName = a.optString("createdByName", "Management"),
+                    createdByRole = a.optString("createdByRole", "admin"),
+                    notifiedCount = a.optInt("notifiedCount", 0),
+                    createdAt = a.optString("createdAt", "")
+                )
+            )
+        }
+        list
+    }
+
+    suspend fun publishAnnouncement(
+        title: String,
+        message: String,
+        priority: String,
+        targetRoles: List<String>
+    ): Result<Int> = runCatching {
+        val payload = JSONObject().apply {
+            put("title", title.trim())
+            put("message", message.trim())
+            put("priority", priority)
+            put("targetRoles", JSONArray(targetRoles.ifEmpty { listOf("all") }))
+        }
+        val res = request("POST", "/api/announcements", payload)
+        if (res.code !in 200..299) {
+            val serverError = runCatching { JSONObject(res.body).optString("error") }
+                .getOrNull()
+                ?.takeIf { it.isNotBlank() }
+            throw Exception(serverError ?: "Failed to publish announcement (${res.code})")
+        }
+        runCatching { JSONObject(res.body).optInt("notifiedCount", 0) }.getOrDefault(0)
+    }
+
+    suspend fun deleteAnnouncement(id: String): Result<Unit> = runCatching {
+        val res = request("DELETE", "/api/announcements?id=$id")
+        if (res.code !in 200..299) throw Exception("Failed to delete announcement (${res.code})")
     }
 
     suspend fun getMyLeaveBalance(): Result<LeaveBalanceSummary> = runCatching {

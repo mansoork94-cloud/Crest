@@ -5,6 +5,7 @@ import { notifyAssignmentsOnCreate } from '@/lib/assignment-notifications';
 import { notifyPointsAchievedOnCreate } from '@/lib/points-notifications';
 import { notifyAdminsOnUserModuleChange } from '@/lib/admin-update-notifications';
 import { syncScheduleAssignmentsToModules } from '@/lib/schedule-assignment-sync';
+import { checkHolidayCheckInBlock } from '@/lib/holiday-checkin-guard';
 
 export async function GET(
   request: Request,
@@ -28,6 +29,22 @@ export async function POST(
     const { collection } = await params;
     const body = await request.json();
     const skipNotifications = request.headers.get('x-skip-notifications') === 'true';
+
+    // Block check-in on Public Holidays if the user is not assigned on that day's schedule
+    if (collection.toLowerCase() === 'timeattendance' && body?.userId) {
+      const holidayGuard = await checkHolidayCheckInBlock(body.userId, body.date);
+      if (holidayGuard.blocked) {
+        return NextResponse.json(
+          {
+            error: holidayGuard.reason,
+            code: 'PUBLIC_HOLIDAY_NO_SCHEDULE',
+            holidayName: holidayGuard.holidayName,
+          },
+          { status: 403 }
+        );
+      }
+    }
+
     const created = await DataService.createDoc(collection, body);
     if (!created) {
       return NextResponse.json(

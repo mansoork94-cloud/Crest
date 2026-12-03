@@ -1,6 +1,18 @@
-import React from 'react';
-import { View, Text, Image, StyleSheet, ViewStyle } from 'react-native';
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  Image,
+  StyleSheet,
+  ViewStyle,
+  TouchableOpacity,
+  Modal,
+  TextInput,
+  ScrollView,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../theme';
+import { AnnouncementItem, SpecialDayInfo } from '../types';
 
 function resolveImageUri(raw: string | null | undefined, serverBaseUrl: string): string | null {
   if (!raw) return null;
@@ -225,4 +237,396 @@ const styles = StyleSheet.create({
   progressFill: {
     backgroundColor: Colors.green,
   },
+  specialDayCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  specialDayEmojiWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  specialDayEmoji: {
+    fontSize: 22,
+  },
+  specialDayBadge: {
+    alignSelf: 'flex-start',
+    borderRadius: 6,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    marginBottom: 2,
+  },
+  specialDayBadgeText: {
+    fontSize: 9,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+    color: '#FFF',
+  },
+  specialDayTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  specialDayMsg: {
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: '500',
+    marginTop: 2,
+  },
 });
+
+export function SpecialDayBanner({ specialDay }: { specialDay: SpecialDayInfo }) {
+  const isHoliday = Boolean(specialDay.isPublicHoliday);
+  const bg = isHoliday ? '#FFFBEB' : '#EEF2FF';
+  const border = isHoliday ? '#FCD34D' : '#A5B4FC';
+  const emojiBg = isHoliday ? '#FDE68A' : '#C7D2FE';
+  const badgeBg = isHoliday ? '#D97706' : '#4F46E5';
+  const titleColor = isHoliday ? '#78350F' : '#1E1B4B';
+  const msgColor = isHoliday ? '#92400E' : '#3730A3';
+
+  return (
+    <View style={[styles.specialDayCard, { backgroundColor: bg, borderColor: border }]}>
+      <View style={[styles.specialDayEmojiWrap, { backgroundColor: emojiBg }]}>
+        <Text style={styles.specialDayEmoji}>{specialDay.emoji || '🎉'}</Text>
+      </View>
+      <View style={{ flex: 1 }}>
+        <View style={[styles.specialDayBadge, { backgroundColor: badgeBg }]}>
+          <Text style={styles.specialDayBadgeText}>
+            {(specialDay.badge || 'SPECIAL DAY').toUpperCase()}
+          </Text>
+        </View>
+        <Text style={[styles.specialDayTitle, { color: titleColor }]}>
+          {specialDay.title}
+        </Text>
+        {!!specialDay.message && (
+          <Text style={[styles.specialDayMsg, { color: msgColor }]}>
+            {specialDay.message}
+          </Text>
+        )}
+      </View>
+    </View>
+  );
+}
+
+const IOS_ANNOUNCEMENT_ROLES = [
+  { value: 'all', label: 'All Staff' },
+  { value: 'project staff', label: 'Project Staff' },
+  { value: 'sales', label: 'Sales' },
+  { value: 'office-staff', label: 'Office Staff' },
+  { value: 'supervisor', label: 'Supervisor' },
+  { value: 'storekeeper', label: 'Storekeeper' },
+  { value: 'manager', label: 'Manager' },
+  { value: 'admin', label: 'Admin' },
+  { value: 'client', label: 'Client' },
+];
+
+function iosRoleLabel(role: string): string {
+  const found = IOS_ANNOUNCEMENT_ROLES.find((r) => r.value === role.toLowerCase());
+  return found ? found.label : role;
+}
+
+export function AnnouncementsCard({
+  announcements,
+  canPublish,
+  isBusy,
+  onPublish,
+  onDelete,
+}: {
+  announcements: AnnouncementItem[];
+  canPublish: boolean;
+  isBusy?: boolean;
+  onPublish?: (payload: {
+    title: string;
+    message: string;
+    priority: 'normal' | 'important' | 'urgent';
+    targetRoles: string[];
+  }) => void;
+  onDelete?: (id: string) => void;
+}) {
+  const [showModal, setShowModal] = useState(false);
+  const [title, setTitle] = useState('');
+  const [message, setMessage] = useState('');
+  const [priority, setPriority] = useState<'normal' | 'important' | 'urgent'>('normal');
+  const [selectedRoles, setSelectedRoles] = useState<string[]>(['all']);
+
+  if (announcements.length === 0 && !canPublish) return null;
+
+  const toggleRole = (val: string) => {
+    if (val === 'all') {
+      setSelectedRoles(['all']);
+      return;
+    }
+    setSelectedRoles((prev) => {
+      const withoutAll = prev.filter((r) => r !== 'all');
+      const next = withoutAll.includes(val)
+        ? withoutAll.filter((r) => r !== val)
+        : [...withoutAll, val];
+      return next.length === 0 ? ['all'] : next;
+    });
+  };
+
+  return (
+    <View
+      style={{
+        backgroundColor: '#FFF',
+        borderRadius: 16,
+        borderWidth: 1,
+        borderColor: '#FDE68A',
+        overflow: 'hidden',
+      }}
+    >
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          backgroundColor: '#FFFBEB',
+          paddingHorizontal: 14,
+          paddingVertical: 10,
+        }}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+          <Ionicons name="megaphone" size={16} color="#B45309" />
+          <Text style={{ fontSize: 11, fontWeight: '800', color: '#92400E', letterSpacing: 0.7 }}>
+            ANNOUNCEMENTS
+          </Text>
+          {announcements.length > 0 && (
+            <View
+              style={{
+                backgroundColor: '#D97706',
+                borderRadius: 10,
+                paddingHorizontal: 7,
+                paddingVertical: 1,
+              }}
+            >
+              <Text style={{ fontSize: 10, fontWeight: '800', color: '#FFF' }}>
+                {announcements.length}
+              </Text>
+            </View>
+          )}
+        </View>
+        {canPublish && (
+          <TouchableOpacity
+            disabled={isBusy}
+            onPress={() => setShowModal(true)}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 3,
+              backgroundColor: Colors.forest,
+              borderRadius: 10,
+              paddingHorizontal: 10,
+              paddingVertical: 5,
+            }}
+          >
+            <Ionicons name="add" size={14} color="#FFF" />
+            <Text style={{ fontSize: 11, fontWeight: '700', color: '#FFF' }}>Announce</Text>
+          </TouchableOpacity>
+        )}
+      </View>
+
+      {announcements.length === 0 ? (
+        <Text style={{ fontSize: 12, color: Colors.textMuted, padding: 14 }}>
+          No announcements yet. Tap Announce to broadcast a role-targeted update.
+        </Text>
+      ) : (
+        announcements.slice(0, 3).map((item, idx) => {
+          const isUrgent = item.priority === 'urgent';
+          const isImportant = item.priority === 'important';
+          return (
+            <View
+              key={item.id}
+              style={{
+                paddingHorizontal: 14,
+                paddingVertical: 10,
+                borderTopWidth: idx > 0 ? 1 : 0,
+                borderTopColor: '#F3F4F6',
+                gap: 4,
+              }}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 5 }}>
+                  <View
+                    style={{
+                      backgroundColor: isUrgent ? '#FEE2E2' : isImportant ? '#FEF3C7' : '#ECFDF5',
+                      borderRadius: 6,
+                      paddingHorizontal: 6,
+                      paddingVertical: 2,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 9,
+                        fontWeight: '800',
+                        color: isUrgent ? '#B91C1C' : isImportant ? '#B45309' : Colors.forest,
+                      }}
+                    >
+                      {isUrgent ? 'URGENT' : isImportant ? 'IMPORTANT' : 'NOTICE'}
+                    </Text>
+                  </View>
+                  {item.targetRoles.map((r) => (
+                    <View
+                      key={r}
+                      style={{
+                        backgroundColor: '#F1F5F9',
+                        borderRadius: 6,
+                        paddingHorizontal: 6,
+                        paddingVertical: 2,
+                      }}
+                    >
+                      <Text style={{ fontSize: 9, fontWeight: '600', color: '#475569' }}>
+                        {iosRoleLabel(r)}
+                      </Text>
+                    </View>
+                  ))}
+                </ScrollView>
+                {canPublish && onDelete && (
+                  <TouchableOpacity disabled={isBusy} onPress={() => onDelete(item.id)}>
+                    <Ionicons name="trash-outline" size={15} color="#9CA3AF" />
+                  </TouchableOpacity>
+                )}
+              </View>
+              <Text style={{ fontSize: 14, fontWeight: '700', color: Colors.text }}>{item.title}</Text>
+              <Text style={{ fontSize: 12, lineHeight: 16, color: '#4B5563' }}>{item.message}</Text>
+              <Text style={{ fontSize: 10, fontWeight: '500', color: Colors.textMuted }}>
+                By {item.createdByName} ({iosRoleLabel(item.createdByRole)}) • Notified {item.notifiedCount}
+              </Text>
+            </View>
+          );
+        })
+      )}
+
+      <Modal visible={showModal} transparent animationType="slide" onRequestClose={() => setShowModal(false)}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 18 }}>
+          <View style={{ backgroundColor: '#FFF', borderRadius: 18, padding: 18, gap: 10, maxHeight: '85%' }}>
+            <Text style={{ fontSize: 17, fontWeight: '800', color: Colors.text }}>New Announcement</Text>
+            <ScrollView contentContainerStyle={{ gap: 10 }}>
+              <TextInput
+                value={title}
+                onChangeText={setTitle}
+                placeholder="Announcement Title"
+                style={{
+                  borderWidth: 1,
+                  borderColor: '#D1D5DB',
+                  borderRadius: 10,
+                  paddingHorizontal: 12,
+                  paddingVertical: 9,
+                  fontSize: 14,
+                }}
+              />
+              <TextInput
+                value={message}
+                onChangeText={setMessage}
+                placeholder="Write announcement details..."
+                multiline
+                numberOfLines={4}
+                style={{
+                  borderWidth: 1,
+                  borderColor: '#D1D5DB',
+                  borderRadius: 10,
+                  paddingHorizontal: 12,
+                  paddingVertical: 9,
+                  fontSize: 13,
+                  minHeight: 84,
+                  textAlignVertical: 'top',
+                }}
+              />
+              <Text style={{ fontSize: 11, fontWeight: '700', color: '#4B5563' }}>Priority</Text>
+              <View style={{ flexDirection: 'row', gap: 6 }}>
+                {(['normal', 'important', 'urgent'] as const).map((p) => (
+                  <TouchableOpacity
+                    key={p}
+                    onPress={() => setPriority(p)}
+                    style={{
+                      flex: 1,
+                      paddingVertical: 7,
+                      borderRadius: 10,
+                      alignItems: 'center',
+                      borderWidth: 1,
+                      borderColor: priority === p ? Colors.forest : '#D1D5DB',
+                      backgroundColor: priority === p ? Colors.forest : '#FFF',
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 11,
+                        fontWeight: '700',
+                        color: priority === p ? '#FFF' : '#374151',
+                        textTransform: 'capitalize',
+                      }}
+                    >
+                      {p}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+              <Text style={{ fontSize: 11, fontWeight: '700', color: '#4B5563' }}>
+                Target Roles (Notification Recipients)
+              </Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                {IOS_ANNOUNCEMENT_ROLES.map((opt) => {
+                  const active = selectedRoles.includes(opt.value);
+                  return (
+                    <TouchableOpacity
+                      key={opt.value}
+                      onPress={() => toggleRole(opt.value)}
+                      style={{
+                        paddingHorizontal: 10,
+                        paddingVertical: 6,
+                        borderRadius: 16,
+                        borderWidth: 1,
+                        borderColor: active ? Colors.forest : '#D1D5DB',
+                        backgroundColor: active ? Colors.forest : '#FFF',
+                      }}
+                    >
+                      <Text style={{ fontSize: 11, fontWeight: '700', color: active ? '#FFF' : '#374151' }}>
+                        {active ? '✓ ' : ''}
+                        {opt.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </ScrollView>
+            <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 4 }}>
+              <TouchableOpacity onPress={() => setShowModal(false)} style={{ paddingHorizontal: 14, paddingVertical: 9 }}>
+                <Text style={{ fontSize: 13, fontWeight: '700', color: '#6B7280' }}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                disabled={isBusy || title.trim().length < 2 || message.trim().length < 3}
+                onPress={() => {
+                  onPublish?.({
+                    title: title.trim(),
+                    message: message.trim(),
+                    priority,
+                    targetRoles: selectedRoles,
+                  });
+                  setTitle('');
+                  setMessage('');
+                  setPriority('normal');
+                  setSelectedRoles(['all']);
+                  setShowModal(false);
+                }}
+                style={{
+                  backgroundColor: Colors.forest,
+                  borderRadius: 10,
+                  paddingHorizontal: 16,
+                  paddingVertical: 9,
+                  opacity: isBusy || title.trim().length < 2 || message.trim().length < 3 ? 0.5 : 1,
+                }}
+              >
+                <Text style={{ fontSize: 13, fontWeight: '700', color: '#FFF' }}>Publish & Notify</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+    </View>
+  );
+}

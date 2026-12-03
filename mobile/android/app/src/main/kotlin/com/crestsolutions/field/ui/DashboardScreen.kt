@@ -1,5 +1,6 @@
 package com.crestsolutions.field.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -37,18 +38,24 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.crestsolutions.field.data.AmcItem
+import com.crestsolutions.field.data.AnnouncementItem
 import com.crestsolutions.field.data.AttendanceRecord
 import com.crestsolutions.field.data.DailyScheduleSummary
 import com.crestsolutions.field.data.GeneralTaskItem
@@ -62,8 +69,14 @@ import com.crestsolutions.field.data.UserSession
 import com.crestsolutions.field.ui.theme.CrestForest
 import com.crestsolutions.field.ui.theme.CrestGreen
 import com.crestsolutions.field.ui.theme.CrestMintBg
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlinx.coroutines.delay
 
 @Composable
 fun DashboardScreen(
@@ -72,6 +85,10 @@ fun DashboardScreen(
     points: UserPointsSummary,
     dailySchedule: DailyScheduleSummary,
     leaveBalance: LeaveBalanceSummary = LeaveBalanceSummary(),
+    announcements: List<AnnouncementItem> = emptyList(),
+    isBusy: Boolean = false,
+    onPublishAnnouncement: (String, String, String, List<String>) -> Unit = { _, _, _, _ -> },
+    onDeleteAnnouncement: (String) -> Unit = {},
     attendances: List<AttendanceRecord>,
     projects: List<ProjectItem>,
     troubleshootingList: List<TroubleshootingItem>,
@@ -93,6 +110,38 @@ fun DashboardScreen(
     }
     val isCheckedIn = todayAttendance != null && todayAttendance.checkOutTime.isNullOrBlank()
     val isCheckedOutToday = todayAttendance != null && !todayAttendance.checkOutTime.isNullOrBlank()
+
+    var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(isCheckedIn, todayAttendance?.checkInTime) {
+        if (isCheckedIn) {
+            nowMillis = System.currentTimeMillis()
+            while (true) {
+                delay(1000L)
+                nowMillis = System.currentTimeMillis()
+            }
+        }
+    }
+
+    val checkInEpochMs = remember(todayAttendance?.checkInTime) {
+        parseIsoEpochMillis(todayAttendance?.checkInTime)
+    }
+    val checkOutEpochMs = remember(todayAttendance?.checkOutTime) {
+        parseIsoEpochMillis(todayAttendance?.checkOutTime)
+    }
+    val elapsedSeconds = when {
+        isCheckedIn && checkInEpochMs != null -> ((nowMillis - checkInEpochMs) / 1000L).coerceAtLeast(0L)
+        isCheckedOutToday && checkInEpochMs != null && checkOutEpochMs != null ->
+            ((checkOutEpochMs - checkInEpochMs) / 1000L).coerceAtLeast(0L)
+        else -> null
+    }
+    val elapsedFormatted = elapsedSeconds?.let { formatElapsedHms(it) }
+    val checkInLocalTime = remember(checkInEpochMs) {
+        checkInEpochMs?.let {
+            Instant.ofEpochMilli(it)
+                .atZone(ZoneId.systemDefault())
+                .format(DateTimeFormatter.ofPattern("hh:mm a", Locale.getDefault()))
+        }
+    }
 
     val greeting = remember {
         val hour = LocalTime.now().hour
@@ -195,7 +244,7 @@ fun DashboardScreen(
                 }
 
                 val (pillBg, pillFg, pillText) = when {
-                    isCheckedIn -> Triple(CrestMintBg, CrestForest, "Checked In")
+                    isCheckedIn -> Triple(CrestMintBg, CrestForest, elapsedFormatted ?: "Checked In")
                     isCheckedOutToday -> Triple(Color(0xFFE0F2FE), Color(0xFF0369A1), "Shift Done")
                     else -> Triple(Color(0xFFFEF3C7), Color(0xFF92400E), "Check In")
                 }
@@ -209,19 +258,188 @@ fun DashboardScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.AccessTime,
-                        contentDescription = null,
-                        tint = pillFg,
-                        modifier = Modifier.size(14.dp)
-                    )
+                    if (isCheckedIn) {
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(CrestGreen)
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Default.AccessTime,
+                            contentDescription = null,
+                            tint = pillFg,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
                     Text(
                         text = pillText,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
+                        fontFamily = if (isCheckedIn && elapsedFormatted != null) FontFamily.Monospace else FontFamily.Default,
                         color = pillFg
                     )
                 }
+            }
+        }
+
+        // Live Shift Elapsed Timer Card (when Checked In or Shift Completed today)
+        if (isCheckedIn) {
+            item {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onOpenAttendance() },
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFECFDF5)),
+                    border = BorderStroke(1.dp, Color(0xFF6EE7B7)),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(8.dp)
+                                        .clip(CircleShape)
+                                        .background(CrestGreen)
+                                )
+                                Text(
+                                    text = "ACTIVE SHIFT • ON DUTY",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = 0.7.sp,
+                                    color = CrestForest
+                                )
+                            }
+                            Text(
+                                text = elapsedFormatted ?: "00:00:00",
+                                fontSize = 24.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontFamily = FontFamily.Monospace,
+                                color = Color(0xFF064E3B)
+                            )
+                            Text(
+                                text = if (checkInLocalTime != null) {
+                                    "Checked in at $checkInLocalTime • Tap to Check Out"
+                                } else {
+                                    "Shift in progress • Tap to Check Out"
+                                },
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = Color(0xFF047857),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(CrestForest)
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = "Check Out",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                            Icon(
+                                imageVector = Icons.Default.ChevronRight,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        } else if (isCheckedOutToday && elapsedFormatted != null) {
+            item {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onOpenAttendance() },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFF0F9FF)),
+                    border = BorderStroke(1.dp, Color(0xFFBAE6FD))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.CheckCircle,
+                                contentDescription = null,
+                                tint = Color(0xFF0284C7),
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Column {
+                                Text(
+                                    text = "Today's Shift Completed",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF0C4A6E)
+                                )
+                                Text(
+                                    text = if (checkInLocalTime != null) "Checked in at $checkInLocalTime" else "Attendance recorded",
+                                    fontSize = 11.sp,
+                                    color = Color(0xFF0369A1)
+                                )
+                            }
+                        }
+                        Text(
+                            text = elapsedFormatted,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontFamily = FontFamily.Monospace,
+                            color = Color(0xFF0369A1)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Special Day of the Year / Public Holiday Banner
+        dailySchedule.specialDay?.let { specialDay ->
+            item {
+                SpecialDayBannerCard(specialDay = specialDay)
+            }
+        }
+
+        // Announcements Card (All users see role-targeted announcements; Admin/Manager/Supervisor can publish)
+        val canPublishAnn = user.role.trim().lowercase() in setOf("admin", "administrator", "manager", "supervisor")
+        if (announcements.isNotEmpty() || canPublishAnn) {
+            item {
+                AnnouncementsDashboardCard(
+                    announcements = announcements,
+                    canPublish = canPublishAnn,
+                    isBusy = isBusy,
+                    onPublish = onPublishAnnouncement,
+                    onDelete = onDeleteAnnouncement
+                )
             }
         }
 
@@ -1295,4 +1513,19 @@ private fun UncompletedEntryCard(
             )
         }
     }
+}
+
+private fun parseIsoEpochMillis(raw: String?): Long? {
+    if (raw.isNullOrBlank()) return null
+    val trimmed = raw.trim()
+    return runCatching { Instant.parse(trimmed).toEpochMilli() }.getOrNull()
+        ?: runCatching { OffsetDateTime.parse(trimmed).toInstant().toEpochMilli() }.getOrNull()
+}
+
+private fun formatElapsedHms(totalSeconds: Long): String {
+    val safe = totalSeconds.coerceAtLeast(0L)
+    val h = safe / 3600L
+    val m = (safe % 3600L) / 60L
+    val s = safe % 60L
+    return String.format(Locale.US, "%02d:%02d:%02d", h, m, s)
 }

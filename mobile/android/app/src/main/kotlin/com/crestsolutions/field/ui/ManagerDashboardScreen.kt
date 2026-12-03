@@ -47,12 +47,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.crestsolutions.field.data.AdminMobileSummary
 import com.crestsolutions.field.data.AmcItem
+import com.crestsolutions.field.data.AnnouncementItem
 import com.crestsolutions.field.data.AppNotificationItem
 import com.crestsolutions.field.data.AttendanceRequestItem
 import com.crestsolutions.field.data.GeneralTaskItem
 import com.crestsolutions.field.data.InspectionItemData
 import com.crestsolutions.field.data.ProjectItem
 import com.crestsolutions.field.data.SiteVisitItem
+import com.crestsolutions.field.data.SpecialDayInfo
 import com.crestsolutions.field.data.ToolItem
 import com.crestsolutions.field.data.TroubleshootingItem
 import com.crestsolutions.field.data.UserSession
@@ -80,6 +82,10 @@ fun ManagerDashboardScreen(
     inspections: List<InspectionItemData>,
     tools: List<ToolItem>,
     notifications: List<AppNotificationItem>,
+    specialDay: SpecialDayInfo? = null,
+    announcements: List<AnnouncementItem> = emptyList(),
+    onPublishAnnouncement: (String, String, String, List<String>) -> Unit = { _, _, _, _ -> },
+    onDeleteAnnouncement: (String) -> Unit = {},
     isBusy: Boolean,
     onCreateSchedule: (String) -> Unit = {},
     onBroadcastSchedule: (String) -> Unit,
@@ -121,6 +127,24 @@ fun ManagerDashboardScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item { Spacer(modifier = Modifier.height(4.dp)) }
+
+        // Special Day of the Year / Public Holiday Banner
+        specialDay?.let { sd ->
+            item {
+                SpecialDayBannerCard(specialDay = sd)
+            }
+        }
+
+        // Announcements Card (Manager can publish role-targeted broadcasts)
+        item {
+            AnnouncementsDashboardCard(
+                announcements = announcements,
+                canPublish = true,
+                isBusy = isBusy,
+                onPublish = onPublishAnnouncement,
+                onDelete = onDeleteAnnouncement
+            )
+        }
 
         // Operations Hub Hero Card
         item {

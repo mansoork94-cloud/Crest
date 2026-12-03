@@ -53,10 +53,12 @@ import androidx.compose.ui.unit.sp
 import com.crestsolutions.field.data.AdminMobileSummary
 import com.crestsolutions.field.data.AdminUserRecord
 import com.crestsolutions.field.data.AmcItem
+import com.crestsolutions.field.data.AnnouncementItem
 import com.crestsolutions.field.data.AttendanceRequestItem
 import com.crestsolutions.field.data.GeneralTaskItem
 import com.crestsolutions.field.data.InspectionItemData
 import com.crestsolutions.field.data.ProjectItem
+import com.crestsolutions.field.data.SpecialDayInfo
 import com.crestsolutions.field.data.ToolItem
 import com.crestsolutions.field.data.TroubleshootingItem
 import com.crestsolutions.field.ui.theme.CrestForest
@@ -97,6 +99,10 @@ fun AdminOverviewScreen(
     generalTasks: List<GeneralTaskItem>,
     amcs: List<AmcItem>,
     tools: List<ToolItem>,
+    specialDay: SpecialDayInfo? = null,
+    announcements: List<AnnouncementItem> = emptyList(),
+    onPublishAnnouncement: (String, String, String, List<String>) -> Unit = { _, _, _, _ -> },
+    onDeleteAnnouncement: (String) -> Unit = {},
     isBusy: Boolean,
     onCreateSchedule: (String) -> Unit = {},
     onBroadcastSchedule: (String) -> Unit,
@@ -134,6 +140,24 @@ fun AdminOverviewScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item { Spacer(modifier = Modifier.height(4.dp)) }
+
+        // Special Day of the Year / Public Holiday Banner
+        specialDay?.let { sd ->
+            item {
+                SpecialDayBannerCard(specialDay = sd)
+            }
+        }
+
+        // Announcements Card (Admin can publish role-targeted broadcasts)
+        item {
+            AnnouncementsDashboardCard(
+                announcements = announcements,
+                canPublish = true,
+                isBusy = isBusy,
+                onPublish = onPublishAnnouncement,
+                onDelete = onDeleteAnnouncement
+            )
+        }
 
         // Executive Command Center Hero Card (Gradient + Workforce Readiness Meter)
         item {
@@ -757,6 +781,7 @@ fun AdminBusinessScreen(
     amcs: List<AmcItem>,
     inspections: List<InspectionItemData>,
     tools: List<ToolItem>,
+    specialDay: SpecialDayInfo? = null,
     isBusy: Boolean,
     onBroadcastSchedule: (String) -> Unit
 ) {

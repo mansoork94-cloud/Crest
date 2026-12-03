@@ -38,6 +38,7 @@ import {
   Search,
   PhoneForwarded,
   CalendarPlus,
+  Megaphone,
 } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/firebase/auth/auth-provider';
@@ -119,6 +120,36 @@ export default function AppSidebar() {
                     isCollapsed ? "max-w-0 opacity-0" : "max-w-[200px] opacity-100"
                   )}>
                     Dashboard
+                  </span>
+                </SafeLink>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+
+            {/* Announcements Link */}
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                asChild
+                isActive={pathname.startsWith('/announcements')}
+                tooltip="Announcements"
+                className={cn(
+                  "h-11 px-3.5 rounded-xl transition-all duration-200 group/item",
+                  pathname.startsWith('/announcements')
+                    ? "bg-gradient-to-r from-amber-500/25 via-amber-500/15 to-transparent text-white font-bold border-l-2 border-amber-400 shadow-sm shadow-amber-500/10"
+                    : "text-sidebar-foreground/80 hover:text-white hover:bg-white/5 hover:translate-x-0.5"
+                )}
+              >
+                <SafeLink href="/announcements">
+                  <div className={cn(
+                    "p-1.5 rounded-lg transition-colors",
+                    pathname.startsWith('/announcements') ? "bg-amber-500/20 text-amber-300" : "text-amber-400 group-hover/item:text-amber-200 group-hover/item:bg-amber-500/15"
+                  )}>
+                    <Megaphone className="h-4 w-4" />
+                  </div>
+                  <span className={cn(
+                    "font-medium text-sm transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap",
+                    isCollapsed ? "max-w-0 opacity-0" : "max-w-[200px] opacity-100"
+                  )}>
+                    Announcements
                   </span>
                 </SafeLink>
               </SidebarMenuButton>

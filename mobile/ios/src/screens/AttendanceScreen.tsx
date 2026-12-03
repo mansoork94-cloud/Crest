@@ -27,6 +27,15 @@ const REQUEST_TYPES = [
   'Half Day',
 ];
 
+const LEAVE_TYPE_OPTIONS = [
+  { value: 'Leave', label: 'Regular Leave / Off-Day' },
+  { value: 'Day in Lieu', label: 'Day in Lieu (Comp-Off)' },
+  { value: 'Advance Leave', label: 'Advance Leave' },
+  { value: 'Annual Leave', label: 'Annual Leave' },
+  { value: 'Sick Leave', label: 'Sick Leave' },
+  { value: 'Emergency Leave', label: 'Emergency Leave' },
+];
+
 function formatIsoTime(iso?: string | null): string {
   if (!iso) return '—';
   const d = new Date(iso);
@@ -58,6 +67,7 @@ export function AttendanceScreen({
   // Submit Request Modal
   const [showModal, setShowModal] = useState(false);
   const [reqType, setReqType] = useState('Leave');
+  const [leaveSubType, setLeaveSubType] = useState('');
   const todayStr = (() => {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -113,6 +123,10 @@ export function AttendanceScreen({
   };
 
   const handleSubmitRequest = async () => {
+    if (reqType === 'Leave' && !leaveSubType) {
+      Alert.alert('Leave Type Required', 'Please select a Leave Type before submitting.');
+      return;
+    }
     if (!startDate.trim() || reason.trim().length < 3) {
       Alert.alert('Missing Details', 'Please enter a valid date (YYYY-MM-DD) and reason.');
       return;
@@ -121,8 +135,9 @@ export function AttendanceScreen({
     try {
       const needsIn = ['Missed Check-In', 'Time Correction', 'Overtime'].includes(reqType);
       const needsOut = ['Missed Check-Out', 'Time Correction', 'Overtime'].includes(reqType);
+      const effectiveType = reqType === 'Leave' ? leaveSubType : reqType;
       const res = await crestApi.submitAttendanceRequest({
-        requestType: reqType,
+        requestType: effectiveType,
         startDate: startDate.trim(),
         endDate: reqType === 'Leave' ? endDate.trim() || startDate.trim() : startDate.trim(),
         requestedTimeIn: needsIn ? timeIn.trim() : null,
@@ -132,10 +147,11 @@ export function AttendanceScreen({
       });
       setShowModal(false);
       setReason('');
+      setLeaveSubType('');
       await loadRequests();
       Alert.alert(
         'Request Sent',
-        `Your ${reqType} request was submitted and pushed to ${res.notifiedAdmins} admin/manager(s).`
+        `Your ${effectiveType} request was submitted and pushed to ${res.notifiedAdmins} admin/manager(s).`
       );
     } catch (e: any) {
       Alert.alert('Error', e?.message || 'Could not submit request.');
@@ -411,6 +427,31 @@ export function AttendanceScreen({
                   </TouchableOpacity>
                 ))}
               </View>
+
+              {reqType === 'Leave' && (
+                <>
+                  <Text style={[styles.fieldLabel, !leaveSubType && { color: '#B45309' }]}>
+                    Leave Type *
+                  </Text>
+                  <View style={styles.chipWrap}>
+                    {LEAVE_TYPE_OPTIONS.map((opt) => {
+                      const active = leaveSubType === opt.value;
+                      return (
+                        <TouchableOpacity
+                          key={opt.value}
+                          style={[styles.chip, active && styles.chipActive]}
+                          onPress={() => setLeaveSubType(opt.value)}
+                        >
+                          <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                            {active ? '✓ ' : ''}
+                            {opt.label}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </>
+              )}
 
               <Text style={styles.fieldLabel}>
                 {reqType === 'Leave' ? 'Start Date (YYYY-MM-DD)' : 'Date (YYYY-MM-DD)'}

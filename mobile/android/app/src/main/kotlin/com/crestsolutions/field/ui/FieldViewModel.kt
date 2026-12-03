@@ -6,6 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.crestsolutions.field.data.AdminMobileSummary
 import com.crestsolutions.field.data.AmcItem
+import com.crestsolutions.field.data.AnnouncementItem
 import com.crestsolutions.field.data.AppNotificationItem
 import com.crestsolutions.field.data.AttendanceRecord
 import com.crestsolutions.field.data.AttendanceRequestItem
@@ -65,6 +66,7 @@ data class FieldUiState(
     val points: UserPointsSummary = UserPointsSummary(),
     val dailySchedule: DailyScheduleSummary = DailyScheduleSummary(),
     val leaveBalance: LeaveBalanceSummary = LeaveBalanceSummary(),
+    val announcements: List<AnnouncementItem> = emptyList(),
     val notifications: List<AppNotificationItem> = emptyList(),
     val scheduleDraft: ScheduleDraft? = null,
     val isLoadingScheduleDraft: Boolean = false
@@ -328,6 +330,7 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
             val pointsResult = api.getMyPoints()
             val scheduleResult = api.getMyDailySchedule()
             val leaveBalResult = api.getMyLeaveBalance()
+            val announcementsResult = api.getAnnouncements()
             val notifResult = api.getNotifications(currentUser.uid)
             val loadedProjects = projResult.getOrElse { _uiState.value.projects }
             val toolsResult = api.getTools(currentUser.uid, currentUser.role, loadedProjects.map { it.id }.toSet())
@@ -361,10 +364,55 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
                     points = pointsResult.getOrElse { state.points },
                     dailySchedule = scheduleResult.getOrElse { state.dailySchedule },
                     leaveBalance = leaveBalResult.getOrElse { state.leaveBalance },
+                    announcements = announcementsResult.getOrElse { state.announcements },
                     notifications = loadedNotifications,
                     errorMessage = firstError
                 )
             }
+        }
+    }
+
+    fun publishAnnouncement(
+        title: String,
+        message: String,
+        priority: String,
+        targetRoles: List<String>
+    ) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isActionBusy = true, errorMessage = null) }
+            api.publishAnnouncement(title, message, priority, targetRoles)
+                .onSuccess { count ->
+                    val fresh = api.getAnnouncements().getOrElse { _uiState.value.announcements }
+                    _uiState.update {
+                        it.copy(
+                            isActionBusy = false,
+                            announcements = fresh,
+                            statusMessage = "Announcement sent to $count user(s)"
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(isActionBusy = false, errorMessage = err.message) }
+                }
+        }
+    }
+
+    fun deleteAnnouncement(id: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isActionBusy = true, errorMessage = null) }
+            api.deleteAnnouncement(id)
+                .onSuccess {
+                    _uiState.update { state ->
+                        state.copy(
+                            isActionBusy = false,
+                            announcements = state.announcements.filterNot { it.id == id },
+                            statusMessage = "Announcement deleted"
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(isActionBusy = false, errorMessage = err.message) }
+                }
         }
     }
 

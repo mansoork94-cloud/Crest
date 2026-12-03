@@ -89,6 +89,15 @@ const REQUEST_TYPES: AttendanceRequestType[] = [
   'Half Day',
 ];
 
+const LEAVE_TYPE_OPTIONS = [
+  { value: 'Leave', label: 'Regular Leave / Off-Day' },
+  { value: 'Day in Lieu', label: 'Day in Lieu (Comp-Off)' },
+  { value: 'Advance Leave', label: 'Advance Leave' },
+  { value: 'Annual Leave', label: 'Annual Leave' },
+  { value: 'Sick Leave', label: 'Sick Leave' },
+  { value: 'Emergency Leave', label: 'Emergency Leave' },
+];
+
 const statusColors: Record<LeaveRequestStatus, string> = {
   Pending: 'bg-amber-50 text-amber-800 border-amber-200',
   Approved: 'bg-emerald-50 text-emerald-800 border-emerald-200',
@@ -181,6 +190,7 @@ function AttendancePageInner() {
   // Requests state (via dedicated Push-enabled API)
   const [requests, setRequests] = useState<LeaveRequest[]>([]);
   const [isRequestsLoading, setIsRequestsLoading] = useState(true);
+  const [publicHolidays, setPublicHolidays] = useState<Array<{ id: string; date: string; name: string; type: string }>>([]);
   const [reqStatusFilter, setReqStatusFilter] = useState<string>('all');
   const [reqTypeFilter, setReqTypeFilter] = useState<string>('all');
   const [reqSearch, setReqSearch] = useState('');
@@ -188,6 +198,7 @@ function AttendancePageInner() {
   // New Request Modal
   const [showNewRequestModal, setShowNewRequestModal] = useState(false);
   const [reqType, setReqType] = useState<AttendanceRequestType>('Leave');
+  const [reqLeaveSubType, setReqLeaveSubType] = useState<string>('');
   const [reqStartDate, setReqStartDate] = useState(todayStr);
   const [reqEndDate, setReqEndDate] = useState(todayStr);
   const [reqTimeIn, setReqTimeIn] = useState('09:00');
@@ -243,6 +254,18 @@ function AttendancePageInner() {
     loadRequests();
   }, [loadRequests]);
 
+  useEffect(() => {
+    if (!profile) return;
+    fetch('/api/admin/holidays')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (json && Array.isArray(json.holidays)) {
+          setPublicHolidays(json.holidays);
+        }
+      })
+      .catch(() => {});
+  }, [profile]);
+
   // Firestore collections
   const myAttendanceQuery = useMemoFirebase(() => {
     if (!firestore || !profile || !canDoAttendance) return null;
@@ -287,6 +310,53 @@ function AttendancePageInner() {
 
   const isCheckedIn = Boolean(latestAttendance && !latestAttendance.checkOutTime);
 
+  const todayHolidayBlock = useMemo(() => {
+    if (!profile?.uid) return null;
+    const holiday = publicHolidays.find((h) => String(h.date || '').slice(0, 10) === todayStr);
+    if (!holiday) return null;
+
+    const todaySchedule = (allSchedules || []).find(
+      (s) => String(s?.date || '').slice(0, 10) === todayStr
+    );
+    let isAssigned = false;
+    if (todaySchedule) {
+      const offSet = new Set<string>([
+        ...((todaySchedule.offDayUids || []) as string[]),
+        ...((todaySchedule.dayInLieuUids || []) as string[]),
+      ]);
+      if (!offSet.has(profile.uid)) {
+        let parsed: any = (todaySchedule as any).assignments;
+        if (typeof parsed === 'string') {
+          try {
+            parsed = JSON.parse(parsed);
+          } catch {
+            parsed = null;
+          }
+        }
+        if (parsed && typeof parsed === 'object') {
+          outer: for (const catMap of Object.values(parsed)) {
+            if (!catMap || typeof catMap !== 'object') continue;
+            for (const uids of Object.values(catMap as Record<string, any>)) {
+              if (Array.isArray(uids) && uids.includes(profile.uid)) {
+                isAssigned = true;
+                break outer;
+              }
+            }
+          }
+        }
+      }
+    }
+
+    if (isAssigned) return null;
+    const hType = holiday.type || 'Public Holiday';
+    const hName = holiday.name || 'Holiday';
+    return {
+      name: hName,
+      type: hType,
+      reason: `Check-in is not allowed on ${hType} (${hName}) because no schedule is assigned to you for today.`,
+    };
+  }, [publicHolidays, allSchedules, todayStr, profile?.uid]);
+
   useEffect(() => {
     if (!canDoAttendance) return;
     if (isCheckedIn && latestAttendance) {
@@ -314,6 +384,14 @@ function AttendancePageInner() {
 
   const handleCheckIn = () => {
     if (!firestore || !profile || !canDoAttendance) return;
+    if (todayHolidayBlock) {
+      toast({
+        variant: 'destructive',
+        title: 'Check-In Not Allowed',
+        description: todayHolidayBlock.reason,
+      });
+      return;
+    }
     if (!navigator.geolocation) {
       toast({ variant: 'destructive', title: 'Geolocation Unsupported', description: 'Your browser does not support GPS.' });
       return;
@@ -328,17 +406,26 @@ function AttendancePageInner() {
     }
     setIsPunching(true);
     navigator.geolocation.getCurrentPosition(
-      (position) => {
+      async (position) => {
         const { latitude, longitude } = position.coords;
-        addDocumentNonBlocking(collection(firestore, 'timeAttendance'), {
-          userId: profile.uid,
-          checkInTime: new Date().toISOString(),
-          date: todayStr,
-          checkInLatitude: latitude,
-          checkInLongitude: longitude,
-        });
-        setIsPunching(false);
-        toast({ title: 'Checked In', description: `GPS check-in recorded at ${format(new Date(), 'p')}` });
+        try {
+          await addDocumentNonBlocking(collection(firestore, 'timeAttendance'), {
+            userId: profile.uid,
+            checkInTime: new Date().toISOString(),
+            date: todayStr,
+            checkInLatitude: latitude,
+            checkInLongitude: longitude,
+          });
+          toast({ title: 'Checked In', description: `GPS check-in recorded at ${format(new Date(), 'p')}` });
+        } catch (err: any) {
+          toast({
+            variant: 'destructive',
+            title: 'Check-In Blocked',
+            description: err?.message || 'Unable to check in right now.',
+          });
+        } finally {
+          setIsPunching(false);
+        }
       },
       (error) => {
         setIsPunching(false);
@@ -390,6 +477,14 @@ function AttendancePageInner() {
   };
 
   const handleSubmitRequest = async () => {
+    if (reqType === 'Leave' && !reqLeaveSubType) {
+      toast({
+        variant: 'destructive',
+        title: 'Leave Type Required',
+        description: 'Please select a Leave Type before submitting.',
+      });
+      return;
+    }
     if (!reqStartDate || reqReason.trim().length < 3) {
       toast({
         variant: 'destructive',
@@ -403,12 +498,13 @@ function AttendancePageInner() {
       const needsIn = ['Missed Check-In', 'Time Correction', 'Overtime'].includes(reqType);
       const needsOut = ['Missed Check-Out', 'Time Correction', 'Overtime'].includes(reqType);
       const isMultiDay = reqType === 'Leave';
+      const effectiveRequestType = reqType === 'Leave' ? reqLeaveSubType : reqType;
 
       const res = await fetch('/api/attendance/requests', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          requestType: reqType,
+          requestType: effectiveRequestType,
           startDate: reqStartDate,
           endDate: isMultiDay ? reqEndDate || reqStartDate : reqStartDate,
           requestedTimeIn: needsIn ? reqTimeIn : null,
@@ -422,10 +518,11 @@ function AttendancePageInner() {
 
       toast({
         title: 'Request Sent to Admin',
-        description: `${reqType} request submitted. Push notification sent to ${json.notifiedAdmins ?? 0} admin/manager(s).`,
+        description: `${effectiveRequestType} request submitted. Push notification sent to ${json.notifiedAdmins ?? 0} admin/manager(s).`,
       });
       setShowNewRequestModal(false);
       setReqReason('');
+      setReqLeaveSubType('');
       await loadRequests();
     } catch (err: any) {
       toast({ variant: 'destructive', title: 'Submission Failed', description: err?.message });
@@ -903,15 +1000,22 @@ function AttendancePageInner() {
                   Check Out (GPS)
                 </Button>
               ) : (
-                <Button
-                  size="lg"
-                  onClick={handleCheckIn}
-                  disabled={isPunching}
-                  className="rounded-xl font-bold h-11 px-6 bg-[#2e5b3e] hover:bg-[#244931]"
-                >
-                  {isPunching ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <LogIn className="mr-2 h-4 w-4" />}
-                  Check In (GPS)
-                </Button>
+                <div className="flex flex-col items-end gap-1.5">
+                  <Button
+                    size="lg"
+                    onClick={handleCheckIn}
+                    disabled={isPunching || Boolean(todayHolidayBlock)}
+                    className="rounded-xl font-bold h-11 px-6 bg-[#2e5b3e] hover:bg-[#244931] disabled:opacity-50"
+                  >
+                    {isPunching ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <LogIn className="mr-2 h-4 w-4" />}
+                    {todayHolidayBlock ? 'Check-In Disabled (Holiday)' : 'Check In (GPS)'}
+                  </Button>
+                  {todayHolidayBlock && (
+                    <span className="text-[11px] font-medium text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg">
+                      {todayHolidayBlock.type}: {todayHolidayBlock.name} — No schedule assigned today
+                    </span>
+                  )}
+                </div>
               )}
             </div>
           </CardContent>
@@ -1740,6 +1844,24 @@ function AttendancePageInner() {
                 </SelectContent>
               </Select>
             </div>
+
+            {reqType === 'Leave' && (
+              <div className="space-y-1.5">
+                <Label>Leave Type *</Label>
+                <Select value={reqLeaveSubType} onValueChange={setReqLeaveSubType}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select Leave Type..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {LEAVE_TYPE_OPTIONS.map((opt) => (
+                      <SelectItem key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">

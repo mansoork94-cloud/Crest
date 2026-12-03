@@ -356,11 +356,32 @@ export interface DailyScheduleItem {
   isCompleted?: boolean;
 }
 
+export interface SpecialDayInfo {
+  title: string;
+  badge: string;
+  emoji: string;
+  message: string;
+  isPublicHoliday?: boolean;
+}
+
+export interface AnnouncementItem {
+  id: string;
+  title: string;
+  message: string;
+  priority: 'normal' | 'important' | 'urgent';
+  targetRoles: string[];
+  createdByName: string;
+  createdByRole: string;
+  notifiedCount: number;
+  createdAt: string;
+}
+
 export interface DailyScheduleSummary {
   date: string;
   isToday: boolean;
   dayStatus?: string | null;
   offDayNote?: string | null;
+  specialDay?: SpecialDayInfo | null;
   items: DailyScheduleItem[];
 }
 

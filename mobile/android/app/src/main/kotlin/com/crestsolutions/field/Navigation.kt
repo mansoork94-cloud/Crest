@@ -476,6 +476,12 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                         generalTasks = state.generalTasks,
                         amcs = state.amcs,
                         tools = state.tools,
+                        specialDay = state.dailySchedule.specialDay,
+                        announcements = state.announcements,
+                        onPublishAnnouncement = { t, m, p, roles ->
+                            viewModel.publishAnnouncement(t, m, p, roles)
+                        },
+                        onDeleteAnnouncement = { id -> viewModel.deleteAnnouncement(id) },
                         isBusy = state.isActionBusy,
                         onCreateSchedule = { date -> scheduleBuilderDate = date },
                         onBroadcastSchedule = { date -> viewModel.broadcastSchedulePush(date) },
@@ -628,6 +634,7 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                         amcs = state.amcs,
                         inspections = state.inspections,
                         tools = state.tools,
+                        specialDay = state.dailySchedule.specialDay,
                         isBusy = state.isActionBusy,
                         onBroadcastSchedule = { date -> viewModel.broadcastSchedulePush(date) }
                     )
@@ -645,6 +652,12 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                     inspections = state.inspections,
                     tools = state.tools,
                     notifications = state.notifications,
+                    specialDay = state.dailySchedule.specialDay,
+                    announcements = state.announcements,
+                    onPublishAnnouncement = { t, m, p, roles ->
+                        viewModel.publishAnnouncement(t, m, p, roles)
+                    },
+                    onDeleteAnnouncement = { id -> viewModel.deleteAnnouncement(id) },
                     isBusy = state.isActionBusy,
                     onCreateSchedule = { date -> scheduleBuilderDate = date },
                     onBroadcastSchedule = { date -> viewModel.broadcastSchedulePush(date) },
@@ -683,6 +696,12 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                     points = state.points,
                     dailySchedule = state.dailySchedule,
                     leaveBalance = state.leaveBalance,
+                    announcements = state.announcements,
+                    isBusy = state.isActionBusy,
+                    onPublishAnnouncement = { t, m, p, roles ->
+                        viewModel.publishAnnouncement(t, m, p, roles)
+                    },
+                    onDeleteAnnouncement = { id -> viewModel.deleteAnnouncement(id) },
                     attendances = state.attendances,
                     projects = state.projects,
                     troubleshootingList = state.troubleshootingList,

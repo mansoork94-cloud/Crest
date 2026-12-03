@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -9,9 +9,10 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../theme';
-import { UserAvatar } from '../components/Common';
+import { UserAvatar, SpecialDayBanner, AnnouncementsCard } from '../components/Common';
 import {
   AmcItem,
+  AnnouncementItem,
   AttendanceRecord,
   DailyScheduleSummary,
   GeneralTaskItem,
@@ -30,6 +31,10 @@ export function DashboardScreen({
   points,
   dailySchedule,
   leaveBalance,
+  announcements = [],
+  isBusy = false,
+  onPublishAnnouncement,
+  onDeleteAnnouncement,
   attendances,
   projects,
   troubleshootingList,
@@ -52,6 +57,15 @@ export function DashboardScreen({
   points: UserPointsSummary;
   dailySchedule: DailyScheduleSummary | null;
   leaveBalance?: LeaveBalanceSummary | null;
+  announcements?: AnnouncementItem[];
+  isBusy?: boolean;
+  onPublishAnnouncement?: (payload: {
+    title: string;
+    message: string;
+    priority: 'normal' | 'important' | 'urgent';
+    targetRoles: string[];
+  }) => void;
+  onDeleteAnnouncement?: (id: string) => void;
   attendances: AttendanceRecord[];
   projects: ProjectItem[];
   troubleshootingList: TroubleshootingItem[];
@@ -78,9 +92,43 @@ export function DashboardScreen({
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   })();
 
-  const isCheckedIn = attendances.some(
-    (a) => a.date === todayStr && !a.checkOutTime
-  );
+  const todayAttendance = attendances.find((a) => a.date === todayStr) || null;
+  const isCheckedIn = Boolean(todayAttendance && !todayAttendance.checkOutTime);
+  const isCheckedOutToday = Boolean(todayAttendance && todayAttendance.checkOutTime);
+
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  useEffect(() => {
+    if (!isCheckedIn) return;
+    setNowMs(Date.now());
+    const timer = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [isCheckedIn, todayAttendance?.checkInTime]);
+
+  const checkInMs = todayAttendance?.checkInTime
+    ? Date.parse(todayAttendance.checkInTime)
+    : NaN;
+  const checkOutMs = todayAttendance?.checkOutTime
+    ? Date.parse(todayAttendance.checkOutTime)
+    : NaN;
+
+  const formatElapsedHms = (totalSec: number) => {
+    const safe = Math.max(0, Math.floor(totalSec));
+    const h = Math.floor(safe / 3600);
+    const m = Math.floor((safe % 3600) / 60);
+    const s = safe % 60;
+    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  };
+
+  const elapsedFormatted =
+    isCheckedIn && !Number.isNaN(checkInMs)
+      ? formatElapsedHms((nowMs - checkInMs) / 1000)
+      : isCheckedOutToday && !Number.isNaN(checkInMs) && !Number.isNaN(checkOutMs)
+        ? formatElapsedHms((checkOutMs - checkInMs) / 1000)
+        : null;
+
+  const checkInLocalTime = !Number.isNaN(checkInMs)
+    ? new Date(checkInMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    : null;
 
   const openTs = troubleshootingList.filter(
     (t) => t.status.toLowerCase() !== 'resolved'
@@ -199,24 +247,108 @@ export function DashboardScreen({
           onPress={onOpenAttendance}
           style={[
             styles.attendPill,
-            { backgroundColor: isCheckedIn ? Colors.mintBg : '#FEF3C7' },
+            {
+              backgroundColor: isCheckedIn
+                ? Colors.mintBg
+                : isCheckedOutToday
+                  ? '#E0F2FE'
+                  : '#FEF3C7',
+            },
           ]}
         >
-          <Ionicons
-            name="time-outline"
-            size={14}
-            color={isCheckedIn ? Colors.forest : Colors.amberText}
-          />
+          {isCheckedIn ? (
+            <View style={styles.liveDot} />
+          ) : (
+            <Ionicons
+              name="time-outline"
+              size={14}
+              color={isCheckedOutToday ? '#0369A1' : Colors.amberText}
+            />
+          )}
           <Text
             style={[
               styles.attendText,
-              { color: isCheckedIn ? Colors.forest : Colors.amberText },
+              {
+                color: isCheckedIn
+                  ? Colors.forest
+                  : isCheckedOutToday
+                    ? '#0369A1'
+                    : Colors.amberText,
+                fontVariant: isCheckedIn ? ['tabular-nums'] : undefined,
+              },
             ]}
           >
-            {isCheckedIn ? 'Checked In' : 'Check In'}
+            {isCheckedIn
+              ? elapsedFormatted || 'Checked In'
+              : isCheckedOutToday
+                ? 'Shift Done'
+                : 'Check In'}
           </Text>
         </TouchableOpacity>
       </View>
+
+      {/* Active Shift Live Timer Card */}
+      {isCheckedIn && (
+        <TouchableOpacity
+          activeOpacity={0.85}
+          onPress={onOpenAttendance}
+          style={styles.activeShiftCard}
+        >
+          <View style={{ flex: 1, gap: 2 }}>
+            <View style={styles.activeShiftBadgeRow}>
+              <View style={styles.liveDotLg} />
+              <Text style={styles.activeShiftLabel}>ACTIVE SHIFT • ON DUTY</Text>
+            </View>
+            <Text style={styles.activeShiftTimer}>
+              {elapsedFormatted || '00:00:00'}
+            </Text>
+            <Text style={styles.activeShiftSub} numberOfLines={1}>
+              {checkInLocalTime
+                ? `Checked in at ${checkInLocalTime} • Tap to Check Out`
+                : 'Shift in progress • Tap to Check Out'}
+            </Text>
+          </View>
+          <View style={styles.checkOutBtn}>
+            <Text style={styles.checkOutBtnText}>Check Out</Text>
+            <Ionicons name="chevron-forward" size={14} color="#FFF" />
+          </View>
+        </TouchableOpacity>
+      )}
+
+      {!isCheckedIn && isCheckedOutToday && elapsedFormatted && (
+        <TouchableOpacity
+          activeOpacity={0.85}
+          onPress={onOpenAttendance}
+          style={styles.doneShiftCard}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+            <Ionicons name="checkmark-circle" size={18} color="#0284C7" />
+            <View>
+              <Text style={styles.doneShiftTitle}>Today's Shift Completed</Text>
+              <Text style={styles.doneShiftSub}>
+                {checkInLocalTime ? `Checked in at ${checkInLocalTime}` : 'Attendance recorded'}
+              </Text>
+            </View>
+          </View>
+          <Text style={styles.doneShiftTimer}>{elapsedFormatted}</Text>
+        </TouchableOpacity>
+      )}
+
+      {/* Special Day of the Year / Public Holiday Banner */}
+      {dailySchedule?.specialDay && (
+        <SpecialDayBanner specialDay={dailySchedule.specialDay} />
+      )}
+
+      {/* Announcements Card */}
+      <AnnouncementsCard
+        announcements={announcements}
+        canPublish={['admin', 'administrator', 'manager', 'supervisor'].includes(
+          String(user.role || '').trim().toLowerCase()
+        )}
+        isBusy={isBusy}
+        onPublish={onPublishAnnouncement}
+        onDelete={onDeleteAnnouncement}
+      />
 
       {/* Points Hero Card */}
       <View style={styles.pointsCard}>
@@ -579,4 +711,91 @@ const styles = StyleSheet.create({
   tileCount: { fontSize: 22, fontWeight: '900', color: Colors.text },
   tileLabel: { fontSize: 13, fontWeight: '700', color: Colors.text },
   tileSub: { fontSize: 11, color: Colors.textMuted },
+  liveDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: Colors.green,
+  },
+  liveDotLg: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: Colors.green,
+  },
+  activeShiftCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    backgroundColor: '#ECFDF5',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#6EE7B7',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  activeShiftBadgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  activeShiftLabel: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: Colors.forest,
+    letterSpacing: 0.7,
+  },
+  activeShiftTimer: {
+    fontSize: 24,
+    fontWeight: '900',
+    color: '#064E3B',
+    fontVariant: ['tabular-nums'],
+  },
+  activeShiftSub: {
+    fontSize: 11,
+    fontWeight: '500',
+    color: '#047857',
+  },
+  checkOutBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: Colors.forest,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  checkOutBtnText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#FFF',
+  },
+  doneShiftCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    backgroundColor: '#F0F9FF',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#BAE6FD',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  doneShiftTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#0C4A6E',
+  },
+  doneShiftSub: {
+    fontSize: 11,
+    color: '#0369A1',
+  },
+  doneShiftTimer: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#0369A1',
+    fontVariant: ['tabular-nums'],
+  },
 });

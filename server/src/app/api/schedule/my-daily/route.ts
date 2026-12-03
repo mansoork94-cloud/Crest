@@ -4,6 +4,7 @@ import { verifySessionToken } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { DataService } from '@/services/data-service';
 import { listPublicHolidays } from '@/lib/holidays';
+import { getSpecialDayForDate } from '@/lib/special-days';
 
 function isSundayDate(dateStr: string): boolean {
   const parts = String(dateStr || '').split('-').map(Number);
@@ -132,6 +133,7 @@ export async function GET() {
     }
 
     const { todayStr, tomorrowStr, hour: dubaiHour } = getDubaiNowParts();
+    const todaySpecialDay = getSpecialDayForDate(todayStr, holidayByDate.get(todayStr) || null);
 
     const sortedSchedules = [...(schedules || [])]
       .filter((s: any) => s?.date)
@@ -155,6 +157,7 @@ export async function GET() {
           ? `🎉 ${preferredHoliday.type}: ${preferredHoliday.name}`
           : '☀️ Sunday — Weekly Holiday',
         offDayNote: buildHolidayGreeting(preferredHoliday),
+        specialDay: todaySpecialDay,
         items: [],
       });
     }
@@ -171,6 +174,7 @@ export async function GET() {
         isToday: true,
         dayStatus: null,
         offDayNote: null,
+        specialDay: todaySpecialDay,
         items: [],
       });
     }
@@ -538,6 +542,7 @@ export async function GET() {
       isToday: targetDate === todayStr,
       dayStatus,
       offDayNote: finalOffDayNote,
+      specialDay: todaySpecialDay,
       items,
     });
   } catch (error: any) {

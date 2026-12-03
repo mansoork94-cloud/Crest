@@ -11,14 +11,16 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../theme';
-import { EmptyStateCard } from '../components/Common';
+import { EmptyStateCard, SpecialDayBanner, AnnouncementsCard } from '../components/Common';
 import {
   AdminMobileSummary,
   AmcItem,
+  AnnouncementItem,
   AttendanceRequestItem,
   GeneralTaskItem,
   InspectionItemData,
   ProjectItem,
+  SpecialDayInfo,
   ToolItem,
   TroubleshootingItem,
 } from '../types';
@@ -41,6 +43,10 @@ export function AdminOverviewScreen({
   generalTasks,
   amcs,
   tools,
+  specialDay,
+  announcements = [],
+  onPublishAnnouncement,
+  onDeleteAnnouncement,
   isBusy,
   onCreateSchedule,
   onBroadcastSchedule,
@@ -55,6 +61,15 @@ export function AdminOverviewScreen({
   generalTasks: GeneralTaskItem[];
   amcs: AmcItem[];
   tools: ToolItem[];
+  specialDay?: SpecialDayInfo | null;
+  announcements?: AnnouncementItem[];
+  onPublishAnnouncement?: (payload: {
+    title: string;
+    message: string;
+    priority: 'normal' | 'important' | 'urgent';
+    targetRoles: string[];
+  }) => void;
+  onDeleteAnnouncement?: (id: string) => void;
   isBusy: boolean;
   onCreateSchedule?: (date: string) => void;
   onBroadcastSchedule: (date: string) => void;
@@ -101,6 +116,18 @@ export function AdminOverviewScreen({
 
   return (
     <ScrollView style={styles.root} contentContainerStyle={styles.content}>
+      {/* Special Day of the Year / Public Holiday Banner */}
+      {specialDay && <SpecialDayBanner specialDay={specialDay} />}
+
+      {/* Announcements Card */}
+      <AnnouncementsCard
+        announcements={announcements}
+        canPublish={true}
+        isBusy={isBusy}
+        onPublish={onPublishAnnouncement}
+        onDelete={onDeleteAnnouncement}
+      />
+
       {/* Executive Command Banner */}
       <View style={styles.heroBanner}>
         <View style={styles.heroTop}>

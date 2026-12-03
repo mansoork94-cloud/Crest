@@ -242,11 +242,22 @@ export class CrestApiClient {
     try {
       const res = await this.request('GET', '/api/schedule/my-daily');
       if (!res.ok || !res.json) return null;
+      const sd = res.json.specialDay;
       return {
         date: res.json.date || new Date().toISOString().slice(0, 10),
         isToday: Boolean(res.json.isToday),
         dayStatus: cleanStr(res.json.dayStatus),
         offDayNote: cleanStr(res.json.offDayNote),
+        specialDay:
+          sd && sd.title
+            ? {
+                title: String(sd.title),
+                badge: String(sd.badge || 'SPECIAL DAY'),
+                emoji: String(sd.emoji || '🎉'),
+                message: String(sd.message || ''),
+                isPublicHoliday: Boolean(sd.isPublicHoliday),
+              }
+            : null,
         items: Array.isArray(res.json.items) ? res.json.items : [],
       };
     } catch {
@@ -268,6 +279,42 @@ export class CrestApiClient {
     } catch {
       return null;
     }
+  }
+
+  async getAnnouncements(): Promise<any[]> {
+    try {
+      const res = await this.request('GET', '/api/announcements?limit=20');
+      if (!res.ok || !Array.isArray(res.json?.announcements)) return [];
+      return res.json.announcements.map((a: any) => ({
+        id: String(a.id || ''),
+        title: String(a.title || ''),
+        message: String(a.message || ''),
+        priority: a.priority === 'urgent' || a.priority === 'important' ? a.priority : 'normal',
+        targetRoles: Array.isArray(a.targetRoles) && a.targetRoles.length > 0 ? a.targetRoles : ['all'],
+        createdByName: String(a.createdByName || 'Management'),
+        createdByRole: String(a.createdByRole || 'admin'),
+        notifiedCount: Number(a.notifiedCount || 0),
+        createdAt: String(a.createdAt || ''),
+      }));
+    } catch {
+      return [];
+    }
+  }
+
+  async publishAnnouncement(payload: {
+    title: string;
+    message: string;
+    priority: 'normal' | 'important' | 'urgent';
+    targetRoles: string[];
+  }): Promise<number> {
+    const res = await this.request('POST', '/api/announcements', payload);
+    if (!res.ok) throw new Error(res.json?.error || 'Failed to publish announcement');
+    return Number(res.json?.notifiedCount || 0);
+  }
+
+  async deleteAnnouncement(id: string): Promise<void> {
+    const res = await this.request('DELETE', `/api/announcements?id=${encodeURIComponent(id)}`);
+    if (!res.ok) throw new Error(res.json?.error || 'Failed to delete announcement');
   }
 
   async getStaffUsers(): Promise<StaffUser[]> {

@@ -192,11 +192,32 @@ data class DailyScheduleEntry(
     val isCompleted: Boolean = false
 )
 
+data class SpecialDayInfo(
+    val title: String,
+    val badge: String,
+    val emoji: String,
+    val message: String,
+    val isPublicHoliday: Boolean = false
+)
+
+data class AnnouncementItem(
+    val id: String,
+    val title: String,
+    val message: String,
+    val priority: String = "normal",
+    val targetRoles: List<String> = listOf("all"),
+    val createdByName: String = "",
+    val createdByRole: String = "",
+    val notifiedCount: Int = 0,
+    val createdAt: String = ""
+)
+
 data class DailyScheduleSummary(
     val date: String = "",
     val isToday: Boolean = true,
     val dayStatus: String? = null,
     val offDayNote: String? = null,
+    val specialDay: SpecialDayInfo? = null,
     val items: List<DailyScheduleEntry> = emptyList()
 )
 

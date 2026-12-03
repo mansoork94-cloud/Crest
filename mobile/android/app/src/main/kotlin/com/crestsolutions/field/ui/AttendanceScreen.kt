@@ -83,6 +83,15 @@ private val REQUEST_TYPES = listOf(
     "Half Day"
 )
 
+private val LEAVE_TYPE_OPTIONS = listOf(
+    "Leave" to "Regular Leave / Off-Day",
+    "Day in Lieu" to "Day in Lieu (Comp-Off)",
+    "Advance Leave" to "Advance Leave",
+    "Annual Leave" to "Annual Leave",
+    "Sick Leave" to "Sick Leave",
+    "Emergency Leave" to "Emergency Leave"
+)
+
 @Composable
 fun AttendanceScreen(
     attendances: List<AttendanceRecord>,
@@ -116,6 +125,7 @@ fun AttendanceScreen(
     // New Request Dialog state
     var showNewRequestDialog by remember { mutableStateOf(false) }
     var reqType by remember { mutableStateOf("Leave") }
+    var leaveSubType by remember { mutableStateOf("") }
     var startDate by remember { mutableStateOf(today) }
     var endDate by remember { mutableStateOf(today) }
     var timeIn by remember { mutableStateOf("09:00") }
@@ -591,6 +601,32 @@ fun AttendanceScreen(
                         }
                     }
 
+                    if (reqType == "Leave") {
+                        Text(
+                            text = "Leave Type *",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (leaveSubType.isBlank()) Color(0xFFB45309) else Color.Gray
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            LEAVE_TYPE_OPTIONS.forEach { (ltValue, ltLabel) ->
+                                val selected = leaveSubType == ltValue
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = { leaveSubType = ltValue },
+                                    label = {
+                                        Text(
+                                            text = if (selected) "✓ $ltLabel" else ltLabel,
+                                            fontSize = 12.sp,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                        )
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                    }
+
                     OutlinedTextField(
                         value = startDate,
                         onValueChange = { startDate = it },
@@ -649,13 +685,15 @@ fun AttendanceScreen(
                 }
             },
             confirmButton = {
+                val leaveTypeValid = reqType != "Leave" || leaveSubType.isNotBlank()
                 Button(
                     onClick = {
-                        if (startDate.isNotBlank() && reason.trim().length >= 3) {
+                        if (startDate.isNotBlank() && reason.trim().length >= 3 && leaveTypeValid) {
                             val needsIn = reqType in listOf("Missed Check-In", "Time Correction", "Overtime")
                             val needsOut = reqType in listOf("Missed Check-Out", "Time Correction", "Overtime")
+                            val effectiveType = if (reqType == "Leave") leaveSubType else reqType
                             onSubmitRequest(
-                                reqType,
+                                effectiveType,
                                 startDate.trim(),
                                 if (reqType == "Leave") endDate.trim().ifBlank { startDate.trim() } else startDate.trim(),
                                 if (needsIn) timeIn.trim() else null,
@@ -664,10 +702,11 @@ fun AttendanceScreen(
                                 reason.trim()
                             )
                             reason = ""
+                            leaveSubType = ""
                             showNewRequestDialog = false
                         }
                     },
-                    enabled = !isBusy && startDate.isNotBlank() && reason.trim().length >= 3,
+                    enabled = !isBusy && startDate.isNotBlank() && reason.trim().length >= 3 && leaveTypeValid,
                     colors = ButtonDefaults.buttonColors(containerColor = CrestForest)
                 ) {
                     Text("Send Request")

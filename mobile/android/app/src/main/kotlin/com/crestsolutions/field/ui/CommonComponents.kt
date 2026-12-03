@@ -2,24 +2,40 @@ package com.crestsolutions.field.ui
 
 import android.graphics.BitmapFactory
 import android.util.Base64
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Campaign
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,6 +54,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.crestsolutions.field.data.AnnouncementItem
+import com.crestsolutions.field.data.SpecialDayInfo
 import com.crestsolutions.field.ui.theme.CrestForest
 import com.crestsolutions.field.ui.theme.CrestGreen
 import kotlinx.coroutines.Dispatchers
@@ -272,5 +290,413 @@ fun EmptyStateCard(
                 color = Color.Gray
             )
         }
+    }
+}
+
+@Composable
+fun SpecialDayBannerCard(
+    specialDay: SpecialDayInfo
+) {
+    val isHoliday = specialDay.isPublicHoliday
+    val gradientColors = if (isHoliday) {
+        listOf(Color(0xFFFFFBEB), Color(0xFFFEF3C7))
+    } else {
+        listOf(Color(0xFFEEF2FF), Color(0xFFE0E7FF))
+    }
+    val borderColor = if (isHoliday) Color(0xFFFCD34D) else Color(0xFFA5B4FC)
+    val badgeBg = if (isHoliday) Color(0xFFD97706) else Color(0xFF4F46E5)
+    val titleColor = if (isHoliday) Color(0xFF78350F) else Color(0xFF1E1B4B)
+    val msgColor = if (isHoliday) Color(0xFF92400E) else Color(0xFF3730A3)
+    val emojiBg = if (isHoliday) Color(0xFFFDE68A) else Color(0xFFC7D2FE)
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, borderColor),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Brush.horizontalGradient(gradientColors))
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(emojiBg),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = specialDay.emoji.ifBlank { "🎉" },
+                    fontSize = 22.sp
+                )
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(badgeBg)
+                        .padding(horizontal = 7.dp, vertical = 2.dp)
+                ) {
+                    Text(
+                        text = specialDay.badge.uppercase(),
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 0.6.sp,
+                        color = Color.White
+                    )
+                }
+                Text(
+                    text = specialDay.title,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = titleColor
+                )
+                if (specialDay.message.isNotBlank()) {
+                    Text(
+                        text = specialDay.message,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = msgColor
+                    )
+                }
+            }
+        }
+    }
+}
+
+private val ANNOUNCEMENT_ROLE_OPTIONS = listOf(
+    "all" to "All Staff",
+    "project staff" to "Project Staff",
+    "sales" to "Sales",
+    "office-staff" to "Office Staff",
+    "supervisor" to "Supervisor",
+    "storekeeper" to "Storekeeper",
+    "manager" to "Manager",
+    "admin" to "Admin",
+    "client" to "Client"
+)
+
+private fun announcementRoleLabel(role: String): String {
+    return ANNOUNCEMENT_ROLE_OPTIONS.firstOrNull { it.first.equals(role, ignoreCase = true) }?.second
+        ?: role.replaceFirstChar { it.uppercaseChar() }
+}
+
+@Composable
+fun AnnouncementsDashboardCard(
+    announcements: List<AnnouncementItem>,
+    canPublish: Boolean,
+    isBusy: Boolean = false,
+    onPublish: (title: String, message: String, priority: String, targetRoles: List<String>) -> Unit = { _, _, _, _ -> },
+    onDelete: (id: String) -> Unit = {}
+) {
+    if (announcements.isEmpty() && !canPublish) return
+
+    var showComposer by remember { mutableStateOf(false) }
+    var title by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf("") }
+    var priority by remember { mutableStateOf("normal") }
+    var selectedRoles by remember { mutableStateOf(listOf("all")) }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        border = BorderStroke(1.dp, Color(0xFFFDE68A)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color(0xFFFFFBEB))
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Campaign,
+                        contentDescription = null,
+                        tint = Color(0xFFB45309),
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = "ANNOUNCEMENTS",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 0.7.sp,
+                        color = Color(0xFF92400E)
+                    )
+                    if (announcements.isNotEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color(0xFFD97706))
+                                .padding(horizontal = 7.dp, vertical = 1.dp)
+                        ) {
+                            Text(
+                                text = "${announcements.size}",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                        }
+                    }
+                }
+                if (canPublish) {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(CrestForest)
+                            .clickable(enabled = !isBusy) { showComposer = true }
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = "Announce",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                    }
+                }
+            }
+
+            if (announcements.isEmpty()) {
+                Text(
+                    text = "No announcements yet. Tap Announce to broadcast a role-targeted update.",
+                    fontSize = 12.sp,
+                    color = Color(0xFF6B7280),
+                    modifier = Modifier.padding(14.dp)
+                )
+            } else {
+                announcements.take(3).forEachIndexed { idx, item ->
+                    if (idx > 0) {
+                        HorizontalDivider(color = Color(0xFFF3F4F6))
+                    }
+                    val isUrgent = item.priority.equals("urgent", ignoreCase = true)
+                    val isImportant = item.priority.equals("important", ignoreCase = true)
+                    val pBg = when {
+                        isUrgent -> Color(0xFFFEE2E2)
+                        isImportant -> Color(0xFFFEF3C7)
+                        else -> Color(0xFFECFDF5)
+                    }
+                    val pFg = when {
+                        isUrgent -> Color(0xFFB91C1C)
+                        isImportant -> Color(0xFFB45309)
+                        else -> CrestForest
+                    }
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(pBg)
+                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                ) {
+                                    Text(
+                                        text = when {
+                                            isUrgent -> "URGENT"
+                                            isImportant -> "IMPORTANT"
+                                            else -> "NOTICE"
+                                        },
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = pFg
+                                    )
+                                }
+                                item.targetRoles.forEach { r ->
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(Color(0xFFF1F5F9))
+                                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                                    ) {
+                                        Text(
+                                            text = announcementRoleLabel(r),
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = Color(0xFF475569)
+                                        )
+                                    }
+                                }
+                            }
+                            if (canPublish) {
+                                Icon(
+                                    imageVector = Icons.Default.Delete,
+                                    contentDescription = "Delete",
+                                    tint = Color(0xFF9CA3AF),
+                                    modifier = Modifier
+                                        .size(16.dp)
+                                        .clickable(enabled = !isBusy) { onDelete(item.id) }
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = item.title,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF111827)
+                        )
+                        Text(
+                            text = item.message,
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp,
+                            color = Color(0xFF4B5563)
+                        )
+                        Text(
+                            text = "By ${item.createdByName} (${announcementRoleLabel(item.createdByRole)}) • Notified ${item.notifiedCount}",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Color(0xFF6B7280)
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (showComposer) {
+        AlertDialog(
+            onDismissRequest = { if (!isBusy) showComposer = false },
+            title = {
+                Text(
+                    text = "New Announcement",
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 17.sp
+                )
+            },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedTextField(
+                        value = title,
+                        onValueChange = { title = it },
+                        label = { Text("Title") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = message,
+                        onValueChange = { message = it },
+                        label = { Text("Announcement Message") },
+                        minLines = 3,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text(
+                        text = "Priority",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF4B5563)
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("normal" to "Normal", "important" to "Important", "urgent" to "Urgent").forEach { (pVal, pLbl) ->
+                            FilterChip(
+                                selected = priority == pVal,
+                                onClick = { priority = pVal },
+                                label = { Text(pLbl, fontSize = 11.sp) }
+                            )
+                        }
+                    }
+                    Text(
+                        text = "Target Roles (Notification Recipients)",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF4B5563)
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        ANNOUNCEMENT_ROLE_OPTIONS.forEach { (rVal, rLbl) ->
+                            val isSelected = selectedRoles.contains(rVal)
+                            FilterChip(
+                                selected = isSelected,
+                                onClick = {
+                                    selectedRoles = if (rVal == "all") {
+                                        listOf("all")
+                                    } else {
+                                        val withoutAll = selectedRoles.filter { it != "all" }
+                                        val next = if (withoutAll.contains(rVal)) {
+                                            withoutAll.filter { it != rVal }
+                                        } else {
+                                            withoutAll + rVal
+                                        }
+                                        next.ifEmpty { listOf("all") }
+                                    }
+                                },
+                                label = { Text(rLbl, fontSize = 11.sp) }
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = !isBusy && title.trim().length >= 2 && message.trim().length >= 3,
+                    onClick = {
+                        onPublish(title.trim(), message.trim(), priority, selectedRoles)
+                        title = ""
+                        message = ""
+                        priority = "normal"
+                        selectedRoles = listOf("all")
+                        showComposer = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = CrestForest)
+                ) {
+                    Text("Publish & Notify")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showComposer = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 }

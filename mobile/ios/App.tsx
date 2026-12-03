@@ -37,6 +37,7 @@ import {
 import {
   AdminMobileSummary,
   AmcItem,
+  AnnouncementItem,
   AppNotificationItem,
   AttendanceRecord,
   AttendanceRequestItem,
@@ -143,6 +144,7 @@ function CrestAppRoot() {
     isEnabled: true,
   });
   const [dailySchedule, setDailySchedule] = useState<DailyScheduleSummary | null>(null);
+  const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
   const [leaveBalance, setLeaveBalance] = useState<LeaveBalanceSummary | null>(null);
   const [attendances, setAttendances] = useState<AttendanceRecord[]>([]);
   const [projects, setProjects] = useState<ProjectItem[]>([]);
@@ -179,6 +181,7 @@ function CrestAppRoot() {
         notifRes,
         staffRes,
         leaveBalRes,
+        announcementsRes,
       ] = await Promise.all([
         crestApi.getCompanyProfile(),
         crestApi.getUserPoints(),
@@ -193,11 +196,13 @@ function CrestAppRoot() {
         crestApi.getNotifications(session.uid),
         crestApi.getStaffUsers(),
         crestApi.getMyLeaveBalance(),
+        crestApi.getAnnouncements(),
       ]);
       setCompanyProfile(profileRes);
       setPoints(pointsRes);
       setDailySchedule(scheduleRes);
       setLeaveBalance(leaveBalRes);
+      setAnnouncements(announcementsRes);
       setAttendances(attRes);
       setProjects(projRes);
       setTroubleshootingList(tsRes);
@@ -228,6 +233,45 @@ function CrestAppRoot() {
       if (!silent) setRefreshing(false);
     }
   }, []);
+
+  const handlePublishAnnouncement = useCallback(
+    async (payload: {
+      title: string;
+      message: string;
+      priority: 'normal' | 'important' | 'urgent';
+      targetRoles: string[];
+    }) => {
+      if (!user) return;
+      setIsBusy(true);
+      try {
+        const count = await crestApi.publishAnnouncement(payload);
+        const fresh = await crestApi.getAnnouncements();
+        setAnnouncements(fresh);
+        showToast(`Announcement sent to ${count} user(s)`);
+      } catch (e: any) {
+        Alert.alert('Announcement Failed', e?.message || 'Could not publish announcement');
+      } finally {
+        setIsBusy(false);
+      }
+    },
+    [user, showToast]
+  );
+
+  const handleDeleteAnnouncement = useCallback(
+    async (id: string) => {
+      setIsBusy(true);
+      try {
+        await crestApi.deleteAnnouncement(id);
+        setAnnouncements((prev) => prev.filter((a) => a.id !== id));
+        showToast('Announcement deleted');
+      } catch (e: any) {
+        Alert.alert('Delete Failed', e?.message || 'Could not delete announcement');
+      } finally {
+        setIsBusy(false);
+      }
+    },
+    [showToast]
+  );
 
   // Boot & session restore (non-blocking so Login opens immediately)
   useEffect(() => {
@@ -700,6 +744,10 @@ function CrestAppRoot() {
             generalTasks={generalTasks}
             amcs={amcs}
             tools={tools}
+            specialDay={dailySchedule?.specialDay}
+            announcements={announcements}
+            onPublishAnnouncement={handlePublishAnnouncement}
+            onDeleteAnnouncement={handleDeleteAnnouncement}
             isBusy={isBusy}
             onCreateSchedule={(d) => setScheduleBuilderDate(d)}
             onBroadcastSchedule={handleBroadcastSchedule}
@@ -906,6 +954,10 @@ function CrestAppRoot() {
             inspections={inspections}
             tools={tools}
             notifications={notifications}
+            specialDay={dailySchedule?.specialDay}
+            announcements={announcements}
+            onPublishAnnouncement={handlePublishAnnouncement}
+            onDeleteAnnouncement={handleDeleteAnnouncement}
             isBusy={isBusy}
             refreshing={refreshing}
             onRefresh={() => loadAllData(user)}
@@ -947,6 +999,10 @@ function CrestAppRoot() {
             points={points}
             dailySchedule={dailySchedule}
             leaveBalance={leaveBalance}
+            announcements={announcements}
+            isBusy={isBusy}
+            onPublishAnnouncement={handlePublishAnnouncement}
+            onDeleteAnnouncement={handleDeleteAnnouncement}
             attendances={attendances}
             projects={projects}
             troubleshootingList={troubleshootingList}

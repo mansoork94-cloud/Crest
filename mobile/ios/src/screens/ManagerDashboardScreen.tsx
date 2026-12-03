@@ -8,15 +8,18 @@ import {
   RefreshControl,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { SpecialDayBanner, AnnouncementsCard } from '../components/Common';
 import {
   AdminMobileSummary,
   AmcItem,
+  AnnouncementItem,
   AppNotificationItem,
   AttendanceRequestItem,
   GeneralTaskItem,
   InspectionItemData,
   ProjectItem,
   SiteVisitItem,
+  SpecialDayInfo,
   ToolItem,
   TroubleshootingItem,
   UserSession,
@@ -42,6 +45,10 @@ export function ManagerDashboardScreen({
   inspections,
   tools,
   notifications,
+  specialDay,
+  announcements = [],
+  onPublishAnnouncement,
+  onDeleteAnnouncement,
   isBusy,
   refreshing,
   onRefresh,
@@ -65,6 +72,15 @@ export function ManagerDashboardScreen({
   inspections: InspectionItemData[];
   tools: ToolItem[];
   notifications: AppNotificationItem[];
+  specialDay?: SpecialDayInfo | null;
+  announcements?: AnnouncementItem[];
+  onPublishAnnouncement?: (payload: {
+    title: string;
+    message: string;
+    priority: 'normal' | 'important' | 'urgent';
+    targetRoles: string[];
+  }) => void;
+  onDeleteAnnouncement?: (id: string) => void;
   isBusy: boolean;
   refreshing: boolean;
   onRefresh: () => void;
@@ -126,6 +142,18 @@ export function ManagerDashboardScreen({
         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={MANAGER_TEAL} />
       }
     >
+      {/* Special Day of the Year / Public Holiday Banner */}
+      {specialDay && <SpecialDayBanner specialDay={specialDay} />}
+
+      {/* Announcements Card */}
+      <AnnouncementsCard
+        announcements={announcements}
+        canPublish={true}
+        isBusy={isBusy}
+        onPublish={onPublishAnnouncement}
+        onDelete={onDeleteAnnouncement}
+      />
+
       {/* Operations Hub Hero Card */}
       <View style={styles.heroCard}>
         <View style={styles.heroTop}>

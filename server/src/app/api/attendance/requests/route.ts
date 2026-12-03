@@ -7,6 +7,11 @@ import { sendFcmPushToUser } from '@/lib/fcm';
 
 const VALID_REQUEST_TYPES = [
   'Leave',
+  'Day in Lieu',
+  'Advance Leave',
+  'Annual Leave',
+  'Sick Leave',
+  'Emergency Leave',
   'Missed Check-In',
   'Missed Check-Out',
   'Time Correction',
