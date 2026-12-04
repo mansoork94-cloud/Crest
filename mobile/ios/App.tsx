@@ -15,7 +15,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { crestApi, DEFAULT_SERVER_URL } from './src/api/crestApi';
 import { Colors } from './src/theme';
-import { CompanyLogo, EmptyStateCard, UserAvatar } from './src/components/Common';
+import { CompanyLogo, EmptyStateCard, LaunchSplashOverlay, UserAvatar } from './src/components/Common';
 import { LoginScreen } from './src/screens/LoginScreen';
 import { DashboardScreen } from './src/screens/DashboardScreen';
 import { ManagerDashboardScreen } from './src/screens/ManagerDashboardScreen';
@@ -111,6 +111,12 @@ export default function App() {
 
 function CrestAppRoot() {
   const [booting, setBooting] = useState(true);
+  const [splashMinElapsed, setSplashMinElapsed] = useState(false);
+
+  useEffect(() => {
+    const t = setTimeout(() => setSplashMinElapsed(true), 1750);
+    return () => clearTimeout(t);
+  }, []);
   const [serverUrl, setServerUrl] = useState(DEFAULT_SERVER_URL);
   const [companyProfile, setCompanyProfile] = useState<CompanyProfileInfo>({
     name: 'CREST',
@@ -538,13 +544,15 @@ function CrestAppRoot() {
     }
   };
 
-  if (booting) {
+  if (booting || !splashMinElapsed) {
     return (
-      <SafeAreaView style={styles.bootWrap}>
-        <StatusBar barStyle="dark-content" />
-        <CompanyLogo logoUrl={companyProfile.logoUrl} serverBaseUrl={serverUrl} size={64} />
-        <Text style={styles.bootTitle}>{companyProfile.name}</Text>
-        <ActivityIndicator color={Colors.forest} style={{ marginTop: 16 }} />
+      <SafeAreaView style={{ flex: 1, backgroundColor: '#173824' }}>
+        <StatusBar barStyle="light-content" />
+        <LaunchSplashOverlay
+          companyName={companyProfile.name}
+          logoUrl={companyProfile.logoUrl}
+          serverBaseUrl={serverUrl}
+        />
       </SafeAreaView>
     );
   }

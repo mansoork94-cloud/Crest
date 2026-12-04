@@ -1,5 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  Animated,
+  Easing,
   View,
   Text,
   Image,
@@ -1320,6 +1322,226 @@ function ClockPanel({
             Select {formatHmPretty(currentDraftHm)}
           </Text>
         </TouchableOpacity>
+      </View>
+    </View>
+  );
+}
+
+export function LaunchSplashOverlay({
+  companyName,
+  logoUrl,
+  serverBaseUrl,
+}: {
+  companyName: string;
+  logoUrl?: string | null;
+  serverBaseUrl: string;
+}) {
+  const logoScale = useRef(new Animated.Value(0.55)).current;
+  const logoOpacity = useRef(new Animated.Value(0)).current;
+  const textTranslateY = useRef(new Animated.Value(20)).current;
+  const textOpacity = useRef(new Animated.Value(0)).current;
+  const ringScale = useRef(new Animated.Value(0.92)).current;
+  const ringOpacity = useRef(new Animated.Value(0.45)).current;
+  const barWidth = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(logoOpacity, {
+        toValue: 1,
+        duration: 450,
+        useNativeDriver: true,
+      }),
+      Animated.spring(logoScale, {
+        toValue: 1,
+        friction: 6,
+        tension: 70,
+        useNativeDriver: true,
+      }),
+      Animated.sequence([
+        Animated.delay(180),
+        Animated.parallel([
+          Animated.timing(textOpacity, {
+            toValue: 1,
+            duration: 480,
+            useNativeDriver: true,
+          }),
+          Animated.timing(textTranslateY, {
+            toValue: 0,
+            duration: 500,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: true,
+          }),
+        ]),
+      ]),
+      Animated.timing(barWidth, {
+        toValue: 1,
+        duration: 1650,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: false,
+      }),
+    ]).start();
+
+    const pulseLoop = Animated.loop(
+      Animated.parallel([
+        Animated.timing(ringScale, {
+          toValue: 1.4,
+          duration: 1400,
+          easing: Easing.out(Easing.quad),
+          useNativeDriver: true,
+        }),
+        Animated.timing(ringOpacity, {
+          toValue: 0,
+          duration: 1400,
+          easing: Easing.out(Easing.quad),
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    pulseLoop.start();
+
+    // Optional gentle chime if expo-av is installed in the Expo runtime
+    try {
+      const av = require('expo-av');
+      if (av?.Audio?.Sound) {
+        const sampleRate = 22050;
+        const durationSec = 1.1;
+        const numSamples = Math.floor(sampleRate * durationSec);
+        const buffer = new ArrayBuffer(44 + numSamples * 2);
+        const view = new DataView(buffer);
+        const writeStr = (off: number, s: string) => {
+          for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i));
+        };
+        writeStr(0, 'RIFF');
+        view.setUint32(4, 36 + numSamples * 2, true);
+        writeStr(8, 'WAVE');
+        writeStr(12, 'fmt ');
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, 1, true);
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, sampleRate * 2, true);
+        view.setUint16(32, 2, true);
+        view.setUint16(34, 16, true);
+        writeStr(36, 'data');
+        view.setUint32(40, numSamples * 2, true);
+        const notes: [number, number][] = [
+          [0.0, 523.25],
+          [0.14, 659.25],
+          [0.28, 783.99],
+          [0.42, 1174.66],
+        ];
+        for (let i = 0; i < numSamples; i++) {
+          const t = i / sampleRate;
+          let s = 0;
+          for (const [st, f] of notes) {
+            const dt = t - st;
+            if (dt >= 0) {
+              const att = Math.min(1, dt / 0.025);
+              const dec = Math.exp(-dt * 3.6);
+              s += att * dec * (Math.sin(2 * Math.PI * f * dt) + 0.2 * Math.sin(4 * Math.PI * f * dt));
+            }
+          }
+          const val = Math.max(-32767, Math.min(32767, Math.round(s * 0.18 * 32767)));
+          view.setInt16(44 + i * 2, val, true);
+        }
+        const bytes = new Uint8Array(buffer);
+        let bin = '';
+        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+        const uri = `data:audio/wav;base64,${typeof btoa === 'function' ? btoa(bin) : ''}`;
+        if (uri.length > 50) {
+          av.Audio.Sound.createAsync({ uri }, { shouldPlay: true, volume: 0.45 })
+            .then(({ sound }: any) => {
+              setTimeout(() => sound?.unloadAsync?.().catch(() => {}), 1500);
+            })
+            .catch(() => {});
+        }
+      }
+    } catch {
+      // expo-av optional
+    }
+
+    return () => pulseLoop.stop();
+  }, [barWidth, logoOpacity, logoScale, ringOpacity, ringScale, textOpacity, textTranslateY]);
+
+  const progressInterpolate = barWidth.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0%', '100%'],
+  });
+
+  return (
+    <View
+      style={{
+        flex: 1,
+        backgroundColor: '#173824',
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingHorizontal: 32,
+      }}
+    >
+      <View style={{ alignItems: 'center', gap: 18 }}>
+        <View style={{ width: 140, height: 140, alignItems: 'center', justifyContent: 'center' }}>
+          <Animated.View
+            style={{
+              position: 'absolute',
+              width: 120,
+              height: 120,
+              borderRadius: 60,
+              borderWidth: 2,
+              borderColor: '#6EE7B7',
+              opacity: ringOpacity,
+              transform: [{ scale: ringScale }],
+            }}
+          />
+          <Animated.View
+            style={{
+              width: 98,
+              height: 98,
+              borderRadius: 24,
+              backgroundColor: '#FFFFFF',
+              alignItems: 'center',
+              justifyContent: 'center',
+              opacity: logoOpacity,
+              transform: [{ scale: logoScale }],
+            }}
+          >
+            <CompanyLogo logoUrl={logoUrl} serverBaseUrl={serverBaseUrl} size={76} />
+          </Animated.View>
+        </View>
+
+        <Animated.View
+          style={{
+            alignItems: 'center',
+            gap: 5,
+            opacity: textOpacity,
+            transform: [{ translateY: textTranslateY }],
+          }}
+        >
+          <Text style={{ fontSize: 20, fontWeight: '800', color: '#FFFFFF', letterSpacing: 0.5 }}>
+            {companyName || 'CREST Field'}
+          </Text>
+          <Text style={{ fontSize: 12, fontWeight: '600', color: '#A7F3D0' }}>
+            Field Operations &amp; Live Dispatch
+          </Text>
+        </Animated.View>
+
+        <View
+          style={{
+            width: 150,
+            height: 4,
+            borderRadius: 2,
+            backgroundColor: 'rgba(255,255,255,0.18)',
+            overflow: 'hidden',
+          }}
+        >
+          <Animated.View
+            style={{
+              width: progressInterpolate,
+              height: 4,
+              borderRadius: 2,
+              backgroundColor: '#6EE7B7',
+            }}
+          />
+        </View>
       </View>
     </View>
   );

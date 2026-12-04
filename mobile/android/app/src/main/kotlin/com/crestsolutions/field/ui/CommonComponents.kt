@@ -3,7 +3,19 @@ package com.crestsolutions.field.ui
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.graphics.BitmapFactory
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
 import android.util.Base64
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -16,8 +28,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -52,7 +67,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -73,6 +90,8 @@ import com.crestsolutions.field.ui.theme.CrestForest
 import com.crestsolutions.field.ui.theme.CrestGreen
 import com.crestsolutions.field.ui.theme.CrestMintBg
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URL
@@ -81,6 +100,9 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.PI
+import kotlin.math.exp
+import kotlin.math.sin
 
 private object AvatarBitmapCache {
     private val cache = ConcurrentHashMap<String, ImageBitmap>()
@@ -1163,6 +1185,213 @@ fun TimePickerField(
                     contentDescription = null,
                     tint = Color(0xFF6B7280),
                     modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+    }
+}
+
+suspend fun playStartupChime() = withContext(Dispatchers.Default) {
+    runCatching {
+        val sampleRate = 44100
+        val durationSec = 1.45
+        val numSamples = (sampleRate * durationSec).toInt()
+        val pcm = ShortArray(numSamples)
+
+        // Warm ascending major-9th arpeggio: C5, E5, G5, D6
+        val notes = listOf(
+            0.00 to 523.25,
+            0.14 to 659.25,
+            0.28 to 783.99,
+            0.44 to 1174.66
+        )
+
+        for (i in 0 until numSamples) {
+            val t = i.toDouble() / sampleRate
+            var sample = 0.0
+            for ((startTime, freq) in notes) {
+                val dt = t - startTime
+                if (dt >= 0.0) {
+                    val attack = (dt / 0.025).coerceAtMost(1.0)
+                    val decay = exp(-dt * 3.4)
+                    val fundamental = sin(2.0 * PI * freq * dt)
+                    val overtone = 0.22 * sin(2.0 * PI * (freq * 2.0) * dt)
+                    sample += attack * decay * (fundamental + overtone)
+                }
+            }
+            val masterFade = if (t > 1.15) ((durationSec - t) / 0.30).coerceIn(0.0, 1.0) else 1.0
+            val scaled = (sample * 0.18 * masterFade * Short.MAX_VALUE).toInt()
+                .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+            pcm[i] = scaled.toShort()
+        }
+
+        val minBuf = AudioTrack.getMinBufferSize(
+            sampleRate,
+            AudioFormat.CHANNEL_OUT_MONO,
+            AudioFormat.ENCODING_PCM_16BIT
+        )
+        val bufferBytes = maxOf(minBuf, pcm.size * 2)
+        val track = AudioTrack.Builder()
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build()
+            )
+            .setAudioFormat(
+                AudioFormat.Builder()
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .setSampleRate(sampleRate)
+                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                    .build()
+            )
+            .setBufferSizeInBytes(bufferBytes)
+            .setTransferMode(AudioTrack.MODE_STATIC)
+            .build()
+
+        track.write(pcm, 0, pcm.size)
+        track.play()
+        kotlinx.coroutines.delay((durationSec * 1000).toLong() + 120L)
+        runCatching { track.stop() }
+        runCatching { track.release() }
+    }
+}
+
+@Composable
+fun CrestLaunchSplash(
+    companyName: String,
+    logoUrl: String?,
+    serverBaseUrl: String
+) {
+    val logoScale = remember { Animatable(0.55f) }
+    val logoAlpha = remember { Animatable(0f) }
+    val textAlpha = remember { Animatable(0f) }
+    val textOffsetY = remember { Animatable(22f) }
+    val barProgress = remember { Animatable(0f) }
+
+    val pulse = rememberInfiniteTransition(label = "splashPulse")
+    val ringScale by pulse.animateFloat(
+        initialValue = 0.92f,
+        targetValue = 1.38f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1400, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "ringScale"
+    )
+    val ringAlpha by pulse.animateFloat(
+        initialValue = 0.45f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1400, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "ringAlpha"
+    )
+
+    LaunchedEffect(Unit) {
+        coroutineScope {
+            launch { playStartupChime() }
+            launch { logoAlpha.animateTo(1f, tween(450)) }
+            launch {
+                logoScale.animateTo(
+                    1f,
+                    spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow)
+                )
+            }
+            launch {
+                kotlinx.coroutines.delay(180)
+                textAlpha.animateTo(1f, tween(500))
+            }
+            launch {
+                kotlinx.coroutines.delay(180)
+                textOffsetY.animateTo(0f, tween(520, easing = FastOutSlowInEasing))
+            }
+            launch {
+                barProgress.animateTo(1f, tween(1650, easing = FastOutSlowInEasing))
+            }
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color(0xFF0E261B), Color(0xFF173824), CrestForest)
+                )
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+            modifier = Modifier.padding(horizontal = 32.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(140.dp)) {
+                Box(
+                    modifier = Modifier
+                        .size(120.dp)
+                        .scale(ringScale)
+                        .alpha(ringAlpha)
+                        .clip(CircleShape)
+                        .border(2.dp, Color(0xFF6EE7B7), CircleShape)
+                )
+                Box(
+                    modifier = Modifier
+                        .size(98.dp)
+                        .scale(logoScale.value)
+                        .alpha(logoAlpha.value)
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(Color.White)
+                        .padding(10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CompanyLogo(
+                        logoUrl = logoUrl,
+                        serverBaseUrl = serverBaseUrl,
+                        size = 76.dp
+                    )
+                }
+            }
+
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(5.dp),
+                modifier = Modifier
+                    .offset(y = textOffsetY.value.dp)
+                    .alpha(textAlpha.value)
+            ) {
+                Text(
+                    text = companyName.ifBlank { "CREST Field" },
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color.White,
+                    letterSpacing = 0.6.sp
+                )
+                Text(
+                    text = "Field Operations & Live Dispatch",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = Color(0xFFA7F3D0)
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .width(150.dp)
+                    .height(4.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.18f))
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(barProgress.value.coerceIn(0f, 1f))
+                        .height(4.dp)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.horizontalGradient(listOf(Color(0xFF6EE7B7), CrestGreen))
+                        )
                 )
             }
         }

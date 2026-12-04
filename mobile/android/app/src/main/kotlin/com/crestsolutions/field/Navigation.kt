@@ -11,6 +11,9 @@ import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -90,6 +93,7 @@ import com.crestsolutions.field.ui.AdminUserFormDialog
 import com.crestsolutions.field.ui.AttendanceScreen
 import com.crestsolutions.field.ui.CompanyLogo
 import com.crestsolutions.field.ui.CreateModuleEntryDialog
+import com.crestsolutions.field.ui.CrestLaunchSplash
 import com.crestsolutions.field.ui.DashboardScreen
 import com.crestsolutions.field.ui.FieldViewModel
 import com.crestsolutions.field.ui.GeneralTasksScreen
@@ -121,6 +125,12 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
     var showNotificationsDialog by remember { mutableStateOf(false) }
+    var splashMinElapsed by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(1_750)
+        splashMinElapsed = true
+    }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -162,10 +172,13 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
         }
     }
 
-    if (state.isBooting) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(color = CrestGreen)
-        }
+    val showLaunchSplash = state.isBooting || !splashMinElapsed
+    if (showLaunchSplash) {
+        CrestLaunchSplash(
+            companyName = state.companyProfile.name,
+            logoUrl = state.companyProfile.logoUrl,
+            serverBaseUrl = state.serverUrl
+        )
         return
     }
 
