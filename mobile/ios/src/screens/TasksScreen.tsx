@@ -748,7 +748,7 @@ function TroubleshootingModal({
             Update Ticket
           </Text>
           <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-            <Ionicons name="close" size={22} color={Colors.text} />
+            <Ionicons name="close" size={18} color="#FFFFFF" />
           </TouchableOpacity>
         </View>
 
@@ -955,7 +955,7 @@ function GeneralTaskModal({
             Update General Task
           </Text>
           <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-            <Ionicons name="close" size={22} color={Colors.text} />
+            <Ionicons name="close" size={18} color="#FFFFFF" />
           </TouchableOpacity>
         </View>
 
@@ -1303,17 +1303,22 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingVertical: 14,
-    backgroundColor: Colors.card,
+    backgroundColor: '#1E462E',
     borderBottomWidth: 1,
-    borderBottomColor: Colors.mintBorder,
+    borderBottomColor: '#2E5B3E',
   },
   modalTitle: {
     fontSize: 17,
     fontWeight: '800',
-    color: Colors.forest,
+    color: '#FFFFFF',
   },
   closeBtn: {
-    padding: 4,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255,255,255,0.14)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   modalBody: {
     padding: 16,

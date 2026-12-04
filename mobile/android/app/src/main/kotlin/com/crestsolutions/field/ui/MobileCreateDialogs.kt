@@ -127,19 +127,38 @@ fun CreateModuleEntryDialog(
         else -> "New Inspection"
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Default.Add, null, tint = CrestGreen, modifier = Modifier.size(20.dp))
-                Text(dialogTitle, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            }
-        },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
+    CrestModalDialog(
+        title = dialogTitle,
+        subtitle = "Create and assign module entry",
+        icon = Icons.Default.Add,
+        onDismiss = onDismiss,
+        footer = {
+            CrestDialogFooter(
+                confirmText = if (isBusy) "Creating..." else "Create",
+                confirmEnabled = !isBusy && title.isNotBlank() && (moduleType != "inspections" || clientOrSite.isNotBlank()),
+                onCancel = onDismiss,
+                onConfirm = {
+                    when (moduleType) {
+                        "troubleshooting" -> onCreateTroubleshooting(
+                            title, date, clientOrSite, projectName, concernPerson, contactNumber,
+                            supportType, status, notes, assignedUids
+                        )
+                        "generalTasks" -> onCreateGeneralTask(
+                            title, date, priority, status, notes, timeIn, timeOut.ifBlank { null },
+                            assignedUids, assistanceUids
+                        )
+                        "siteVisits" -> onCreateSiteVisit(
+                            title, date, time, clientOrSite, status, notes, assignedUids
+                        )
+                        "inspections" -> onCreateInspection(
+                            title, clientOrSite, inspectionType, date, status,
+                            concernPerson, contactNumber, notes, assignedUids
+                        )
+                    }
+                }
+            )
+        }
+    ) {
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
@@ -373,39 +392,7 @@ fun CreateModuleEntryDialog(
                     minLines = 3,
                     modifier = Modifier.fillMaxWidth()
                 )
-            }
-        },
-        confirmButton = {
-            Button(
-                enabled = !isBusy && title.isNotBlank() && (moduleType != "inspections" || clientOrSite.isNotBlank()),
-                onClick = {
-                    when (moduleType) {
-                        "troubleshooting" -> onCreateTroubleshooting(
-                            title, date, clientOrSite, projectName, concernPerson, contactNumber,
-                            supportType, status, notes, assignedUids
-                        )
-                        "generalTasks" -> onCreateGeneralTask(
-                            title, date, priority, status, notes, timeIn, timeOut.ifBlank { null },
-                            assignedUids, assistanceUids
-                        )
-                        "siteVisits" -> onCreateSiteVisit(
-                            title, date, time, clientOrSite, status, notes, assignedUids
-                        )
-                        "inspections" -> onCreateInspection(
-                            title, clientOrSite, inspectionType, date, status,
-                            concernPerson, contactNumber, notes, assignedUids
-                        )
-                    }
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = CrestGreen)
-            ) {
-                Text(if (isBusy) "Creating..." else "Create")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
-        }
-    )
+    }
 
     if (showStaffPicker) {
         StaffMultiSelectDialog(
@@ -437,14 +424,18 @@ private fun StaffMultiSelectDialog(
     onDismiss: () -> Unit
 ) {
     var temp by remember { mutableStateOf(selectedUids) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title, fontWeight = FontWeight.Bold, fontSize = 15.sp) },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
+    CrestModalDialog(
+        title = title,
+        subtitle = "${temp.size} selected",
+        onDismiss = onDismiss,
+        footer = {
+            CrestDialogFooter(
+                confirmText = "Done",
+                onCancel = onDismiss,
+                onConfirm = { onConfirm(temp.distinct()) }
+            )
+        }
+    ) {
                 staffList.forEach { staff ->
                     val checked = staff.uid in temp
                     Row(
@@ -467,18 +458,7 @@ private fun StaffMultiSelectDialog(
                         }
                     }
                 }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onConfirm(temp.distinct()) },
-                colors = ButtonDefaults.buttonColors(containerColor = CrestGreen)
-            ) { Text("Done") }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
-        }
-    )
+    }
 }
 
 @Composable
@@ -499,20 +479,30 @@ fun AdminUserFormDialog(
 
     val roles = listOf("project staff", "supervisor", "manager", "office-staff", "sales", "storekeeper", "admin")
     val statuses = listOf("active", "inactive", "disabled")
+    val valid = displayName.isNotBlank() &&
+        (isEdit || (email.contains("@") && password.length >= 6)) &&
+        (!isEdit || password.isBlank() || password.length >= 6)
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Default.PersonAdd, null, tint = CrestGreen, modifier = Modifier.size(20.dp))
-                Text(if (isEdit) "Edit User Account" else "Create New User", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            }
-        },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
+    CrestModalDialog(
+        title = if (isEdit) "Edit User Account" else "Create New User",
+        subtitle = if (isEdit) (existing?.email ?: "Update role & credentials") else "Add staff account & role",
+        icon = Icons.Default.PersonAdd,
+        onDismiss = onDismiss,
+        footer = {
+            CrestDialogFooter(
+                confirmText = if (isBusy) "Saving..." else if (isEdit) "Save User" else "Create User",
+                confirmEnabled = !isBusy && valid,
+                onCancel = onDismiss,
+                onConfirm = {
+                    if (isEdit && existing != null) {
+                        onUpdate(existing.uid, displayName, role, phone, status, password.ifBlank { null })
+                    } else {
+                        onCreate(displayName, email, password, role, phone, status)
+                    }
+                }
+            )
+        }
+    ) {
                 OutlinedTextField(
                     value = displayName,
                     onValueChange = { displayName = it },
@@ -568,28 +558,5 @@ fun AdminUserFormDialog(
                         )
                     }
                 }
-            }
-        },
-        confirmButton = {
-            val valid = displayName.isNotBlank() &&
-                (isEdit || (email.contains("@") && password.length >= 6)) &&
-                (!isEdit || password.isBlank() || password.length >= 6)
-            Button(
-                enabled = !isBusy && valid,
-                onClick = {
-                    if (isEdit && existing != null) {
-                        onUpdate(existing.uid, displayName, role, phone, status, password.ifBlank { null })
-                    } else {
-                        onCreate(displayName, email, password, role, phone, status)
-                    }
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = CrestGreen)
-            ) {
-                Text(if (isBusy) "Saving..." else if (isEdit) "Save User" else "Create User")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
-        }
-    )
+    }
 }

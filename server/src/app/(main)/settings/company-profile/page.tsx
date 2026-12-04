@@ -15,6 +15,7 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { useFirestore, useDoc, useMemoFirebase, useAuth } from '@/firebase';
+import { usePermissionMatrix } from '@/hooks/use-permission-matrix';
 import { doc } from 'firebase/firestore';
 import { useEffect, type ChangeEvent } from 'react';
 import type { CompanyProfile } from '@/lib/types';
@@ -58,12 +59,14 @@ export default function CompanyProfilePage() {
   const router = useRouter();
   const { toast } = useToast();
   const { profile, isLoading: isAuthLoading } = useAuth();
+  const { hasAccess, isLoading: isPermissionsLoading } = usePermissionMatrix();
+  const canAccess = profile?.role === 'admin' || hasAccess('settings_company_profile');
 
   useEffect(() => {
-    if (!isAuthLoading && profile && profile.role !== 'admin') {
+    if (!isAuthLoading && !isPermissionsLoading && profile && !canAccess) {
       router.push('/dashboard');
     }
-  }, [profile, isAuthLoading, router]);
+  }, [profile, isAuthLoading, isPermissionsLoading, canAccess, router]);
 
   const companyProfileRef = useMemoFirebase(() => {
     if (!firestore) return null;

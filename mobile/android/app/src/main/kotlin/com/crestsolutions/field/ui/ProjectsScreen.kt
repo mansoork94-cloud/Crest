@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -34,6 +35,7 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Business
 import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Group
@@ -1031,31 +1033,48 @@ private fun DailyTaskLogDialog(
             modifier = Modifier
                 .fillMaxWidth(0.95f)
                 .heightIn(max = 720.dp),
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(22.dp),
             color = Color.White,
-            tonalElevation = 4.dp
+            shadowElevation = 10.dp
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
-                // Header
-                Column(
+                // CREST Forest Emerald Hero Header
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(CrestMintBg)
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                        .background(Brush.horizontalGradient(listOf(Color(0xFF173824), CrestForest, CrestGreen)))
+                        .padding(horizontal = 16.dp, vertical = 14.dp)
                 ) {
-                    Text(
-                        text = "Daily Task Log",
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 16.sp,
-                        color = CrestForest
-                    )
-                    Text(
-                        text = project.name,
-                        fontSize = 12.sp,
-                        color = Color(0xFF374151),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Daily Task Log",
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 16.sp,
+                                color = Color.White
+                            )
+                            Text(
+                                text = project.name,
+                                fontSize = 11.sp,
+                                color = Color(0xFFD1FAE5),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        IconButton(
+                            onClick = onDismiss,
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.14f))
+                        ) {
+                            Icon(Icons.Default.Close, contentDescription = "Close", tint = Color.White, modifier = Modifier.size(18.dp))
+                        }
+                    }
                 }
 
                 // Body
@@ -1712,11 +1731,22 @@ private fun DailyTaskLogDialog(
             }
         }
 
-        AlertDialog(
-            onDismissRequest = { showStaffPicker = false },
-            title = { Text("Select Technical Staff", fontWeight = FontWeight.Bold, fontSize = 16.sp) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        CrestModalDialog(
+            title = "Select Technical Staff",
+            subtitle = "${selectedUserIds.size} selected",
+            onDismiss = { showStaffPicker = false },
+            scrollable = false,
+            footer = {
+                Button(
+                    onClick = { showStaffPicker = false },
+                    modifier = Modifier.fillMaxWidth().height(42.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = CrestForest)
+                ) {
+                    Text("Done", fontWeight = FontWeight.Bold)
+                }
+            }
+        ) {
                     OutlinedTextField(
                         value = staffSearch,
                         onValueChange = { staffSearch = it },
@@ -1772,17 +1802,7 @@ private fun DailyTaskLogDialog(
                             }
                         }
                     }
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = { showStaffPicker = false },
-                    colors = ButtonDefaults.buttonColors(containerColor = CrestGreen)
-                ) {
-                    Text("Done")
-                }
-            }
-        )
+        }
     }
 }
 

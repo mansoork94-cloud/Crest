@@ -15,6 +15,7 @@ import {
   type PermissionLevel,
   type PermissionMatrix,
 } from '@/lib/permissions';
+import { usePermissionMatrix } from '@/hooks/use-permission-matrix';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
@@ -73,6 +74,7 @@ export default function PermissionsMatrixPage() {
   const firestore = useFirestore();
   const { toast } = useToast();
   const { profile, isLoading: isAuthLoading } = useAuth();
+  const { hasAccess, isLoading: isPermissionsLoading } = usePermissionMatrix();
 
   const [matrix, setMatrix] = useState<PermissionMatrix>(DEFAULT_PERMISSION_MATRIX);
   const [isLoading, setIsLoading] = useState(true);
@@ -86,7 +88,7 @@ export default function PermissionsMatrixPage() {
   const [selectedRoleKey, setSelectedRoleKey] = useState<CrestRoleKey>('manager');
 
   const isAdmin = profile?.role === 'admin';
-  const isAllowed = profile?.role === 'admin' || profile?.role === 'manager';
+  const isAllowed = isAdmin || hasAccess('settings_permissions');
 
   const usersCol = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
   const { data: users } = useCollection<UserProfile>(usersCol);
@@ -101,10 +103,10 @@ export default function PermissionsMatrixPage() {
   }, [users]);
 
   useEffect(() => {
-    if (!isAuthLoading && profile && !isAllowed) {
+    if (!isAuthLoading && !isPermissionsLoading && profile && !isAllowed) {
       router.push('/dashboard');
     }
-  }, [isAuthLoading, profile, isAllowed, router]);
+  }, [isAuthLoading, isPermissionsLoading, profile, isAllowed, router]);
 
   useEffect(() => {
     if (!profile) return;
@@ -213,7 +215,7 @@ export default function PermissionsMatrixPage() {
     );
   }, [search]);
 
-  if (isAuthLoading || isLoading || !isAllowed) {
+  if (isAuthLoading || isPermissionsLoading || isLoading || !isAllowed) {
     return (
       <div className="space-y-4 max-w-7xl mx-auto p-4 sm:p-6">
         <Skeleton className="h-28 w-full rounded-2xl" />

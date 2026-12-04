@@ -33,6 +33,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -314,25 +315,20 @@ fun AmcScreen(
 
     // AMC Detail & PPM Visits List Dialog
     selectedAmc?.let { amc ->
-        AlertDialog(
-            onDismissRequest = { selectedAmcId = null },
-            title = {
-                Column {
-                    Text(amc.name, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    Text(
-                        text = listOfNotNull(amc.clientName.takeIf { it.isNotBlank() }, amc.amcType).joinToString(" • "),
-                        fontSize = 12.sp,
-                        color = Color.Gray
-                    )
-                }
-            },
-            text = {
-                Column(
-                    modifier = Modifier
-                        .heightIn(max = 380.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+        CrestModalDialog(
+            title = amc.name,
+            subtitle = listOfNotNull(amc.clientName.takeIf { it.isNotBlank() }, amc.amcType).joinToString(" • ").ifBlank { "AMC Details & PPM Visits" },
+            onDismiss = { selectedAmcId = null },
+            footer = {
+                OutlinedButton(
+                    onClick = { selectedAmcId = null },
+                    modifier = Modifier.fillMaxWidth().height(42.dp),
+                    shape = RoundedCornerShape(12.dp)
                 ) {
+                    Text("Close", fontWeight = FontWeight.Bold)
+                }
+            }
+        ) {
                     Text(
                         text = "Period: ${amc.startDate.ifBlank { "-" }} to ${amc.endDate.ifBlank { "-" }}",
                         fontSize = 12.sp,
@@ -418,14 +414,7 @@ fun AmcScreen(
                             }
                         }
                     }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { selectedAmcId = null }) {
-                    Text("Close")
-                }
-            }
-        )
+        }
     }
 
     // Update PPM Visit Dialog
@@ -433,19 +422,22 @@ fun AmcScreen(
         var status by remember(visit.id) { mutableStateOf(visit.status) }
         var notes by remember(visit.id) { mutableStateOf(visit.notes ?: "") }
 
-        AlertDialog(
-            onDismissRequest = { editingVisit = null },
-            title = {
-                Text("Update PPM Visit", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = "${amc.name} • ${visit.scheduledDate}",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = CrestForest
-                    )
+        CrestModalDialog(
+            title = "Update PPM Visit",
+            subtitle = "${amc.name} • ${visit.scheduledDate}",
+            onDismiss = { editingVisit = null },
+            footer = {
+                CrestDialogFooter(
+                    confirmText = "Save",
+                    confirmEnabled = !isBusy,
+                    onCancel = { editingVisit = null },
+                    onConfirm = {
+                        onUpdatePpmVisit(amc.id, visit.id, status, notes)
+                        editingVisit = null
+                    }
+                )
+            }
+        ) {
                     Text("Status", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -466,25 +458,6 @@ fun AmcScreen(
                         minLines = 3,
                         modifier = Modifier.fillMaxWidth()
                     )
-                }
-            },
-            confirmButton = {
-                Button(
-                    enabled = !isBusy,
-                    onClick = {
-                        onUpdatePpmVisit(amc.id, visit.id, status, notes)
-                        editingVisit = null
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = CrestGreen)
-                ) {
-                    Text("Save")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { editingVisit = null }) {
-                    Text("Cancel")
-                }
-            }
-        )
+        }
     }
 }

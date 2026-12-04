@@ -12,13 +12,14 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../theme';
-import { DatePickerField, EmptyStateCard, KpiMiniCard, StatusPill } from '../components/Common';
+import { CrestModalFooter, CrestModalShell, DatePickerField, EmptyStateCard, KpiMiniCard, StatusPill } from '../components/Common';
 import {
   AmcItem,
   InspectionItemData,
   InspectionUpdatePayload,
   PpmVisitItem,
   ProjectItem,
+  SiteDetailItem,
   SiteVisitItem,
   StaffUser,
   ToolItem,
@@ -26,7 +27,7 @@ import {
   UserSession,
 } from '../types';
 
-export type FieldSubTab = 'ppm' | 'siteVisits' | 'inspections' | 'tools';
+export type FieldSubTab = 'ppm' | 'siteVisits' | 'inspections' | 'tools' | 'siteDetails';
 
 interface AssignedPpmRow {
   amc: AmcItem;
@@ -42,6 +43,7 @@ const INSP_RESULTS = ['Complied', 'Failed'] as const;
 export function FieldScreen({
   amcs,
   siteVisits,
+  siteDetails = [],
   inspections,
   tools,
   projects,
@@ -59,9 +61,11 @@ export function FieldScreen({
   onUpdateSiteVisit,
   onUpdateInspection,
   onUpdateTool,
+  onUpdateSiteDetail,
 }: {
   amcs: AmcItem[];
   siteVisits: SiteVisitItem[];
+  siteDetails?: SiteDetailItem[];
   inspections: InspectionItemData[];
   tools: ToolItem[];
   projects: ProjectItem[];
@@ -104,12 +108,25 @@ export function FieldScreen({
       history: ToolTransferLog[];
     }
   ) => Promise<void>;
+  onUpdateSiteDetail?: (
+    siteId: string,
+    verificationStatus: string,
+    operationalStatus: string,
+    notes: string
+  ) => Promise<void>;
 }) {
   const [subTab, setSubTab] = useState<FieldSubTab>(initialSubTab);
   const [editingPpm, setEditingPpm] = useState<AssignedPpmRow | null>(null);
   const [editingSv, setEditingSv] = useState<SiteVisitItem | null>(null);
   const [editingInsp, setEditingInsp] = useState<InspectionItemData | null>(null);
   const [editingTool, setEditingTool] = useState<ToolItem | null>(null);
+  const [editingSite, setEditingSite] = useState<SiteDetailItem | null>(null);
+  const [svFilter, setSvFilter] = useState<'planned' | 'completed' | 'all'>('planned');
+  const [svSearch, setSvSearch] = useState('');
+  const [inspFilter, setInspFilter] = useState<'Scheduled' | 'In Progress' | 'Completed' | 'Cancelled' | 'All'>('Scheduled');
+  const [inspSearch, setInspSearch] = useState('');
+  const [siteSearch, setSiteSearch] = useState('');
+  const [siteTypeFilter, setSiteTypeFilter] = useState<'All' | 'CCTV' | 'Networking' | 'Both'>('All');
   const [toolFilter, setToolFilter] = useState<'All' | 'My Kit' | 'Projects' | 'Store'>('All');
 
   useEffect(() => {
@@ -158,7 +175,12 @@ export function FieldScreen({
   return (
     <View style={styles.root}>
       {/* Sub-tabs */}
-      <View style={styles.subTabRow}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={{ flexGrow: 0 }}
+        contentContainerStyle={styles.subTabRow}
+      >
         <TouchableOpacity
           style={[styles.subTabBtn, subTab === 'ppm' && styles.subTabBtnActive]}
           onPress={() => setSubTab('ppm')}
@@ -200,7 +222,18 @@ export function FieldScreen({
             Tools ({tools.length})
           </Text>
         </TouchableOpacity>
-      </View>
+
+        <TouchableOpacity
+          style={[styles.subTabBtn, subTab === 'siteDetails' && styles.subTabBtnActive]}
+          onPress={() => setSubTab('siteDetails')}
+        >
+          <Text
+            style={[styles.subTabText, subTab === 'siteDetails' && styles.subTabTextActive]}
+          >
+            Site Details ({siteDetails.length})
+          </Text>
+        </TouchableOpacity>
+      </ScrollView>
 
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
         {subTab === 'ppm' && (
@@ -330,13 +363,59 @@ export function FieldScreen({
               </TouchableOpacity>
             )}
 
-            {siteVisits.length === 0 ? (
-              <EmptyStateCard
-                title="No Assigned Site Visits"
-                subtitle="Site visits assigned to you will appear here."
-              />
-            ) : (
-              siteVisits.map((sv) => (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+              {([
+                ['planned', `Planned (${siteVisits.filter((s) => s.status.toLowerCase() === 'planned').length})`],
+                ['completed', `Completed (${siteVisits.filter((s) => s.status.toLowerCase() === 'completed').length})`],
+                ['all', `All (${siteVisits.length})`],
+              ] as const).map(([key, label]) => {
+                const active = svFilter === key;
+                return (
+                  <TouchableOpacity
+                    key={key}
+                    style={[
+                      styles.statusOption,
+                      active && styles.statusOptionActive,
+                      { paddingHorizontal: 14, paddingVertical: 7, flex: 0 },
+                    ]}
+                    onPress={() => setSvFilter(key)}
+                  >
+                    <Text style={[styles.statusOptionText, active && styles.statusOptionTextActive]}>
+                      {label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+
+            <TextInput
+              style={styles.input}
+              value={svSearch}
+              onChangeText={setSvSearch}
+              placeholder="Search site visit, client, project..."
+              placeholderTextColor={Colors.textMuted}
+            />
+
+            {(() => {
+              const q = svSearch.trim().toLowerCase();
+              const filteredVisits = siteVisits.filter((sv) => {
+                const matchFilter = svFilter === 'all' || sv.status.toLowerCase() === svFilter;
+                const matchSearch =
+                  !q ||
+                  sv.title.toLowerCase().includes(q) ||
+                  (sv.clientName || '').toLowerCase().includes(q) ||
+                  (sv.projectName || '').toLowerCase().includes(q);
+                return matchFilter && matchSearch;
+              });
+              if (filteredVisits.length === 0) {
+                return (
+                  <EmptyStateCard
+                    title="No Site Visits Found"
+                    subtitle="Site visits matching your filter will appear here."
+                  />
+                );
+              }
+              return filteredVisits.map((sv) => (
                 <TouchableOpacity
                   key={sv.id}
                   style={styles.card}
@@ -411,8 +490,8 @@ export function FieldScreen({
                     </View>
                   </View>
                 </TouchableOpacity>
-              ))
-            )}
+              ));
+            })()}
           </>
         )}
 
@@ -497,13 +576,61 @@ export function FieldScreen({
                 </TouchableOpacity>
               )}
 
-            {inspections.length === 0 ? (
-              <EmptyStateCard
-                title="No Assigned Inspections"
-                subtitle="Site inspections assigned to you will appear here."
-              />
-            ) : (
-              inspections.map((insp) => (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+              {(['Scheduled', 'In Progress', 'Completed', 'Cancelled', 'All'] as const).map((tab) => {
+                const active = inspFilter === tab;
+                const count =
+                  tab === 'All'
+                    ? inspections.length
+                    : inspections.filter((i) => i.status.toLowerCase() === tab.toLowerCase()).length;
+                return (
+                  <TouchableOpacity
+                    key={tab}
+                    style={[
+                      styles.statusOption,
+                      active && styles.statusOptionActive,
+                      { paddingHorizontal: 14, paddingVertical: 7, flex: 0 },
+                    ]}
+                    onPress={() => setInspFilter(tab)}
+                  >
+                    <Text style={[styles.statusOptionText, active && styles.statusOptionTextActive]}>
+                      {tab} ({count})
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+
+            <TextInput
+              style={styles.input}
+              value={inspSearch}
+              onChangeText={setInspSearch}
+              placeholder="Search inspection, site, inspector..."
+              placeholderTextColor={Colors.textMuted}
+            />
+
+            {(() => {
+              const q = inspSearch.trim().toLowerCase();
+              const filteredInsp = inspections.filter((insp) => {
+                const matchFilter =
+                  inspFilter === 'All' || insp.status.toLowerCase() === inspFilter.toLowerCase();
+                const matchSearch =
+                  !q ||
+                  insp.title.toLowerCase().includes(q) ||
+                  (insp.siteName || '').toLowerCase().includes(q) ||
+                  (insp.inspectionType || '').toLowerCase().includes(q) ||
+                  (insp.admccInspectorName || '').toLowerCase().includes(q);
+                return matchFilter && matchSearch;
+              });
+              if (filteredInsp.length === 0) {
+                return (
+                  <EmptyStateCard
+                    title="No Inspections Found"
+                    subtitle="Inspections matching your filter will appear here."
+                  />
+                );
+              }
+              return filteredInsp.map((insp) => (
                 <TouchableOpacity
                   key={insp.id}
                   style={styles.card}
@@ -594,8 +721,8 @@ export function FieldScreen({
                     <Ionicons name="chevron-forward" size={16} color={Colors.green} />
                   </View>
                 </TouchableOpacity>
-              ))
-            )}
+              ));
+            })()}
           </>
         )}
 
@@ -696,7 +823,168 @@ export function FieldScreen({
             })()}
           </>
         )}
+
+        {subTab === 'siteDetails' && (
+          <>
+            <View style={styles.kpiRow}>
+              <KpiMiniCard
+                label="Total Sites"
+                value={siteDetails.length}
+                color={Colors.forest}
+              />
+              <KpiMiniCard
+                label="Verified"
+                value={
+                  siteDetails.filter(
+                    (s) => s.verificationStatus.toLowerCase() === 'verified'
+                  ).length
+                }
+                color={Colors.green}
+              />
+              <KpiMiniCard
+                label="Open"
+                value={
+                  siteDetails.filter(
+                    (s) => s.operationalStatus.toLowerCase() === 'open'
+                  ).length
+                }
+                color="#0369A1"
+              />
+            </View>
+
+            <TextInput
+              style={styles.input}
+              value={siteSearch}
+              onChangeText={setSiteSearch}
+              placeholder="Search site, client, MCC ID, address..."
+              placeholderTextColor={Colors.textMuted}
+            />
+
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: 6 }}
+            >
+              {(['All', 'CCTV', 'Networking', 'Both'] as const).map((t) => {
+                const active = siteTypeFilter === t;
+                return (
+                  <TouchableOpacity
+                    key={t}
+                    style={[
+                      styles.statusOption,
+                      active && styles.statusOptionActive,
+                      { paddingHorizontal: 14, flex: 0 },
+                    ]}
+                    onPress={() => setSiteTypeFilter(t)}
+                  >
+                    <Text
+                      style={[
+                        styles.statusOptionText,
+                        active && styles.statusOptionTextActive,
+                      ]}
+                    >
+                      {t}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+
+            {(() => {
+              const q = siteSearch.trim().toLowerCase();
+              const filteredSites = siteDetails.filter((site) => {
+                const matchType =
+                  siteTypeFilter === 'All' ||
+                  (site.siteType || '').toLowerCase() === siteTypeFilter.toLowerCase();
+                const matchQ =
+                  !q ||
+                  site.name.toLowerCase().includes(q) ||
+                  site.clientName.toLowerCase().includes(q) ||
+                  (site.projectName || '').toLowerCase().includes(q) ||
+                  (site.mccId || '').toLowerCase().includes(q) ||
+                  (site.address || '').toLowerCase().includes(q);
+                return matchType && matchQ;
+              });
+
+              if (filteredSites.length === 0) {
+                return (
+                  <EmptyStateCard
+                    title="No Sites Found"
+                    subtitle="Site details matching your filter will appear here."
+                  />
+                );
+              }
+
+              return filteredSites.map((site) => (
+                <TouchableOpacity
+                  key={site.id}
+                  style={styles.card}
+                  onPress={() => setEditingSite(site)}
+                >
+                  <View style={styles.cardHeaderRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.cardTitle}>{site.name}</Text>
+                      <Text style={styles.cardSub} numberOfLines={1}>
+                        {[site.clientName, site.projectName].filter(Boolean).join(' • ') ||
+                          'Site Details'}
+                      </Text>
+                    </View>
+                    <StatusPill status={site.verificationStatus} />
+                  </View>
+
+                  <View style={styles.infoRow}>
+                    <Ionicons name="videocam-outline" size={13} color={Colors.textMuted} />
+                    <Text style={styles.infoText}>
+                      {[
+                        site.siteType,
+                        site.mccId ? `MCC: ${site.mccId}` : '',
+                        `${site.totalCameras} Cam • ${site.totalNvrs} NVR`,
+                        site.operationalStatus,
+                      ]
+                        .filter(Boolean)
+                        .join('  •  ')}
+                    </Text>
+                  </View>
+
+                  {site.address ? (
+                    <View style={styles.infoRow}>
+                      <Ionicons name="location-outline" size={13} color={Colors.textMuted} />
+                      <Text style={styles.infoText} numberOfLines={1}>
+                        {site.address}
+                      </Text>
+                    </View>
+                  ) : null}
+
+                  <View style={styles.cardFooter}>
+                    <Text style={styles.tapHint}>Tap to view cameras, NVRs &amp; status</Text>
+                    <Ionicons name="chevron-forward" size={16} color={Colors.green} />
+                  </View>
+                </TouchableOpacity>
+              ));
+            })()}
+          </>
+        )}
       </ScrollView>
+
+      {/* Site Details Modal */}
+      {editingSite && (
+        <SiteDetailModal
+          site={editingSite}
+          isBusy={isBusy}
+          onClose={() => setEditingSite(null)}
+          onSave={async (verificationStatus, operationalStatus, notes) => {
+            if (onUpdateSiteDetail) {
+              await onUpdateSiteDetail(
+                editingSite.id,
+                verificationStatus,
+                operationalStatus,
+                notes
+              );
+            }
+            setEditingSite(null);
+          }}
+        />
+      )}
 
       {/* PPM Edit Modal */}
       {editingPpm && (
@@ -863,7 +1151,7 @@ function ToolTransferModal({
         <View style={styles.modalHeader}>
           <Text style={styles.modalTitle}>Transfer / Return Tool</Text>
           <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-            <Ionicons name="close" size={22} color={Colors.text} />
+            <Ionicons name="close" size={18} color="#FFFFFF" />
           </TouchableOpacity>
         </View>
         <ScrollView contentContainerStyle={styles.modalBody}>
@@ -991,7 +1279,7 @@ function PpmModal({
         <View style={styles.modalHeader}>
           <Text style={styles.modalTitle}>Update PPM Visit</Text>
           <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-            <Ionicons name="close" size={22} color={Colors.text} />
+            <Ionicons name="close" size={18} color="#FFFFFF" />
           </TouchableOpacity>
         </View>
 
@@ -1087,7 +1375,7 @@ function SiteVisitModal({
         <View style={styles.modalHeader}>
           <Text style={styles.modalTitle}>Site Visit Details</Text>
           <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-            <Ionicons name="close" size={22} color={Colors.text} />
+            <Ionicons name="close" size={18} color="#FFFFFF" />
           </TouchableOpacity>
         </View>
 
@@ -1250,7 +1538,7 @@ function InspectionModal({
         <View style={styles.modalHeader}>
           <Text style={styles.modalTitle}>Edit Inspection</Text>
           <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-            <Ionicons name="close" size={22} color={Colors.text} />
+            <Ionicons name="close" size={18} color="#FFFFFF" />
           </TouchableOpacity>
         </View>
 
@@ -1391,6 +1679,433 @@ function InspectionModal({
         </View>
       </View>
     </Modal>
+  );
+}
+
+function SiteDetailModal({
+  site,
+  isBusy,
+  onClose,
+  onSave,
+}: {
+  site: SiteDetailItem;
+  isBusy: boolean;
+  onClose: () => void;
+  onSave: (
+    verificationStatus: string,
+    operationalStatus: string,
+    notes: string
+  ) => Promise<void>;
+}) {
+  const [detailTab, setDetailTab] = useState<'overview' | 'nvrs' | 'cameras' | 'devices' | 'status'>('overview');
+  const [showPasswords, setShowPasswords] = useState(false);
+  const [camSearch, setCamSearch] = useState('');
+  const [verificationStatus, setVerificationStatus] = useState(
+    site.verificationStatus || 'Unverified'
+  );
+  const [operationalStatus, setOperationalStatus] = useState(
+    site.operationalStatus || 'Open'
+  );
+  const [notes, setNotes] = useState(site.notes || '');
+
+  const filteredCams = useMemo(() => {
+    const q = camSearch.trim().toLowerCase();
+    if (!q) return site.cameras;
+    return site.cameras.filter(
+      (c) =>
+        (c.name || '').toLowerCase().includes(q) ||
+        (c.ipAddress || '').toLowerCase().includes(q) ||
+        (c.nvr || '').toLowerCase().includes(q) ||
+        (c.location || '').toLowerCase().includes(q)
+    );
+  }, [site.cameras, camSearch]);
+
+  const renderCredentials = (username?: string, password?: string) => {
+    if (!username && !password) return null;
+    return (
+      <View
+        style={{
+          backgroundColor: '#FFFFFF',
+          borderRadius: 8,
+          borderWidth: 1,
+          borderColor: '#E5E7EB',
+          paddingHorizontal: 10,
+          paddingVertical: 6,
+          gap: 4,
+          marginTop: 4,
+        }}
+      >
+        {username ? (
+          <View>
+            <Text style={{ fontSize: 9, fontWeight: '800', color: '#64748B' }}>USERNAME</Text>
+            <Text selectable style={{ fontSize: 12, fontWeight: '700', color: Colors.text, fontFamily: 'Courier' }}>
+              {username}
+            </Text>
+          </View>
+        ) : null}
+        {password ? (
+          <View>
+            <Text style={{ fontSize: 9, fontWeight: '800', color: '#64748B' }}>PASSWORD</Text>
+            <Text selectable style={{ fontSize: 12, fontWeight: '700', color: Colors.text, fontFamily: 'Courier' }}>
+              {showPasswords ? password : '••••••••'}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+    );
+  };
+
+  const renderPasswordToggle = () => (
+    <TouchableOpacity
+      onPress={() => setShowPasswords((v) => !v)}
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        backgroundColor: '#ECFDF5',
+        borderWidth: 1,
+        borderColor: '#A7F3D0',
+        borderRadius: 10,
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+      }}
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
+        <Ionicons name="key-outline" size={15} color={Colors.forest} />
+        <Text style={{ fontSize: 11, fontWeight: '700', color: Colors.forest }}>
+          {showPasswords
+            ? 'Passwords Visible (Hold IP/User/Pass to Copy)'
+            : 'Passwords Hidden (Tap to Reveal)'}
+        </Text>
+      </View>
+      <Ionicons name={showPasswords ? 'eye-off-outline' : 'eye-outline'} size={16} color={Colors.forest} />
+    </TouchableOpacity>
+  );
+
+  return (
+    <CrestModalShell
+      visible
+      onClose={onClose}
+      title={site.name}
+      subtitle={[site.clientName, site.siteType].filter(Boolean).join(' • ') || 'Site Technical Reference'}
+      icon="business-outline"
+      footer={
+        <CrestModalFooter
+          cancelLabel="Close"
+          onCancel={onClose}
+          confirmLabel={isBusy ? 'Saving...' : 'Save Status'}
+          confirmDisabled={isBusy}
+          onConfirm={() => onSave(verificationStatus, operationalStatus, notes.trim())}
+        />
+      }
+    >
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+        {(
+          [
+            ['overview', 'Overview'],
+            ['nvrs', `NVRs (${site.nvrs.length})`],
+            ['cameras', `Cameras (${site.cameras.length})`],
+            ['devices', `Devices (${site.otherDevices.length})`],
+            ['status', 'Status & Notes'],
+          ] as const
+        ).map(([k, lbl]) => {
+          const active = detailTab === k;
+          return (
+            <TouchableOpacity
+              key={k}
+              onPress={() => setDetailTab(k)}
+              style={[
+                styles.statusOption,
+                active && styles.statusOptionActive,
+                { paddingHorizontal: 12, paddingVertical: 7, flex: 0 },
+              ]}
+            >
+              <Text style={[styles.statusOptionText, active && styles.statusOptionTextActive]}>
+                {lbl}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+
+      {detailTab === 'overview' && (
+        <>
+          <View style={styles.overviewCard}>
+            <Text style={{ fontSize: 10, fontWeight: '800', color: '#64748B' }}>CLIENT</Text>
+            <Text style={styles.modalItemSub}>{site.clientName || 'N/A'}</Text>
+            {site.projectName ? (
+              <>
+                <Text style={{ fontSize: 10, fontWeight: '800', color: '#64748B', marginTop: 4 }}>PROJECT</Text>
+                <Text style={styles.infoText}>{site.projectName}</Text>
+              </>
+            ) : null}
+            {site.mccId ? (
+              <>
+                <Text style={{ fontSize: 10, fontWeight: '800', color: '#64748B', marginTop: 4 }}>MCC ID</Text>
+                <Text selectable style={styles.infoText}>{site.mccId}</Text>
+              </>
+            ) : null}
+            {site.amcType ? <Text style={styles.infoText}>AMC Type: {site.amcType}</Text> : null}
+            {site.entityStatus ? <Text style={styles.infoText}>Entity Status: {site.entityStatus}</Text> : null}
+            <Text style={styles.infoText}>
+              Totals: {site.totalCameras} Cameras • {site.totalNvrs} NVRs • {site.otherDevices.length} Other Devices
+            </Text>
+            {site.contactPerson || site.contactPhone ? (
+              <>
+                <Text style={{ fontSize: 10, fontWeight: '800', color: '#64748B', marginTop: 4 }}>CONTACT</Text>
+                <Text selectable style={styles.infoText}>
+                  {[site.contactPerson, site.contactPhone].filter(Boolean).join(' • ')}
+                </Text>
+              </>
+            ) : null}
+            {site.address ? (
+              <>
+                <Text style={{ fontSize: 10, fontWeight: '800', color: '#64748B', marginTop: 4 }}>ADDRESS</Text>
+                <Text selectable style={styles.infoText}>{site.address}</Text>
+              </>
+            ) : null}
+            {site.latitude != null && site.longitude != null ? (
+              <TouchableOpacity
+                onPress={() => {
+                  Linking.openURL(
+                    `https://www.google.com/maps/search/?api=1&query=${site.latitude},${site.longitude}`
+                  ).catch(() => {});
+                }}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 6,
+                  marginTop: 6,
+                  alignSelf: 'flex-start',
+                  paddingHorizontal: 10,
+                  paddingVertical: 6,
+                  borderRadius: 8,
+                  borderWidth: 1,
+                  borderColor: Colors.mintBorder,
+                  backgroundColor: Colors.mintBg,
+                }}
+              >
+                <Ionicons name="location-outline" size={14} color={Colors.forest} />
+                <Text style={{ fontSize: 12, fontWeight: '700', color: Colors.forest }}>
+                  Open Site Location in Maps
+                </Text>
+              </TouchableOpacity>
+            ) : null}
+            {site.notes ? (
+              <>
+                <Text style={{ fontSize: 10, fontWeight: '800', color: '#64748B', marginTop: 4 }}>SITE NOTES</Text>
+                <Text style={styles.infoText}>{site.notes}</Text>
+              </>
+            ) : null}
+          </View>
+
+          {site.attachments && site.attachments.length > 0 ? (
+            <View style={{ gap: 6 }}>
+              <Text style={styles.fieldLabel}>Attachments ({site.attachments.length})</Text>
+              {site.attachments.map((att) => (
+                <TouchableOpacity
+                  key={att.id || att.url}
+                  style={styles.overviewCard}
+                  onPress={() => Linking.openURL(att.url).catch(() => {})}
+                >
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: Colors.forest }}>
+                    {att.name}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          ) : null}
+        </>
+      )}
+
+      {detailTab === 'nvrs' && (
+        <>
+          {renderPasswordToggle()}
+          {site.nvrs.length === 0 ? (
+            <EmptyStateCard title="No NVRs" subtitle="No NVRs recorded for this site." />
+          ) : (
+            site.nvrs.map((nvr) => (
+              <View key={nvr.id} style={styles.overviewCard}>
+                <Text style={{ fontSize: 14, fontWeight: '800', color: Colors.text }}>
+                  {nvr.nvrNumber || 'NVR'}
+                </Text>
+                <Text style={styles.infoText}>
+                  {[
+                    nvr.brand,
+                    nvr.model,
+                    nvr.totalChannels != null ? `${nvr.totalChannels}ch` : '',
+                    nvr.firmwareVersion ? `FW: ${nvr.firmwareVersion}` : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' • ')}
+                </Text>
+                {nvr.hdds && nvr.hdds.length > 0 ? (
+                  <Text style={{ fontSize: 11, fontWeight: '700', color: Colors.forest }}>
+                    HDDs: {nvr.hdds.map((h) => `${h.size} × ${h.count}`).join(', ')}
+                  </Text>
+                ) : null}
+                {nvr.ipAddress ? (
+                  <View style={{ marginTop: 2 }}>
+                    <Text style={{ fontSize: 9, fontWeight: '800', color: '#64748B' }}>IP ADDRESS</Text>
+                    <Text selectable style={{ fontSize: 12, fontWeight: '700', color: Colors.text, fontFamily: 'Courier' }}>
+                      {nvr.ipAddress}
+                    </Text>
+                  </View>
+                ) : null}
+                {renderCredentials(nvr.username, nvr.password)}
+              </View>
+            ))
+          )}
+        </>
+      )}
+
+      {detailTab === 'cameras' && (
+        <>
+          {renderPasswordToggle()}
+          <TextInput
+            style={styles.input}
+            value={camSearch}
+            onChangeText={setCamSearch}
+            placeholder="Filter cameras by name, IP, NVR, location..."
+            placeholderTextColor={Colors.textMuted}
+          />
+          {filteredCams.length === 0 ? (
+            <EmptyStateCard title="No Cameras" subtitle="No cameras match your filter." />
+          ) : (
+            filteredCams.map((cam) => (
+              <View key={cam.id} style={styles.overviewCard}>
+                <Text style={{ fontSize: 13, fontWeight: '800', color: Colors.text }}>
+                  {cam.name}
+                </Text>
+                <Text style={styles.infoText}>
+                  {[
+                    cam.brand,
+                    cam.model,
+                    cam.nvr ? `NVR: ${cam.nvr}` : '',
+                    cam.level ? `Lvl: ${cam.level}` : '',
+                    cam.drawingNumber ? `Dwg: ${cam.drawingNumber}` : '',
+                    cam.location,
+                  ]
+                    .filter(Boolean)
+                    .join(' • ')}
+                </Text>
+                {cam.resolution || cam.encoding || cam.frameRate || cam.bitrate ? (
+                  <Text style={styles.infoText}>
+                    Stream:{' '}
+                    {[
+                      cam.resolution,
+                      cam.encoding,
+                      cam.frameRate ? `${cam.frameRate}fps` : '',
+                      cam.bitrate ? `${cam.bitrate}kbps` : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' • ')}
+                  </Text>
+                ) : null}
+                {cam.ipAddress ? (
+                  <View style={{ marginTop: 2 }}>
+                    <Text style={{ fontSize: 9, fontWeight: '800', color: '#64748B' }}>IP ADDRESS</Text>
+                    <Text selectable style={{ fontSize: 12, fontWeight: '700', color: Colors.text, fontFamily: 'Courier' }}>
+                      {cam.ipAddress}
+                    </Text>
+                  </View>
+                ) : null}
+                {renderCredentials(cam.username, cam.password)}
+              </View>
+            ))
+          )}
+        </>
+      )}
+
+      {detailTab === 'devices' && (
+        <>
+          {renderPasswordToggle()}
+          {site.otherDevices.length === 0 ? (
+            <EmptyStateCard title="No Other Devices" subtitle="No other devices recorded for this site." />
+          ) : (
+            site.otherDevices.map((dev) => (
+              <View key={dev.id} style={styles.overviewCard}>
+                <Text style={{ fontSize: 13, fontWeight: '800', color: Colors.text }}>
+                  {dev.name}
+                </Text>
+                <Text style={styles.infoText}>
+                  {[
+                    dev.deviceType,
+                    dev.brand,
+                    dev.model,
+                    dev.quantity != null ? `Qty: ${dev.quantity}` : '',
+                    dev.firmware ? `FW: ${dev.firmware}` : '',
+                    dev.location,
+                  ]
+                    .filter(Boolean)
+                    .join(' • ')}
+                </Text>
+                {dev.ipAddress ? (
+                  <View style={{ marginTop: 2 }}>
+                    <Text style={{ fontSize: 9, fontWeight: '800', color: '#64748B' }}>IP ADDRESS</Text>
+                    <Text selectable style={{ fontSize: 12, fontWeight: '700', color: Colors.text, fontFamily: 'Courier' }}>
+                      {dev.ipAddress}
+                    </Text>
+                  </View>
+                ) : null}
+                {renderCredentials(dev.username, dev.password)}
+              </View>
+            ))
+          )}
+        </>
+      )}
+
+      {detailTab === 'status' && (
+        <>
+          <Text style={styles.fieldLabel}>Verification Status</Text>
+          <View style={styles.statusRow}>
+            {(['Verified', 'Unverified'] as const).map((st) => {
+              const active = verificationStatus.toLowerCase() === st.toLowerCase();
+              return (
+                <TouchableOpacity
+                  key={st}
+                  style={[styles.statusOption, active && styles.statusOptionActive]}
+                  onPress={() => setVerificationStatus(st)}
+                >
+                  <Text style={[styles.statusOptionText, active && styles.statusOptionTextActive]}>
+                    {st}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          <Text style={styles.fieldLabel}>Operational Status</Text>
+          <View style={styles.statusRow}>
+            {(['Open', 'Closed'] as const).map((op) => {
+              const active = operationalStatus.toLowerCase() === op.toLowerCase();
+              return (
+                <TouchableOpacity
+                  key={op}
+                  style={[styles.statusOption, active && styles.statusOptionActive]}
+                  onPress={() => setOperationalStatus(op)}
+                >
+                  <Text style={[styles.statusOptionText, active && styles.statusOptionTextActive]}>
+                    {op}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          <Text style={styles.fieldLabel}>Site Notes</Text>
+          <TextInput
+            style={[styles.input, { minHeight: 80 }]}
+            multiline
+            textAlignVertical="top"
+            value={notes}
+            onChangeText={setNotes}
+            placeholder="Site notes..."
+            placeholderTextColor={Colors.textMuted}
+          />
+        </>
+      )}
+    </CrestModalShell>
   );
 }
 
@@ -1540,17 +2255,22 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingVertical: 14,
-    backgroundColor: Colors.card,
+    backgroundColor: '#1E462E',
     borderBottomWidth: 1,
-    borderBottomColor: Colors.mintBorder,
+    borderBottomColor: '#2E5B3E',
   },
   modalTitle: {
     fontSize: 17,
     fontWeight: '800',
-    color: Colors.forest,
+    color: '#FFFFFF',
   },
   closeBtn: {
-    padding: 4,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255,255,255,0.14)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   modalBody: {
     padding: 16,

@@ -638,8 +638,8 @@ export function ScheduleBuilderModal({
                   {editingRow?.subtitle}
                 </Text>
               </View>
-              <TouchableOpacity onPress={() => setEditingRow(null)}>
-                <Ionicons name="close" size={22} color={Colors.text} />
+              <TouchableOpacity onPress={() => setEditingRow(null)} style={styles.closeBtn}>
+                <Ionicons name="close" size={18} color="#FFFFFF" />
               </TouchableOpacity>
             </View>
             <ScrollView contentContainerStyle={styles.body}>
@@ -846,11 +846,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 16,
-    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    backgroundColor: '#1E462E',
     borderBottomWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: '#2E5B3E',
   },
-  subModalTitle: { fontSize: 15, fontWeight: '800', color: Colors.text },
-  subModalSub: { fontSize: 11, color: Colors.textMuted },
+  subModalTitle: { fontSize: 15, fontWeight: '800', color: '#FFFFFF' },
+  subModalSub: { fontSize: 11, color: '#D1FAE5' },
 });

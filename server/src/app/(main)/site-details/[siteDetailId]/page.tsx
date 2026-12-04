@@ -31,6 +31,7 @@ import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuIte
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import SiteAttachments from '@/components/site-details/site-attachments';
+import { SiteDetailsImportDialog } from '@/components/site-details/site-details-import-dialog';
 
 const SITE_DETAILS_LAST_TAB_KEY = 'siteDetailsLastTab';
 
@@ -436,6 +437,7 @@ function SiteDetailContent() {
     const areOtherDevicesIndeterminate = numSelectedOtherDevices > 0 && !allOtherDevicesSelected;
 
     const isVerified = siteDetail?.verificationStatus === 'Verified';
+    const [showImportDialog, setShowImportDialog] = useState(false);
 
     if (isSiteDetailLoading) {
         return (
@@ -498,6 +500,15 @@ function SiteDetailContent() {
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => setShowImportDialog(true)}
+                                className="rounded-lg h-9 px-3.5 text-xs font-semibold border-emerald-200 text-[#1d442d] hover:bg-emerald-50 shadow-xs transition-colors"
+                            >
+                                <Upload className="mr-1.5 h-3.5 w-3.5 text-[#52ab76]" />
+                                Import Word / Excel
+                            </Button>
                             <Button asChild className={cn("rounded-lg h-9 px-4 text-xs font-semibold shadow-xs transition-colors", isVerified ? "bg-white text-gray-700 border border-gray-200 hover:bg-gray-50" : "bg-[#52ab76] hover:bg-[#439663] text-white")}>
                                 <Link href={`/site-details/${siteDetail.id}/edit`}>
                                     {isVerified ? <Lock className="mr-1.5 h-3.5 w-3.5 text-rose-600" /> : <Edit className="mr-1.5 h-3.5 w-3.5" />}
@@ -989,6 +1000,14 @@ function SiteDetailContent() {
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
+
+            <SiteDetailsImportDialog
+                open={showImportDialog}
+                onOpenChange={setShowImportDialog}
+                targetSiteDetailId={siteDetail.id}
+                targetSiteName={siteDetail.name}
+                onImported={() => window.location.reload()}
+            />
         </div>
     );
 }

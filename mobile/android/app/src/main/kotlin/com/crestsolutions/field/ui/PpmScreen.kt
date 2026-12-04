@@ -301,19 +301,22 @@ fun PpmScreen(
         var status by remember(visit.id) { mutableStateOf(visit.status) }
         var notes by remember(visit.id) { mutableStateOf(visit.notes ?: "") }
 
-        AlertDialog(
-            onDismissRequest = { editingVisit = null },
-            title = {
-                Text("Update PPM Visit", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = "${amc.name} • ${visit.scheduledDate}",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = CrestForest
-                    )
+        CrestModalDialog(
+            title = "Update PPM Visit",
+            subtitle = "${amc.name} • ${visit.scheduledDate}",
+            onDismiss = { editingVisit = null },
+            footer = {
+                CrestDialogFooter(
+                    confirmText = "Save",
+                    confirmEnabled = !isBusy,
+                    onCancel = { editingVisit = null },
+                    onConfirm = {
+                        onUpdatePpmVisit(amc.id, visit.id, status, notes)
+                        editingVisit = null
+                    }
+                )
+            }
+        ) {
                     if (amc.clientName.isNotBlank()) {
                         Text(amc.clientName, fontSize = 12.sp, color = Color.Gray)
                     }
@@ -337,25 +340,6 @@ fun PpmScreen(
                         minLines = 3,
                         modifier = Modifier.fillMaxWidth()
                     )
-                }
-            },
-            confirmButton = {
-                Button(
-                    enabled = !isBusy,
-                    onClick = {
-                        onUpdatePpmVisit(amc.id, visit.id, status, notes)
-                        editingVisit = null
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = CrestGreen)
-                ) {
-                    Text("Save")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { editingVisit = null }) {
-                    Text("Cancel")
-                }
-            }
-        )
+        }
     }
 }

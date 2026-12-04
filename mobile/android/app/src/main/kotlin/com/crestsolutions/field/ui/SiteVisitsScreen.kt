@@ -47,6 +47,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.crestsolutions.field.data.SiteVisitItem
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.filled.Add
+import com.crestsolutions.field.ui.theme.CrestCardBorder
 import com.crestsolutions.field.ui.theme.CrestForest
 import com.crestsolutions.field.ui.theme.CrestGreen
 import com.crestsolutions.field.ui.theme.CrestMintBg
@@ -63,7 +70,7 @@ fun SiteVisitsScreen(
 ) {
     val context = LocalContext.current
     var search by remember { mutableStateOf("") }
-    var filter by remember { mutableStateOf("all") }
+    var filter by remember { mutableStateOf("planned") }
 
     val filtered = remember(visits, search, filter) {
         visits.filter { v ->
@@ -85,59 +92,77 @@ fun SiteVisitsScreen(
         item { Spacer(modifier = Modifier.height(4.dp)) }
 
         item {
+            val plannedCount = visits.count { it.status.equals("planned", true) }
+            val completedCount = visits.count { it.status.equals("completed", true) }
             val pendingCount = visits.count {
                 it.status.lowercase() !in setOf("completed", "cancelled", "closed")
             }
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    KpiMiniCard("Total", visits.size.toString(), Modifier.weight(1f))
-                    KpiMiniCard("Planned", visits.count { it.status.equals("planned", true) }.toString(), Modifier.weight(1f))
-                    KpiMiniCard("Completed", visits.count { it.status.equals("completed", true) }.toString(), Modifier.weight(1f))
+                    KpiMiniCard("Total", visits.size.toString(), Modifier.weight(1f), accent = CrestForest)
+                    KpiMiniCard("Planned", plannedCount.toString(), Modifier.weight(1f), accent = Color(0xFFD97706))
+                    KpiMiniCard("Completed", completedCount.toString(), Modifier.weight(1f), accent = CrestGreen)
                 }
-                if (canCreate) {
-                    Button(
-                        onClick = onCreateNew,
-                        enabled = !isBusy,
+                if (canCreate || (canRemind && pendingCount > 0)) {
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = CrestGreen, contentColor = Color.White)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text("+ New Site Visit", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-                if (canRemind && pendingCount > 0) {
-                    Button(
-                        onClick = { onRemind(null) },
-                        enabled = !isBusy,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFFD97706),
-                            contentColor = Color.White
-                        )
-                    ) {
-                        Icon(Icons.Default.NotificationsActive, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.size(6.dp))
-                        Text(
-                            text = "Remind Assigned Users ($pendingCount Pending)",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                        if (canCreate) {
+                            Button(
+                                onClick = onCreateNew,
+                                enabled = !isBusy,
+                                modifier = Modifier.weight(1f).height(40.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = CrestForest, contentColor = Color.White)
+                            ) {
+                                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.size(4.dp))
+                                Text("New Site Visit", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        if (canRemind && pendingCount > 0) {
+                            OutlinedButton(
+                                onClick = { onRemind(null) },
+                                enabled = !isBusy,
+                                modifier = Modifier.weight(1f).height(40.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, Color(0xFFF59E0B))
+                            ) {
+                                Icon(Icons.Default.NotificationsActive, contentDescription = null, tint = Color(0xFFB45309), modifier = Modifier.size(15.dp))
+                                Spacer(modifier = Modifier.size(4.dp))
+                                Text(
+                                    text = "Remind ($pendingCount)",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFFB45309)
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
 
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("all" to "All", "planned" to "Planned", "completed" to "Completed").forEach { (key, label) ->
-                    FilterChip(
+            val plannedCount = visits.count { it.status.equals("planned", true) }
+            val completedCount = visits.count { it.status.equals("completed", true) }
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf(
+                    "planned" to "Planned ($plannedCount)",
+                    "completed" to "Completed ($completedCount)",
+                    "all" to "All (${visits.size})"
+                ).forEach { (key, label) ->
+                    CrestFilterPill(
+                        label = label,
                         selected = filter == key,
-                        onClick = { filter = key },
-                        label = { Text(label, fontSize = 12.sp) }
+                        onClick = { filter = key }
                     )
                 }
             }
@@ -148,10 +173,10 @@ fun SiteVisitsScreen(
                 value = search,
                 onValueChange = { search = it },
                 placeholder = { Text("Search site visit, client, project...", fontSize = 13.sp) },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = CrestForest) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(14.dp)
             )
         }
 
@@ -165,16 +190,25 @@ fun SiteVisitsScreen(
         } else {
             items(filtered, key = { it.id }) { visit ->
                 val isCompleted = visit.status.equals("completed", ignoreCase = true)
+                val accentColor = if (isCompleted) CrestGreen else Color(0xFFD97706)
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(containerColor = Color.White),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.5.dp)
+                    border = BorderStroke(1.dp, CrestCardBorder),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
+                    Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                        Box(
+                            modifier = Modifier
+                                .width(4.dp)
+                                .fillMaxHeight()
+                                .background(accentColor)
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f).padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -250,9 +284,10 @@ fun SiteVisitsScreen(
                         ) {
                             Icon(Icons.Default.Schedule, contentDescription = null, tint = CrestGreen, modifier = Modifier.size(14.dp))
                             Text(
-                                text = "${visit.date}  •  ${visit.time}",
+                                text = "${formatYmdForDisplay(visit.date).ifBlank { visit.date }}  •  ${formatHmForDisplay(visit.time).ifBlank { visit.time }}",
                                 fontSize = 12.sp,
-                                color = Color.Gray
+                                fontWeight = FontWeight.Medium,
+                                color = Color(0xFF475569)
                             )
                         }
 
@@ -307,6 +342,7 @@ fun SiteVisitsScreen(
                                 Spacer(modifier = Modifier.size(4.dp))
                                 Text(if (isCompleted) "Reopen" else "Complete", fontSize = 12.sp)
                             }
+                        }
                         }
                     }
                 }

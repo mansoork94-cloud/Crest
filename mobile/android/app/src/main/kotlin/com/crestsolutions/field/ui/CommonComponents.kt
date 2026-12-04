@@ -25,10 +25,12 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -56,8 +58,14 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -272,30 +280,40 @@ fun UserAvatar(
 fun KpiMiniCard(
     label: String,
     value: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    accent: Color = CrestForest
 ) {
     Card(
         modifier = modifier,
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
+        border = BorderStroke(1.dp, CrestCardBorder),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Text(
-                text = label.uppercase(),
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.Gray
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(3.dp)
+                    .background(accent)
             )
-            Text(
-                text = value,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = CrestForest
-            )
+            Column(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = label.uppercase(),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF64748B)
+                )
+                Text(
+                    text = value,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = accent
+                )
+            }
         }
     }
 }
@@ -636,22 +654,27 @@ fun AnnouncementsDashboardCard(
     }
 
     if (showComposer) {
-        AlertDialog(
-            onDismissRequest = { if (!isBusy) showComposer = false },
-            title = {
-                Text(
-                    text = "New Announcement",
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 17.sp
+        CrestModalDialog(
+            title = "New Announcement",
+            subtitle = "Broadcast notice and push notification",
+            icon = Icons.Default.Campaign,
+            onDismiss = { if (!isBusy) showComposer = false },
+            footer = {
+                CrestDialogFooter(
+                    confirmText = "Publish & Notify",
+                    confirmEnabled = !isBusy && title.trim().length >= 2 && message.trim().length >= 3,
+                    onCancel = { showComposer = false },
+                    onConfirm = {
+                        onPublish(title.trim(), message.trim(), priority, selectedRoles)
+                        title = ""
+                        message = ""
+                        priority = "normal"
+                        selectedRoles = listOf("all")
+                        showComposer = false
+                    }
                 )
-            },
-            text = {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
+            }
+        ) {
                     OutlinedTextField(
                         value = title,
                         onValueChange = { title = it },
@@ -714,30 +737,7 @@ fun AnnouncementsDashboardCard(
                             )
                         }
                     }
-                }
-            },
-            confirmButton = {
-                Button(
-                    enabled = !isBusy && title.trim().length >= 2 && message.trim().length >= 3,
-                    onClick = {
-                        onPublish(title.trim(), message.trim(), priority, selectedRoles)
-                        title = ""
-                        message = ""
-                        priority = "normal"
-                        selectedRoles = listOf("all")
-                        showComposer = false
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = CrestForest)
-                ) {
-                    Text("Publish & Notify")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showComposer = false }) {
-                    Text("Cancel")
-                }
-            }
-        )
+        }
     }
 }
 
@@ -847,22 +847,23 @@ fun AssetVerificationDashboardCard(
     }
 
     if (showDialog) {
-        AlertDialog(
-            onDismissRequest = { if (!isBusy) showDialog = false },
-            title = {
-                Text(
-                    text = "Verify Assigned Assets (${summary.month})",
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 16.sp
+        CrestModalDialog(
+            title = "Verify Assigned Assets",
+            subtitle = "Monthly check (${summary.month})",
+            icon = Icons.Default.VerifiedUser,
+            onDismiss = { if (!isBusy) showDialog = false },
+            footer = {
+                CrestDialogFooter(
+                    confirmText = "Confirm & Verify (${draftItems.size})",
+                    confirmEnabled = !isBusy,
+                    onCancel = { showDialog = false },
+                    onConfirm = {
+                        onSubmitVerification(summary.month, draftItems)
+                        showDialog = false
+                    }
                 )
-            },
-            text = {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
+            }
+        ) {
                     Text(
                         text = "Confirm status & condition for each assigned tool/vehicle. Damaged or Missing reports alert Management immediately.",
                         fontSize = 11.sp,
@@ -948,26 +949,7 @@ fun AssetVerificationDashboardCard(
                             }
                         }
                     }
-                }
-            },
-            confirmButton = {
-                Button(
-                    enabled = !isBusy,
-                    onClick = {
-                        onSubmitVerification(summary.month, draftItems)
-                        showDialog = false
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = CrestForest)
-                ) {
-                    Text("Confirm & Verify (${draftItems.size})")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDialog = false }) {
-                    Text("Cancel")
-                }
-            }
-        )
+        }
     }
 }
 
@@ -1395,5 +1377,209 @@ fun CrestLaunchSplash(
                 )
             }
         }
+    }
+}
+
+@Composable
+fun CrestModalDialog(
+    title: String,
+    subtitle: String? = null,
+    icon: ImageVector? = null,
+    onDismiss: () -> Unit,
+    headerGradient: List<Color> = listOf(Color(0xFF173824), CrestForest, CrestGreen),
+    maxBodyHeight: Dp = 540.dp,
+    scrollable: Boolean = true,
+    footer: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 18.dp),
+            shape = RoundedCornerShape(22.dp),
+            color = Color.White,
+            shadowElevation = 10.dp
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Brush.horizontalGradient(headerGradient))
+                        .padding(horizontal = 16.dp, vertical = 14.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            if (icon != null) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .clip(RoundedCornerShape(11.dp))
+                                        .background(Color.White.copy(alpha = 0.16f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = icon,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(19.dp)
+                                    )
+                                }
+                            }
+                            Column {
+                                Text(
+                                    text = title,
+                                    color = Color.White,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 16.sp
+                                )
+                                if (!subtitle.isNullOrBlank()) {
+                                    Text(
+                                        text = subtitle,
+                                        color = Color(0xFFD1FAE5),
+                                        fontSize = 11.sp
+                                    )
+                                }
+                            }
+                        }
+                        IconButton(
+                            onClick = onDismiss,
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.14f))
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Close",
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+
+                val bodyModifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = maxBodyHeight)
+                    .let { if (scrollable) it.verticalScroll(rememberScrollState()) else it }
+                    .padding(16.dp)
+
+                Column(
+                    modifier = bodyModifier,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    content = content
+                )
+
+                if (footer != null) {
+                    HorizontalDivider(color = Color(0xFFE5E7EB))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Color(0xFFFAFAFA))
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                    ) {
+                        footer()
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun CrestDialogFooter(
+    confirmText: String,
+    onConfirm: () -> Unit,
+    onCancel: () -> Unit,
+    cancelText: String = "Cancel",
+    confirmEnabled: Boolean = true,
+    confirmColor: Color = CrestForest,
+    confirmIcon: ImageVector? = null
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        OutlinedButton(
+            onClick = onCancel,
+            modifier = Modifier
+                .weight(1f)
+                .height(44.dp),
+            shape = RoundedCornerShape(12.dp),
+            border = BorderStroke(1.dp, Color(0xFFD1D5DB))
+        ) {
+            Text(
+                text = cancelText,
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp,
+                color = Color(0xFF374151)
+            )
+        }
+        Button(
+            onClick = onConfirm,
+            enabled = confirmEnabled,
+            modifier = Modifier
+                .weight(1.35f)
+                .height(44.dp),
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = confirmColor)
+        ) {
+            if (confirmIcon != null) {
+                Icon(
+                    imageVector = confirmIcon,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(16.dp)
+                        .padding(end = 4.dp)
+                )
+            }
+            Text(
+                text = confirmText,
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp
+            )
+        }
+    }
+}
+
+@Composable
+fun CrestFilterPill(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(20.dp))
+            .background(if (selected) CrestForest else Color.White)
+            .border(
+                width = 1.dp,
+                color = if (selected) CrestForest else Color(0xFFE2E8F0),
+                shape = RoundedCornerShape(20.dp)
+            )
+            .clickable { onClick() }
+            .padding(horizontal = 14.dp, vertical = 7.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            fontSize = 12.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+            color = if (selected) Color.White else Color(0xFF475569),
+            maxLines = 1
+        )
     }
 }

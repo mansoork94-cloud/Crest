@@ -15,7 +15,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { crestApi, DEFAULT_SERVER_URL } from './src/api/crestApi';
 import { Colors } from './src/theme';
-import { CompanyLogo, EmptyStateCard, LaunchSplashOverlay, UserAvatar } from './src/components/Common';
+import { CompanyLogo, CrestModalFooter, CrestModalShell, EmptyStateCard, LaunchSplashOverlay, UserAvatar } from './src/components/Common';
 import { LoginScreen } from './src/screens/LoginScreen';
 import { DashboardScreen } from './src/screens/DashboardScreen';
 import { ManagerDashboardScreen } from './src/screens/ManagerDashboardScreen';
@@ -158,6 +158,7 @@ function CrestAppRoot() {
     useState<MonthlyAssetVerificationSummary | null>(null);
   const [leaveBalance, setLeaveBalance] = useState<LeaveBalanceSummary | null>(null);
   const [attendances, setAttendances] = useState<AttendanceRecord[]>([]);
+  const [siteDetails, setSiteDetails] = useState<import('./src/types').SiteDetailItem[]>([]);
   const [projects, setProjects] = useState<ProjectItem[]>([]);
   const [troubleshootingList, setTroubleshootingList] = useState<TroubleshootingItem[]>([]);
   const [generalTasks, setGeneralTasks] = useState<GeneralTaskItem[]>([]);
@@ -194,6 +195,7 @@ function CrestAppRoot() {
         leaveBalRes,
         announcementsRes,
         assetVerifRes,
+        siteDetailsRes,
       ] = await Promise.all([
         crestApi.getCompanyProfile(),
         crestApi.getUserPoints(),
@@ -210,6 +212,7 @@ function CrestAppRoot() {
         crestApi.getMyLeaveBalance(),
         crestApi.getAnnouncements(),
         crestApi.getMyAssetVerification(),
+        crestApi.getSiteDetails(),
       ]);
       setCompanyProfile(profileRes);
       setPoints(pointsRes);
@@ -218,6 +221,7 @@ function CrestAppRoot() {
       setAnnouncements(announcementsRes);
       setAssetVerification(assetVerifRes);
       setAttendances(attRes);
+      setSiteDetails(siteDetailsRes);
       setProjects(projRes);
       setTroubleshootingList(tsRes);
       setGeneralTasks(gtRes);
@@ -1230,6 +1234,7 @@ function CrestAppRoot() {
           <FieldScreen
             amcs={amcs}
             siteVisits={siteVisits}
+            siteDetails={siteDetails}
             inspections={inspections}
             tools={tools}
             projects={projects}
@@ -1279,6 +1284,16 @@ function CrestAppRoot() {
                 await crestApi.updateToolAllocation(toolId, updates);
                 await loadAllData(user, true);
                 showToast('Tool allocation updated');
+              } finally {
+                setIsBusy(false);
+              }
+            }}
+            onUpdateSiteDetail={async (siteId, verificationStatus, operationalStatus, notes) => {
+              setIsBusy(true);
+              try {
+                await crestApi.updateSiteDetail(siteId, verificationStatus, operationalStatus, notes);
+                await loadAllData(user, true);
+                showToast('Site details updated');
               } finally {
                 setIsBusy(false);
               }
@@ -1365,33 +1380,24 @@ function CrestAppRoot() {
       />
 
       {/* Notifications Modal */}
-      <Modal
+      <CrestModalShell
         visible={showNotifModal}
-        animationType="slide"
-        presentationStyle="pageSheet"
-        onRequestClose={() => setShowNotifModal(false)}
+        onClose={() => setShowNotifModal(false)}
+        title="Notifications"
+        subtitle={`${notifications.length} total`}
+        icon="notifications-outline"
+        footer={
+          notifications.length > 0 ? (
+            <CrestModalFooter
+              cancelLabel="Close"
+              onCancel={() => setShowNotifModal(false)}
+              confirmLabel="Clear All"
+              confirmColor="#DC2626"
+              onConfirm={handleClearNotifications}
+            />
+          ) : undefined
+        }
       >
-        <View style={styles.notifModalRoot}>
-          <View style={styles.notifHeader}>
-            <Text style={styles.notifHeaderTitle}>
-              Notifications ({notifications.length})
-            </Text>
-            <View style={styles.notifHeaderRight}>
-              {notifications.length > 0 && (
-                <TouchableOpacity
-                  style={styles.clearAllBtn}
-                  onPress={handleClearNotifications}
-                >
-                  <Text style={styles.clearAllText}>Clear All</Text>
-                </TouchableOpacity>
-              )}
-              <TouchableOpacity onPress={() => setShowNotifModal(false)}>
-                <Ionicons name="close" size={22} color={Colors.text} />
-              </TouchableOpacity>
-            </View>
-          </View>
-
-          <ScrollView contentContainerStyle={styles.notifList}>
             {notifications.length === 0 ? (
               <EmptyStateCard
                 title="All Caught Up"
@@ -1419,9 +1425,7 @@ function CrestAppRoot() {
                 </TouchableOpacity>
               ))
             )}
-          </ScrollView>
-        </View>
-      </Modal>
+      </CrestModalShell>
 
       {/* Mobile Schedule Planner Modal (Admin & Manager) */}
       <ScheduleBuilderModal

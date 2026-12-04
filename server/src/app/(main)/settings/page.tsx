@@ -7,6 +7,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { collection, doc } from 'firebase/firestore';
 import { useAuth, useCollection, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
+import { usePermissionMatrix } from '@/hooks/use-permission-matrix';
+import type { CrestModuleKey } from '@/lib/permissions';
 import type { CompanyProfile, PointWeights, TaskTemplate, UserProfile, WorkScopeTemplate } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -43,6 +45,7 @@ interface SettingCardItem {
   badge?: string;
   adminOnly?: boolean;
   highlight?: boolean;
+  permissionModule: CrestModuleKey;
 }
 
 interface SettingSection {
@@ -57,19 +60,34 @@ export default function SettingsPage() {
   const router = useRouter();
   const { toast } = useToast();
   const { profile, isLoading: isAuthLoading } = useAuth();
+  const { hasAccess, isLoading: isPermissionsLoading } = usePermissionMatrix();
 
   const [search, setSearch] = useState('');
   const [checkingHealth, setCheckingHealth] = useState(false);
   const [serverHealth, setServerHealth] = useState<{ status: string; latencyMs: number } | null>(null);
 
+  const isAdmin = profile?.role === 'admin';
+  const hasAnySettingsAccess =
+    isAdmin ||
+    hasAccess('settings') ||
+    hasAccess('settings_company_profile') ||
+    hasAccess('settings_permissions') ||
+    hasAccess('settings_points') ||
+    hasAccess('settings_projects') ||
+    hasAccess('settings_work_scopes') ||
+    hasAccess('settings_task_templates') ||
+    hasAccess('settings_devices') ||
+    hasAccess('settings_push') ||
+    hasAccess('settings_database') ||
+    hasAccess('settings_server_port');
+
   useEffect(() => {
-    if (!isAuthLoading && profile && profile.role !== 'admin' && profile.role !== 'manager') {
+    if (!isAuthLoading && !isPermissionsLoading && profile && !hasAnySettingsAccess) {
       router.push('/dashboard');
     }
-  }, [profile, isAuthLoading, router]);
+  }, [profile, isAuthLoading, isPermissionsLoading, hasAnySettingsAccess, router]);
 
-  const isAllowed = profile?.role === 'admin' || profile?.role === 'manager';
-  const isAdmin = profile?.role === 'admin';
+  const isAllowed = !isPermissionsLoading && hasAnySettingsAccess;
 
   // Live system stats
   const companyRef = useMemoFirebase(
@@ -115,6 +133,7 @@ export default function SettingsPage() {
             href: '/settings/company-profile',
             icon: Building,
             badge: company?.name || 'Configured',
+            permissionModule: 'settings_company_profile',
           },
           {
             id: 'users',
@@ -124,6 +143,7 @@ export default function SettingsPage() {
             icon: Users,
             badge: `${activeUsersCount} Active`,
             adminOnly: true,
+            permissionModule: 'users',
           },
           {
             id: 'permissions',
@@ -133,6 +153,7 @@ export default function SettingsPage() {
             icon: ShieldCheck,
             badge: '8 Roles',
             highlight: true,
+            permissionModule: 'settings_permissions',
           },
           {
             id: 'points',
@@ -141,6 +162,7 @@ export default function SettingsPage() {
             href: '/settings/points',
             icon: Zap,
             badge: pointWeights?.isEnabled === false ? 'Paused' : 'Active',
+            permissionModule: 'settings_points',
           },
         ],
       },
@@ -155,6 +177,7 @@ export default function SettingsPage() {
             description: 'Master overview to create, edit, or clean up projects across the organization.',
             href: '/settings/projects',
             icon: FolderKanban,
+            permissionModule: 'settings_projects',
           },
           {
             id: 'work-scopes',
@@ -163,6 +186,7 @@ export default function SettingsPage() {
             href: '/settings/work-scopes',
             icon: Wrench,
             badge: `${(scopeTemplates || []).length} Templates`,
+            permissionModule: 'settings_work_scopes',
           },
           {
             id: 'task-templates',
@@ -171,6 +195,7 @@ export default function SettingsPage() {
             href: '/settings/task-templates',
             icon: ClipboardList,
             badge: `${(taskTemplates || []).length} Tasks`,
+            permissionModule: 'settings_task_templates',
           },
           {
             id: 'devices',
@@ -178,6 +203,7 @@ export default function SettingsPage() {
             description: 'Manage Camera, NVR, and other ELV equipment brands and model lists.',
             href: '/settings/devices',
             icon: Database,
+            permissionModule: 'settings_devices',
           },
         ],
       },
@@ -195,6 +221,7 @@ export default function SettingsPage() {
             badge: 'Cloud Ready',
             adminOnly: true,
             highlight: true,
+            permissionModule: 'settings_push',
           },
           {
             id: 'database',
@@ -205,6 +232,7 @@ export default function SettingsPage() {
             badge: 'Admin Only',
             adminOnly: true,
             highlight: true,
+            permissionModule: 'settings_database',
           },
           {
             id: 'server-port',
@@ -215,6 +243,7 @@ export default function SettingsPage() {
             badge: 'Admin Only',
             adminOnly: true,
             highlight: true,
+            permissionModule: 'settings_server_port',
           },
         ],
       },
@@ -228,7 +257,7 @@ export default function SettingsPage() {
       .map((sec) => ({
         ...sec,
         items: sec.items.filter((item) => {
-          if (item.adminOnly && !isAdmin) return false;
+          if (!isAdmin && !hasAccess(item.permissionModule)) return false;
           if (!q) return true;
           return (
             item.title.toLowerCase().includes(q) ||
@@ -238,7 +267,7 @@ export default function SettingsPage() {
         }),
       }))
       .filter((sec) => sec.items.length > 0);
-  }, [sections, search, isAdmin]);
+  }, [sections, search, isAdmin, hasAccess]);
 
   const handleCheckServerHealth = async () => {
     setCheckingHealth(true);

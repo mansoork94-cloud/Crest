@@ -12,6 +12,8 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../theme';
 import {
+  CrestModalFooter,
+  CrestModalShell,
   DatePickerField,
   EmptyStateCard,
   KpiMiniCard,
@@ -493,14 +495,22 @@ function DailyTaskModal({
   };
 
   return (
-    <Modal visible animationType="slide" transparent>
-      <View style={styles.modalBackdrop}>
-        <View style={styles.modalCard}>
-          <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>Daily Task Log</Text>
-            <Text style={styles.modalSub}>{project.name}</Text>
-          </View>
-          <ScrollView style={{ maxHeight: 460 }} contentContainerStyle={{ padding: 14, gap: 10 }}>
+    <CrestModalShell
+      visible
+      onClose={onClose}
+      title="Daily Task Log"
+      subtitle={project.name}
+      icon="document-text-outline"
+      footer={
+        <CrestModalFooter
+          cancelLabel="Cancel"
+          onCancel={onClose}
+          confirmLabel="Save Daily Log"
+          confirmDisabled={isBusy}
+          onConfirm={handleSave}
+        />
+      }
+    >
             <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
               <DatePickerField
                 label="Date"
@@ -609,23 +619,7 @@ function DailyTaskModal({
               onChangeText={setNote}
               placeholder="Work summary..."
             />
-          </ScrollView>
-
-          <View style={styles.modalFooter}>
-            <TouchableOpacity style={styles.cancelBtn} onPress={onClose}>
-              <Text style={styles.cancelBtnText}>Cancel</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.primaryBtn, isBusy && { opacity: 0.6 }]}
-              disabled={isBusy}
-              onPress={handleSave}
-            >
-              <Text style={styles.primaryBtnText}>Save Daily Log</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </View>
-    </Modal>
+    </CrestModalShell>
   );
 }
 

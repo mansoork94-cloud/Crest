@@ -462,3 +462,87 @@ export interface LeaveBalanceSummary {
   holidaysWorkedCount: number;
   lieuPendingCount: number;
 }
+
+export interface SiteCameraItem {
+  id: string;
+  name: string;
+  level?: string;
+  drawingNumber?: string;
+  brand?: string;
+  model?: string;
+  ipAddress?: string;
+  nvr?: string;
+  frameRate?: number;
+  bitrate?: number;
+  encoding?: string;
+  resolution?: string;
+  location?: string;
+  username?: string;
+  password?: string;
+}
+
+export interface SiteNvrHddItem {
+  size: string;
+  count: number;
+}
+
+export interface SiteNvrItem {
+  id: string;
+  nvrNumber: string;
+  brand?: string;
+  model?: string;
+  firmwareVersion?: string;
+  ipAddress?: string;
+  totalChannels?: number;
+  username?: string;
+  password?: string;
+  hdds?: SiteNvrHddItem[];
+}
+
+export interface SiteOtherDeviceItem {
+  id: string;
+  name: string;
+  deviceType?: string;
+  brand?: string;
+  model?: string;
+  quantity?: number;
+  firmware?: string;
+  ipAddress?: string;
+  location?: string;
+  username?: string;
+  password?: string;
+}
+
+export interface SiteAttachmentItem {
+  id: string;
+  name: string;
+  url: string;
+  type?: string;
+}
+
+export interface SiteDetailItem {
+  id: string;
+  name: string;
+  clientId: string;
+  clientName: string;
+  projectId?: string | null;
+  projectName?: string | null;
+  address?: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  contactPerson?: string;
+  contactPhone?: string;
+  notes?: string;
+  mccId?: string;
+  totalCameras: number;
+  totalNvrs: number;
+  siteType?: string;
+  amcType?: string;
+  entityStatus?: string;
+  verificationStatus: string;
+  operationalStatus: string;
+  cameras: SiteCameraItem[];
+  nvrs: SiteNvrItem[];
+  otherDevices: SiteOtherDeviceItem[];
+  attachments?: SiteAttachmentItem[];
+}

@@ -180,11 +180,16 @@ export function ProfileModal({
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <View style={styles.root}>
-        {/* Header */}
+        {/* CREST Forest Emerald Hero Header */}
         <View style={styles.header}>
-          <Text style={styles.headerTitle}>My Profile</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.headerTitle}>My Profile</Text>
+            <Text style={{ fontSize: 11, color: '#D1FAE5', marginTop: 1 }}>
+              Account, credentials & digital signature
+            </Text>
+          </View>
           <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-            <Ionicons name="close" size={22} color={Colors.text} />
+            <Ionicons name="close" size={18} color="#FFFFFF" />
           </TouchableOpacity>
         </View>
 
@@ -443,12 +448,19 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingVertical: 14,
-    backgroundColor: Colors.card,
+    backgroundColor: '#1E462E',
     borderBottomWidth: 1,
-    borderBottomColor: Colors.mintBorder,
+    borderBottomColor: '#2E5B3E',
   },
-  headerTitle: { fontSize: 17, fontWeight: '800', color: Colors.forest },
-  closeBtn: { padding: 4 },
+  headerTitle: { fontSize: 17, fontWeight: '800', color: '#FFFFFF' },
+  closeBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255,255,255,0.14)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   body: { padding: 14, gap: 12, paddingBottom: 36 },
   heroCard: {

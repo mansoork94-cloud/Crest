@@ -439,3 +439,87 @@ data class LeaveBalanceSummary(
     val holidaysWorkedCount: Int = 0,
     val lieuPendingCount: Int = 0
 )
+
+data class SiteCameraItem(
+    val id: String = "",
+    val name: String = "",
+    val level: String = "",
+    val drawingNumber: String = "",
+    val brand: String = "",
+    val model: String = "",
+    val ipAddress: String = "",
+    val nvr: String = "",
+    val frameRate: Int? = null,
+    val bitrate: Int? = null,
+    val encoding: String = "",
+    val resolution: String = "",
+    val location: String = "",
+    val username: String = "",
+    val password: String = ""
+)
+
+data class SiteNvrHddItem(
+    val size: String = "",
+    val count: Int = 1
+)
+
+data class SiteNvrItem(
+    val id: String = "",
+    val nvrNumber: String = "",
+    val brand: String = "",
+    val model: String = "",
+    val firmwareVersion: String = "",
+    val ipAddress: String = "",
+    val totalChannels: Int? = null,
+    val username: String = "",
+    val password: String = "",
+    val hdds: List<SiteNvrHddItem> = emptyList()
+)
+
+data class SiteOtherDeviceItem(
+    val id: String = "",
+    val name: String = "",
+    val deviceType: String = "",
+    val brand: String = "",
+    val model: String = "",
+    val quantity: Int? = null,
+    val firmware: String = "",
+    val ipAddress: String = "",
+    val location: String = "",
+    val username: String = "",
+    val password: String = ""
+)
+
+data class SiteAttachmentItem(
+    val id: String = "",
+    val name: String = "",
+    val url: String = "",
+    val type: String = ""
+)
+
+data class SiteDetailItem(
+    val id: String = "",
+    val name: String = "",
+    val clientId: String = "",
+    val clientName: String = "",
+    val projectId: String? = null,
+    val projectName: String? = null,
+    val address: String = "",
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val contactPerson: String = "",
+    val contactPhone: String = "",
+    val notes: String = "",
+    val mccId: String = "",
+    val totalCameras: Int = 0,
+    val totalNvrs: Int = 0,
+    val siteType: String = "",
+    val amcType: String = "",
+    val entityStatus: String = "",
+    val verificationStatus: String = "Unverified",
+    val operationalStatus: String = "Open",
+    val cameras: List<SiteCameraItem> = emptyList(),
+    val nvrs: List<SiteNvrItem> = emptyList(),
+    val otherDevices: List<SiteOtherDeviceItem> = emptyList(),
+    val attachments: List<SiteAttachmentItem> = emptyList()
+)

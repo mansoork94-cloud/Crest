@@ -657,14 +657,25 @@ fun ScheduleBuilderDialog(
         }
         var tempSelected by remember(mode) { mutableStateOf(currentSelection) }
 
-        AlertDialog(
-            onDismissRequest = { offPickerMode = null },
-            title = { Text(title, fontWeight = FontWeight.Bold, fontSize = 15.sp) },
-            text = {
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
+        CrestModalDialog(
+            title = title,
+            subtitle = "${tempSelected.size} selected",
+            onDismiss = { offPickerMode = null },
+            footer = {
+                CrestDialogFooter(
+                    confirmText = "Done",
+                    onCancel = { offPickerMode = null },
+                    onConfirm = {
+                        when (mode) {
+                            "off" -> offDayUids = (tempSelected + approvedLeaveUids).distinct()
+                            "lieu" -> dayInLieuUids = tempSelected.distinct()
+                            else -> restDaySwapUids = tempSelected.distinct()
+                        }
+                        offPickerMode = null
+                    }
+                )
+            }
+        ) {
                     eligibleStaff.forEach { staff ->
                         val isApprovedLeave = mode == "off" && staff.uid in approvedLeaveUids
                         val checked = staff.uid in tempSelected || isApprovedLeave
@@ -697,25 +708,7 @@ fun ScheduleBuilderDialog(
                             }
                         }
                     }
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        when (mode) {
-                            "off" -> offDayUids = (tempSelected + approvedLeaveUids).distinct()
-                            "lieu" -> dayInLieuUids = tempSelected.distinct()
-                            else -> restDaySwapUids = tempSelected.distinct()
-                        }
-                        offPickerMode = null
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = CrestGreen)
-                ) { Text("Done") }
-            },
-            dismissButton = {
-                TextButton(onClick = { offPickerMode = null }) { Text("Cancel") }
-            }
-        )
+        }
     }
 
     // Assign Staff + Time + Note Dialog for any SchedulableRow
@@ -725,19 +718,32 @@ fun ScheduleBuilderDialog(
         var pickedTime by remember(row) { mutableStateOf(times[row.categoryKey]?.get(row.id) ?: "") }
         var pickedNote by remember(row) { mutableStateOf(notes[row.categoryKey]?.get(row.id) ?: "") }
 
-        AlertDialog(
-            onDismissRequest = { editingRow = null },
-            title = {
-                Column {
-                    Text(row.title, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(row.subtitle, fontSize = 11.sp, color = Color.Gray)
-                }
-            },
-            text = {
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
+        CrestModalDialog(
+            title = row.title,
+            subtitle = row.subtitle,
+            onDismiss = { editingRow = null },
+            footer = {
+                CrestDialogFooter(
+                    confirmText = "Apply",
+                    onCancel = { editingRow = null },
+                    onConfirm = {
+                        val updatedCatAssign = (assignments[row.categoryKey] ?: emptyMap()).toMutableMap()
+                        updatedCatAssign[row.id] = pickedUids.distinct()
+                        assignments = assignments + (row.categoryKey to updatedCatAssign)
+
+                        val updatedCatTimes = (times[row.categoryKey] ?: emptyMap()).toMutableMap()
+                        if (pickedTime.isBlank()) updatedCatTimes.remove(row.id) else updatedCatTimes[row.id] = pickedTime
+                        times = times + (row.categoryKey to updatedCatTimes)
+
+                        val updatedCatNotes = (notes[row.categoryKey] ?: emptyMap()).toMutableMap()
+                        if (pickedNote.isBlank()) updatedCatNotes.remove(row.id) else updatedCatNotes[row.id] = pickedNote.trim()
+                        notes = notes + (row.categoryKey to updatedCatNotes)
+
+                        editingRow = null
+                    }
+                )
+            }
+        ) {
                     // Time at Site picker
                     Row(
                         modifier = Modifier
@@ -822,32 +828,7 @@ fun ScheduleBuilderDialog(
                             }
                         }
                     }
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        val updatedCatAssign = (assignments[row.categoryKey] ?: emptyMap()).toMutableMap()
-                        updatedCatAssign[row.id] = pickedUids.distinct()
-                        assignments = assignments + (row.categoryKey to updatedCatAssign)
-
-                        val updatedCatTimes = (times[row.categoryKey] ?: emptyMap()).toMutableMap()
-                        if (pickedTime.isBlank()) updatedCatTimes.remove(row.id) else updatedCatTimes[row.id] = pickedTime
-                        times = times + (row.categoryKey to updatedCatTimes)
-
-                        val updatedCatNotes = (notes[row.categoryKey] ?: emptyMap()).toMutableMap()
-                        if (pickedNote.isBlank()) updatedCatNotes.remove(row.id) else updatedCatNotes[row.id] = pickedNote.trim()
-                        notes = notes + (row.categoryKey to updatedCatNotes)
-
-                        editingRow = null
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = CrestGreen)
-                ) { Text("Apply") }
-            },
-            dismissButton = {
-                TextButton(onClick = { editingRow = null }) { Text("Cancel") }
-            }
-        )
+        }
     }
 }
 

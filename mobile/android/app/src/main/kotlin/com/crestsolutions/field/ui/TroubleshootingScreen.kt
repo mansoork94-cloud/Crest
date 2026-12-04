@@ -445,22 +445,41 @@ fun TroubleshootingScreen(
         var selectedAssistanceUids by remember(ts.id) { mutableStateOf(ts.assistanceUids) }
         var showAssistancePicker by remember(ts.id) { mutableStateOf(false) }
 
-        AlertDialog(
-            onDismissRequest = { editingItem = null },
-            title = {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(Icons.Default.Build, contentDescription = null, tint = CrestGreen, modifier = Modifier.size(18.dp))
-                    Text("Update Troubleshooting", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                }
-            },
-            text = {
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
+        CrestModalDialog(
+            title = "Update Troubleshooting",
+            subtitle = listOfNotNull(ts.clientName, ts.projectName).joinToString(" • ").ifBlank { ts.title },
+            icon = Icons.Default.Build,
+            onDismiss = { editingItem = null },
+            footer = {
+                CrestDialogFooter(
+                    confirmText = "Save",
+                    confirmEnabled = !isBusy,
+                    onCancel = { editingItem = null },
+                    onConfirm = {
+                        if (isResolvedLocked) {
+                            onUpdateTroubleshooting(
+                                ts.id,
+                                ts.status,
+                                ts.timeIn,
+                                ts.timeOut,
+                                resolvedSummary,
+                                ts.assistanceUids
+                            )
+                        } else {
+                            onUpdateTroubleshooting(
+                                ts.id,
+                                status,
+                                timeIn,
+                                timeOut.ifBlank { null },
+                                resolvedSummary,
+                                selectedAssistanceUids
+                            )
+                        }
+                        editingItem = null
+                    }
+                )
+            }
+        ) {
                     Text(ts.title, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = CrestForest)
 
                     if (!ts.clientName.isNullOrBlank() || !ts.projectName.isNullOrBlank()) {
@@ -659,52 +678,24 @@ fun TroubleshootingScreen(
                         minLines = 3,
                         modifier = Modifier.fillMaxWidth()
                     )
-                }
-            },
-            confirmButton = {
-                Button(
-                    enabled = !isBusy,
-                    onClick = {
-                        if (isResolvedLocked) {
-                            onUpdateTroubleshooting(
-                                ts.id,
-                                ts.status,
-                                ts.timeIn,
-                                ts.timeOut,
-                                resolvedSummary,
-                                ts.assistanceUids
-                            )
-                        } else {
-                            onUpdateTroubleshooting(
-                                ts.id,
-                                status,
-                                timeIn,
-                                timeOut.ifBlank { null },
-                                resolvedSummary,
-                                selectedAssistanceUids
-                            )
-                        }
-                        editingItem = null
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = CrestGreen)
-                ) {
-                    Text("Save")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { editingItem = null }) {
-                    Text("Cancel")
-                }
-            }
-        )
+        }
 
         if (showAssistancePicker && !isResolvedLocked) {
-            AlertDialog(
-                onDismissRequest = { showAssistancePicker = false },
-                title = {
-                    Text("Select Assistance Staff", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                },
-                text = {
+            CrestModalDialog(
+                title = "Select Assistance Staff",
+                subtitle = "${selectedAssistanceUids.size} selected",
+                onDismiss = { showAssistancePicker = false },
+                footer = {
+                    Button(
+                        onClick = { showAssistancePicker = false },
+                        modifier = Modifier.fillMaxWidth().height(42.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = CrestForest)
+                    ) {
+                        Text("Done", fontWeight = FontWeight.Bold)
+                    }
+                }
+            ) {
                     if (projectStaffOnly.isEmpty()) {
                         Text(
                             text = "No active project staff available.",
@@ -712,10 +703,6 @@ fun TroubleshootingScreen(
                             color = Color.Gray
                         )
                     } else {
-                        Column(
-                            modifier = Modifier.verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
                             projectStaffOnly.forEach { staff ->
                                 val checked = selectedAssistanceUids.contains(staff.uid)
                                 Row(
@@ -761,18 +748,8 @@ fun TroubleshootingScreen(
                                     }
                                 }
                             }
-                        }
                     }
-                },
-                confirmButton = {
-                    Button(
-                        onClick = { showAssistancePicker = false },
-                        colors = ButtonDefaults.buttonColors(containerColor = CrestGreen)
-                    ) {
-                        Text("Done")
-                    }
-                }
-            )
+            }
         }
     }
 }

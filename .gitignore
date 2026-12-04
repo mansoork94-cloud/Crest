@@ -42,6 +42,8 @@ mobile/android/local.properties
 *.aab
 *.jks
 *.keystore
+keystore.properties
+mobile/android/keystore.properties
 
 # Logs & misc
 .DS_Store

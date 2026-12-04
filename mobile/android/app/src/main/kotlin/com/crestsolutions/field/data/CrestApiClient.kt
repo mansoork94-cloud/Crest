@@ -603,6 +603,160 @@ class CrestApiClient(context: Context) {
         if (res.code !in 200..299) throw Exception("Failed to update inspection (${res.code})")
     }
 
+    suspend fun getSiteDetails(): Result<List<SiteDetailItem>> = runCatching {
+        val res = request("GET", "/api/db/siteDetails")
+        if (res.code !in 200..299) throw Exception("Failed to load site details (${res.code})")
+        val arr = extractDataArray(res.body)
+        val list = mutableListOf<SiteDetailItem>()
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val camsArr = o.optJSONArray("cameras")
+            val cameras = mutableListOf<SiteCameraItem>()
+            if (camsArr != null) {
+                for (c in 0 until camsArr.length()) {
+                    val co = camsArr.optJSONObject(c) ?: continue
+                    cameras.add(
+                        SiteCameraItem(
+                            id = co.optString("id"),
+                            name = co.optString("name", "Camera"),
+                            level = co.optString("level", "").takeIf { it != "null" } ?: "",
+                            drawingNumber = co.optString("drawingNumber", "").takeIf { it != "null" } ?: "",
+                            brand = co.optString("brand", "").takeIf { it != "null" } ?: "",
+                            model = co.optString("model", "").takeIf { it != "null" } ?: "",
+                            ipAddress = co.optString("ipAddress", "").takeIf { it != "null" } ?: "",
+                            nvr = co.optString("nvr", "").takeIf { it != "null" } ?: "",
+                            frameRate = if (co.has("frameRate") && !co.isNull("frameRate")) co.optInt("frameRate") else null,
+                            bitrate = if (co.has("bitrate") && !co.isNull("bitrate")) co.optInt("bitrate") else null,
+                            encoding = co.optString("encoding", "").takeIf { it != "null" } ?: "",
+                            resolution = co.optString("resolution", "").takeIf { it != "null" } ?: "",
+                            location = co.optString("location", "").takeIf { it != "null" } ?: "",
+                            username = co.optString("username", "").takeIf { it != "null" } ?: "",
+                            password = co.optString("password", "").takeIf { it != "null" } ?: ""
+                        )
+                    )
+                }
+            }
+            val nvrsArr = o.optJSONArray("nvrs")
+            val nvrs = mutableListOf<SiteNvrItem>()
+            if (nvrsArr != null) {
+                for (n in 0 until nvrsArr.length()) {
+                    val no = nvrsArr.optJSONObject(n) ?: continue
+                    val hddsArr = no.optJSONArray("hdds")
+                    val hdds = mutableListOf<com.crestsolutions.field.data.SiteNvrHddItem>()
+                    if (hddsArr != null) {
+                        for (h in 0 until hddsArr.length()) {
+                            val ho = hddsArr.optJSONObject(h) ?: continue
+                            hdds.add(
+                                com.crestsolutions.field.data.SiteNvrHddItem(
+                                    size = ho.optString("size", ""),
+                                    count = ho.optInt("count", 1)
+                                )
+                            )
+                        }
+                    }
+                    nvrs.add(
+                        SiteNvrItem(
+                            id = no.optString("id"),
+                            nvrNumber = no.optString("nvrNumber", "NVR"),
+                            brand = no.optString("brand", "").takeIf { it != "null" } ?: "",
+                            model = no.optString("model", "").takeIf { it != "null" } ?: "",
+                            firmwareVersion = no.optString("firmwareVersion", "").takeIf { it != "null" } ?: "",
+                            ipAddress = no.optString("ipAddress", "").takeIf { it != "null" } ?: "",
+                            totalChannels = if (no.has("totalChannels") && !no.isNull("totalChannels")) no.optInt("totalChannels") else null,
+                            username = no.optString("username", "").takeIf { it != "null" } ?: "",
+                            password = no.optString("password", "").takeIf { it != "null" } ?: "",
+                            hdds = hdds
+                        )
+                    )
+                }
+            }
+            val otherArr = o.optJSONArray("otherDevices")
+            val otherDevices = mutableListOf<SiteOtherDeviceItem>()
+            if (otherArr != null) {
+                for (d in 0 until otherArr.length()) {
+                    val od = otherArr.optJSONObject(d) ?: continue
+                    otherDevices.add(
+                        SiteOtherDeviceItem(
+                            id = od.optString("id"),
+                            name = od.optString("device", od.optString("name", od.optString("deviceName", "Device"))),
+                            deviceType = od.optString("deviceType", "").takeIf { it != "null" } ?: "",
+                            brand = od.optString("brand", "").takeIf { it != "null" } ?: "",
+                            model = od.optString("model", "").takeIf { it != "null" } ?: "",
+                            quantity = if (od.has("quantity") && !od.isNull("quantity")) od.optInt("quantity") else null,
+                            firmware = od.optString("firmware", "").takeIf { it != "null" } ?: "",
+                            ipAddress = od.optString("ipAddress", "").takeIf { it != "null" } ?: "",
+                            location = od.optString("location", "").takeIf { it != "null" } ?: "",
+                            username = od.optString("username", "").takeIf { it != "null" } ?: "",
+                            password = od.optString("password", "").takeIf { it != "null" } ?: ""
+                        )
+                    )
+                }
+            }
+            val attArr = o.optJSONArray("attachments")
+            val attachments = mutableListOf<com.crestsolutions.field.data.SiteAttachmentItem>()
+            if (attArr != null) {
+                for (a in 0 until attArr.length()) {
+                    val ao = attArr.optJSONObject(a) ?: continue
+                    val url = ao.optString("url", "")
+                    if (url.isNotBlank()) {
+                        attachments.add(
+                            com.crestsolutions.field.data.SiteAttachmentItem(
+                                id = ao.optString("id"),
+                                name = ao.optString("name", "Attachment"),
+                                url = url,
+                                type = ao.optString("type", "")
+                            )
+                        )
+                    }
+                }
+            }
+            list.add(
+                SiteDetailItem(
+                    id = o.optString("id"),
+                    name = o.optString("name", "Site"),
+                    clientId = o.optString("clientId", ""),
+                    clientName = o.optString("clientName", ""),
+                    projectId = o.optString("projectId").takeIf { it.isNotBlank() && it != "null" },
+                    projectName = o.optString("projectName").takeIf { it.isNotBlank() && it != "null" },
+                    address = o.optString("address", "").takeIf { it != "null" } ?: "",
+                    latitude = if (o.has("latitude") && !o.isNull("latitude")) o.optDouble("latitude") else null,
+                    longitude = if (o.has("longitude") && !o.isNull("longitude")) o.optDouble("longitude") else null,
+                    contactPerson = o.optString("contactPerson", "").takeIf { it != "null" } ?: "",
+                    contactPhone = o.optString("contactPhone", "").takeIf { it != "null" } ?: "",
+                    notes = o.optString("notes", "").takeIf { it != "null" } ?: "",
+                    mccId = o.optString("mccId", "").takeIf { it != "null" } ?: "",
+                    totalCameras = o.optInt("totalCameras", cameras.size),
+                    totalNvrs = o.optInt("totalNvrs", nvrs.size),
+                    siteType = o.optString("siteType", "").takeIf { it != "null" } ?: "",
+                    amcType = o.optString("amcType", "").takeIf { it != "null" } ?: "",
+                    entityStatus = o.optString("entityStatus", "").takeIf { it != "null" } ?: "",
+                    verificationStatus = o.optString("verificationStatus", "Unverified").takeIf { it.isNotBlank() && it != "null" } ?: "Unverified",
+                    operationalStatus = o.optString("operationalStatus", "Open").takeIf { it.isNotBlank() && it != "null" } ?: "Open",
+                    cameras = cameras,
+                    nvrs = nvrs,
+                    otherDevices = otherDevices,
+                    attachments = attachments
+                )
+            )
+        }
+        list.sortedBy { it.name.lowercase() }
+    }
+
+    suspend fun updateSiteDetail(
+        siteId: String,
+        verificationStatus: String,
+        operationalStatus: String,
+        notes: String
+    ): Result<Unit> = runCatching {
+        val payload = JSONObject().apply {
+            put("verificationStatus", verificationStatus)
+            put("operationalStatus", operationalStatus)
+            put("notes", notes)
+        }
+        val res = request("PATCH", "/api/db/siteDetails/$siteId", payload)
+        if (res.code !in 200..299) throw Exception("Failed to update site details (${res.code})")
+    }
+
     suspend fun getNotifications(userId: String): Result<List<AppNotificationItem>> = runCatching {
         val res = request("GET", "/api/db/appNotifications")
         if (res.code !in 200..299) throw Exception("Failed to load notifications (${res.code})")

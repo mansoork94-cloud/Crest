@@ -417,22 +417,30 @@ fun GeneralTasksScreen(
         var selectedAssistanceUids by remember(task.id) { mutableStateOf(task.assistanceUids) }
         var showAssistancePicker by remember(task.id) { mutableStateOf(false) }
 
-        AlertDialog(
-            onDismissRequest = { editingTask = null },
-            title = {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(Icons.Default.Checklist, contentDescription = null, tint = CrestGreen, modifier = Modifier.size(18.dp))
-                    Text("Update General Task", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                }
-            },
-            text = {
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
+        CrestModalDialog(
+            title = "Update General Task",
+            subtitle = listOfNotNull(task.clientName, task.projectName).joinToString(" • ").ifBlank { task.title },
+            icon = Icons.Default.Checklist,
+            onDismiss = { editingTask = null },
+            footer = {
+                CrestDialogFooter(
+                    confirmText = "Save",
+                    confirmEnabled = !isBusy,
+                    onCancel = { editingTask = null },
+                    onConfirm = {
+                        onUpdateGeneralTask(
+                            task.id,
+                            status,
+                            timeIn,
+                            timeOut.ifBlank { null },
+                            description,
+                            selectedAssistanceUids
+                        )
+                        editingTask = null
+                    }
+                )
+            }
+        ) {
                     Text(task.title, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = CrestForest)
                     if (!task.clientName.isNullOrBlank() || !task.projectName.isNullOrBlank()) {
                         Text(
@@ -598,41 +606,24 @@ fun GeneralTasksScreen(
                         minLines = 3,
                         modifier = Modifier.fillMaxWidth()
                     )
-                }
-            },
-            confirmButton = {
-                Button(
-                    enabled = !isBusy,
-                    onClick = {
-                        onUpdateGeneralTask(
-                            task.id,
-                            status,
-                            timeIn,
-                            timeOut.ifBlank { null },
-                            description,
-                            selectedAssistanceUids
-                        )
-                        editingTask = null
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = CrestGreen)
-                ) {
-                    Text("Save")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { editingTask = null }) {
-                    Text("Cancel")
-                }
-            }
-        )
+        }
 
         if (showAssistancePicker) {
-            AlertDialog(
-                onDismissRequest = { showAssistancePicker = false },
-                title = {
-                    Text("Select Assistance Staff", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                },
-                text = {
+            CrestModalDialog(
+                title = "Select Assistance Staff",
+                subtitle = "${selectedAssistanceUids.size} selected",
+                onDismiss = { showAssistancePicker = false },
+                footer = {
+                    Button(
+                        onClick = { showAssistancePicker = false },
+                        modifier = Modifier.fillMaxWidth().height(42.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = CrestForest)
+                    ) {
+                        Text("Done", fontWeight = FontWeight.Bold)
+                    }
+                }
+            ) {
                     if (projectStaffOnly.isEmpty()) {
                         Text(
                             text = "No active project staff available.",
@@ -640,10 +631,6 @@ fun GeneralTasksScreen(
                             color = Color.Gray
                         )
                     } else {
-                        Column(
-                            modifier = Modifier.verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
                             projectStaffOnly.forEach { staff ->
                                 val checked = selectedAssistanceUids.contains(staff.uid)
                                 Row(
@@ -689,18 +676,8 @@ fun GeneralTasksScreen(
                                     }
                                 }
                             }
-                        }
                     }
-                },
-                confirmButton = {
-                    Button(
-                        onClick = { showAssistancePicker = false },
-                        colors = ButtonDefaults.buttonColors(containerColor = CrestGreen)
-                    ) {
-                        Text("Done")
-                    }
-                }
-            )
+            }
         }
     }
 }

@@ -22,6 +22,7 @@ import com.crestsolutions.field.data.InspectionItemData
 import com.crestsolutions.field.data.ProjectItem
 import com.crestsolutions.field.data.SiteVisitItem
 import com.crestsolutions.field.data.ScheduleDraft
+import com.crestsolutions.field.data.SiteDetailItem
 import com.crestsolutions.field.data.StaffUser
 import com.crestsolutions.field.data.ToolItem
 import com.crestsolutions.field.data.TroubleshootingItem
@@ -59,6 +60,7 @@ data class FieldUiState(
     val adminSummary: AdminMobileSummary? = null,
     val projects: List<ProjectItem> = emptyList(),
     val siteVisits: List<SiteVisitItem> = emptyList(),
+    val siteDetails: List<SiteDetailItem> = emptyList(),
     val inspections: List<InspectionItemData> = emptyList(),
     val troubleshootingList: List<TroubleshootingItem> = emptyList(),
     val amcs: List<AmcItem> = emptyList(),
@@ -155,6 +157,7 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
             }
             launch { api.getProjects(currentUser.uid, currentUser.role).onSuccess { v -> _uiState.update { it.copy(projects = v) } } }
             launch { api.getSiteVisits(currentUser.uid, currentUser.role).onSuccess { v -> _uiState.update { it.copy(siteVisits = v) } } }
+            launch { api.getSiteDetails().onSuccess { v -> _uiState.update { it.copy(siteDetails = v) } } }
             launch { api.getInspections(currentUser.uid, currentUser.role).onSuccess { v -> _uiState.update { it.copy(inspections = v) } } }
             launch { api.getTroubleshooting(currentUser.uid, currentUser.role).onSuccess { v -> _uiState.update { it.copy(troubleshootingList = v) } } }
             launch { api.getAmcs(currentUser.uid, currentUser.role).onSuccess { v -> _uiState.update { it.copy(amcs = v) } } }
@@ -298,6 +301,7 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
             val attResult = api.getAttendances(currentUser.uid)
             val projResult = api.getProjects(currentUser.uid, currentUser.role)
             val visitResult = api.getSiteVisits(currentUser.uid, currentUser.role)
+            val siteDetailsResult = api.getSiteDetails()
             val inspResult = api.getInspections(currentUser.uid, currentUser.role)
             val tsResult = api.getTroubleshooting(currentUser.uid, currentUser.role)
             val amcResult = api.getAmcs(currentUser.uid, currentUser.role)
@@ -332,6 +336,7 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
                     attendances = attResult.getOrElse { state.attendances },
                     projects = projResult.getOrElse { state.projects },
                     siteVisits = visitResult.getOrElse { state.siteVisits },
+                    siteDetails = siteDetailsResult.getOrElse { state.siteDetails },
                     inspections = inspResult.getOrElse { state.inspections },
                     troubleshootingList = tsResult.getOrElse { state.troubleshootingList },
                     amcs = amcResult.getOrElse { state.amcs },
@@ -519,6 +524,26 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
                             isActionBusy = false,
                             inspections = inspections,
                             statusMessage = "Inspection updated"
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(isActionBusy = false, errorMessage = err.message) }
+                }
+        }
+    }
+
+    fun updateSiteDetail(siteId: String, verificationStatus: String, operationalStatus: String, notes: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isActionBusy = true, errorMessage = null) }
+            api.updateSiteDetail(siteId, verificationStatus, operationalStatus, notes)
+                .onSuccess {
+                    val siteDetails = api.getSiteDetails().getOrElse { _uiState.value.siteDetails }
+                    _uiState.update {
+                        it.copy(
+                            isActionBusy = false,
+                            siteDetails = siteDetails,
+                            statusMessage = "Site details updated"
                         )
                     }
                 }

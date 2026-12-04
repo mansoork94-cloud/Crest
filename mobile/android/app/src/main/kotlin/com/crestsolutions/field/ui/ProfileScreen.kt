@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -23,6 +24,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -33,6 +35,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.crestsolutions.field.data.UserPointsSummary
 import com.crestsolutions.field.data.UserProfileDetails
+import com.crestsolutions.field.ui.theme.CrestForest
+import com.crestsolutions.field.ui.theme.CrestGreen
 import com.crestsolutions.field.data.UserSession
 import java.io.ByteArrayOutputStream
 
@@ -119,26 +123,42 @@ fun ProfileDialog(
             color = ProfileSurface
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                // Header
-                Row(
+                // CREST Forest Emerald Hero Header
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(Color.White)
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                        .background(Brush.horizontalGradient(listOf(Color(0xFF173824), CrestForest, CrestGreen)))
+                        .padding(horizontal = 16.dp, vertical = 14.dp)
                 ) {
-                    Text(
-                        text = "My Profile",
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = ProfileForest
-                    )
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "Close", tint = Color(0xFF111827))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                text = "My Profile",
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White
+                            )
+                            Text(
+                                text = "Account, credentials & digital signature",
+                                fontSize = 11.sp,
+                                color = Color(0xFFD1FAE5)
+                            )
+                        }
+                        IconButton(
+                            onClick = onDismiss,
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.14f))
+                        ) {
+                            Icon(Icons.Default.Close, contentDescription = "Close", tint = Color.White, modifier = Modifier.size(18.dp))
+                        }
                     }
                 }
-                HorizontalDivider(color = Color(0xFFE2EBE5))
 
                 Column(
                     modifier = Modifier

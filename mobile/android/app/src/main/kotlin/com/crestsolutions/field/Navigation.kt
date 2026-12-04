@@ -93,6 +93,9 @@ import com.crestsolutions.field.ui.AdminUserFormDialog
 import com.crestsolutions.field.ui.AttendanceScreen
 import com.crestsolutions.field.ui.CompanyLogo
 import com.crestsolutions.field.ui.CreateModuleEntryDialog
+import com.crestsolutions.field.ui.CrestDialogFooter
+import com.crestsolutions.field.ui.CrestFilterPill
+import com.crestsolutions.field.ui.CrestModalDialog
 import com.crestsolutions.field.ui.CrestLaunchSplash
 import com.crestsolutions.field.ui.DashboardScreen
 import com.crestsolutions.field.ui.FieldViewModel
@@ -105,6 +108,7 @@ import com.crestsolutions.field.ui.ScheduleBuilderDialog
 import com.crestsolutions.field.ui.ToolsScreen
 import com.crestsolutions.field.ui.PpmScreen
 import com.crestsolutions.field.ui.ProjectsScreen
+import com.crestsolutions.field.ui.SiteDetailsScreen
 import com.crestsolutions.field.ui.SiteVisitsScreen
 import com.crestsolutions.field.ui.TroubleshootingScreen
 import com.crestsolutions.field.ui.UserAvatar
@@ -587,14 +591,16 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .background(Color.White)
                                 .horizontalScroll(rememberScrollState())
-                                .padding(horizontal = 16.dp, vertical = 6.dp),
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            FilterChip(selected = fieldSubTab == 0, onClick = { fieldSubTab = 0 }, label = { Text("PPM (${state.amcs.size})", fontSize = 12.sp) })
-                            FilterChip(selected = fieldSubTab == 1, onClick = { fieldSubTab = 1 }, label = { Text("Site Visits (${state.siteVisits.size})", fontSize = 12.sp) })
-                            FilterChip(selected = fieldSubTab == 2, onClick = { fieldSubTab = 2 }, label = { Text("Inspections (${state.inspections.size})", fontSize = 12.sp) })
-                            FilterChip(selected = fieldSubTab == 3, onClick = { fieldSubTab = 3 }, label = { Text("Tools (${state.tools.size})", fontSize = 12.sp) })
+                            CrestFilterPill(label = "PPM (${state.amcs.size})", selected = fieldSubTab == 0, onClick = { fieldSubTab = 0 })
+                            CrestFilterPill(label = "Site Visits (${state.siteVisits.size})", selected = fieldSubTab == 1, onClick = { fieldSubTab = 1 })
+                            CrestFilterPill(label = "Inspections (${state.inspections.size})", selected = fieldSubTab == 2, onClick = { fieldSubTab = 2 })
+                            CrestFilterPill(label = "Tools (${state.tools.size})", selected = fieldSubTab == 3, onClick = { fieldSubTab = 3 })
+                            CrestFilterPill(label = "Site Details (${state.siteDetails.size})", selected = fieldSubTab == 4, onClick = { fieldSubTab = 4 })
                         }
                         Box(modifier = Modifier.weight(1f)) {
                             when (fieldSubTab) {
@@ -627,7 +633,7 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                                         viewModel.updateInspection(inspId, updates)
                                     }
                                 )
-                                else -> ToolsScreen(
+                                3 -> ToolsScreen(
                                     tools = state.tools,
                                     projects = state.projects,
                                     staffUsers = state.staffUsers,
@@ -635,6 +641,13 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                                     isBusy = state.isActionBusy,
                                     onUpdateTool = { tool, projId, projName, staffUid, staffName, condition, note, isReturn ->
                                         viewModel.updateToolAllocation(tool, projId, projName, staffUid, staffName, condition, note, isReturn)
+                                    }
+                                )
+                                else -> SiteDetailsScreen(
+                                    siteDetails = state.siteDetails,
+                                    isBusy = state.isActionBusy,
+                                    onUpdateSiteDetail = { siteId, verificationStatus, operationalStatus, notes ->
+                                        viewModel.updateSiteDetail(siteId, verificationStatus, operationalStatus, notes)
                                     }
                                 )
                             }
@@ -840,30 +853,16 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .background(Color.White)
                             .horizontalScroll(rememberScrollState())
-                            .padding(horizontal = 16.dp, vertical = 6.dp),
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        FilterChip(
-                            selected = fieldSubTab == 0,
-                            onClick = { fieldSubTab = 0 },
-                            label = { Text("PPM ($assignedPpmCount)", fontSize = 12.sp) }
-                        )
-                        FilterChip(
-                            selected = fieldSubTab == 1,
-                            onClick = { fieldSubTab = 1 },
-                            label = { Text("Site Visits (${state.siteVisits.size})", fontSize = 12.sp) }
-                        )
-                        FilterChip(
-                            selected = fieldSubTab == 2,
-                            onClick = { fieldSubTab = 2 },
-                            label = { Text("Inspections (${state.inspections.size})", fontSize = 12.sp) }
-                        )
-                        FilterChip(
-                            selected = fieldSubTab == 3,
-                            onClick = { fieldSubTab = 3 },
-                            label = { Text("Tools (${state.tools.size})", fontSize = 12.sp) }
-                        )
+                        CrestFilterPill(label = "PPM ($assignedPpmCount)", selected = fieldSubTab == 0, onClick = { fieldSubTab = 0 })
+                        CrestFilterPill(label = "Site Visits (${state.siteVisits.size})", selected = fieldSubTab == 1, onClick = { fieldSubTab = 1 })
+                        CrestFilterPill(label = "Inspections (${state.inspections.size})", selected = fieldSubTab == 2, onClick = { fieldSubTab = 2 })
+                        CrestFilterPill(label = "Tools (${state.tools.size})", selected = fieldSubTab == 3, onClick = { fieldSubTab = 3 })
+                        CrestFilterPill(label = "Site Details (${state.siteDetails.size})", selected = fieldSubTab == 4, onClick = { fieldSubTab = 4 })
                     }
                     Box(modifier = Modifier.weight(1f)) {
                         when (fieldSubTab) {
@@ -896,7 +895,7 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                                     viewModel.updateInspection(id, updates)
                                 }
                             )
-                            else -> ToolsScreen(
+                            3 -> ToolsScreen(
                                 tools = state.tools,
                                 projects = state.projects,
                                 staffUsers = state.staffUsers,
@@ -904,6 +903,13 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                                 isBusy = state.isActionBusy,
                                 onUpdateTool = { tool, pId, pName, sUid, sName, cond, note, isRet ->
                                     viewModel.updateToolAllocation(tool, pId, pName, sUid, sName, cond, note, isRet)
+                                }
+                            )
+                            else -> SiteDetailsScreen(
+                                siteDetails = state.siteDetails,
+                                isBusy = state.isActionBusy,
+                                onUpdateSiteDetail = { siteId, verificationStatus, operationalStatus, notes ->
+                                    viewModel.updateSiteDetail(siteId, verificationStatus, operationalStatus, notes)
                                 }
                             )
                         }
@@ -935,19 +941,23 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
     }
 
     if (showNotificationsDialog) {
-        AlertDialog(
-            onDismissRequest = { showNotificationsDialog = false },
-            title = {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Notifications", fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                    Text("$unreadCount unread", fontSize = 12.sp, color = CrestForest)
-                }
-            },
-            text = {
+        CrestModalDialog(
+            title = "Notifications",
+            subtitle = "$unreadCount unread",
+            icon = Icons.Default.Notifications,
+            onDismiss = { showNotificationsDialog = false },
+            scrollable = false,
+            footer = {
+                CrestDialogFooter(
+                    cancelText = "Close",
+                    onCancel = { showNotificationsDialog = false },
+                    confirmText = "Clear All",
+                    confirmEnabled = state.notifications.isNotEmpty() && !state.isActionBusy,
+                    confirmColor = Color(0xFFDC2626),
+                    onConfirm = { viewModel.clearAllNotifications() }
+                )
+            }
+        ) {
                 if (state.notifications.isEmpty()) {
                     Text(
                         text = "No notifications yet. New assignments and updates will alert you automatically.",
@@ -956,7 +966,7 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                     )
                 } else {
                     LazyColumn(
-                        modifier = Modifier.heightIn(max = 320.dp),
+                        modifier = Modifier.heightIn(max = 360.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         items(state.notifications.take(20), key = { it.id }) { notif ->
@@ -989,22 +999,7 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                         }
                     }
                 }
-            },
-            confirmButton = {
-                Button(
-                    enabled = state.notifications.isNotEmpty() && !state.isActionBusy,
-                    onClick = { viewModel.clearAllNotifications() },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626))
-                ) {
-                    Text("Clear All", fontSize = 12.sp)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showNotificationsDialog = false }) {
-                    Text("Close")
-                }
-            }
-        )
+        }
     }
 
     scheduleBuilderDate?.let { initDate ->

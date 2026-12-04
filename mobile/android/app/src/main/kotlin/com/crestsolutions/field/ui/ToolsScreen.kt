@@ -164,19 +164,52 @@ fun ToolsScreen(
         var condition by remember(tool) { mutableStateOf(tool.condition) }
         var note by remember(tool) { mutableStateOf("") }
 
-        AlertDialog(
-            onDismissRequest = { editingTool = null },
-            title = {
-                Column {
-                    Text("Transfer / Return Tool", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = ToolsForest)
-                    Text(tool.assetType, fontSize = 13.sp, color = Color.Gray)
-                }
-            },
-            text = {
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+        CrestModalDialog(
+            title = "Transfer / Return Tool",
+            subtitle = tool.assetType,
+            onDismiss = { editingTool = null },
+            footer = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    OutlinedButton(
+                        onClick = { editingTool = null },
+                        modifier = Modifier.weight(1f).height(42.dp),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("Close", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                    if (tool.projectId != null || tool.assignedToUid != null) {
+                        OutlinedButton(
+                            enabled = !isBusy,
+                            onClick = {
+                                onUpdateTool(tool, null, null, null, null, condition, note, true)
+                                editingTool = null
+                            },
+                            modifier = Modifier.weight(1f).height(42.dp),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text("Return", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = ToolsForest)
+                        }
+                    }
+                    Button(
+                        enabled = !isBusy && (selectedProjectId != null || selectedStaffUid != null),
+                        colors = ButtonDefaults.buttonColors(containerColor = ToolsForest),
+                        modifier = Modifier.weight(1.2f).height(42.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        onClick = {
+                            val proj = projects.find { it.id == selectedProjectId }
+                            val staff = staffUsers.find { it.uid == selectedStaffUid }
+                            onUpdateTool(tool, proj?.id, proj?.name, staff?.uid, staff?.displayName, condition, note, false)
+                            editingTool = null
+                        }
+                    ) {
+                        Text("Transfer", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        ) {
                     Text("Target Project", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -235,38 +268,6 @@ fun ToolsScreen(
                         label = { Text("Note (Optional)", fontSize = 12.sp) },
                         modifier = Modifier.fillMaxWidth()
                     )
-                }
-            },
-            confirmButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (tool.projectId != null || tool.assignedToUid != null) {
-                        OutlinedButton(
-                            enabled = !isBusy,
-                            onClick = {
-                                onUpdateTool(tool, null, null, null, null, condition, note, true)
-                                editingTool = null
-                            }
-                        ) {
-                            Text("Return", fontSize = 12.sp, color = ToolsForest)
-                        }
-                    }
-                    Button(
-                        enabled = !isBusy && (selectedProjectId != null || selectedStaffUid != null),
-                        colors = ButtonDefaults.buttonColors(containerColor = ToolsForest),
-                        onClick = {
-                            val proj = projects.find { it.id == selectedProjectId }
-                            val staff = staffUsers.find { it.uid == selectedStaffUid }
-                            onUpdateTool(tool, proj?.id, proj?.name, staff?.uid, staff?.displayName, condition, note, false)
-                            editingTool = null
-                        }
-                    ) {
-                        Text("Transfer", fontSize = 12.sp)
-                    }
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { editingTool = null }) { Text("Close") }
-            }
-        )
+        }
     }
 }

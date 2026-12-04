@@ -509,11 +509,34 @@ export function AnnouncementsCard({
         })
       )}
 
-      <Modal visible={showModal} transparent animationType="slide" onRequestClose={() => setShowModal(false)}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 18 }}>
-          <View style={{ backgroundColor: '#FFF', borderRadius: 18, padding: 18, gap: 10, maxHeight: '85%' }}>
-            <Text style={{ fontSize: 17, fontWeight: '800', color: Colors.text }}>New Announcement</Text>
-            <ScrollView contentContainerStyle={{ gap: 10 }}>
+      <CrestModalShell
+        visible={showModal}
+        onClose={() => setShowModal(false)}
+        title="New Announcement"
+        subtitle="Broadcast notice and push notification"
+        icon="megaphone-outline"
+        footer={
+          <CrestModalFooter
+            cancelLabel="Cancel"
+            onCancel={() => setShowModal(false)}
+            confirmLabel="Publish & Notify"
+            confirmDisabled={isBusy || title.trim().length < 2 || message.trim().length < 3}
+            onConfirm={() => {
+              onPublish?.({
+                title: title.trim(),
+                message: message.trim(),
+                priority,
+                targetRoles: selectedRoles,
+              });
+              setTitle('');
+              setMessage('');
+              setPriority('normal');
+              setSelectedRoles(['all']);
+              setShowModal(false);
+            }}
+          />
+        }
+      >
               <TextInput
                 value={title}
                 onChangeText={setTitle}
@@ -600,40 +623,7 @@ export function AnnouncementsCard({
                   );
                 })}
               </View>
-            </ScrollView>
-            <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 4 }}>
-              <TouchableOpacity onPress={() => setShowModal(false)} style={{ paddingHorizontal: 14, paddingVertical: 9 }}>
-                <Text style={{ fontSize: 13, fontWeight: '700', color: '#6B7280' }}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                disabled={isBusy || title.trim().length < 2 || message.trim().length < 3}
-                onPress={() => {
-                  onPublish?.({
-                    title: title.trim(),
-                    message: message.trim(),
-                    priority,
-                    targetRoles: selectedRoles,
-                  });
-                  setTitle('');
-                  setMessage('');
-                  setPriority('normal');
-                  setSelectedRoles(['all']);
-                  setShowModal(false);
-                }}
-                style={{
-                  backgroundColor: Colors.forest,
-                  borderRadius: 10,
-                  paddingHorizontal: 16,
-                  paddingVertical: 9,
-                  opacity: isBusy || title.trim().length < 2 || message.trim().length < 3 ? 0.5 : 1,
-                }}
-              >
-                <Text style={{ fontSize: 13, fontWeight: '700', color: '#FFF' }}>Publish & Notify</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
+      </CrestModalShell>
     </View>
   );
 }
@@ -717,16 +707,28 @@ export function AssetVerificationCard({
         </Text>
       </TouchableOpacity>
 
-      <Modal visible={showModal} transparent animationType="slide" onRequestClose={() => setShowModal(false)}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 18 }}>
-          <View style={{ backgroundColor: '#FFF', borderRadius: 18, padding: 18, gap: 10, maxHeight: '85%' }}>
-            <Text style={{ fontSize: 16, fontWeight: '800', color: Colors.text }}>
-              Verify Assigned Assets ({summary.month})
-            </Text>
+      <CrestModalShell
+        visible={showModal}
+        onClose={() => setShowModal(false)}
+        title={`Verify Assigned Assets`}
+        subtitle={`Monthly check (${summary.month})`}
+        icon="shield-checkmark-outline"
+        footer={
+          <CrestModalFooter
+            cancelLabel="Cancel"
+            onCancel={() => setShowModal(false)}
+            confirmLabel={`Confirm & Verify (${drafts.length})`}
+            confirmDisabled={Boolean(isBusy)}
+            onConfirm={() => {
+              onSubmitVerification?.(summary.month, drafts);
+              setShowModal(false);
+            }}
+          />
+        }
+      >
             <Text style={{ fontSize: 11, color: Colors.textMuted }}>
               Confirm status & condition for each assigned tool/vehicle. Damaged or Missing alerts Management immediately.
             </Text>
-            <ScrollView contentContainerStyle={{ gap: 10 }}>
               {drafts.map((item, idx) => (
                 <View
                   key={`${item.assetType}-${item.assetId}`}
@@ -826,32 +828,7 @@ export function AssetVerificationCard({
                   />
                 </View>
               ))}
-            </ScrollView>
-            <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 4 }}>
-              <TouchableOpacity onPress={() => setShowModal(false)} style={{ paddingHorizontal: 14, paddingVertical: 9 }}>
-                <Text style={{ fontSize: 13, fontWeight: '700', color: '#6B7280' }}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                disabled={isBusy}
-                onPress={() => {
-                  onSubmitVerification?.(summary.month, drafts);
-                  setShowModal(false);
-                }}
-                style={{
-                  backgroundColor: Colors.forest,
-                  borderRadius: 10,
-                  paddingHorizontal: 16,
-                  paddingVertical: 9,
-                }}
-              >
-                <Text style={{ fontSize: 13, fontWeight: '700', color: '#FFF' }}>
-                  Confirm & Verify ({drafts.length})
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
+      </CrestModalShell>
     </View>
   );
 }
@@ -1638,17 +1615,14 @@ export function DatePickerField({
         ) : null}
       </TouchableOpacity>
 
-      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.48)', justifyContent: 'center', padding: 18 }}>
-          <View style={{ backgroundColor: '#FFF', borderRadius: 18, padding: 16, gap: 12 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <Text style={{ fontSize: 15, fontWeight: '800', color: Colors.text }}>
-                {label || 'Select Date'}
-              </Text>
-              <TouchableOpacity onPress={() => setOpen(false)}>
-                <Ionicons name="close" size={22} color={Colors.text} />
-              </TouchableOpacity>
-            </View>
+      <CrestModalShell
+        visible={open}
+        onClose={() => setOpen(false)}
+        title={label || 'Select Date'}
+        subtitle="Tap a date to select"
+        icon="calendar-outline"
+        scrollable={false}
+      >
             <CalendarPanel
               selectedYmd={value}
               onSelectYmd={(ymd) => {
@@ -1664,9 +1638,7 @@ export function DatePickerField({
                   : undefined
               }
             />
-          </View>
-        </View>
-      </Modal>
+      </CrestModalShell>
     </View>
   );
 }
@@ -1736,17 +1708,14 @@ export function TimePickerField({
         ) : null}
       </TouchableOpacity>
 
-      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.48)', justifyContent: 'center', padding: 18 }}>
-          <View style={{ backgroundColor: '#FFF', borderRadius: 18, padding: 16, gap: 12 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <Text style={{ fontSize: 15, fontWeight: '800', color: Colors.text }}>
-                {label || 'Select Time'}
-              </Text>
-              <TouchableOpacity onPress={() => setOpen(false)}>
-                <Ionicons name="close" size={22} color={Colors.text} />
-              </TouchableOpacity>
-            </View>
+      <CrestModalShell
+        visible={open}
+        onClose={() => setOpen(false)}
+        title={label || 'Select Time'}
+        subtitle="Choose hour and minute"
+        icon="time-outline"
+        scrollable={false}
+      >
             <ClockPanel
               selectedHm={value}
               onConfirmHm={(hm) => {
@@ -1762,9 +1731,7 @@ export function TimePickerField({
                   : undefined
               }
             />
-          </View>
-        </View>
-      </Modal>
+      </CrestModalShell>
     </View>
   );
 }
@@ -1863,17 +1830,14 @@ export function DateTimePickerField({
         ) : null}
       </TouchableOpacity>
 
-      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.48)', justifyContent: 'center', padding: 18 }}>
-          <View style={{ backgroundColor: '#FFF', borderRadius: 18, padding: 16, gap: 12 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <Text style={{ fontSize: 15, fontWeight: '800', color: Colors.text }}>
-                {label || 'Select Date & Time'}
-              </Text>
-              <TouchableOpacity onPress={() => setOpen(false)}>
-                <Ionicons name="close" size={22} color={Colors.text} />
-              </TouchableOpacity>
-            </View>
+      <CrestModalShell
+        visible={open}
+        onClose={() => setOpen(false)}
+        title={label || 'Select Date & Time'}
+        subtitle="Pick date then time"
+        icon="calendar-outline"
+        scrollable={false}
+      >
 
             <View style={{ flexDirection: 'row', gap: 6 }}>
               <TouchableOpacity
@@ -1939,9 +1903,186 @@ export function DateTimePickerField({
                 }
               />
             )}
+      </CrestModalShell>
+    </View>
+  );
+}
+
+export function CrestModalShell({
+  visible,
+  onClose,
+  title,
+  subtitle,
+  icon = 'layers-outline',
+  maxHeight = '88%',
+  scrollable = true,
+  footer,
+  children,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  title: string;
+  subtitle?: string;
+  icon?: keyof typeof Ionicons.glyphMap;
+  maxHeight?: number | `${number}%`;
+  scrollable?: boolean;
+  footer?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: 'rgba(0,0,0,0.52)',
+          justifyContent: 'center',
+          paddingHorizontal: 14,
+          paddingVertical: 20,
+        }}
+      >
+        <View
+          style={{
+            backgroundColor: '#FFFFFF',
+            borderRadius: 22,
+            overflow: 'hidden',
+            maxHeight,
+            shadowColor: '#000',
+            shadowOpacity: 0.22,
+            shadowRadius: 16,
+            shadowOffset: { width: 0, height: 8 },
+            elevation: 10,
+          }}
+        >
+          {/* CREST Forest Emerald Hero Header */}
+          <View
+            style={{
+              backgroundColor: '#1E462E',
+              paddingHorizontal: 16,
+              paddingVertical: 14,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10,
+              borderBottomWidth: 1,
+              borderBottomColor: '#2E5B3E',
+            }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+              <View
+                style={{
+                  width: 38,
+                  height: 38,
+                  borderRadius: 11,
+                  backgroundColor: 'rgba(255,255,255,0.16)',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Ionicons name={icon} size={19} color="#FFFFFF" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 16 }} numberOfLines={1}>
+                  {title}
+                </Text>
+                {subtitle ? (
+                  <Text style={{ color: '#D1FAE5', fontSize: 11, marginTop: 1 }} numberOfLines={1}>
+                    {subtitle}
+                  </Text>
+                ) : null}
+              </View>
+            </View>
+            <TouchableOpacity
+              onPress={onClose}
+              style={{
+                width: 32,
+                height: 32,
+                borderRadius: 16,
+                backgroundColor: 'rgba(255,255,255,0.14)',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Ionicons name="close" size={18} color="#FFFFFF" />
+            </TouchableOpacity>
           </View>
+
+          {scrollable ? (
+            <ScrollView
+              contentContainerStyle={{ padding: 16, gap: 12 }}
+              keyboardShouldPersistTaps="handled"
+            >
+              {children}
+            </ScrollView>
+          ) : (
+            <View style={{ padding: 16, gap: 12 }}>{children}</View>
+          )}
+
+          {footer ? (
+            <View
+              style={{
+                borderTopWidth: 1,
+                borderTopColor: '#E5E7EB',
+                backgroundColor: '#FAFAFA',
+                paddingHorizontal: 16,
+                paddingVertical: 12,
+              }}
+            >
+              {footer}
+            </View>
+          ) : null}
         </View>
-      </Modal>
+      </View>
+    </Modal>
+  );
+}
+
+export function CrestModalFooter({
+  cancelLabel = 'Cancel',
+  onCancel,
+  confirmLabel,
+  onConfirm,
+  confirmDisabled = false,
+  confirmColor = Colors.forest,
+}: {
+  cancelLabel?: string;
+  onCancel: () => void;
+  confirmLabel: string;
+  onConfirm: () => void;
+  confirmDisabled?: boolean;
+  confirmColor?: string;
+}) {
+  return (
+    <View style={{ flexDirection: 'row', gap: 10 }}>
+      <TouchableOpacity
+        onPress={onCancel}
+        style={{
+          flex: 1,
+          height: 44,
+          borderRadius: 12,
+          borderWidth: 1,
+          borderColor: '#D1D5DB',
+          backgroundColor: '#FFFFFF',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <Text style={{ fontSize: 13, fontWeight: '700', color: '#374151' }}>{cancelLabel}</Text>
+      </TouchableOpacity>
+      <TouchableOpacity
+        disabled={confirmDisabled}
+        onPress={onConfirm}
+        style={{
+          flex: 1.35,
+          height: 44,
+          borderRadius: 12,
+          backgroundColor: confirmColor,
+          alignItems: 'center',
+          justifyContent: 'center',
+          opacity: confirmDisabled ? 0.5 : 1,
+        }}
+      >
+        <Text style={{ fontSize: 13, fontWeight: '700', color: '#FFFFFF' }}>{confirmLabel}</Text>
+      </TouchableOpacity>
     </View>
   );
 }

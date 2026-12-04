@@ -126,8 +126,18 @@ export function CreateModuleEntryModal({
       <View style={styles.root}>
         <View style={styles.header}>
           <Text style={styles.headerTitle}>{modalTitle}</Text>
-          <TouchableOpacity onPress={onClose}>
-            <Ionicons name="close" size={22} color={Colors.text} />
+          <TouchableOpacity
+            onPress={onClose}
+            style={{
+              width: 32,
+              height: 32,
+              borderRadius: 16,
+              backgroundColor: 'rgba(255,255,255,0.14)',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Ionicons name="close" size={18} color="#FFFFFF" />
           </TouchableOpacity>
         </View>
         <ScrollView contentContainerStyle={styles.body}>
@@ -375,8 +385,18 @@ export function AdminUserFormModal({
       <View style={styles.root}>
         <View style={styles.header}>
           <Text style={styles.headerTitle}>{isEdit ? 'Edit User Account' : 'Create New User'}</Text>
-          <TouchableOpacity onPress={onClose}>
-            <Ionicons name="close" size={22} color={Colors.text} />
+          <TouchableOpacity
+            onPress={onClose}
+            style={{
+              width: 32,
+              height: 32,
+              borderRadius: 16,
+              backgroundColor: 'rgba(255,255,255,0.14)',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Ionicons name="close" size={18} color="#FFFFFF" />
           </TouchableOpacity>
         </View>
         <ScrollView contentContainerStyle={styles.body}>
@@ -453,12 +473,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 16,
-    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    backgroundColor: '#1E462E',
     borderBottomWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: '#2E5B3E',
   },
-  headerTitle: { fontSize: 16, fontWeight: '800', color: Colors.text },
+  headerTitle: { fontSize: 16, fontWeight: '800', color: '#FFFFFF' },
   body: { padding: 16, gap: 8, paddingBottom: 28 },
   label: { fontSize: 11, fontWeight: '700', color: Colors.textSecondary, marginTop: 4 },
   input: {

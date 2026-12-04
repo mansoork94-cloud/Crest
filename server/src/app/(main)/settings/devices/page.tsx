@@ -11,12 +11,15 @@ import { collection } from 'firebase/firestore';
 import type { CameraBrand, NVRBrand, OtherDeviceBrand } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/firebase/auth/auth-provider';
+import { usePermissionMatrix } from '@/hooks/use-permission-matrix';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 
 export default function DeviceSettingsPage() {
     const firestore = useFirestore();
     const { profile, isLoading: isAuthLoading } = useAuth();
+    const { hasAccess, isLoading: isPermissionsLoading } = usePermissionMatrix();
+    const canManage = profile?.role === 'admin' || hasAccess('settings_devices');
     const router = useRouter();
 
     const cameraBrandsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'cameraBrands') : null), [firestore]);
@@ -29,13 +32,12 @@ export default function DeviceSettingsPage() {
     const { data: otherDeviceBrands, isLoading: areOtherDeviceBrandsLoading } = useCollection<OtherDeviceBrand>(otherDeviceBrandsCollection);
     
     useEffect(() => {
-        if (!isAuthLoading && profile?.role !== 'admin') {
+        if (!isAuthLoading && !isPermissionsLoading && profile && !canManage) {
             router.push('/dashboard');
         }
-    }, [profile, isAuthLoading, router]);
+    }, [profile, isAuthLoading, isPermissionsLoading, canManage, router]);
     
-    const isLoading = areCameraBrandsLoading || areNvrBrandsLoading || areOtherDeviceBrandsLoading || isAuthLoading;
-    const canManage = profile?.role === 'admin';
+    const isLoading = areCameraBrandsLoading || areNvrBrandsLoading || areOtherDeviceBrandsLoading || isAuthLoading || isPermissionsLoading;
 
     if (isLoading || !canManage) {
         return <Skeleton className="h-screen w-full" />

@@ -51,6 +51,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.crestsolutions.field.data.InspectionItemData
 import com.crestsolutions.field.data.InspectionUpdatePayload
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.filled.Add
+import com.crestsolutions.field.ui.theme.CrestCardBorder
 import com.crestsolutions.field.ui.theme.CrestForest
 import com.crestsolutions.field.ui.theme.CrestGreen
 import com.crestsolutions.field.ui.theme.CrestMintBg
@@ -72,7 +77,7 @@ fun InspectionsScreen(
     onUpdateInspection: (id: String, updates: InspectionUpdatePayload) -> Unit
 ) {
     var search by remember { mutableStateOf("") }
-    var filter by remember { mutableStateOf("All") }
+    var filter by remember { mutableStateOf("Scheduled") }
     var editingInspection by remember { mutableStateOf<InspectionItemData?>(null) }
 
     LaunchedEffect(focusedInspectionId, inspections) {
@@ -106,47 +111,56 @@ fun InspectionsScreen(
         item { Spacer(modifier = Modifier.height(4.dp)) }
 
         item {
+            val scheduledCount = inspections.count { it.status.equals("Scheduled", true) }
+            val completedCount = inspections.count { it.status.equals("Completed", true) }
             val pendingCount = inspections.count {
                 it.status.lowercase() !in setOf("completed", "cancelled", "closed")
             }
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    KpiMiniCard("Total", inspections.size.toString(), Modifier.weight(1f))
-                    KpiMiniCard("Scheduled", inspections.count { it.status.equals("Scheduled", true) }.toString(), Modifier.weight(1f))
-                    KpiMiniCard("Completed", inspections.count { it.status.equals("Completed", true) }.toString(), Modifier.weight(1f))
+                    KpiMiniCard("Total", inspections.size.toString(), Modifier.weight(1f), accent = CrestForest)
+                    KpiMiniCard("Scheduled", scheduledCount.toString(), Modifier.weight(1f), accent = Color(0xFF0369A1))
+                    KpiMiniCard("Completed", completedCount.toString(), Modifier.weight(1f), accent = CrestGreen)
                 }
-                if (canCreate) {
-                    Button(
-                        onClick = onCreateNew,
-                        enabled = !isBusy,
+                if (canCreate || (canRemind && pendingCount > 0)) {
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = CrestGreen, contentColor = Color.White)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text("+ New Inspection", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-                if (canRemind && pendingCount > 0) {
-                    Button(
-                        onClick = { onRemind(null) },
-                        enabled = !isBusy,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFFD97706),
-                            contentColor = Color.White
-                        )
-                    ) {
-                        Icon(Icons.Default.NotificationsActive, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.size(6.dp))
-                        Text(
-                            text = "Remind Assigned Users ($pendingCount Pending)",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                        if (canCreate) {
+                            Button(
+                                onClick = onCreateNew,
+                                enabled = !isBusy,
+                                modifier = Modifier.weight(1f).height(40.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = CrestForest, contentColor = Color.White)
+                            ) {
+                                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.size(4.dp))
+                                Text("New Inspection", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        if (canRemind && pendingCount > 0) {
+                            OutlinedButton(
+                                onClick = { onRemind(null) },
+                                enabled = !isBusy,
+                                modifier = Modifier.weight(1f).height(40.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, Color(0xFFF59E0B))
+                            ) {
+                                Icon(Icons.Default.NotificationsActive, contentDescription = null, tint = Color(0xFFB45309), modifier = Modifier.size(15.dp))
+                                Spacer(modifier = Modifier.size(4.dp))
+                                Text(
+                                    text = "Remind ($pendingCount)",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFFB45309)
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -157,11 +171,12 @@ fun InspectionsScreen(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                (listOf("All") + INSPECTION_STATUSES).forEach { tab ->
-                    FilterChip(
+                (INSPECTION_STATUSES + "All").forEach { tab ->
+                    val count = if (tab == "All") inspections.size else inspections.count { it.status.equals(tab, true) }
+                    CrestFilterPill(
+                        label = "$tab ($count)",
                         selected = filter == tab,
-                        onClick = { filter = tab },
-                        label = { Text(tab, fontSize = 11.sp) }
+                        onClick = { filter = tab }
                     )
                 }
             }
@@ -172,10 +187,10 @@ fun InspectionsScreen(
                 value = search,
                 onValueChange = { search = it },
                 placeholder = { Text("Search inspection, site, inspector...", fontSize = 13.sp) },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = CrestForest) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(14.dp)
             )
         }
 
@@ -190,18 +205,31 @@ fun InspectionsScreen(
             items(filtered, key = { it.id }) { insp ->
                 val isCompleted = insp.status.equals("Completed", ignoreCase = true)
                 val isCancelled = insp.status.equals("Cancelled", ignoreCase = true)
+                val accentColor = when {
+                    isCompleted -> CrestGreen
+                    isCancelled -> Color(0xFFDC2626)
+                    else -> Color(0xFF0369A1)
+                }
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { editingInspection = insp },
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(containerColor = Color.White),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.5.dp)
+                    border = BorderStroke(1.dp, CrestCardBorder),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
+                    Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                        Box(
+                            modifier = Modifier
+                                .width(4.dp)
+                                .fillMaxHeight()
+                                .background(accentColor)
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f).padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -305,7 +333,12 @@ fun InspectionsScreen(
                                 horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
                                 Icon(Icons.Default.CalendarToday, contentDescription = null, tint = CrestGreen, modifier = Modifier.size(13.dp))
-                                Text(text = insp.date.ifBlank { "No date" }, fontSize = 12.sp, color = Color.Gray)
+                                Text(
+                                    text = formatYmdForDisplay(insp.date).ifBlank { "No date" },
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = Color(0xFF475569)
+                                )
                             }
                             if (!insp.result.isNullOrBlank()) {
                                 val isFailed = insp.result.equals("Failed", ignoreCase = true)
@@ -325,6 +358,7 @@ fun InspectionsScreen(
                                 fontSize = 11.sp,
                                 color = Color.Gray
                             )
+                        }
                         }
                     }
                 }
@@ -356,16 +390,37 @@ fun InspectionsScreen(
         val resultMissing = isCompleted && result.isBlank()
         val canSave = !isBusy && title.isNotBlank() && date.isNotBlank() && !resultMissing
 
-        AlertDialog(
-            onDismissRequest = { editingInspection = null },
-            title = { Text("Edit Inspection", fontWeight = FontWeight.Bold, fontSize = 17.sp) },
-            text = {
-                Column(
-                    modifier = Modifier
-                        .heightIn(max = 460.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
+        CrestModalDialog(
+            title = "Edit Inspection",
+            subtitle = insp.title,
+            onDismiss = { editingInspection = null },
+            footer = {
+                CrestDialogFooter(
+                    confirmText = "Save Changes",
+                    confirmEnabled = canSave,
+                    onCancel = { editingInspection = null },
+                    onConfirm = {
+                        onUpdateInspection(
+                            insp.id,
+                            InspectionUpdatePayload(
+                                title = title.trim(),
+                                siteId = insp.siteId.ifBlank { title.trim() },
+                                siteName = title.trim(),
+                                clientId = insp.clientId,
+                                date = date.trim(),
+                                status = status,
+                                result = if (isCompleted) result.ifBlank { null } else null,
+                                inspectionType = inspectionType,
+                                admccInspectorName = inspectorName.trim(),
+                                admccInspectorMobile = inspectorMobile.trim(),
+                                summary = summary.trim()
+                            )
+                        )
+                        editingInspection = null
+                    }
+                )
+            }
+        ) {
                     Text("Inspection Type", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         INSPECTION_TYPES.forEach { t ->
@@ -449,40 +504,6 @@ fun InspectionsScreen(
                         minLines = 3,
                         modifier = Modifier.fillMaxWidth()
                     )
-                }
-            },
-            confirmButton = {
-                Button(
-                    enabled = canSave,
-                    onClick = {
-                        onUpdateInspection(
-                            insp.id,
-                            InspectionUpdatePayload(
-                                title = title.trim(),
-                                siteId = insp.siteId.ifBlank { title.trim() },
-                                siteName = title.trim(),
-                                clientId = insp.clientId,
-                                date = date.trim(),
-                                status = status,
-                                result = if (isCompleted) result.ifBlank { null } else null,
-                                inspectionType = inspectionType,
-                                admccInspectorName = inspectorName.trim(),
-                                admccInspectorMobile = inspectorMobile.trim(),
-                                summary = summary.trim()
-                            )
-                        )
-                        editingInspection = null
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = CrestGreen)
-                ) {
-                    Text("Save Changes")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { editingInspection = null }) {
-                    Text("Cancel")
-                }
-            }
-        )
+        }
     }
 }

@@ -19,6 +19,7 @@ import {
   ProjectTaskItem,
   ProjectWorkScope,
   SiteVisitItem,
+  SiteDetailItem,
   StaffUser,
   ToolItem,
   ToolTransferLog,
@@ -993,6 +994,109 @@ export class CrestApiClient {
       updatedAt: new Date().toISOString(),
     });
     if (!res.ok) throw new Error(res.json?.error || 'Failed to update inspection');
+  }
+
+  async getSiteDetails(): Promise<SiteDetailItem[]> {
+    const res = await this.request('GET', '/api/db/siteDetails');
+    if (!res.ok) return [];
+    const arr = safeArray(res.json?.data);
+    return arr
+      .map((o: any) => {
+        const cameras = safeArray(o.cameras).map((c: any) => ({
+          id: c.id || '',
+          name: c.name || 'Camera',
+          level: c.level || '',
+          drawingNumber: c.drawingNumber || '',
+          brand: c.brand || '',
+          model: c.model || '',
+          ipAddress: c.ipAddress || '',
+          nvr: c.nvr || '',
+          frameRate: c.frameRate != null ? Number(c.frameRate) : undefined,
+          bitrate: c.bitrate != null ? Number(c.bitrate) : undefined,
+          encoding: c.encoding || '',
+          resolution: c.resolution || '',
+          location: c.location || '',
+          username: c.username || '',
+          password: c.password || '',
+        }));
+        const nvrs = safeArray(o.nvrs).map((n: any) => ({
+          id: n.id || '',
+          nvrNumber: n.nvrNumber || 'NVR',
+          brand: n.brand || '',
+          model: n.model || '',
+          firmwareVersion: n.firmwareVersion || '',
+          ipAddress: n.ipAddress || '',
+          totalChannels: n.totalChannels != null ? Number(n.totalChannels) : undefined,
+          username: n.username || '',
+          password: n.password || '',
+          hdds: safeArray(n.hdds).map((h: any) => ({
+            size: h.size || '',
+            count: Number(h.count || 1),
+          })),
+        }));
+        const otherDevices = safeArray(o.otherDevices).map((d: any) => ({
+          id: d.id || '',
+          name: d.device || d.name || d.deviceName || 'Device',
+          deviceType: d.deviceType || '',
+          brand: d.brand || '',
+          model: d.model || '',
+          quantity: d.quantity != null ? Number(d.quantity) : undefined,
+          firmware: d.firmware || '',
+          ipAddress: d.ipAddress || '',
+          location: d.location || '',
+          username: d.username || '',
+          password: d.password || '',
+        }));
+        const attachments = safeArray(o.attachments)
+          .filter((a: any) => Boolean(a?.url))
+          .map((a: any) => ({
+            id: a.id || '',
+            name: a.name || 'Attachment',
+            url: a.url,
+            type: a.type || '',
+          }));
+        return {
+          id: o.id,
+          name: o.name || 'Site',
+          clientId: o.clientId || '',
+          clientName: o.clientName || '',
+          projectId: cleanStr(o.projectId),
+          projectName: cleanStr(o.projectName),
+          address: o.address || '',
+          latitude: o.latitude != null ? Number(o.latitude) : null,
+          longitude: o.longitude != null ? Number(o.longitude) : null,
+          contactPerson: o.contactPerson || '',
+          contactPhone: o.contactPhone || '',
+          notes: o.notes || '',
+          mccId: o.mccId || '',
+          totalCameras: Number(o.totalCameras ?? cameras.length),
+          totalNvrs: Number(o.totalNvrs ?? nvrs.length),
+          siteType: o.siteType || '',
+          amcType: o.amcType || '',
+          entityStatus: o.entityStatus || '',
+          verificationStatus: o.verificationStatus || 'Unverified',
+          operationalStatus: o.operationalStatus || 'Open',
+          cameras,
+          nvrs,
+          otherDevices,
+          attachments,
+        };
+      })
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  async updateSiteDetail(
+    siteId: string,
+    verificationStatus: string,
+    operationalStatus: string,
+    notes: string
+  ): Promise<void> {
+    const res = await this.request('PATCH', `/api/db/siteDetails/${siteId}`, {
+      verificationStatus,
+      operationalStatus,
+      notes,
+    });
+    if (!res.ok) throw new Error(res.json?.error || 'Failed to update site details');
   }
 
   async getNotifications(userId: string): Promise<AppNotificationItem[]> {
