@@ -1,7 +1,10 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { verifySessionToken } from '@/lib/session';
 
-// API routes reachable without a session (everything else under /api needs one).
+// Public pages that must be reachable without a session.
+const PUBLIC_PAGE_PATHS = ['/privacy-policy', '/privacy-policy.html'];
+
+// API routes reachable without a session.
 const PUBLIC_API_ROUTES = [
   '/api/auth/login',
   '/api/auth/logout',
@@ -14,17 +17,15 @@ const ADMIN_API_PREFIXES = ['/api/db/reset'];
 
 // Split hosting (client and API on different subdomains) is controlled by env vars:
 //   CORS_ALLOWED_ORIGINS  comma-separated origins allowed to call /api with cookies,
-//                         e.g. "https://crest.infratechme.com" (set on the API server)
-//   CLIENT_URL            when set on the API server, non-/api requests are redirected
-//                         there, e.g. "https://crest.infratechme.com"
+//   CLIENT_URL             when set on the API server, non-/api requests are redirected there.
 // With none of them set, the app behaves as a single combined deployment.
 
 const allowedOrigins = (process.env.CORS_ALLOWED_ORIGINS || '')
   .split(',')
-  .map((o) => o.trim().replace(/\/+$/, ''))
+  .map((o) => o.trim().replace(/\/$/, ''))
   .filter(Boolean);
 
-const clientUrl = (process.env.CLIENT_URL || '').replace(/\/+$/, '');
+const clientUrl = (process.env.CLIENT_URL || '').replace(/\/$/, '');
 
 function corsHeaders(origin: string): Record<string, string> {
   return {
@@ -32,13 +33,17 @@ function corsHeaders(origin: string): Record<string, string> {
     'Access-Control-Allow-Credentials': 'true',
     'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-    'Access-Control-Max-Age': '86400',
     Vary: 'Origin',
   };
 }
 
 export async function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+
+  // The privacy policy is a public legal page and never requires authentication.
+  if (PUBLIC_PAGE_PATHS.includes(pathname)) {
+    return NextResponse.next();
+  }
 
   if (pathname.startsWith('/api/')) {
     const origin = request.headers.get('origin');
@@ -64,7 +69,7 @@ export async function middleware(request: NextRequest) {
     forwarded.delete('x-crest-uid');
     forwarded.delete('x-crest-role');
 
-    if (!PUBLIC_API_ROUTES.includes(pathname.replace(/\/+$/, ''))) {
+    if (!PUBLIC_API_ROUTES.includes(pathname.replace(/\/$/, ''))) {
       const token = request.cookies.get('crest_session')?.value;
       const session = token ? await verifySessionToken(token) : null;
       if (!session) {
@@ -85,12 +90,12 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(`${clientUrl}${pathname}${search}`, 307);
   }
 
-  return NextResponse.next();
+  return withCors(NextResponse.next());
 }
 
 export const config = {
   // Skip Next.js internals and static files so they are always served directly.
   matcher: [
-    '/((?!_next/|favicon\\.ico|sw\\.js|workbox-.*|manifest\\.json|icons/|.*\\.(?:png|jpg|jpeg|gif|svg|webp|ico|js|css|txt|woff2?)$).*)',
+    '/((?!_next|favicon\\.ico|sw\\.js|workbox-.*|manifest\\.json|icons/|.*\\.(?:png|jpg|jpeg|gif|svg|webp|ico|js|css|txt|woff2?))$).*',
   ],
 };
