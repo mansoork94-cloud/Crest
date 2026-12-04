@@ -649,7 +649,7 @@ export function AssetVerificationCard({
   const [showModal, setShowModal] = useState(false);
   const [drafts, setDrafts] = useState<AssignedAssetVerificationItem[]>([]);
 
-  if (!summary || !summary.myAssets || summary.myAssets.length === 0) return null;
+  if (!summary || !summary.myAssets || summary.myAssets.length === 0 || !summary.isVerificationWindow || summary.pendingCount === 0) return null;
 
   const isDueNow = summary.isVerificationWindow && summary.pendingCount > 0;
   const allVerified = summary.pendingCount === 0;
@@ -695,7 +695,7 @@ export function AssetVerificationCard({
               : `${summary.pendingCount} of ${summary.totalAssigned} asset(s) pending`}
           </Text>
           <Text style={{ fontSize: 11, color: Colors.textMuted }}>
-            Last 2 days of month ({summary.windowStartDate} – {summary.deadlineDate})
+            Due before month end ({summary.windowStartDate} – {summary.deadlineDate})
           </Text>
         </View>
       </View>

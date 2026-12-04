@@ -6,6 +6,8 @@ import { DataService } from '@/services/data-service';
 import { listPublicHolidays } from '@/lib/holidays';
 import { getSpecialDayForDate } from '@/lib/special-days';
 
+export const dynamic = 'force-dynamic';
+
 function isSundayDate(dateStr: string): boolean {
   const parts = String(dateStr || '').split('-').map(Number);
   if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) return false;
@@ -554,14 +556,17 @@ export async function GET() {
       }
     }
 
-    return NextResponse.json({
-      date: targetDate,
-      isToday: targetDate === todayStr,
-      dayStatus,
-      offDayNote: finalOffDayNote,
-      specialDay: todaySpecialDay,
-      items,
-    });
+    return NextResponse.json(
+      {
+        date: targetDate,
+        isToday: targetDate === todayStr,
+        dayStatus,
+        offDayNote: finalOffDayNote,
+        specialDay: todaySpecialDay,
+        items,
+      },
+      { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' } }
+    );
   } catch (error: any) {
     console.error('My daily schedule error:', error);
     return NextResponse.json({ error: error?.message || 'Failed to load daily schedule' }, { status: 500 });

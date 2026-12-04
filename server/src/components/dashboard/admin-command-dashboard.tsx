@@ -308,6 +308,9 @@ export function AdminCommandDashboard({
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good Morning' : hour < 17 ? 'Good Afternoon' : 'Good Evening';
   const firstName = (profile.displayName || profile.firstName || 'Admin').split(' ')[0];
+  const roleLabel = String(profile.role || 'Admin')
+    .replace(/[-_]/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase());
 
   const onShiftList = useMemo(
     () => (liveSummary?.liveAttendance || []).filter((a) => !a.checkOutTime),
@@ -521,9 +524,13 @@ export function AdminCommandDashboard({
           <HeroCompanyIdentity companyProfile={companyProfile} compact={true} />
 
           <div className="flex items-center gap-2 flex-wrap shrink-0">
-            <div className="hidden xl:flex items-center gap-1.5 mr-1">
+            <div className="flex items-center gap-1.5 mr-1 flex-wrap">
               <span className="text-xs font-extrabold text-white">
                 {greeting}, {firstName}
+              </span>
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-white/15 border border-white/25 text-emerald-50">
+                <ShieldCheck className="h-2.5 w-2.5 text-emerald-200" />
+                {roleLabel}
               </span>
               <span
                 className={cn(

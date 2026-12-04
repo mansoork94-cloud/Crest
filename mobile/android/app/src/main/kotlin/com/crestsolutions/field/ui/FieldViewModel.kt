@@ -145,54 +145,28 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
     fun refreshSilently() {
         val currentUser = _uiState.value.user ?: return
         viewModelScope.launch {
-            runCatching {
-                coroutineScope {
-                    val attDeferred = async { api.getAttendances(currentUser.uid) }
-                    val projDeferred = async { api.getProjects(currentUser.uid, currentUser.role) }
-                    val visitDeferred = async { api.getSiteVisits(currentUser.uid, currentUser.role) }
-                    val inspDeferred = async { api.getInspections(currentUser.uid, currentUser.role) }
-                    val tsDeferred = async { api.getTroubleshooting(currentUser.uid, currentUser.role) }
-                    val amcDeferred = async { api.getAmcs(currentUser.uid, currentUser.role) }
-                    val gtDeferred = async { api.getGeneralTasks(currentUser.uid, currentUser.role) }
-                    val staffDeferred = async { api.getStaffUsers() }
-                    val companyDeferred = async { api.getCompanyProfile() }
-                    val pointsDeferred = async { api.getMyPoints() }
-                    val scheduleDeferred = async { api.getMyDailySchedule() }
-                    val leaveBalDeferred = async { api.getMyLeaveBalance() }
-                    val notifDeferred = async { api.getNotifications(currentUser.uid) }
-
-                    val attResult = attDeferred.await()
-                    val projResult = projDeferred.await()
-                    val visitResult = visitDeferred.await()
-                    val inspResult = inspDeferred.await()
-                    val tsResult = tsDeferred.await()
-                    val amcResult = amcDeferred.await()
-                    val gtResult = gtDeferred.await()
-                    val staffResult = staffDeferred.await()
-                    val companyResult = companyDeferred.await()
-                    val pointsResult = pointsDeferred.await()
-                    val scheduleResult = scheduleDeferred.await()
-                    val leaveBalResult = leaveBalDeferred.await()
-                    val notifResult = notifDeferred.await()
-
-                    _uiState.update { state ->
-                        state.copy(
-                            attendances = attResult.getOrElse { state.attendances },
-                            projects = projResult.getOrElse { state.projects },
-                            siteVisits = visitResult.getOrElse { state.siteVisits },
-                            inspections = inspResult.getOrElse { state.inspections },
-                            troubleshootingList = tsResult.getOrElse { state.troubleshootingList },
-                            amcs = amcResult.getOrElse { state.amcs },
-                            generalTasks = gtResult.getOrElse { state.generalTasks },
-                            staffUsers = staffResult.getOrElse { state.staffUsers },
-                            companyProfile = companyResult.getOrElse { state.companyProfile },
-                            points = pointsResult.getOrElse { state.points },
-                            dailySchedule = scheduleResult.getOrElse { state.dailySchedule },
-                            leaveBalance = leaveBalResult.getOrElse { state.leaveBalance },
-                            notifications = notifResult.getOrElse { state.notifications }
-                        )
-                    }
+            launch { api.getMyDailySchedule().onSuccess { v -> _uiState.update { it.copy(dailySchedule = v) } } }
+            launch { api.getNotifications(currentUser.uid).onSuccess { v -> _uiState.update { it.copy(notifications = v) } } }
+            launch { api.getAttendances(currentUser.uid).onSuccess { v -> _uiState.update { it.copy(attendances = v) } } }
+            launch {
+                api.getAttendanceRequests().onSuccess { (list, canApprove) ->
+                    _uiState.update { it.copy(attendanceRequests = list, canApproveRequests = canApprove) }
                 }
+            }
+            launch { api.getProjects(currentUser.uid, currentUser.role).onSuccess { v -> _uiState.update { it.copy(projects = v) } } }
+            launch { api.getSiteVisits(currentUser.uid, currentUser.role).onSuccess { v -> _uiState.update { it.copy(siteVisits = v) } } }
+            launch { api.getInspections(currentUser.uid, currentUser.role).onSuccess { v -> _uiState.update { it.copy(inspections = v) } } }
+            launch { api.getTroubleshooting(currentUser.uid, currentUser.role).onSuccess { v -> _uiState.update { it.copy(troubleshootingList = v) } } }
+            launch { api.getAmcs(currentUser.uid, currentUser.role).onSuccess { v -> _uiState.update { it.copy(amcs = v) } } }
+            launch { api.getGeneralTasks(currentUser.uid, currentUser.role).onSuccess { v -> _uiState.update { it.copy(generalTasks = v) } } }
+            launch { api.getStaffUsers().onSuccess { v -> _uiState.update { it.copy(staffUsers = v) } } }
+            launch { api.getCompanyProfile().onSuccess { v -> _uiState.update { it.copy(companyProfile = v) } } }
+            launch { api.getMyPoints().onSuccess { v -> _uiState.update { it.copy(points = v) } } }
+            launch { api.getMyLeaveBalance().onSuccess { v -> _uiState.update { it.copy(leaveBalance = v) } } }
+            launch { api.getAnnouncements().onSuccess { v -> _uiState.update { it.copy(announcements = v) } } }
+            launch { api.getMyAssetVerification().onSuccess { v -> _uiState.update { it.copy(assetVerification = v) } } }
+            if (currentUser.role.lowercase() in setOf("admin", "manager", "office-staff")) {
+                launch { api.getAdminMobileSummary().onSuccess { v -> _uiState.update { it.copy(adminSummary = v) } } }
             }
         }
     }

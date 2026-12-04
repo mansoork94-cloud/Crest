@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  AppState,
   Modal,
   ScrollView,
   StatusBar,
@@ -463,17 +464,24 @@ function CrestAppRoot() {
     [user?.role]
   );
 
-  // Periodic in-app notification poll every 60s
+  // Fast 5s background sync + instant foreground resume sync
   useEffect(() => {
     if (!user) return;
     const timer = setInterval(() => {
-      crestApi
-        .getNotifications(user.uid)
-        .then(setNotifications)
-        .catch(() => { });
-    }, 60000);
-    return () => clearInterval(timer);
-  }, [user]);
+      if (AppState.currentState === 'active') {
+        loadAllData(user, true).catch(() => { });
+      }
+    }, 5000);
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        loadAllData(user, true).catch(() => { });
+      }
+    });
+    return () => {
+      clearInterval(timer);
+      sub.remove();
+    };
+  }, [user, loadAllData]);
 
   const handleLogin = async (email: string, password: string, url: string) => {
     setIsBusy(true);

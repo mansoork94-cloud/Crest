@@ -62,9 +62,13 @@ class CrestApiClient(context: Context) {
         val url = URL("${baseUrl}${path}")
         val conn = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = method
+            useCaches = false
+            defaultUseCaches = false
             connectTimeout = 20_000
             readTimeout = 30_000
             setRequestProperty("Accept", "application/json")
+            setRequestProperty("Cache-Control", "no-cache, no-store, must-revalidate")
+            setRequestProperty("Pragma", "no-cache")
             setRequestProperty("Connection", "close")
             sessionCookie?.let { setRequestProperty("Cookie", it) }
             if (jsonBody != null) {

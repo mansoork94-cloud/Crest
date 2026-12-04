@@ -2170,7 +2170,7 @@ export class DataService {
     }
   }
 
-  private static readonly COLLECTION_CACHE_TTL = 3000;
+  private static readonly COLLECTION_CACHE_TTL = 500;
 
   private static get collectionCache(): Map<string, { data: any; ts: number }> {
     const g = globalThis as any;

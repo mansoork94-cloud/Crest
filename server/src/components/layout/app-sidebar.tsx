@@ -670,30 +670,6 @@ export default function AppSidebar() {
                         </SafeLink>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
-
-                    {isAdmin && (
-                      <SidebarMenuItem>
-                        <SidebarMenuButton
-                          asChild
-                          isActive={pathname.startsWith('/users')}
-                          tooltip="Users"
-                          className={cn(
-                            "h-9 px-3 rounded-lg text-xs font-medium transition-all duration-200",
-                            pathname.startsWith('/users')
-                              ? "bg-amber-500/20 text-white font-semibold border-l-2 border-amber-400"
-                              : "text-sidebar-foreground/75 hover:text-white hover:bg-white/5 hover:translate-x-0.5"
-                          )}
-                        >
-                          <SafeLink href="/users">
-                            <Users className="h-3.5 w-3.5" />
-                            <span className={cn(
-                              "transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap",
-                              isCollapsed ? "max-w-0 opacity-0" : "max-w-[200px] opacity-100"
-                            )}>Users</span>
-                          </SafeLink>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                    )}
                   </SidebarMenu>
                 </div>
               </CollapsibleContent>

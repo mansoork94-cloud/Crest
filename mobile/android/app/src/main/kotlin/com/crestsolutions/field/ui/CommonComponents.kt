@@ -725,7 +725,7 @@ fun AssetVerificationDashboardCard(
     isBusy: Boolean = false,
     onSubmitVerification: (month: String, items: List<AssignedAssetVerificationItem>) -> Unit
 ) {
-    if (summary.myAssets.isEmpty()) return
+    if (summary.myAssets.isEmpty() || !summary.isVerificationWindow || summary.pendingCount == 0) return
 
     var showDialog by remember { mutableStateOf(false) }
     var draftItems by remember(summary.myAssets) { mutableStateOf(summary.myAssets) }
@@ -797,7 +797,7 @@ fun AssetVerificationDashboardCard(
                         color = Color(0xFF111827)
                     )
                     Text(
-                        text = "Verify in last 2 days of month (${summary.windowStartDate} – ${summary.deadlineDate})",
+                        text = "Due before month end (${summary.windowStartDate} – ${summary.deadlineDate})",
                         fontSize = 11.sp,
                         color = Color(0xFF6B7280)
                     )

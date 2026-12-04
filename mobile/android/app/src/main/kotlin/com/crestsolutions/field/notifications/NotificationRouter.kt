@@ -43,6 +43,7 @@ object NotificationRouter {
         } else {
             _pendingUrl.value = "/dashboard"
         }
+        triggerSync()
     }
 
     fun consume() {

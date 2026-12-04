@@ -33,6 +33,11 @@ class MainActivity : ComponentActivity() {
     handleNotificationIntent(intent)
   }
 
+  override fun onResume() {
+    super.onResume()
+    NotificationRouter.triggerSync()
+  }
+
   private fun handleNotificationIntent(intent: Intent?) {
     val url = intent?.getStringExtra("url")
     if (!url.isNullOrBlank()) {

@@ -7,6 +7,8 @@ import { notifyAdminsOnUserModuleChange } from '@/lib/admin-update-notifications
 import { syncScheduleAssignmentsToModules } from '@/lib/schedule-assignment-sync';
 import { checkHolidayCheckInBlock } from '@/lib/holiday-checkin-guard';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ collection: string }> }
@@ -14,7 +16,10 @@ export async function GET(
   try {
     const { collection } = await params;
     const items = await DataService.getCollection(collection);
-    return NextResponse.json({ data: items });
+    return NextResponse.json(
+      { data: items },
+      { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' } }
+    );
   } catch (error: any) {
     console.error(`Error fetching collection:`, error);
     return NextResponse.json({ error: error.message }, { status: 500 });

@@ -12,6 +12,52 @@ import {
   upsertAssetVerification,
 } from '@/lib/asset-verification';
 
+export const dynamic = 'force-dynamic';
+
+const autoNotifiedCache = new Set<string>();
+
+async function ensureAutoMonthlyAssetReminder(
+  windowInfo: ReturnType<typeof getMonthlyVerificationWindow>,
+  allAssigned: AssignedAssetView[]
+) {
+  if (!windowInfo.isVerificationWindow) return;
+  const pendingByUser = new Map<string, number>();
+  for (const a of allAssigned) {
+    if (!a.verified && a.assignedToUid) {
+      pendingByUser.set(a.assignedToUid, (pendingByUser.get(a.assignedToUid) || 0) + 1);
+    }
+  }
+  if (pendingByUser.size === 0) return;
+
+  const title = `📋 Monthly Asset Verification Due (${windowInfo.month})`;
+  const url = '/tools-and-assets';
+  let sentAny = false;
+
+  await Promise.all(
+    Array.from(pendingByUser.entries()).map(async ([uid, cnt]) => {
+      const cacheKey = `${windowInfo.month}::${uid}`;
+      if (autoNotifiedCache.has(cacheKey)) return;
+      autoNotifiedCache.add(cacheKey);
+
+      const existing = await db.appNotification
+        .findFirst({ where: { userId: uid, title } })
+        .catch(() => null);
+      if (existing) return;
+
+      const msg = `Please verify your ${cnt} assigned asset(s) before ${windowInfo.deadlineDate}.`;
+      await db.appNotification
+        .create({ data: { userId: uid, title, body: msg, url, read: false } })
+        .catch(() => {});
+      await sendFcmPushToUser(uid, title, msg, url).catch(() => {});
+      sentAny = true;
+    })
+  );
+
+  if (sentAny) {
+    DataService.invalidateCache('appNotifications');
+  }
+}
+
 async function getSessionUser() {
   const cookieStore = await cookies();
   const token = cookieStore.get('crest_session')?.value;
@@ -136,6 +182,9 @@ export async function GET(request: Request) {
 
     const windowInfo = getMonthlyVerificationWindow(new Date(), monthParam);
     const allAssigned = await buildAssignedAssetsForMonth(windowInfo.month);
+    if (!monthParam) {
+      ensureAutoMonthlyAssetReminder(windowInfo, allAssigned).catch(() => {});
+    }
     const myAssets = allAssigned.filter((a) => a.assignedToUid === user.id);
     const verifiedCount = myAssets.filter((a) => a.verified).length;
     const pendingCount = myAssets.length - verifiedCount;
@@ -189,7 +238,9 @@ export async function GET(request: Request) {
       response.staffSummary = Array.from(byUser.values()).sort((a, b) => b.pending - a.pending || a.userName.localeCompare(b.userName));
     }
 
-    return NextResponse.json(response);
+    return NextResponse.json(response, {
+      headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' },
+    });
   } catch (error: any) {
     console.error('[AssetVerification GET] Error:', error);
     return NextResponse.json(

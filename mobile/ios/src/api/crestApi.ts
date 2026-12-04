@@ -91,6 +91,8 @@ export class CrestApiClient {
   ): Promise<{ ok: boolean; status: number; json: any }> {
     const headers: Record<string, string> = {
       Accept: 'application/json',
+      'Cache-Control': 'no-cache, no-store, must-revalidate',
+      Pragma: 'no-cache',
     };
     if (body !== undefined) {
       headers['Content-Type'] = 'application/json';

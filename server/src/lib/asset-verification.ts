@@ -52,7 +52,7 @@ export function getMonthlyVerificationWindow(now = new Date(), overrideMonth?: s
   }
 
   const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  const windowStartDay = Math.max(1, daysInMonth - 1); // Last 2 days of the month (e.g., 30-31 or 29-30)
+  const windowStartDay = Math.max(1, daysInMonth - 2); // Starts 2 days before month end (e.g., 29th in a 31-day month)
   const monthStr = `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}`;
   const windowStartDate = `${monthStr}-${String(windowStartDay).padStart(2, '0')}`;
   const deadlineDate = `${monthStr}-${String(daysInMonth).padStart(2, '0')}`;

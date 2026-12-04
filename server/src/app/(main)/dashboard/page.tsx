@@ -111,6 +111,9 @@ export default function DashboardPage() {
   const isClient = profile?.role === 'client';
   const isOfficeStaff = profile?.role === 'office-staff';
   const isSystemManager = isAdmin || isManager || isOfficeStaff || profile?.role === 'project staff' || profile?.role === 'sales';
+  const roleLabel = String(profile?.role || 'Staff')
+    .replace(/[-_]/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase());
 
   const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
   const { data: allUsers } = useCollection<UserProfile>(usersCollection);
@@ -689,6 +692,9 @@ export default function DashboardPage() {
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <HeroCompanyIdentity companyProfile={companyProfile} />
             <div className="flex items-center gap-2 shrink-0 flex-wrap">
+              <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-white/15 border border-white/25 text-emerald-50">
+                {roleLabel}
+              </span>
               <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-white/15 border border-white/20 text-emerald-50">
                 Live Telemetry
               </span>
@@ -1165,6 +1171,9 @@ export default function DashboardPage() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <HeroCompanyIdentity companyProfile={companyProfile} />
           <div className="flex items-center gap-2 shrink-0 flex-wrap">
+            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-white/15 border border-white/25 text-emerald-50">
+              {roleLabel}
+            </span>
             <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-white/15 border border-white/20 text-emerald-50">
               Client Hub
             </span>
