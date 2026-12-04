@@ -385,11 +385,10 @@ fun InspectionsScreen(
                         modifier = Modifier.fillMaxWidth()
                     )
 
-                    OutlinedTextField(
+                    DatePickerField(
+                        label = "Inspection Date",
                         value = date,
                         onValueChange = { date = it },
-                        label = { Text("Inspection Date (YYYY-MM-DD)") },
-                        singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
 

@@ -22,6 +22,7 @@ import {
   Layers,
   CalendarDays,
   CheckSquare,
+  Building2,
 } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -41,6 +42,7 @@ function getCategoryStyle(type: string): { bg: string; text: string; border: str
   if (lower.includes('site visit')) return { bg: '#f0fdfa', text: '#0f766e', border: '#99f6e4' };
   if (lower.includes('inspection')) return { bg: '#fffbeb', text: '#b45309', border: '#fde68a' };
   if (lower.includes('ticket')) return { bg: '#fff1f2', text: '#be123c', border: '#fecdd3' };
+  if (lower.includes('office')) return { bg: '#ecfdf5', text: '#047857', border: '#a7f3d0' };
   return { bg: '#f8fafc', text: '#334155', border: '#e2e8f0' };
 }
 
@@ -98,6 +100,7 @@ function ScheduleReportContent() {
     scheduledTroubleshootingsForDate,
     scheduledGeneralTasksForDate,
     scheduledInspectionsForDate,
+    scheduledOfficeDuty,
     scheduleForDate,
     allUsers,
     approvedLeaveUids,
@@ -269,6 +272,21 @@ function ScheduleReportContent() {
       });
     }
 
+    if (scheduledOfficeDuty?.members?.length > 0) {
+      cats.push({
+        type: 'Office Duty',
+        icon: <Building2 className="h-4 w-4" />,
+        items: [
+          {
+            title: 'Duty at Office (Head Office)',
+            staff: scheduledOfficeDuty.members.map((m) => m.displayName),
+            timeAtSite: scheduledOfficeDuty.timeAtSite,
+            note: scheduledOfficeDuty.note,
+          },
+        ],
+      });
+    }
+
     return cats;
   }, [
     date,
@@ -281,6 +299,7 @@ function ScheduleReportContent() {
     scheduledTroubleshootingsForDate,
     scheduledGeneralTasksForDate,
     scheduledInspectionsForDate,
+    scheduledOfficeDuty,
   ]);
 
   const deployedStaffCount = useMemo(() => {

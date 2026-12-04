@@ -149,6 +149,7 @@ function CreateScheduleContent() {
     scheduledMeetingsForDate,
     scheduledGeneralTasksForDate,
     scheduledInspectionsForDate,
+    scheduledOfficeDuty,
     scheduleForDate,
     scheduledTasksByProject,
     activitiesByMember,
@@ -364,9 +365,12 @@ function CreateScheduleContent() {
     if (scheduleForDate?.offDayUids?.length || scheduleForDate?.dayInLieuUids?.length || scheduleForDate?.restDaySwapUids?.length || scheduleForDate?.offDayNote) {
         keys.push('off-day');
     }
+    if (scheduledOfficeDuty.members.length > 0) {
+        keys.push('office-duty');
+    }
 
     return keys;
-  }, [filteredVisits, filteredMeetings, filteredSiteVisits, scheduledTasksByProject, filteredTickets, filteredTroubleshootings, filteredGeneralTasks, filteredInspections, scheduleForDate]);
+  }, [filteredVisits, filteredMeetings, filteredSiteVisits, scheduledTasksByProject, filteredTickets, filteredTroubleshootings, filteredGeneralTasks, filteredInspections, scheduledOfficeDuty, scheduleForDate]);
 
   // Keep all schedule sections & nested project accordions collapsed by default (and reset on date change)
   useEffect(() => {
@@ -562,6 +566,11 @@ function CreateScheduleContent() {
     toast({ title: "Inspection Reassigned" });
   };
 
+  const handleOfficeDutyMembersChange = (newMemberIds: string[]) => {
+    updateScheduleAssignment('officeDuty', 'office', newMemberIds);
+    toast({ title: "Office Duty Updated" });
+  };
+
   const handleResetStaffToDefaults = () => {
     if (!firestore || !date) return;
     const scheduleRef = doc(firestore, 'schedules', date);
@@ -588,6 +597,7 @@ function CreateScheduleContent() {
         troubleshootings: {},
         generalTasks: {},
         inspections: {},
+        officeDuty: {},
     };
 
     Object.values(scheduledTasksByProject).forEach(p => {
@@ -671,7 +681,7 @@ function CreateScheduleContent() {
 
   const assignmentBadgeStyles = "bg-primary/20 text-primary border-primary/30 hover:bg-primary/30 font-bold";
 
-  const ALL_SECTION_KEYS = ['off-day', 'ppm-visits', 'meetings', 'site-visits', 'projects', 'tickets', 'troubleshooting', 'general-tasks', 'inspections'];
+  const ALL_SECTION_KEYS = ['off-day', 'office-duty', 'ppm-visits', 'meetings', 'site-visits', 'projects', 'tickets', 'troubleshooting', 'general-tasks', 'inspections'];
 
   const shiftDate = (days: number) => {
     const base = date ? new Date(`${date}T00:00:00`) : new Date();
@@ -1289,6 +1299,82 @@ function CreateScheduleContent() {
                                 className="h-9"
                             />
                         </div>
+                        </AccordionContent>
+                    </AccordionItem>
+
+                    {/* Duty at Office Section */}
+                    <AccordionItem value="office-duty" className="rounded-xl border border-gray-100 shadow-2xs overflow-hidden bg-white mb-3">
+                        <AccordionTrigger className="px-4 py-3 text-xs font-bold hover:no-underline bg-[#fafcfb] hover:bg-[#f2f7f4] text-[#2e5b3e] transition-colors border-b border-gray-100">
+                        <div className="flex items-center gap-3">
+                            <div className="h-7 w-7 rounded-lg bg-emerald-50 text-[#52ab76] flex items-center justify-center font-bold shrink-0">
+                                <Building className="h-3.5 w-3.5 text-[#52ab76]"/>
+                            </div>
+                            <span className="text-sm font-bold text-gray-900">Duty at Office</span>
+                            <Badge variant="secondary" className="h-5 px-2 text-[10px] font-extrabold rounded-full bg-emerald-50 text-[#2e5b3e] border border-emerald-200/60">{scheduledOfficeDuty.members.length}</Badge>
+                        </div>
+                        </AccordionTrigger>
+                        <AccordionContent className="px-4 py-4 space-y-4 border-t">
+                            <div className="p-3.5 border border-gray-100 rounded-xl bg-[#fafcfb]/60 space-y-3">
+                                <div className="flex flex-col md:flex-row gap-3 items-start justify-between">
+                                    <div className="flex-1 space-y-0.5">
+                                        <p className="font-bold text-sm leading-tight text-gray-900">In-Office Duty Assignment</p>
+                                        <p className="text-[11px] text-muted-foreground">
+                                            Assign staff working from CREST Head Office (updates Live Roster, dispatch sheet &amp; mobile schedule).
+                                        </p>
+                                    </div>
+                                    <div className="flex items-end gap-2 w-full md:w-auto">
+                                        <div className="flex-1 md:w-28">
+                                            <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Duty Time</Label>
+                                            <DebouncedInput
+                                                type="time"
+                                                value={scheduledOfficeDuty.timeAtSite || ''}
+                                                onSave={(val) => updateScheduleTime('officeDuty', 'office', val)}
+                                                className="h-8"
+                                            />
+                                        </div>
+                                        {staffingSummary.available.length > 0 && (
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                variant="outline"
+                                                onClick={() => {
+                                                    const merged = Array.from(
+                                                        new Set([
+                                                            ...scheduledOfficeDuty.memberUids,
+                                                            ...staffingSummary.available.map((s) => s.userId),
+                                                        ])
+                                                    );
+                                                    handleOfficeDutyMembersChange(merged);
+                                                }}
+                                                className="h-8 rounded-lg px-2.5 text-[11px] font-bold border-emerald-200 text-[#2e5b3e] hover:bg-emerald-50 shrink-0"
+                                            >
+                                                <PlusCircle className="mr-1 h-3.5 w-3.5 text-[#52ab76]" />
+                                                Add Bench ({staffingSummary.available.length})
+                                            </Button>
+                                        )}
+                                    </div>
+                                </div>
+                                <div className="space-y-1">
+                                    <Label className="text-[9px] uppercase font-bold text-muted-foreground block">Staff on Office Duty</Label>
+                                    <MultiSelect
+                                        options={availableStaffOptions}
+                                        selected={scheduledOfficeDuty.memberUids}
+                                        onChange={handleOfficeDutyMembersChange}
+                                        placeholder="Select staff for duty at office..."
+                                        disabled={isUsersLoading}
+                                        badgeClassName={assignmentBadgeStyles}
+                                    />
+                                </div>
+                                <div className="space-y-1">
+                                    <Label className="text-[9px] uppercase font-bold text-muted-foreground block">Office Duty Note</Label>
+                                    <DebouncedInput
+                                        placeholder="e.g. Testing, documentation, standby support, workshop prep..."
+                                        value={scheduledOfficeDuty.note || ''}
+                                        onSave={(val) => updateScheduleNote('officeDuty', 'office', val)}
+                                        className="h-8"
+                                    />
+                                </div>
+                            </div>
                         </AccordionContent>
                     </AccordionItem>
 

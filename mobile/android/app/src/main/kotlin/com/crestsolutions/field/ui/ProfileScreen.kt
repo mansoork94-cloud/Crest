@@ -321,11 +321,12 @@ fun ProfileDialog(
                                     singleLine = true,
                                     modifier = Modifier.fillMaxWidth()
                                 )
-                                OutlinedTextField(
+                                DatePickerField(
+                                    label = "Date of Birth",
                                     value = dateOfBirth,
                                     onValueChange = { dateOfBirth = it },
-                                    label = { Text("Date of Birth (YYYY-MM-DD)", fontSize = 12.sp) },
-                                    singleLine = true,
+                                    placeholder = "Select date of birth",
+                                    allowClear = true,
                                     modifier = Modifier.fillMaxWidth()
                                 )
 

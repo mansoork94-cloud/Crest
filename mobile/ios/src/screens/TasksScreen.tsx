@@ -12,7 +12,13 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../theme';
-import { EmptyStateCard, KpiMiniCard, StatusPill } from '../components/Common';
+import {
+  DateTimePickerField,
+  EmptyStateCard,
+  KpiMiniCard,
+  StatusPill,
+  TimePickerField,
+} from '../components/Common';
 import { GeneralTaskItem, StaffUser, TroubleshootingItem } from '../types';
 
 export type TasksSubTab = 'troubleshooting' | 'general';
@@ -801,25 +807,21 @@ function TroubleshootingModal({
 
           <View style={styles.twoCol}>
             <View style={styles.col}>
-              <Text style={styles.fieldLabel}>Time In (HH:MM)</Text>
-              <TextInput
-                style={[styles.input, isLockedResolved && styles.disabledField]}
-                editable={!isLockedResolved}
+              <TimePickerField
+                label="Time In"
                 value={timeIn}
-                onChangeText={setTimeIn}
-                placeholder="09:00"
-                placeholderTextColor={Colors.textMuted}
+                onChange={setTimeIn}
+                disabled={isLockedResolved}
+                allowClear={!isLockedResolved}
               />
             </View>
             <View style={styles.col}>
-              <Text style={styles.fieldLabel}>Time Out (HH:MM)</Text>
-              <TextInput
-                style={[styles.input, isLockedResolved && styles.disabledField]}
-                editable={!isLockedResolved}
+              <TimePickerField
+                label="Time Out"
                 value={timeOut}
-                onChangeText={setTimeOut}
-                placeholder="11:30"
-                placeholderTextColor={Colors.textMuted}
+                onChange={setTimeOut}
+                disabled={isLockedResolved}
+                allowClear={!isLockedResolved}
               />
             </View>
           </View>
@@ -1046,53 +1048,17 @@ function GeneralTaskModal({
             </Text>
           </View>
 
-          <View style={styles.twoCol}>
-            <View style={styles.col}>
-              <View
-                style={{
-                  flexDirection: 'row',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                }}
-              >
-                <Text style={styles.fieldLabel}>Time In (Date & Time)</Text>
-                <TouchableOpacity onPress={() => setTimeIn(formatLocalDateTimeNow())}>
-                  <Text style={{ fontSize: 11, fontWeight: '700', color: Colors.green }}>
-                    Now
-                  </Text>
-                </TouchableOpacity>
-              </View>
-              <TextInput
-                style={styles.input}
-                value={timeIn}
-                onChangeText={setTimeIn}
-                placeholder="YYYY-MM-DDTHH:mm"
-                placeholderTextColor={Colors.textMuted}
-              />
-            </View>
-            <View style={styles.col}>
-              <View
-                style={{
-                  flexDirection: 'row',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                }}
-              >
-                <Text style={styles.fieldLabel}>Time Out (Date & Time)</Text>
-                <TouchableOpacity onPress={() => setTimeOut(formatLocalDateTimeNow())}>
-                  <Text style={{ fontSize: 11, fontWeight: '700', color: Colors.green }}>
-                    Now
-                  </Text>
-                </TouchableOpacity>
-              </View>
-              <TextInput
-                style={styles.input}
-                value={timeOut}
-                onChangeText={setTimeOut}
-                placeholder="YYYY-MM-DDTHH:mm"
-                placeholderTextColor={Colors.textMuted}
-              />
-            </View>
+          <View style={{ gap: 10 }}>
+            <DateTimePickerField
+              label="Time In (Date & Time)"
+              value={timeIn}
+              onChange={setTimeIn}
+            />
+            <DateTimePickerField
+              label="Time Out (Date & Time)"
+              value={timeOut}
+              onChange={setTimeOut}
+            />
           </View>
 
           <Text style={styles.fieldLabel}>Description / Notes</Text>

@@ -511,6 +511,42 @@ function getSafeWorkScopes(wsData: any): any[] {
     return clients;
   }, [scheduledTasksByProject]);
 
+  const scheduledOfficeDuty = useMemo(() => {
+    const empty = {
+      id: 'office',
+      title: 'Duty at Office',
+      members: [] as Array<{ uid: string; displayName: string; photoURL?: string | null }>,
+      memberUids: [] as string[],
+      timeAtSite: '',
+      note: '',
+    };
+    if (!allUsers || !date || !scheduleForDate) return empty;
+    const rawUids = scheduleForDate?.assignments?.officeDuty?.office || [];
+    const timeAtSite = scheduleForDate?.times?.officeDuty?.office || '';
+    const note = scheduleForDate?.notes?.officeDuty?.office || '';
+    const effectiveIds = rawUids.filter((uid: string) => !offDayUids.includes(uid));
+    const members = effectiveIds
+      .map((uid: string) => {
+        const user = allUsers.find((u) => u.uid === uid);
+        if (!user || !isEligibleStaff(user, includeAllRoles)) return null;
+        return {
+          uid: user.uid,
+          displayName: user.displayName || user.email || '',
+          photoURL: user.photoURL || null,
+        };
+      })
+      .filter((m): m is { uid: string; displayName: string; photoURL: string | null } => m !== null);
+
+    return {
+      id: 'office',
+      title: 'Duty at Office',
+      members,
+      memberUids: members.map((m) => m.uid),
+      timeAtSite,
+      note,
+    };
+  }, [allUsers, date, scheduleForDate, offDayUids, includeAllRoles]);
+
     const activitiesByMember = useMemo(() => {
         if (!date || !allUsers) return [];
         const members: Record<string, { 
@@ -545,6 +581,9 @@ function getSafeWorkScopes(wsData: any): any[] {
             const title = d.type === 'site' ? `${d.projectName} (${d.siteName})` : d.projectName;
             d.projectMembers.forEach((m: any) => addUserActivity(m.uid, m.displayName || '', 'Project Work', title, d.timeAtSite, d.note));
         });
+        scheduledOfficeDuty.members.forEach((m) =>
+            addUserActivity(m.uid, m.displayName, 'Office Duty', 'Duty at Office', scheduledOfficeDuty.timeAtSite, scheduledOfficeDuty.note)
+        );
 
         const memberList = Object.values(members).map(m => {
             const sortedActivities = m.activities.sort((a, b) => {
@@ -556,10 +595,10 @@ function getSafeWorkScopes(wsData: any): any[] {
         });
 
         return memberList.sort((a,b) => a.userName.localeCompare(b.userName));
-    }, [date, allUsers, scheduledVisitsForDate, scheduledAppointmentsForDate, scheduledMeetingsForDate, scheduledSiteVisitsForDate, scheduledTicketsForDate, scheduledTasksByProject, scheduledTroubleshootingsForDate, scheduledGeneralTasksForDate, scheduledInspectionsForDate, includeAllRoles]);
+    }, [date, allUsers, scheduledVisitsForDate, scheduledAppointmentsForDate, scheduledMeetingsForDate, scheduledSiteVisitsForDate, scheduledTicketsForDate, scheduledTasksByProject, scheduledTroubleshootingsForDate, scheduledGeneralTasksForDate, scheduledInspectionsForDate, scheduledOfficeDuty, includeAllRoles]);
 
   return {
     isLoading: isProjectsLoading || isAmcsLoading || isAppointmentsLoading || isSiteVisitsLoading || isTicketsLoading || isHandoversLoading || isUsersLoading || isTroubleshootingsLoading || isCompanyProfileLoading || isMeetingsLoading || areGeneralTasksLoading || areInspectionsLoading || isSchedulesLoading || isLeaveRequestsLoading,
-    allUsers, companyProfile, activeProjects, schedulableProjectItems, scheduledVisitsForDate, scheduledAppointmentsForDate, scheduledMeetingsForDate, scheduledSiteVisitsForDate, scheduledTicketsForDate, scheduledTasksByProject, scheduledTasksByClient, amcs, appointments, meetings, siteVisits, troubleshootings, tickets, generalTasks, inspections, scheduledTroubleshootingsForDate, scheduledGeneralTasksForDate, scheduledInspectionsForDate, activitiesByMember, scheduleForDate, leaveRequests, approvedLeaveRequestsForDate, approvedLeaveUids,
+    allUsers, companyProfile, activeProjects, schedulableProjectItems, scheduledVisitsForDate, scheduledAppointmentsForDate, scheduledMeetingsForDate, scheduledSiteVisitsForDate, scheduledTicketsForDate, scheduledTasksByProject, scheduledTasksByClient, amcs, appointments, meetings, siteVisits, troubleshootings, tickets, generalTasks, inspections, scheduledTroubleshootingsForDate, scheduledGeneralTasksForDate, scheduledInspectionsForDate, scheduledOfficeDuty, activitiesByMember, scheduleForDate, leaveRequests, approvedLeaveRequestsForDate, approvedLeaveUids,
   };
 }

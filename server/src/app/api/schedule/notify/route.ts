@@ -269,6 +269,11 @@ export async function POST(request: Request) {
       recordAssignment('tickets', tk.id, tk.title || tk.subject || 'Ticket', defaultUids);
     }
 
+    // 9. Duty at Office
+    if (Array.isArray(assignments?.officeDuty?.office) && assignments.officeDuty.office.length > 0) {
+      recordAssignment('officeDuty', 'office', 'Duty at Office', []);
+    }
+
     const title = `Daily Schedule Ready (${rawDate})`;
     const url = `/schedule/report?date=${rawDate}`;
 

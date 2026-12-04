@@ -1377,7 +1377,7 @@ export function LeaveHistoryPanel({
                         <Button
                           size="sm"
                           variant="outline"
-                          onClick={() => openTakeBack(rec)}
+                          onClick={() => openTakeBackModal(rec)}
                           className="h-5 px-1.5 text-[9px] font-bold rounded border-amber-200 text-amber-800 hover:bg-amber-50"
                           title="Take Back Leave"
                         >

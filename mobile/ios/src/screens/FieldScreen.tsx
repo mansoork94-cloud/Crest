@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../theme';
-import { EmptyStateCard, KpiMiniCard, StatusPill } from '../components/Common';
+import { DatePickerField, EmptyStateCard, KpiMiniCard, StatusPill } from '../components/Common';
 import {
   AmcItem,
   InspectionItemData,
@@ -1287,13 +1287,10 @@ function InspectionModal({
             placeholderTextColor={Colors.textMuted}
           />
 
-          <Text style={styles.fieldLabel}>Inspection Date (YYYY-MM-DD)</Text>
-          <TextInput
-            style={styles.input}
+          <DatePickerField
+            label="Inspection Date"
             value={date}
-            onChangeText={setDate}
-            placeholder="YYYY-MM-DD"
-            placeholderTextColor={Colors.textMuted}
+            onChange={setDate}
           />
 
           <Text style={styles.fieldLabel}>Status</Text>

@@ -1,5 +1,7 @@
 package com.crestsolutions.field.ui
 
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
 import android.graphics.BitmapFactory
 import android.util.Base64
 import androidx.compose.foundation.BorderStroke
@@ -21,10 +23,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.AlertDialog
@@ -52,7 +58,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -60,12 +68,18 @@ import com.crestsolutions.field.data.AnnouncementItem
 import com.crestsolutions.field.data.AssignedAssetVerificationItem
 import com.crestsolutions.field.data.MonthlyAssetVerificationSummary
 import com.crestsolutions.field.data.SpecialDayInfo
+import com.crestsolutions.field.ui.theme.CrestCardBorder
 import com.crestsolutions.field.ui.theme.CrestForest
 import com.crestsolutions.field.ui.theme.CrestGreen
+import com.crestsolutions.field.ui.theme.CrestMintBg
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URL
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
 private object AvatarBitmapCache {
@@ -932,5 +946,225 @@ fun AssetVerificationDashboardCard(
                 }
             }
         )
+    }
+}
+
+private val DATE_DISPLAY_FORMAT: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.US)
+
+private val TIME_DISPLAY_FORMAT: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("hh:mm a", Locale.US)
+
+fun formatYmdForDisplay(raw: String?): String {
+    val trimmed = raw?.trim().orEmpty()
+    if (trimmed.isBlank()) return ""
+    return runCatching { LocalDate.parse(trimmed.take(10)).format(DATE_DISPLAY_FORMAT) }
+        .getOrDefault(trimmed)
+}
+
+fun formatHmForDisplay(raw: String?): String {
+    val trimmed = raw?.trim().orEmpty()
+    if (trimmed.isBlank()) return ""
+    return runCatching {
+        val parts = trimmed.split(":")
+        val h = parts[0].toInt().coerceIn(0, 23)
+        val m = parts[1].take(2).toInt().coerceIn(0, 59)
+        LocalTime.of(h, m).format(TIME_DISPLAY_FORMAT)
+    }.getOrDefault(trimmed)
+}
+
+@Composable
+fun DatePickerField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    placeholder: String = "Select date",
+    enabled: Boolean = true,
+    allowClear: Boolean = false
+) {
+    val context = LocalContext.current
+    val formatted = remember(value) { formatYmdForDisplay(value) }
+    val hasValue = value.trim().isNotBlank()
+
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(
+            text = label,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (enabled) CrestForest else Color(0xFF9CA3AF),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .border(
+                    BorderStroke(1.dp, if (hasValue) CrestGreen.copy(alpha = 0.55f) else CrestCardBorder),
+                    RoundedCornerShape(12.dp)
+                )
+                .background(if (!enabled) Color(0xFFF3F4F6) else if (hasValue) CrestMintBg.copy(alpha = 0.45f) else Color.White)
+                .then(
+                    if (enabled) {
+                        Modifier.clickable {
+                            val parsed = runCatching { LocalDate.parse(value.trim().take(10)) }
+                                .getOrDefault(LocalDate.now())
+                            DatePickerDialog(
+                                context,
+                                { _, year, month, day ->
+                                    onValueChange(String.format(Locale.US, "%04d-%02d-%02d", year, month + 1, day))
+                                },
+                                parsed.year,
+                                parsed.monthValue - 1,
+                                parsed.dayOfMonth
+                            ).show()
+                        }
+                    } else Modifier
+                )
+                .padding(horizontal = 12.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.CalendarToday,
+                    contentDescription = null,
+                    tint = if (enabled) CrestForest else Color(0xFF9CA3AF),
+                    modifier = Modifier.size(16.dp)
+                )
+                Text(
+                    text = formatted.ifBlank { placeholder },
+                    fontSize = 13.sp,
+                    fontWeight = if (hasValue) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (!enabled) Color(0xFF9CA3AF) else if (hasValue) Color(0xFF111827) else Color(0xFF6B7280),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (enabled && allowClear && hasValue) {
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = "Clear date",
+                    tint = Color(0xFF6B7280),
+                    modifier = Modifier
+                        .size(16.dp)
+                        .clickable { onValueChange("") }
+                )
+            } else if (enabled) {
+                Icon(
+                    imageVector = Icons.Default.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = Color(0xFF6B7280),
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun TimePickerField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    placeholder: String = "Select time",
+    enabled: Boolean = true,
+    allowClear: Boolean = false
+) {
+    val context = LocalContext.current
+    val formatted = remember(value) { formatHmForDisplay(value) }
+    val hasValue = value.trim().isNotBlank()
+
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(
+            text = label,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (enabled) CrestForest else Color(0xFF9CA3AF),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .border(
+                    BorderStroke(1.dp, if (hasValue) CrestGreen.copy(alpha = 0.55f) else CrestCardBorder),
+                    RoundedCornerShape(12.dp)
+                )
+                .background(if (!enabled) Color(0xFFF3F4F6) else if (hasValue) CrestMintBg.copy(alpha = 0.45f) else Color.White)
+                .then(
+                    if (enabled) {
+                        Modifier.clickable {
+                            val now = LocalTime.now()
+                            val parts = value.trim().split(":")
+                            val initH = parts.getOrNull(0)?.toIntOrNull()?.coerceIn(0, 23) ?: now.hour
+                            val initM = parts.getOrNull(1)?.take(2)?.toIntOrNull()?.coerceIn(0, 59) ?: now.minute
+                            TimePickerDialog(
+                                context,
+                                { _, h, m ->
+                                    onValueChange(String.format(Locale.US, "%02d:%02d", h, m))
+                                },
+                                initH,
+                                initM,
+                                false
+                            ).show()
+                        }
+                    } else Modifier
+                )
+                .padding(horizontal = 12.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.AccessTime,
+                    contentDescription = null,
+                    tint = if (enabled) CrestForest else Color(0xFF9CA3AF),
+                    modifier = Modifier.size(16.dp)
+                )
+                Text(
+                    text = formatted.ifBlank { placeholder },
+                    fontSize = 13.sp,
+                    fontWeight = if (hasValue) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (!enabled) Color(0xFF9CA3AF) else if (hasValue) Color(0xFF111827) else Color(0xFF6B7280),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (enabled && allowClear && hasValue) {
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = "Clear time",
+                    tint = Color(0xFF6B7280),
+                    modifier = Modifier
+                        .size(16.dp)
+                        .clickable { onValueChange("") }
+                )
+            } else if (enabled) {
+                Icon(
+                    imageVector = Icons.Default.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = Color(0xFF6B7280),
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
     }
 }

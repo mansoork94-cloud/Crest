@@ -524,6 +524,23 @@ export async function GET() {
       );
     }
 
+    // 9. Duty at Office
+    const officeUids = assignments?.officeDuty?.office || [];
+    if (Array.isArray(officeUids) && officeUids.length > 0) {
+      pushIfAssigned(
+        'officeDuty',
+        'Office Duty',
+        'office',
+        'office',
+        'Duty at Office',
+        'In-Office Technical / Admin Duty',
+        [],
+        null,
+        'Scheduled',
+        false
+      );
+    }
+
     // If the user has no assignments on a Public Holiday / Sunday, display the festive holiday greeting
     let finalOffDayNote = chosen.offDayNote || null;
     if (!dayStatus && items.length === 0) {

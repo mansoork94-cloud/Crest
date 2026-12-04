@@ -13,7 +13,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { Colors } from '../theme';
-import { UserAvatar } from '../components/Common';
+import { DatePickerField, UserAvatar } from '../components/Common';
 import { crestApi } from '../api/crestApi';
 import { UserPointsSummary, UserProfileDetails, UserSession } from '../types';
 
@@ -332,13 +332,12 @@ export function ProfileModal({
                   placeholderTextColor={Colors.textMuted}
                 />
 
-                <Text style={styles.label}>Date of Birth (YYYY-MM-DD)</Text>
-                <TextInput
-                  style={styles.input}
+                <DatePickerField
+                  label="Date of Birth"
                   value={dateOfBirth}
-                  onChangeText={setDateOfBirth}
-                  placeholder="1995-01-15"
-                  placeholderTextColor={Colors.textMuted}
+                  onChange={setDateOfBirth}
+                  placeholder="Select date of birth"
+                  allowClear
                 />
 
                 <Text style={styles.label}>Gender</Text>

@@ -44,6 +44,7 @@ import {
   History,
   CalendarHeart,
   Sun,
+  Building,
 } from 'lucide-react';
 import { LeaveSwapDialog } from '@/components/schedule/leave-swap-dialog';
 import { GiveLeaveDialog, LeaveHistoryPanel, type GiveLeavePrefill } from '@/components/schedule/staff-leave-manager';
@@ -99,6 +100,7 @@ const categoryBadgeStyle = (type: string) => {
   if (t.includes('site visit')) return 'bg-cyan-50 text-cyan-800 border-cyan-200';
   if (t.includes('ticket')) return 'bg-rose-50 text-rose-800 border-rose-200';
   if (t.includes('meeting') || t.includes('appointment')) return 'bg-indigo-50 text-indigo-800 border-indigo-200';
+  if (t.includes('office')) return 'bg-teal-50 text-teal-800 border-teal-200';
   return 'bg-slate-50 text-slate-700 border-slate-200';
 };
 
@@ -196,6 +198,7 @@ export default function SchedulePage() {
     scheduledTroubleshootingsForDate,
     scheduledGeneralTasksForDate,
     scheduledInspectionsForDate,
+    scheduledOfficeDuty,
     scheduleForDate,
     allUsers,
     leaveRequests,
@@ -528,6 +531,21 @@ export default function SchedulePage() {
         })),
       });
     }
+    if (scheduledOfficeDuty?.members?.length > 0) {
+      groups.push({
+        key: 'officeDuty',
+        label: 'Duty at Office',
+        icon: <Building className="h-4 w-4 text-teal-700" />,
+        items: [
+          {
+            title: 'In-Office Duty (Head Office)',
+            staff: scheduledOfficeDuty.members.map((m) => m.displayName),
+            time: scheduledOfficeDuty.timeAtSite,
+            note: scheduledOfficeDuty.note,
+          },
+        ],
+      });
+    }
 
     const q = boardSearch.trim().toLowerCase();
     if (!q) return groups;
@@ -552,6 +570,7 @@ export default function SchedulePage() {
     scheduledMeetingsForDate,
     scheduledAppointmentsForDate,
     scheduledTicketsForDate,
+    scheduledOfficeDuty,
     boardSearch,
     isUnscheduledHoliday,
   ]);

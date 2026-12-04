@@ -636,6 +636,7 @@ export function AnnouncementsCard({
   );
 }
 
+
 export function AssetVerificationCard({
   summary,
   isBusy,
@@ -846,6 +847,876 @@ export function AssetVerificationCard({
                 </Text>
               </TouchableOpacity>
             </View>
+          </View>
+        </View>
+      </Modal>
+    </View>
+  );
+}
+
+// ============================================================
+// REUSABLE SELECTION-ONLY DATE / TIME / DATETIME PICKERS (iOS)
+// ============================================================
+
+const PICKER_MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+const PICKER_MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const PICKER_WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+const MINUTE_STEPS = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55];
+
+function pad2(n: number): string {
+  return String(n).padStart(2, '0');
+}
+
+export function getTodayYmd(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
+
+export function getCurrentHm(): string {
+  const d = new Date();
+  return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+
+export function getCurrentLocalDateTimeIso(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+
+function parseYmdParts(raw?: string | null): { y: number; m: number; d: number } | null {
+  if (!raw) return null;
+  const match = raw.trim().slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return null;
+  const y = Number(match[1]);
+  const m = Number(match[2]);
+  const d = Number(match[3]);
+  if (!y || m < 1 || m > 12 || d < 1 || d > 31) return null;
+  return { y, m, d };
+}
+
+function parseHmParts(raw?: string | null): { hour24: number; minute: number } | null {
+  if (!raw) return null;
+  const match = raw.trim().match(/^(\d{1,2}):(\d{2})/);
+  if (!match) return null;
+  const hour24 = Math.min(23, Math.max(0, Number(match[1])));
+  const minute = Math.min(59, Math.max(0, Number(match[2])));
+  return { hour24, minute };
+}
+
+export function formatYmdPretty(raw?: string | null): string {
+  const p = parseYmdParts(raw);
+  if (!p) return raw?.trim() || '';
+  return `${pad2(p.d)} ${PICKER_MONTHS_SHORT[p.m - 1]} ${p.y}`;
+}
+
+export function formatHmPretty(raw?: string | null): string {
+  const p = parseHmParts(raw);
+  if (!p) return raw?.trim() || '';
+  const isPm = p.hour24 >= 12;
+  const h12 = p.hour24 % 12 === 0 ? 12 : p.hour24 % 12;
+  return `${pad2(h12)}:${pad2(p.minute)} ${isPm ? 'PM' : 'AM'}`;
+}
+
+export function formatDateTimePretty(raw?: string | null): string {
+  if (!raw || !raw.trim()) return '';
+  const trimmed = raw.trim();
+  const [datePart, timePart] = trimmed.split('T');
+  const dp = parseYmdParts(datePart);
+  const tp = parseHmParts(timePart);
+  if (!dp) return trimmed;
+  const dateFmt = `${pad2(dp.d)}/${pad2(dp.m)}/${dp.y}`;
+  return tp ? `${dateFmt} ${formatHmPretty(timePart)}` : dateFmt;
+}
+
+function CalendarPanel({
+  selectedYmd,
+  onSelectYmd,
+  onClear,
+}: {
+  selectedYmd: string;
+  onSelectYmd: (ymd: string) => void;
+  onClear?: () => void;
+}) {
+  const parsed = parseYmdParts(selectedYmd);
+  const now = new Date();
+  const [viewYear, setViewYear] = useState(parsed?.y ?? now.getFullYear());
+  const [viewMonth, setViewMonth] = useState((parsed?.m ?? now.getMonth() + 1) - 1); // 0..11
+  const [showYears, setShowYears] = useState(false);
+
+  const todayYmd = getTodayYmd();
+  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const tomorrowYmd = `${tomorrow.getFullYear()}-${pad2(tomorrow.getMonth() + 1)}-${pad2(tomorrow.getDate())}`;
+
+  const firstWeekday = new Date(viewYear, viewMonth, 1).getDay();
+  const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+  const cells: Array<number | null> = [];
+  for (let i = 0; i < firstWeekday; i++) cells.push(null);
+  for (let day = 1; day <= daysInMonth; day++) cells.push(day);
+  while (cells.length % 7 !== 0) cells.push(null);
+
+  const shiftMonth = (delta: number) => {
+    const next = new Date(viewYear, viewMonth + delta, 1);
+    setViewYear(next.getFullYear());
+    setViewMonth(next.getMonth());
+  };
+
+  const yearList: number[] = [];
+  for (let y = now.getFullYear() + 5; y >= 1945; y--) yearList.push(y);
+
+  return (
+    <View style={{ gap: 10 }}>
+      {/* Quick Presets */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <TouchableOpacity
+          onPress={() => onSelectYmd(todayYmd)}
+          style={{
+            paddingHorizontal: 10,
+            paddingVertical: 5,
+            borderRadius: 14,
+            backgroundColor: selectedYmd === todayYmd ? Colors.forest : '#EDF6F0',
+            borderWidth: 1,
+            borderColor: selectedYmd === todayYmd ? Colors.forest : '#CBE4D4',
+          }}
+        >
+          <Text style={{ fontSize: 11, fontWeight: '700', color: selectedYmd === todayYmd ? '#FFF' : Colors.forest }}>
+            Today
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          onPress={() => onSelectYmd(tomorrowYmd)}
+          style={{
+            paddingHorizontal: 10,
+            paddingVertical: 5,
+            borderRadius: 14,
+            backgroundColor: selectedYmd === tomorrowYmd ? Colors.forest : '#F1F5F9',
+            borderWidth: 1,
+            borderColor: selectedYmd === tomorrowYmd ? Colors.forest : '#CBD5E1',
+          }}
+        >
+          <Text style={{ fontSize: 11, fontWeight: '700', color: selectedYmd === tomorrowYmd ? '#FFF' : '#334155' }}>
+            Tomorrow
+          </Text>
+        </TouchableOpacity>
+        {onClear && (
+          <TouchableOpacity
+            onPress={onClear}
+            style={{
+              marginLeft: 'auto',
+              paddingHorizontal: 10,
+              paddingVertical: 5,
+              borderRadius: 14,
+              backgroundColor: '#FFF1F2',
+              borderWidth: 1,
+              borderColor: '#FECDD3',
+            }}
+          >
+            <Text style={{ fontSize: 11, fontWeight: '700', color: '#BE123C' }}>Clear</Text>
+          </TouchableOpacity>
+        )}
+      </View>
+
+      {/* Month / Year Bar */}
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          backgroundColor: '#F8FAF9',
+          borderRadius: 10,
+          borderWidth: 1,
+          borderColor: '#E2E8F0',
+          paddingHorizontal: 8,
+          paddingVertical: 6,
+        }}
+      >
+        <TouchableOpacity onPress={() => shiftMonth(-1)} style={{ padding: 6 }}>
+          <Ionicons name="chevron-back" size={18} color={Colors.forest} />
+        </TouchableOpacity>
+        <TouchableOpacity
+          onPress={() => setShowYears((v) => !v)}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 4 }}
+        >
+          <Text style={{ fontSize: 14, fontWeight: '800', color: Colors.text }}>
+            {PICKER_MONTHS[viewMonth]} {viewYear}
+          </Text>
+          <Ionicons name={showYears ? 'chevron-up' : 'chevron-down'} size={14} color={Colors.forest} />
+        </TouchableOpacity>
+        <TouchableOpacity onPress={() => shiftMonth(1)} style={{ padding: 6 }}>
+          <Ionicons name="chevron-forward" size={18} color={Colors.forest} />
+        </TouchableOpacity>
+      </View>
+
+      {showYears ? (
+        <ScrollView style={{ maxHeight: 220 }} contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          {yearList.map((yr) => {
+            const active = yr === viewYear;
+            return (
+              <TouchableOpacity
+                key={yr}
+                onPress={() => {
+                  setViewYear(yr);
+                  setShowYears(false);
+                }}
+                style={{
+                  width: '23%',
+                  paddingVertical: 8,
+                  borderRadius: 8,
+                  alignItems: 'center',
+                  backgroundColor: active ? Colors.forest : '#F8FAFC',
+                  borderWidth: 1,
+                  borderColor: active ? Colors.forest : '#E2E8F0',
+                }}
+              >
+                <Text style={{ fontSize: 12, fontWeight: '700', color: active ? '#FFF' : Colors.text }}>{yr}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+      ) : (
+        <View style={{ gap: 4 }}>
+          <View style={{ flexDirection: 'row' }}>
+            {PICKER_WEEKDAYS.map((wd) => (
+              <Text
+                key={wd}
+                style={{ flex: 1, textAlign: 'center', fontSize: 11, fontWeight: '700', color: '#64748B', paddingVertical: 4 }}
+              >
+                {wd}
+              </Text>
+            ))}
+          </View>
+          {Array.from({ length: cells.length / 7 }).map((_, rIdx) => (
+            <View key={rIdx} style={{ flexDirection: 'row', gap: 2 }}>
+              {cells.slice(rIdx * 7, rIdx * 7 + 7).map((day, cIdx) => {
+                if (!day) return <View key={cIdx} style={{ flex: 1, height: 36 }} />;
+                const ymd = `${viewYear}-${pad2(viewMonth + 1)}-${pad2(day)}`;
+                const isSelected = ymd === selectedYmd;
+                const isToday = ymd === todayYmd;
+                return (
+                  <TouchableOpacity
+                    key={ymd}
+                    onPress={() => onSelectYmd(ymd)}
+                    style={{
+                      flex: 1,
+                      height: 36,
+                      borderRadius: 9,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor: isSelected ? Colors.forest : isToday ? '#EDF6F0' : 'transparent',
+                      borderWidth: isToday && !isSelected ? 1 : 0,
+                      borderColor: Colors.green,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 13,
+                        fontWeight: isSelected || isToday ? '800' : '500',
+                        color: isSelected ? '#FFF' : isToday ? Colors.forest : Colors.text,
+                      }}
+                    >
+                      {day}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          ))}
+        </View>
+      )}
+    </View>
+  );
+}
+
+function ClockPanel({
+  selectedHm,
+  onConfirmHm,
+  onClear,
+}: {
+  selectedHm: string;
+  onConfirmHm: (hm: string) => void;
+  onClear?: () => void;
+}) {
+  const init = parseHmParts(selectedHm) ?? (() => {
+    const d = new Date();
+    return { hour24: d.getHours(), minute: d.getMinutes() };
+  })();
+  const [isPm, setIsPm] = useState(init.hour24 >= 12);
+  const [hour12, setHour12] = useState(init.hour24 % 12 === 0 ? 12 : init.hour24 % 12);
+  const [minute, setMinute] = useState(init.minute);
+
+  const toHm24 = (h12: number, min: number, pm: boolean) => {
+    const h24 = pm ? (h12 === 12 ? 12 : h12 + 12) : h12 === 12 ? 0 : h12;
+    return `${pad2(h24)}:${pad2(min)}`;
+  };
+
+  const currentDraftHm = toHm24(hour12, minute, isPm);
+
+  return (
+    <View style={{ gap: 12 }}>
+      {/* Live Readout + AM/PM + Now */}
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          backgroundColor: '#EDF6F0',
+          borderRadius: 12,
+          paddingHorizontal: 12,
+          paddingVertical: 10,
+          borderWidth: 1,
+          borderColor: '#CBE4D4',
+        }}
+      >
+        <Text style={{ fontSize: 20, fontWeight: '900', color: Colors.forest }}>
+          {pad2(hour12)}:{pad2(minute)} {isPm ? 'PM' : 'AM'}
+        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          {(['AM', 'PM'] as const).map((period) => {
+            const active = period === 'PM' ? isPm : !isPm;
+            return (
+              <TouchableOpacity
+                key={period}
+                onPress={() => setIsPm(period === 'PM')}
+                style={{
+                  paddingHorizontal: 10,
+                  paddingVertical: 6,
+                  borderRadius: 8,
+                  backgroundColor: active ? Colors.forest : '#FFF',
+                  borderWidth: 1,
+                  borderColor: active ? Colors.forest : '#CBD5E1',
+                }}
+              >
+                <Text style={{ fontSize: 11, fontWeight: '800', color: active ? '#FFF' : Colors.text }}>
+                  {period}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+          <TouchableOpacity
+            onPress={() => {
+              const d = new Date();
+              setIsPm(d.getHours() >= 12);
+              setHour12(d.getHours() % 12 === 0 ? 12 : d.getHours() % 12);
+              setMinute(d.getMinutes());
+            }}
+            style={{
+              paddingHorizontal: 9,
+              paddingVertical: 6,
+              borderRadius: 8,
+              backgroundColor: '#FFF',
+              borderWidth: 1,
+              borderColor: Colors.green,
+            }}
+          >
+            <Text style={{ fontSize: 11, fontWeight: '800', color: Colors.forest }}>Now</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      {/* Hour Grid (1-12) */}
+      <View style={{ gap: 6 }}>
+        <Text style={{ fontSize: 10, fontWeight: '800', color: '#64748B', letterSpacing: 0.6 }}>HOUR</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((h) => {
+            const active = h === hour12;
+            return (
+              <TouchableOpacity
+                key={h}
+                onPress={() => setHour12(h)}
+                style={{
+                  width: '14.8%',
+                  paddingVertical: 8,
+                  borderRadius: 8,
+                  alignItems: 'center',
+                  backgroundColor: active ? Colors.forest : '#F8FAFC',
+                  borderWidth: 1,
+                  borderColor: active ? Colors.forest : '#E2E8F0',
+                }}
+              >
+                <Text style={{ fontSize: 13, fontWeight: '700', color: active ? '#FFF' : Colors.text }}>{h}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </View>
+
+      {/* Minute Grid + Fine Step */}
+      <View style={{ gap: 6 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Text style={{ fontSize: 10, fontWeight: '800', color: '#64748B', letterSpacing: 0.6 }}>MINUTE</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <TouchableOpacity
+              onPress={() => setMinute((m) => (m + 59) % 60)}
+              style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, backgroundColor: '#F1F5F9' }}
+            >
+              <Text style={{ fontSize: 11, fontWeight: '800', color: Colors.text }}>-1m</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => setMinute((m) => (m + 1) % 60)}
+              style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, backgroundColor: '#F1F5F9' }}
+            >
+              <Text style={{ fontSize: 11, fontWeight: '800', color: Colors.text }}>+1m</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          {MINUTE_STEPS.map((m) => {
+            const active = m === minute;
+            return (
+              <TouchableOpacity
+                key={m}
+                onPress={() => setMinute(m)}
+                style={{
+                  width: '14.8%',
+                  paddingVertical: 8,
+                  borderRadius: 8,
+                  alignItems: 'center',
+                  backgroundColor: active ? Colors.forest : '#F8FAFC',
+                  borderWidth: 1,
+                  borderColor: active ? Colors.forest : '#E2E8F0',
+                }}
+              >
+                <Text style={{ fontSize: 12, fontWeight: '700', color: active ? '#FFF' : Colors.text }}>
+                  :{pad2(m)}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </View>
+
+      <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8, paddingTop: 4 }}>
+        {onClear && (
+          <TouchableOpacity
+            onPress={onClear}
+            style={{ paddingHorizontal: 12, paddingVertical: 9, borderRadius: 10, backgroundColor: '#FFF1F2' }}
+          >
+            <Text style={{ fontSize: 12, fontWeight: '700', color: '#BE123C' }}>Clear</Text>
+          </TouchableOpacity>
+        )}
+        <TouchableOpacity
+          onPress={() => onConfirmHm(currentDraftHm)}
+          style={{
+            flex: 1,
+            backgroundColor: Colors.forest,
+            borderRadius: 10,
+            paddingVertical: 10,
+            alignItems: 'center',
+          }}
+        >
+          <Text style={{ fontSize: 13, fontWeight: '800', color: '#FFF' }}>
+            Select {formatHmPretty(currentDraftHm)}
+          </Text>
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+}
+
+export function DatePickerField({
+  label,
+  value,
+  onChange,
+  placeholder = 'Select date',
+  allowClear = false,
+  disabled = false,
+  darkHeaderMode = false,
+  style,
+}: {
+  label?: string;
+  value: string;
+  onChange: (ymd: string) => void;
+  placeholder?: string;
+  allowClear?: boolean;
+  disabled?: boolean;
+  darkHeaderMode?: boolean;
+  style?: ViewStyle;
+}) {
+  const [open, setOpen] = useState(false);
+  const pretty = formatYmdPretty(value);
+  const hasValue = Boolean(value && value.trim());
+
+  return (
+    <View style={[{ gap: 4 }, style]}>
+      {label ? (
+        <Text style={{ fontSize: 11, fontWeight: '700', color: Colors.forest }}>{label}</Text>
+      ) : null}
+      <TouchableOpacity
+        disabled={disabled}
+        onPress={() => setOpen(true)}
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 8,
+          borderRadius: 10,
+          borderWidth: 1,
+          borderColor: darkHeaderMode
+            ? 'rgba(255,255,255,0.28)'
+            : hasValue
+              ? 'rgba(82,171,118,0.55)'
+              : '#D1D5DB',
+          backgroundColor: darkHeaderMode
+            ? 'rgba(255,255,255,0.14)'
+            : disabled
+              ? '#F3F4F6'
+              : hasValue
+                ? '#F4FBF7'
+                : '#FFFFFF',
+          paddingHorizontal: 11,
+          paddingVertical: darkHeaderMode ? 7 : 10,
+        }}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, flex: 1 }}>
+          <Ionicons
+            name="calendar-outline"
+            size={16}
+            color={darkHeaderMode ? '#6EE7B7' : disabled ? '#9CA3AF' : Colors.forest}
+          />
+          <Text
+            numberOfLines={1}
+            style={{
+              fontSize: 13,
+              fontWeight: hasValue ? '700' : '500',
+              color: darkHeaderMode
+                ? '#FFFFFF'
+                : disabled
+                  ? '#9CA3AF'
+                  : hasValue
+                    ? Colors.text
+                    : Colors.textMuted,
+              flex: 1,
+            }}
+          >
+            {pretty || placeholder}
+          </Text>
+        </View>
+        {!disabled && allowClear && hasValue ? (
+          <TouchableOpacity onPress={() => onChange('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+            <Ionicons name="close-circle" size={16} color="#9CA3AF" />
+          </TouchableOpacity>
+        ) : !disabled ? (
+          <Ionicons
+            name="chevron-down"
+            size={15}
+            color={darkHeaderMode ? 'rgba(255,255,255,0.8)' : '#6B7280'}
+          />
+        ) : null}
+      </TouchableOpacity>
+
+      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.48)', justifyContent: 'center', padding: 18 }}>
+          <View style={{ backgroundColor: '#FFF', borderRadius: 18, padding: 16, gap: 12 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Text style={{ fontSize: 15, fontWeight: '800', color: Colors.text }}>
+                {label || 'Select Date'}
+              </Text>
+              <TouchableOpacity onPress={() => setOpen(false)}>
+                <Ionicons name="close" size={22} color={Colors.text} />
+              </TouchableOpacity>
+            </View>
+            <CalendarPanel
+              selectedYmd={value}
+              onSelectYmd={(ymd) => {
+                onChange(ymd);
+                setOpen(false);
+              }}
+              onClear={
+                allowClear
+                  ? () => {
+                      onChange('');
+                      setOpen(false);
+                    }
+                  : undefined
+              }
+            />
+          </View>
+        </View>
+      </Modal>
+    </View>
+  );
+}
+
+export function TimePickerField({
+  label,
+  value,
+  onChange,
+  placeholder = 'Select time',
+  allowClear = false,
+  disabled = false,
+  style,
+}: {
+  label?: string;
+  value: string;
+  onChange: (hm: string) => void;
+  placeholder?: string;
+  allowClear?: boolean;
+  disabled?: boolean;
+  style?: ViewStyle;
+}) {
+  const [open, setOpen] = useState(false);
+  const pretty = formatHmPretty(value);
+  const hasValue = Boolean(value && value.trim());
+
+  return (
+    <View style={[{ gap: 4 }, style]}>
+      {label ? (
+        <Text style={{ fontSize: 11, fontWeight: '700', color: Colors.forest }}>{label}</Text>
+      ) : null}
+      <TouchableOpacity
+        disabled={disabled}
+        onPress={() => setOpen(true)}
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 8,
+          borderRadius: 10,
+          borderWidth: 1,
+          borderColor: hasValue ? 'rgba(82,171,118,0.55)' : '#D1D5DB',
+          backgroundColor: disabled ? '#F3F4F6' : hasValue ? '#F4FBF7' : '#FFFFFF',
+          paddingHorizontal: 11,
+          paddingVertical: 10,
+        }}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, flex: 1 }}>
+          <Ionicons name="time-outline" size={16} color={disabled ? '#9CA3AF' : Colors.forest} />
+          <Text
+            numberOfLines={1}
+            style={{
+              fontSize: 13,
+              fontWeight: hasValue ? '700' : '500',
+              color: disabled ? '#9CA3AF' : hasValue ? Colors.text : Colors.textMuted,
+              flex: 1,
+            }}
+          >
+            {pretty || placeholder}
+          </Text>
+        </View>
+        {!disabled && allowClear && hasValue ? (
+          <TouchableOpacity onPress={() => onChange('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+            <Ionicons name="close-circle" size={16} color="#9CA3AF" />
+          </TouchableOpacity>
+        ) : !disabled ? (
+          <Ionicons name="chevron-down" size={15} color="#6B7280" />
+        ) : null}
+      </TouchableOpacity>
+
+      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.48)', justifyContent: 'center', padding: 18 }}>
+          <View style={{ backgroundColor: '#FFF', borderRadius: 18, padding: 16, gap: 12 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Text style={{ fontSize: 15, fontWeight: '800', color: Colors.text }}>
+                {label || 'Select Time'}
+              </Text>
+              <TouchableOpacity onPress={() => setOpen(false)}>
+                <Ionicons name="close" size={22} color={Colors.text} />
+              </TouchableOpacity>
+            </View>
+            <ClockPanel
+              selectedHm={value}
+              onConfirmHm={(hm) => {
+                onChange(hm);
+                setOpen(false);
+              }}
+              onClear={
+                allowClear
+                  ? () => {
+                      onChange('');
+                      setOpen(false);
+                    }
+                  : undefined
+              }
+            />
+          </View>
+        </View>
+      </Modal>
+    </View>
+  );
+}
+
+export function DateTimePickerField({
+  label,
+  value,
+  onChange,
+  placeholder = 'Select date & time',
+  allowClear = true,
+  disabled = false,
+  showNowButton = true,
+  style,
+}: {
+  label?: string;
+  value: string;
+  onChange: (isoLocal: string) => void;
+  placeholder?: string;
+  allowClear?: boolean;
+  disabled?: boolean;
+  showNowButton?: boolean;
+  style?: ViewStyle;
+}) {
+  const [open, setOpen] = useState(false);
+  const [step, setStep] = useState<'date' | 'time'>('date');
+  const initialDate = parseYmdParts(value?.split('T')[0]) ? value.split('T')[0] : getTodayYmd();
+  const initialHm = parseHmParts(value?.split('T')[1]) ? value.split('T')[1].slice(0, 5) : getCurrentHm();
+  const [draftDate, setDraftDate] = useState(initialDate);
+  const [draftHm, setDraftHm] = useState(initialHm);
+
+  const openModal = () => {
+    const dp = parseYmdParts(value?.split('T')[0]);
+    const tp = parseHmParts(value?.split('T')[1]);
+    setDraftDate(dp ? value.split('T')[0] : getTodayYmd());
+    setDraftHm(tp ? value.split('T')[1].slice(0, 5) : getCurrentHm());
+    setStep('date');
+    setOpen(true);
+  };
+
+  const pretty = formatDateTimePretty(value);
+  const hasValue = Boolean(value && value.trim());
+
+  return (
+    <View style={[{ gap: 4 }, style]}>
+      {(label || (showNowButton && !disabled)) && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          {label ? (
+            <Text style={{ fontSize: 11, fontWeight: '700', color: Colors.forest }}>{label}</Text>
+          ) : (
+            <View />
+          )}
+          {showNowButton && !disabled && (
+            <TouchableOpacity onPress={() => onChange(getCurrentLocalDateTimeIso())}>
+              <Text style={{ fontSize: 11, fontWeight: '700', color: Colors.green }}>Set Now</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      )}
+
+      <TouchableOpacity
+        disabled={disabled}
+        onPress={openModal}
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 8,
+          borderRadius: 10,
+          borderWidth: 1,
+          borderColor: hasValue ? 'rgba(82,171,118,0.55)' : '#D1D5DB',
+          backgroundColor: disabled ? '#F3F4F6' : hasValue ? '#F4FBF7' : '#FFFFFF',
+          paddingHorizontal: 11,
+          paddingVertical: 10,
+        }}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, flex: 1 }}>
+          <Ionicons name="calendar-outline" size={16} color={disabled ? '#9CA3AF' : Colors.forest} />
+          <Text
+            numberOfLines={1}
+            style={{
+              fontSize: 13,
+              fontWeight: hasValue ? '700' : '500',
+              color: disabled ? '#9CA3AF' : hasValue ? Colors.text : Colors.textMuted,
+              flex: 1,
+            }}
+          >
+            {pretty || placeholder}
+          </Text>
+        </View>
+        {!disabled && allowClear && hasValue ? (
+          <TouchableOpacity onPress={() => onChange('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+            <Ionicons name="close-circle" size={16} color="#9CA3AF" />
+          </TouchableOpacity>
+        ) : !disabled ? (
+          <Ionicons name="chevron-down" size={15} color="#6B7280" />
+        ) : null}
+      </TouchableOpacity>
+
+      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.48)', justifyContent: 'center', padding: 18 }}>
+          <View style={{ backgroundColor: '#FFF', borderRadius: 18, padding: 16, gap: 12 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Text style={{ fontSize: 15, fontWeight: '800', color: Colors.text }}>
+                {label || 'Select Date & Time'}
+              </Text>
+              <TouchableOpacity onPress={() => setOpen(false)}>
+                <Ionicons name="close" size={22} color={Colors.text} />
+              </TouchableOpacity>
+            </View>
+
+            <View style={{ flexDirection: 'row', gap: 6 }}>
+              <TouchableOpacity
+                onPress={() => setStep('date')}
+                style={{
+                  flex: 1,
+                  paddingVertical: 8,
+                  borderRadius: 10,
+                  alignItems: 'center',
+                  backgroundColor: step === 'date' ? Colors.forest : '#F1F5F9',
+                }}
+              >
+                <Text style={{ fontSize: 12, fontWeight: '800', color: step === 'date' ? '#FFF' : Colors.text }}>
+                  1. {formatYmdPretty(draftDate)}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => setStep('time')}
+                style={{
+                  flex: 1,
+                  paddingVertical: 8,
+                  borderRadius: 10,
+                  alignItems: 'center',
+                  backgroundColor: step === 'time' ? Colors.forest : '#F1F5F9',
+                }}
+              >
+                <Text style={{ fontSize: 12, fontWeight: '800', color: step === 'time' ? '#FFF' : Colors.text }}>
+                  2. {formatHmPretty(draftHm)}
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {step === 'date' ? (
+              <CalendarPanel
+                selectedYmd={draftDate}
+                onSelectYmd={(ymd) => {
+                  setDraftDate(ymd);
+                  setStep('time');
+                }}
+                onClear={
+                  allowClear
+                    ? () => {
+                        onChange('');
+                        setOpen(false);
+                      }
+                    : undefined
+                }
+              />
+            ) : (
+              <ClockPanel
+                selectedHm={draftHm}
+                onConfirmHm={(hm) => {
+                  onChange(`${draftDate}T${hm}`);
+                  setOpen(false);
+                }}
+                onClear={
+                  allowClear
+                    ? () => {
+                        onChange('');
+                        setOpen(false);
+                      }
+                    : undefined
+                }
+              />
+            )}
           </View>
         </View>
       </Modal>

@@ -653,6 +653,7 @@ export type Schedule = {
     troubleshootings?: Record<string, string[]>;
     generalTasks?: Record<string, string[]>;
     inspections?: Record<string, string[]>;
+    officeDuty?: Record<string, string[]>;
   };
   times?: {
     projects?: Record<string, string>;
@@ -663,6 +664,7 @@ export type Schedule = {
     troubleshootings?: Record<string, string>;
     generalTasks?: Record<string, string>;
     inspections?: Record<string, string>;
+    officeDuty?: Record<string, string>;
   };
   notes?: {
     projects?: Record<string, string>;
@@ -673,6 +675,7 @@ export type Schedule = {
     troubleshootings?: Record<string, string>;
     generalTasks?: Record<string, string>;
     inspections?: Record<string, string>;
+    officeDuty?: Record<string, string>;
   };
   offDayUids?: string[];
   dayInLieuUids?: string[];

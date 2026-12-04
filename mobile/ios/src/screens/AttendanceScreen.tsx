@@ -13,7 +13,7 @@ import {
 import * as Location from 'expo-location';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../theme';
-import { EmptyStateCard, KpiMiniCard } from '../components/Common';
+import { DatePickerField, EmptyStateCard, KpiMiniCard, TimePickerField } from '../components/Common';
 import { AttendanceRecord, AttendanceRequestItem, UserSession } from '../types';
 import { crestApi } from '../api/crestApi';
 
@@ -128,7 +128,7 @@ export function AttendanceScreen({
       return;
     }
     if (!startDate.trim() || reason.trim().length < 3) {
-      Alert.alert('Missing Details', 'Please enter a valid date (YYYY-MM-DD) and reason.');
+      Alert.alert('Missing Details', 'Please select a date and enter a valid reason.');
       return;
     }
     setSubmitting(true);
@@ -177,6 +177,26 @@ export function AttendanceScreen({
     if (status === 'Approved') return { bg: Colors.mintBg, fg: Colors.forest };
     if (status === 'Rejected') return { bg: '#FEE2E2', fg: '#B91C1C' };
     return { bg: Colors.amberBg, fg: Colors.amberText };
+  };
+
+  const dayCount = (() => {
+    if (reqType !== 'Leave') return 1;
+    const s = new Date(`${startDate}T00:00:00`);
+    const e = new Date(`${(endDate || startDate)}T00:00:00`);
+    if (isNaN(s.getTime()) || isNaN(e.getTime())) return 1;
+    return Math.max(1, Math.round((e.getTime() - s.getTime()) / 86400000) + 1);
+  })();
+  const leaveTypeValid = reqType !== 'Leave' || Boolean(leaveSubType);
+  const canSubmitReq = !submitting && Boolean(startDate) && reason.trim().length >= 3 && leaveTypeValid;
+
+  const REQUEST_TYPE_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
+    Leave: 'sunny-outline',
+    'Missed Check-In': 'log-in-outline',
+    'Missed Check-Out': 'log-out-outline',
+    'Time Correction': 'time-outline',
+    'Off-Day Swap': 'swap-horizontal-outline',
+    Overtime: 'timer-outline',
+    'Half Day': 'hourglass-outline',
   };
 
   return (
@@ -402,136 +422,203 @@ export function AttendanceScreen({
       )}
 
       {/* New Request Modal */}
-      <Modal visible={showModal} animationType="slide" transparent>
+      <Modal visible={showModal} animationType="slide" transparent onRequestClose={() => setShowModal(false)}>
         <View style={styles.modalBackdrop}>
           <View style={styles.modalSheet}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Submit Request to Admin</Text>
-              <TouchableOpacity onPress={() => setShowModal(false)}>
-                <Ionicons name="close" size={22} color={Colors.text} />
+            {/* CREST Forest-Emerald Modal Header */}
+            <View style={styles.modalHeroHeader}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+                <View style={styles.modalHeroIcon}>
+                  <Ionicons name="paper-plane" size={18} color="#FFFFFF" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.modalHeroTitle}>Submit Request to Admin</Text>
+                  <Text style={styles.modalHeroSub}>Leave, punch correction, swap or overtime</Text>
+                </View>
+              </View>
+              <TouchableOpacity style={styles.modalCloseBtn} onPress={() => setShowModal(false)}>
+                <Ionicons name="close" size={18} color="#FFFFFF" />
               </TouchableOpacity>
             </View>
 
-            <ScrollView contentContainerStyle={{ gap: 12 }}>
-              <Text style={styles.fieldLabel}>Request Type</Text>
-              <View style={styles.chipWrap}>
-                {REQUEST_TYPES.map((t) => (
-                  <TouchableOpacity
-                    key={t}
-                    style={[styles.chip, reqType === t && styles.chipActive]}
-                    onPress={() => setReqType(t)}
-                  >
-                    <Text style={[styles.chipText, reqType === t && styles.chipTextActive]}>
-                      {t}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
+            <ScrollView style={{ maxHeight: 500 }} contentContainerStyle={{ padding: 16, gap: 14 }}>
+              <View style={{ gap: 6 }}>
+                <Text style={styles.sectionMiniLabel}>REQUEST TYPE</Text>
+                <View style={styles.chipWrap}>
+                  {REQUEST_TYPES.map((t) => {
+                    const active = reqType === t;
+                    return (
+                      <TouchableOpacity
+                        key={t}
+                        style={[styles.typePill, active && styles.typePillActive]}
+                        onPress={() => setReqType(t)}
+                      >
+                        <Ionicons
+                          name={REQUEST_TYPE_ICONS[t] || 'document-text-outline'}
+                          size={14}
+                          color={active ? '#FFFFFF' : Colors.forest}
+                        />
+                        <Text style={[styles.typePillText, active && styles.typePillTextActive]}>
+                          {t}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
               </View>
 
               {reqType === 'Leave' && (
-                <>
-                  <Text style={[styles.fieldLabel, !leaveSubType && { color: '#B45309' }]}>
-                    Leave Type *
-                  </Text>
-                  <View style={styles.chipWrap}>
+                <View style={{ gap: 6 }}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <Text style={[styles.sectionMiniLabel, !leaveSubType && { color: '#B45309' }]}>
+                      LEAVE TYPE *
+                    </Text>
+                    {!leaveSubType && (
+                      <Text style={{ fontSize: 10, fontWeight: '700', color: '#D97706' }}>
+                        Select one option
+                      </Text>
+                    )}
+                  </View>
+                  <View style={styles.leaveGrid}>
                     {LEAVE_TYPE_OPTIONS.map((opt) => {
                       const active = leaveSubType === opt.value;
                       return (
                         <TouchableOpacity
                           key={opt.value}
-                          style={[styles.chip, active && styles.chipActive]}
+                          style={[styles.leaveCard, active && styles.leaveCardActive]}
                           onPress={() => setLeaveSubType(opt.value)}
                         >
-                          <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                            {active ? '✓ ' : ''}
+                          <View style={[styles.leaveRadio, active && styles.leaveRadioActive]}>
+                            {active && <Ionicons name="checkmark" size={11} color="#FFFFFF" />}
+                          </View>
+                          <Text
+                            numberOfLines={2}
+                            style={[styles.leaveCardText, active && styles.leaveCardTextActive]}
+                          >
                             {opt.label}
                           </Text>
                         </TouchableOpacity>
                       );
                     })}
                   </View>
-                </>
+                </View>
               )}
 
-              <Text style={styles.fieldLabel}>
-                {reqType === 'Leave' ? 'Start Date (YYYY-MM-DD)' : 'Date (YYYY-MM-DD)'}
-              </Text>
-              <TextInput
-                style={styles.input}
-                value={startDate}
-                onChangeText={setStartDate}
-                placeholder="2026-12-01"
-              />
-
-              {reqType === 'Leave' && (
-                <>
-                  <Text style={styles.fieldLabel}>End Date (YYYY-MM-DD)</Text>
-                  <TextInput
-                    style={styles.input}
-                    value={endDate}
-                    onChangeText={setEndDate}
-                    placeholder="2026-12-02"
+              {reqType === 'Leave' ? (
+                <View style={{ gap: 8 }}>
+                  <View style={{ flexDirection: 'row', gap: 10 }}>
+                    <DatePickerField
+                      label="Start Date"
+                      value={startDate}
+                      onChange={(picked) => {
+                        setStartDate(picked);
+                        if (!endDate || endDate < picked) setEndDate(picked);
+                      }}
+                      style={{ flex: 1 }}
+                    />
+                    <DatePickerField
+                      label="End Date"
+                      value={endDate}
+                      onChange={(picked) => setEndDate(picked < startDate ? startDate : picked)}
+                      style={{ flex: 1 }}
+                    />
+                  </View>
+                  <View style={styles.durationBanner}>
+                    <Ionicons name="calendar-number-outline" size={14} color={Colors.forest} />
+                    <Text style={styles.durationBannerText}>
+                      Duration: {dayCount} {dayCount === 1 ? 'Day' : 'Days'}
+                    </Text>
+                  </View>
+                </View>
+              ) : reqType === 'Off-Day Swap' ? (
+                <View style={{ flexDirection: 'row', gap: 10 }}>
+                  <DatePickerField
+                    label="Work Date"
+                    value={startDate}
+                    onChange={setStartDate}
+                    style={{ flex: 1 }}
                   />
-                </>
-              )}
-
-              {reqType === 'Off-Day Swap' && (
-                <>
-                  <Text style={styles.fieldLabel}>Swap With Date (YYYY-MM-DD)</Text>
-                  <TextInput
-                    style={styles.input}
+                  <DatePickerField
+                    label="Swap With Off-Day"
                     value={swapWithDate}
-                    onChangeText={setSwapWithDate}
-                    placeholder="2026-12-05"
+                    onChange={setSwapWithDate}
+                    placeholder="Select date"
+                    allowClear
+                    style={{ flex: 1 }}
                   />
-                </>
+                </View>
+              ) : (
+                <DatePickerField
+                  label="Date"
+                  value={startDate}
+                  onChange={setStartDate}
+                />
               )}
 
-              {['Missed Check-In', 'Time Correction', 'Overtime'].includes(reqType) && (
-                <>
-                  <Text style={styles.fieldLabel}>Check-In / Start Time (HH:MM)</Text>
-                  <TextInput
-                    style={styles.input}
-                    value={timeIn}
-                    onChangeText={setTimeIn}
-                    placeholder="09:00"
-                  />
-                </>
+              {(['Missed Check-In', 'Time Correction', 'Overtime'].includes(reqType) ||
+                ['Missed Check-Out', 'Time Correction', 'Overtime'].includes(reqType)) && (
+                <View style={{ flexDirection: 'row', gap: 10 }}>
+                  {['Missed Check-In', 'Time Correction', 'Overtime'].includes(reqType) && (
+                    <TimePickerField
+                      label="Check-In / Start Time"
+                      value={timeIn}
+                      onChange={setTimeIn}
+                      style={{ flex: 1 }}
+                    />
+                  )}
+                  {['Missed Check-Out', 'Time Correction', 'Overtime'].includes(reqType) && (
+                    <TimePickerField
+                      label="Check-Out / End Time"
+                      value={timeOut}
+                      onChange={setTimeOut}
+                      style={{ flex: 1 }}
+                    />
+                  )}
+                </View>
               )}
 
-              {['Missed Check-Out', 'Time Correction', 'Overtime'].includes(reqType) && (
-                <>
-                  <Text style={styles.fieldLabel}>Check-Out / End Time (HH:MM)</Text>
-                  <TextInput
-                    style={styles.input}
-                    value={timeOut}
-                    onChangeText={setTimeOut}
-                    placeholder="18:00"
-                  />
-                </>
-              )}
+              <View style={{ gap: 5 }}>
+                <Text style={styles.sectionMiniLabel}>REASON / DETAILS *</Text>
+                <TextInput
+                  style={[styles.input, { height: 78, textAlignVertical: 'top' }]}
+                  value={reason}
+                  onChangeText={setReason}
+                  multiline
+                  placeholder="Write a short reason (min 3 characters)..."
+                  placeholderTextColor={Colors.textMuted}
+                />
+              </View>
+            </ScrollView>
 
-              <Text style={styles.fieldLabel}>Reason / Details</Text>
-              <TextInput
-                style={[styles.input, { height: 80, textAlignVertical: 'top' }]}
-                value={reason}
-                onChangeText={setReason}
-                multiline
-                placeholder="Describe your request..."
-              />
-
+            <View style={styles.modalFooterBar}>
               <TouchableOpacity
-                style={[styles.mainBtn, { backgroundColor: Colors.forest, marginTop: 4 }]}
-                disabled={submitting}
+                style={styles.modalCancelBtn}
+                onPress={() => setShowModal(false)}
+              >
+                <Text style={styles.modalCancelBtnText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  styles.mainBtn,
+                  {
+                    flex: 1.5,
+                    backgroundColor: Colors.forest,
+                    opacity: canSubmitReq ? 1 : 0.45,
+                  },
+                ]}
+                disabled={!canSubmitReq}
                 onPress={handleSubmitRequest}
               >
                 {submitting ? (
                   <ActivityIndicator color="#FFF" />
                 ) : (
-                  <Text style={styles.mainBtnText}>Send Request (Push to Admin)</Text>
+                  <>
+                    <Ionicons name="send" size={14} color="#FFFFFF" />
+                    <Text style={styles.mainBtnText}>Send Request</Text>
+                  </>
                 )}
               </TouchableOpacity>
-            </ScrollView>
+            </View>
           </View>
         </View>
       </Modal>
@@ -644,18 +731,127 @@ const styles = StyleSheet.create({
   },
   modalSheet: {
     backgroundColor: '#FFF',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    padding: 18,
-    maxHeight: '88%',
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
+    overflow: 'hidden',
+    maxHeight: '90%',
   },
-  modalHeader: {
+  modalHeroHeader: {
+    backgroundColor: Colors.forest,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 12,
+    justifyContent: 'space-between',
+    gap: 10,
   },
-  modalTitle: { fontSize: 16, fontWeight: '800', color: Colors.text },
+  modalHeroIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalHeroTitle: { fontSize: 16, fontWeight: '800', color: '#FFFFFF' },
+  modalHeroSub: { fontSize: 11, color: '#D1FAE5', marginTop: 1 },
+  modalCloseBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sectionMiniLabel: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: Colors.forest,
+    letterSpacing: 0.6,
+  },
+  typePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: Colors.mintBorder,
+    backgroundColor: '#F8FAF9',
+  },
+  typePillActive: {
+    backgroundColor: Colors.forest,
+    borderColor: Colors.forest,
+  },
+  typePillText: { fontSize: 11, fontWeight: '700', color: Colors.text },
+  typePillTextActive: { color: '#FFFFFF' },
+  leaveGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  leaveCard: {
+    width: '48.6%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    paddingHorizontal: 10,
+    paddingVertical: 9,
+    borderRadius: 11,
+    borderWidth: 1,
+    borderColor: Colors.mintBorder,
+    backgroundColor: '#FFFFFF',
+  },
+  leaveCardActive: {
+    backgroundColor: Colors.mintBg,
+    borderColor: Colors.green,
+    borderWidth: 1.5,
+  },
+  leaveRadio: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: '#E5E7EB',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  leaveRadioActive: {
+    backgroundColor: Colors.forest,
+  },
+  leaveCardText: { flex: 1, fontSize: 11, fontWeight: '600', color: '#374151' },
+  leaveCardTextActive: { fontWeight: '800', color: Colors.forest },
+  durationBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    alignSelf: 'flex-start',
+    backgroundColor: Colors.mintBg,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  durationBannerText: { fontSize: 11, fontWeight: '700', color: Colors.forest },
+  modalFooterBar: {
+    flexDirection: 'row',
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderTopWidth: 1,
+    borderTopColor: Colors.mintBorder,
+    backgroundColor: '#FAFCFB',
+  },
+  modalCancelBtn: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+    backgroundColor: '#FFFFFF',
+  },
+  modalCancelBtnText: { fontSize: 13, fontWeight: '700', color: '#4B5563' },
   fieldLabel: { fontSize: 11, fontWeight: '700', color: Colors.textSecondary },
   input: {
     borderWidth: 1,

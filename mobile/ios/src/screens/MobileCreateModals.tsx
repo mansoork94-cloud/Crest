@@ -12,6 +12,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../theme';
 import { AdminUserRecord, StaffUser } from '../types';
+import { DatePickerField, DateTimePickerField, TimePickerField } from '../components/Common';
 
 export type CreatableModuleType = 'troubleshooting' | 'generalTasks' | 'siteVisits' | 'inspections';
 
@@ -133,8 +134,11 @@ export function CreateModuleEntryModal({
           <Text style={styles.label}>Title *</Text>
           <TextInput style={styles.input} value={title} onChangeText={setTitle} placeholder="Enter title..." />
 
-          <Text style={styles.label}>{moduleType === 'generalTasks' ? 'Due Date (YYYY-MM-DD)' : 'Date (YYYY-MM-DD)'}</Text>
-          <TextInput style={styles.input} value={date} onChangeText={setDate} placeholder="2026-12-02" />
+          <DatePickerField
+            label={moduleType === 'generalTasks' ? 'Due Date' : 'Date'}
+            value={date}
+            onChange={setDate}
+          />
 
           {moduleType === 'troubleshooting' && (
             <>
@@ -175,10 +179,8 @@ export function CreateModuleEntryModal({
                   </TouchableOpacity>
                 ))}
               </View>
-              <Text style={styles.label}>Time In (YYYY-MM-DDTHH:mm)</Text>
-              <TextInput style={styles.input} value={timeIn} onChangeText={setTimeIn} placeholder="YYYY-MM-DDTHH:mm" />
-              <Text style={styles.label}>Time Out (YYYY-MM-DDTHH:mm)</Text>
-              <TextInput style={styles.input} value={timeOut} onChangeText={setTimeOut} placeholder="YYYY-MM-DDTHH:mm" />
+              <DateTimePickerField label="Time In (Date & Time)" value={timeIn} onChange={setTimeIn} />
+              <DateTimePickerField label="Time Out (Date & Time)" value={timeOut} onChange={setTimeOut} />
             </>
           )}
 
@@ -186,8 +188,13 @@ export function CreateModuleEntryModal({
             <>
               <Text style={styles.label}>Client / Site Name</Text>
               <TextInput style={styles.input} value={clientOrSite} onChangeText={setClientOrSite} placeholder="Client or site..." />
-              <Text style={styles.label}>Time (HH:MM)</Text>
-              <TextInput style={styles.input} value={time} onChangeText={setTime} placeholder="10:00" />
+              <TimePickerField
+                label="Visit Time (Optional)"
+                value={time}
+                onChange={setTime}
+                placeholder="Select visit time"
+                allowClear
+              />
             </>
           )}
 

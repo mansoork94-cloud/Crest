@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../theme';
+import { DatePickerField, TimePickerField } from '../components/Common';
 import {
   AmcItem,
   GeneralTaskItem,
@@ -209,6 +210,18 @@ export function ScheduleBuilderModal({
           subtitle: [g.clientName, g.projectName].filter(Boolean).join(' • ') || 'General Task',
         })),
     [generalTasks]
+  );
+
+  const officeRows = useMemo<SchedulableRow[]>(
+    () => [
+      {
+        categoryKey: 'officeDuty',
+        id: 'office',
+        title: 'Duty at Office',
+        subtitle: 'In-Office Technical / Admin Duty',
+      },
+    ],
+    []
   );
 
   const svRows = useMemo<SchedulableRow[]>(
@@ -416,12 +429,11 @@ export function ScheduleBuilderModal({
             >
               <Ionicons name="chevron-back" size={16} color="#FFFFFF" />
             </TouchableOpacity>
-            <TextInput
-              style={styles.dateInput}
+            <DatePickerField
               value={selectedDate}
-              onChangeText={setSelectedDate}
-              placeholder="YYYY-MM-DD"
-              placeholderTextColor="rgba(255,255,255,0.6)"
+              onChange={setSelectedDate}
+              darkHeaderMode
+              style={{ flex: 1 }}
             />
             <TouchableOpacity
               style={styles.stepBtn}
@@ -579,6 +591,7 @@ export function ScheduleBuilderModal({
                 )}
               </View>
 
+              {renderCategory('officeDuty', 'Duty at Office', '#0F766E', officeRows)}
               {renderCategory('projects', 'Projects', Colors.green, projectRows)}
               {renderCategory('troubleshootings', 'Troubleshooting', '#D97706', tsRows)}
               {renderCategory('generalTasks', 'General Tasks', '#0284C7', gtRows)}
@@ -630,13 +643,12 @@ export function ScheduleBuilderModal({
               </TouchableOpacity>
             </View>
             <ScrollView contentContainerStyle={styles.body}>
-              <Text style={styles.subLabel}>Time at Site (HH:MM)</Text>
-              <TextInput
-                style={styles.input}
+              <TimePickerField
+                label="Time at Site (Optional)"
                 value={rowTime}
-                onChangeText={setRowTime}
-                placeholder="08:30"
-                placeholderTextColor={Colors.textMuted}
+                onChange={setRowTime}
+                placeholder="Select time at site"
+                allowClear
               />
 
               <Text style={styles.subLabel}>Dispatch Note</Text>

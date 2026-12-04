@@ -12,10 +12,12 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../theme';
 import {
+  DatePickerField,
   EmptyStateCard,
   KpiMiniCard,
   ProgressBar,
   StatusPill,
+  TimePickerField,
 } from '../components/Common';
 import {
   DailyTaskLogEntry,
@@ -499,12 +501,14 @@ function DailyTaskModal({
             <Text style={styles.modalSub}>{project.name}</Text>
           </View>
           <ScrollView style={{ maxHeight: 460 }} contentContainerStyle={{ padding: 14, gap: 10 }}>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.fieldLabel}>Date (YYYY-MM-DD)</Text>
-                <TextInput style={styles.fieldInput} value={date} onChangeText={setDate} />
-              </View>
-              <View style={{ width: 90 }}>
+            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
+              <DatePickerField
+                label="Date"
+                value={date}
+                onChange={setDate}
+                style={{ flex: 1 }}
+              />
+              <View style={{ width: 88 }}>
                 <Text style={styles.fieldLabel}>Hours</Text>
                 <View style={styles.readonlyBox}>
                   <Text style={styles.readonlyText}>{hours}h</Text>
@@ -513,14 +517,18 @@ function DailyTaskModal({
             </View>
 
             <View style={{ flexDirection: 'row', gap: 8 }}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.fieldLabel}>Time In (HH:MM)</Text>
-                <TextInput style={styles.fieldInput} value={timeIn} onChangeText={setTimeIn} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.fieldLabel}>Time Out (HH:MM)</Text>
-                <TextInput style={styles.fieldInput} value={timeOut} onChangeText={setTimeOut} />
-              </View>
+              <TimePickerField
+                label="Time In"
+                value={timeIn}
+                onChange={setTimeIn}
+                style={{ flex: 1 }}
+              />
+              <TimePickerField
+                label="Time Out"
+                value={timeOut}
+                onChange={setTimeOut}
+                style={{ flex: 1 }}
+              />
             </View>
 
             <Text style={styles.fieldLabel}>Work Scope</Text>

@@ -26,6 +26,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Business
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Checklist
@@ -182,6 +183,9 @@ fun ScheduleBuilderDialog(
             .toSet()
     }
 
+    val officeRows = remember {
+        listOf(SchedulableRow("officeDuty", "office", "Duty at Office", "In-Office Technical / Admin Duty"))
+    }
     val projectRows = remember(projects) {
         projects.map { SchedulableRow("projects", it.id, it.name, it.clientName.ifBlank { "Project" }) }
     }
@@ -519,6 +523,22 @@ fun ScheduleBuilderDialog(
                                 minLines = 2
                             )
                         }
+                    }
+
+                    // 1B. Duty at Office
+                    item {
+                        ScheduleCategorySection(
+                            title = "Duty at Office",
+                            rows = officeRows,
+                            icon = Icons.Default.Business,
+                            accentColor = Color(0xFF0F766E),
+                            expanded = "officeDuty" in expandedSections,
+                            onToggle = { toggleSection("officeDuty") },
+                            assignments = assignments,
+                            times = times,
+                            staffNameByUid = staffNameByUid,
+                            onEditRow = { editingRow = it }
+                        )
                     }
 
                     // 2. Projects
