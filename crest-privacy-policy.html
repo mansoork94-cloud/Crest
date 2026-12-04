@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Privacy Policy | Crest Project Management</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #1e3a8a;
+            --primary-light: #eff6ff;
+            --accent: #2563eb;
+            --text-main: #1f2937;
+            --text-muted: #6b7280;
+            --bg-body: #f8fafc;
+            --bg-card: #ffffff;
+            --border-color: #e2e8f0;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg-body);
+            color: var(--text-main);
+            line-height: 1.7;
+            font-size: 16px;
+        }
+
+        /* Hero Banner */
+        .policy-hero {
+            background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+            color: #ffffff;
+            padding: 64px 24px;
+            text-align: center;
+        }
+
+        .policy-hero .container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        .policy-badge {
+            display: inline-block;
+            background: rgba(255, 255, 255, 0.15);
+            color: #93c5fd;
+            font-size: 0.8rem;
+            font-weight: 600;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            padding: 6px 14px;
+            border-radius: 999px;
+            margin-bottom: 16px;
+        }
+
+        .policy-hero h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            margin-bottom: 12px;
+        }
+
+        .policy-hero p {
+            font-size: 1.1rem;
+            color: #cbd5e1;
+            max-width: 650px;
+            margin: 0 auto 24px;
+        }
+
+        .meta-pills {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 12px;
+            font-size: 0.875rem;
+        }
+
+        .meta-pill {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 6px 16px;
+            border-radius: 8px;
+            color: #f1f5f9;
+        }
+
+        /* Layout Wrapper */
+        .layout-wrapper {
+            max-width: 1140px;
+            margin: 40px auto 80px;
+            padding: 0 24px;
+            display: grid;
+            grid-template-columns: 260px 1fr;
+            gap: 40px;
+            align-items: start;
+        }
+
+        /* Sticky Table of Contents */
+        .toc-sidebar {
+            position: sticky;
+            top: 24px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+        }
+
+        .toc-title {
+            font-size: 0.78rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--text-muted);
+            margin-bottom: 14px;
+        }
+
+        .toc-list {
+            list-style: none;
+        }
+
+        .toc-list li {
+            margin-bottom: 8px;
+        }
+
+        .toc-list a {
+            display: block;
+            text-decoration: none;
+            color: var(--text-main);
+            font-size: 0.88rem;
+            padding: 5px 10px;
+            border-radius: 6px;
+            transition: all 0.2s ease;
+        }
+
+        .toc-list a:hover {
+            background-color: var(--primary-light);
+            color: var(--accent);
+            font-weight: 500;
+        }
+
+        /* Main Policy Content Card */
+        .policy-content {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 48px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.03);
+        }
+
+        .policy-section {
+            margin-bottom: 40px;
+            scroll-margin-top: 24px;
+        }
+
+        .policy-section:last-child {
+            margin-bottom: 0;
+        }
+
+        .policy-section h2 {
+            font-size: 1.45rem;
+            font-weight: 700;
+            color: #0f172a;
+            margin-bottom: 16px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .section-num {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--primary-light);
+            color: var(--accent);
+            font-size: 0.9rem;
+            font-weight: 700;
+            width: 28px;
+            height: 28px;
+            border-radius: 6px;
+            flex-shrink: 0;
+        }
+
+        .policy-section h3 {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: #1e293b;
+            margin: 22px 0 10px;
+        }
+
+        .policy-section p {
+            margin-bottom: 14px;
+            color: #334155;
+        }
+
+        .policy-section ul {
+            margin: 10px 0 18px 22px;
+            color: #334155;
+        }
+
+        .policy-section li {
+            margin-bottom: 8px;
+        }
+
+        .policy-section li strong {
+            color: #0f172a;
+        }
+
+        /* Data Summary Table */
+        .table-wrapper {
+            overflow-x: auto;
+            margin: 20px 0;
+            border-radius: 10px;
+            border: 1px solid var(--border-color);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+            font-size: 0.92rem;
+        }
+
+        thead {
+            background-color: #f1f5f9;
+        }
+
+        th {
+            padding: 14px 16px;
+            font-weight: 600;
+            color: #0f172a;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        td {
+            padding: 14px 16px;
+            border-bottom: 1px solid var(--border-color);
+            color: #334155;
+            vertical-align: top;
+        }
+
+        tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        tbody tr:hover {
+            background-color: #f8fafc;
+        }
+
+        .badge-no {
+            display: inline-block;
+            background: #dcfce7;
+            color: #166534;
+            font-weight: 600;
+            font-size: 0.8rem;
+            padding: 2px 10px;
+            border-radius: 999px;
+        }
+
+        /* Highlight Callout */
+        .callout-box {
+            background-color: var(--primary-light);
+            border-left: 4px solid var(--accent);
+            padding: 18px 20px;
+            border-radius: 0 10px 10px 0;
+            margin: 20px 0;
+        }
+
+        .callout-box p {
+            margin-bottom: 0;
+            color: #1e3a8a;
+            font-size: 0.95rem;
+        }
+
+        /* Contact Card */
+        .contact-card {
+            background: #f8fafc;
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 24px;
+            margin-top: 16px;
+        }
+
+        .contact-card h4 {
+            font-size: 1.05rem;
+            color: #0f172a;
+            margin-bottom: 12px;
+        }
+
+        .contact-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 12px;
+            font-size: 0.93rem;
+        }
+
+        .contact-item span {
+            display: block;
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+
+        .contact-item a {
+            color: var(--accent);
+            text-decoration: none;
+            font-weight: 500;
+        }
+
+        .contact-item a:hover {
+            text-decoration: underline;
+        }
+
+        /* Footer */
+        .policy-footer {
+            text-align: center;
+            padding: 24px;
+            color: var(--text-muted);
+            font-size: 0.875rem;
+            border-top: 1px solid var(--border-color);
+            background: #ffffff;
+        }
+
+        /* Responsive */
+        @media (max-width: 860px) {
+            .layout-wrapper {
+                grid-template-columns: 1fr;
+            }
+
+            .toc-sidebar {
+                position: static;
+            }
+
+            .policy-content {
+                padding: 28px 20px;
+            }
+
+            .policy-hero h1 {
+                font-size: 1.9rem;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- Hero Header -->
+    <header class="policy-hero">
+        <div class="container">
+            <span class="policy-badge">Legal &amp; Compliance</span>
+            <h1>Privacy Policy</h1>
+            <p>How Crest Project Management collects, uses, and safeguards your organization's tasks, staff workflows,
+                and customer data across Android, iOS, and Web.</p>
+            <div class="meta-pills">
+                <span class="meta-pill"><strong>App:</strong> Crest Project Management</span>
+                <span class="meta-pill"><strong>Effective Date:</strong> December 4, 2026</span>
+                <span class="meta-pill"><strong>Platforms:</strong> Google Play, App Store &amp; Web</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <div class="layout-wrapper">
+
+        <!-- Sticky Navigation Sidebar -->
+        <aside class="toc-sidebar" aria-label="Table of Contents">
+            <div class="toc-title">On This Page</div>
+            <ul class="toc-list">
+                <li><a href="#introduction">1. Introduction</a></li>
+                <li><a href="#information-collected">2. Information We Collect</a></li>
+                <li><a href="#app-store-summary">3. Store Data Summary</a></li>
+                <li><a href="#how-we-use">4. How We Use Information</a></li>
+                <li><a href="#workspace-ownership">5. Workspace Ownership</a></li>
+                <li><a href="#data-sharing">6. Data Sharing &amp; Disclosure</a></li>
+                <li><a href="#data-security">7. Data Security</a></li>
+                <li><a href="#retention-deletion">8. Retention &amp; Account Deletion</a></li>
+                <li><a href="#privacy-rights">9. Your Privacy Rights</a></li>
+                <li><a href="#childrens-privacy">10. Children's Privacy</a></li>
+                <li><a href="#international-transfers">11. International Transfers</a></li>
+                <li><a href="#policy-changes">12. Changes to This Policy</a></li>
+                <li><a href="#contact-us">13. Contact Us</a></li>
+            </ul>
+        </aside>
+
+        <!-- Policy Content -->
+        <main class="policy-content">
+
+            <section id="introduction" class="policy-section">
+                <h2><span class="section-num">1</span> Introduction</h2>
+                <p>Welcome to <strong>Crest Project Management</strong> ("Crest", "we", "our", or "us"). We are
+                    committed to protecting the privacy, confidentiality, and security of the personal and business
+                    information entrusted to us by organizations, staff members, administrators, and clients who use our
+                    mobile applications (available on Google Play Store and Apple App Store) and our web platform
+                    (collectively, the "Services").</p>
+                <p>This Privacy Policy explains what data we collect, how we use and safeguard it, when it may be
+                    shared, and the rights you hold regarding your information. By downloading, accessing, or using
+                    Crest Project Management, you agree to the practices described in this policy.</p>
+            </section>
+
+            <section id="information-collected" class="policy-section">
+                <h2><span class="section-num">2</span> Information We Collect</h2>
+                <p>Because Crest is a comprehensive project management, task tracking, and client workflow platform, we
+                    collect information necessary to deliver, maintain, and improve our Services:</p>
+
+                <h3>2.1 Account &amp; Profile Information</h3>
+                <ul>
+                    <li><strong>User Registration Data:</strong> Full name, business email address, phone number,
+                        profile photograph (optional), job title, role/department, and encrypted login credentials.</li>
+                    <li><strong>Organization &amp; Workspace Data:</strong> Company name, workspace settings, team
+                        hierarchy, and staff permission levels.</li>
+                </ul>
+
+                <h3>2.2 Project, Task &amp; Client Workflow Data</h3>
+                <ul>
+                    <li><strong>Task &amp; Project Records:</strong> Task titles, descriptions, deadlines, priority
+                        statuses, milestones, comments, activity logs, and work progress updates.</li>
+                    <li><strong>Staff Assignment &amp; Workload Data:</strong> Records showing which staff members are
+                        assigned to specific tasks, ongoing work logs, time entries, and completion statuses.</li>
+                    <li><strong>Customer &amp; Client Work Details:</strong> Client names, contact details, pending work
+                        items, service requests, project deliverables, and client-specific status updates entered by
+                        your organization.</li>
+                    <li><strong>Uploaded Files &amp; Attachments:</strong> Documents, spreadsheets, images, or notes
+                        attached to tasks, projects, or client records.</li>
+                </ul>
+
+                <h3>2.3 Device, Usage &amp; Technical Information</h3>
+                <ul>
+                    <li><strong>Device &amp; App Telemetry:</strong> Device model, operating system version
+                        (Android/iOS), unique device identifiers, app version, crash logs, and diagnostic performance
+                        data.</li>
+                    <li><strong>Log &amp; Network Data:</strong> IP address, time zone settings, login timestamps, and
+                        feature interaction logs used to maintain security and troubleshoot issues.</li>
+                </ul>
+
+                <h3>2.4 Optional Device Permissions (Mobile App)</h3>
+                <p>Depending on the features you use in the Crest mobile app, we may request access to:</p>
+                <ul>
+                    <li><strong>Camera &amp; Photo Library / Storage:</strong> To capture or upload images, receipts, or
+                        documents to project tasks, or to update your profile picture.</li>
+                    <li><strong>Push Notifications:</strong> To send real-time alerts regarding task assignments,
+                        pending customer work, approaching deadlines, and team mentions.</li>
+                </ul>
+            </section>
+
+            <section id="app-store-summary" class="policy-section">
+                <h2><span class="section-num">3</span> App Store &amp; Google Play Data Summary</h2>
+                <p>For transparency and compliance with Google Play Data Safety and Apple App Store Privacy
+                    requirements, the table below summarizes our data handling practices:</p>
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Data Category</th>
+                                <th>Examples of Data</th>
+                                <th>Primary Purpose</th>
+                                <th>Sold to 3rd Parties?</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><strong>Personal Info</strong></td>
+                                <td>Name, email address, phone number, user ID, staff role</td>
+                                <td>Account creation, authentication, team collaboration</td>
+                                <td><span class="badge-no">No</span></td>
+                            </tr>
+                            <tr>
+                                <td><strong>Workspace &amp; Client Content</strong></td>
+                                <td>Tasks, pending customer work, staff assignments, uploaded files</td>
+                                <td>Core project management and workflow tracking</td>
+                                <td><span class="badge-no">No</span></td>
+                            </tr>
+                            <tr>
+                                <td><strong>App Activity &amp; Diagnostics</strong></td>
+                                <td>Crash logs, performance metrics, app interactions</td>
+                                <td>Bug fixing, app stability, analytics</td>
+                                <td><span class="badge-no">No</span></td>
+                            </tr>
+                            <tr>
+                                <td><strong>Device Identifiers</strong></td>
+                                <td>Push notification tokens, device OS/model</td>
+                                <td>Delivering task alerts and ensuring compatibility</td>
+                                <td><span class="badge-no">No</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section id="how-we-use" class="policy-section">
+                <h2><span class="section-num">4</span> How We Use Your Information</h2>
+                <p>We process the collected information strictly for legitimate business and operational purposes,
+                    including:</p>
+                <ul>
+                    <li><strong>Delivering Core Functionality:</strong> Enabling organizations to create projects,
+                        assign tasks to staff, monitor pending customer work, and track real-time completion progress.
+                    </li>
+                    <li><strong>Account Management &amp; Access Control:</strong> Authenticating users, enforcing
+                        role-based permissions (e.g., Admin, Manager, Staff), and keeping workspace data isolated per
+                        organization.</li>
+                    <li><strong>Notifications &amp; Communication:</strong> Sending essential service alerts, task
+                        updates, deadline reminders, and customer support responses.</li>
+                    <li><strong>Security &amp; Fraud Prevention:</strong> Detecting unauthorized access, preventing
+                        misuse, and maintaining audit trails of workspace activities.</li>
+                    <li><strong>Product Improvement:</strong> Analyzing anonymized usage trends and crash diagnostics to
+                        improve app speed, reliability, and user experience.</li>
+                </ul>
+            </section>
+
+            <section id="workspace-ownership" class="policy-section">
+                <h2><span class="section-num">5</span> Workspace Data Ownership &amp; Customer Records</h2>
+                <p>Crest operates as a B2B/organizational productivity tool. All project records, task histories, staff
+                    assignments, and customer work details entered into an organization's workspace belong to that
+                    organization (the <strong>"Workspace Owner"</strong> or <strong>"Data Controller"</strong>).</p>
+                <div class="callout-box">
+                    <p><strong>Note for Staff Users:</strong> Workspace Administrators have the authority to provision
+                        or deactivate staff accounts, manage access permissions, export workspace records, and delete
+                        project or customer data. If your account is managed by your employer or organization, please
+                        direct requests regarding internal workspace data to your Workspace Administrator.</p>
+                </div>
+            </section>
+
+            <section id="data-sharing" class="policy-section">
+                <h2><span class="section-num">6</span> How We Share Information</h2>
+                <p>We do not sell, rent, or trade your personal information or business project data to third parties
+                    for advertising or marketing purposes. We share information only in the following limited
+                    circumstances:</p>
+                <ul>
+                    <li><strong>Within Your Organization's Workspace:</strong> Task details, staff assignments, and
+                        pending customer work statuses are visible to authorized team members within your organization
+                        based on configured role permissions.</li>
+                    <li><strong>Trusted Cloud &amp; Infrastructure Providers:</strong> We use reputable third-party
+                        service providers for cloud hosting, database storage, push notification delivery (e.g.,
+                        Firebase Cloud Messaging / Apple Push Notification Service), and crash analytics. These
+                        providers are contractually bound to safeguard your data and process it solely on our
+                        instructions.</li>
+                    <li><strong>Legal &amp; Regulatory Compliance:</strong> We may disclose information if required to
+                        do so by applicable law, court order, or valid governmental request, or to protect the rights,
+                        safety, and security of Crest, our users, or the public.</li>
+                    <li><strong>Business Transfers:</strong> In the event of a merger, acquisition, or sale of assets,
+                        user data may be transferred as part of the business transaction, subject to continued
+                        protection under this Privacy Policy.</li>
+                </ul>
+            </section>
+
+            <section id="data-security" class="policy-section">
+                <h2><span class="section-num">7</span> Data Security</h2>
+                <p>We implement industry-standard technical and organizational security measures to protect your data
+                    against unauthorized access, alteration, disclosure, or destruction. These measures include:</p>
+                <ul>
+                    <li><strong>Encryption in Transit and at Rest:</strong> All data transmitted between the Crest
+                        mobile/web apps and our servers is encrypted using TLS/HTTPS, and sensitive data (including
+                        passwords) is securely hashed and encrypted at rest.</li>
+                    <li><strong>Role-Based Access Controls (RBAC):</strong> Strict logical separation between customer
+                        workspaces and granular permission controls for staff members.</li>
+                    <li><strong>Regular Monitoring &amp; Backups:</strong> Continuous security monitoring, vulnerability
+                        patching, and automated encrypted backups to ensure data integrity and availability.</li>
+                </ul>
+            </section>
+
+            <section id="retention-deletion" class="policy-section">
+                <h2><span class="section-num">8</span> Data Retention &amp; Account Deletion</h2>
+                <p>We retain personal and workspace data for as long as your account or organization's subscription
+                    remains active, or as needed to provide the Services.</p>
+                <ul>
+                    <li><strong>Account Deletion Requests:</strong> In compliance with Google Play Store and Apple App
+                        Store policies, users may request the deletion of their account and associated personal data at
+                        any time via the in-app <em>Account Settings</em> or by contacting us at <strong>[Insert Support
+                            Email]</strong>.</li>
+                    <li><strong>Deletion Timeline:</strong> Upon receiving a verified deletion request, we will delete
+                        or anonymize your personal data within <strong>30 days</strong>, except where retention is
+                        required by law or where organizational project records are retained under your employer's
+                        Workspace Administrator control.</li>
+                </ul>
+            </section>
+
+            <section id="privacy-rights" class="policy-section">
+                <h2><span class="section-num">9</span> Your Privacy Rights</h2>
+                <p>Depending on your jurisdiction (such as the GDPR, UAE Federal Decree-Law No. 45 of 2021, India's DPDP
+                    Act, or CCPA), you may have the right to:</p>
+                <ul>
+                    <li><strong>Access &amp; Portability:</strong> Request a copy of the personal data we hold about you
+                        in a structured, commonly used format.</li>
+                    <li><strong>Correction:</strong> Update or correct inaccurate or incomplete profile information.
+                    </li>
+                    <li><strong>Deletion:</strong> Request the erasure of your personal account data, subject to
+                        organizational and legal obligations.</li>
+                    <li><strong>Withdraw Consent:</strong> Revoke optional device permissions (such as camera, storage,
+                        or push notifications) at any time through your mobile device settings.</li>
+                </ul>
+            </section>
+
+            <section id="childrens-privacy" class="policy-section">
+                <h2><span class="section-num">10</span> Children's Privacy</h2>
+                <p>Crest Project Management is designed strictly for business, organizational, and professional use. Our
+                    Services are not intended for individuals under the age of 16 (or the applicable age of digital
+                    consent in your jurisdiction). We do not knowingly collect personal information from children. If we
+                    become aware that a child has provided personal data to us, we will promptly delete it.</p>
+            </section>
+
+            <section id="international-transfers" class="policy-section">
+                <h2><span class="section-num">11</span> International Data Transfers</h2>
+                <p>Your information may be processed and stored on secure cloud servers located outside your state,
+                    province, or country. Where data is transferred across borders, we ensure appropriate safeguards are
+                    in place in accordance with applicable data protection laws.</p>
+            </section>
+
+            <section id="policy-changes" class="policy-section">
+                <h2><span class="section-num">12</span> Changes to This Privacy Policy</h2>
+                <p>We may update this Privacy Policy periodically to reflect changes in our app features, legal
+                    requirements, or data practices. When we make material updates, we will revise the "Effective Date"
+                    at the top of this page and notify users through the app or our official website. Continued use of
+                    Crest after any update constitutes acceptance of the revised policy.</p>
+            </section>
+
+            <section id="contact-us" class="policy-section">
+                <h2><span class="section-num">13</span> Contact Us</h2>
+                <p>If you have any questions, concerns, or requests regarding this Privacy Policy or our data practices,
+                    please reach out to our team:</p>
+                <div class="contact-card">
+                    <h4>Crest Project Management — Privacy &amp; Support Team</h4>
+                    <div class="contact-grid">
+                        <div class="contact-item">
+                            <span>Company Name</span>
+                            INFRATECH NETWORK LLC
+                        </div>
+                        <div class="contact-item">
+                            <span>Privacy &amp; Support Email</span>
+                            <a href="mailto:support@infratechme.com">support@infratechme.com</a>
+                        </div>
+                        <div class="contact-item">
+                            <span>Official Website</span>
+                            <a href="https://www.infratechme.com">https://www.infratechme.com</a>
+                        </div>
+                        <div class="contact-item">
+                            <span>Registered Address</span>
+                            Mazyad Mall, Tower 1, Office No.3, Mohammed Bin Zayed City, Abu Dhabi, UAE
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- Footer -->
+    <footer class="policy-footer">
+        &copy; 2026 Crest Project Management. All rights reserved.
+    </footer>
+
+</body>
+
+</html>
