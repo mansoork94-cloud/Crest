@@ -1,5 +1,6 @@
 import { db } from '@/lib/db';
 import { DataService } from '@/services/data-service';
+import { publishRealtimeEvent } from '@/lib/realtime-bus';
 
 export interface ZktecoDeviceInfo {
   sn: string;
@@ -275,6 +276,7 @@ export async function processZktecoAttLog(sn: string, rawBody: string, ip: strin
   await saveZktecoState(state);
   if (processedCount > 0) {
     DataService.invalidateCache('timeAttendance');
+    publishRealtimeEvent('timeAttendance', undefined, 'sync');
   }
 
   return processedCount;

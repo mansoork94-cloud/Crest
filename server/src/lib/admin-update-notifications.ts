@@ -4,6 +4,7 @@ import { verifySessionToken } from '@/lib/auth';
 import { sendFcmPushToUser } from '@/lib/fcm';
 import { DataService } from '@/services/data-service';
 import { getRoleModulePermission, mergeWithDefaultMatrix } from '@/lib/permissions';
+import { publishRealtimeEvent } from '@/lib/realtime-bus';
 
 const IGNORED_COLLECTIONS = new Set([
   'appnotifications',
@@ -202,6 +203,49 @@ function buildDetailSummary(
   return parts.join(' • ');
 }
 
+function parseArr(raw: any): any[] {
+  if (Array.isArray(raw)) return raw;
+  if (typeof raw === 'string') {
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+function collectProjectGroupLogs(proj: any): any[] {
+  if (!proj || typeof proj !== 'object') return [];
+  const topLogs = parseArr(proj.groupWorkLogs);
+  const sites = parseArr(proj.projectSites);
+  const siteLogs = sites.flatMap((s) => parseArr(s?.groupWorkLogs));
+  return [...topLogs, ...siteLogs];
+}
+
+function detectNewProjectDailyTask(previous: any, record: any, patchBody: any): {
+  addedCount: number;
+  latestLog: any | null;
+} {
+  const prevLogs = collectProjectGroupLogs(previous);
+  const nextLogs = collectProjectGroupLogs({
+    groupWorkLogs: patchBody?.groupWorkLogs ?? record?.groupWorkLogs,
+    projectSites: patchBody?.projectSites ?? record?.projectSites,
+  });
+
+  if (nextLogs.length === 0) return { addedCount: 0, latestLog: null };
+  const prevIds = new Set(prevLogs.map((l) => l?.id).filter(Boolean));
+  const added = nextLogs.filter((l) => l?.id && !prevIds.has(l.id));
+  if (added.length > 0) {
+    return { addedCount: added.length, latestLog: added[added.length - 1] };
+  }
+  if (nextLogs.length > prevLogs.length) {
+    return { addedCount: nextLogs.length - prevLogs.length, latestLog: nextLogs[nextLogs.length - 1] };
+  }
+  return { addedCount: 0, latestLog: null };
+}
+
 export async function notifyAdminsOnUserModuleChange(params: {
   collection: string;
   action: 'created' | 'updated';
@@ -222,8 +266,17 @@ export async function notifyAdminsOnUserModuleChange(params: {
   const actor = await getRequestActor(fallbackUid);
   if (!actor) return;
 
-  // Only notify admins & managers when a non-admin/non-manager user makes the change
-  if (isAdminOrManagerRole(actor.role)) return;
+  const colKey = collection.toLowerCase().replace(/[-_\s]/g, '');
+  const isProject = colKey === 'projects' || colKey === 'project';
+  const dailyTaskInfo =
+    isProject && action === 'updated'
+      ? detectNewProjectDailyTask(previous, record, patchBody)
+      : { addedCount: 0, latestLog: null };
+  const isNewDailyTask = dailyTaskInfo.addedCount > 0;
+
+  // For regular module updates, only notify admins & managers when a non-admin/non-manager makes the change.
+  // For new Daily Tasks added in a project, notify Admins & Managers (excluding the actor themselves).
+  if (!isNewDailyTask && isAdminOrManagerRole(actor.role)) return;
 
   const recipients = await db.user.findMany({
     where: {
@@ -232,7 +285,6 @@ export async function notifyAdminsOnUserModuleChange(params: {
     select: { id: true, role: true },
   });
 
-  const colKey = collection.toLowerCase().replace(/[-_\s]/g, '');
   const isTroubleshooting = colKey === 'troubleshooting' || colKey === 'troubleshootings';
   const isMatrixAlertModule = [
     'troubleshooting',
@@ -272,15 +324,26 @@ export async function notifyAdminsOnUserModuleChange(params: {
   const actorName = actor.displayName || actor.email || 'User';
   const { label, url } = getModuleMeta(collection, recordId || record?.id);
 
-  const title =
-    action === 'created'
+  const title = isNewDailyTask
+    ? `Daily Task Added by ${actorName}`
+    : action === 'created'
       ? `New ${label} by ${actorName}`
       : isResolvedNow
-      ? `Troubleshooting Resolved by ${actorName}`
-      : isCompletedNow
-      ? `${label} Completed by ${actorName}`
-      : `${label} Updated by ${actorName}`;
-  const body = buildDetailSummary(collection, action, record, patchBody, previous);
+        ? `Troubleshooting Resolved by ${actorName}`
+        : isCompletedNow
+          ? `${label} Completed by ${actorName}`
+          : `${label} Updated by ${actorName}`;
+
+  let body = buildDetailSummary(collection, action, record, patchBody, previous);
+  if (isNewDailyTask && dailyTaskInfo.latestLog) {
+    const log = dailyTaskInfo.latestLog;
+    const projName = record?.name || record?.title || 'Project';
+    const dateStr = log?.date ? ` • ${log.date}` : '';
+    const hrsStr = log?.hours ? ` (${log.hours}h)` : '';
+    const taskCount = Array.isArray(log?.loggedTasks) ? log.loggedTasks.length : 0;
+    const taskStr = taskCount > 0 ? ` • ${taskCount} task${taskCount === 1 ? '' : 's'}` : '';
+    body = `${projName}${dateStr}${hrsStr}${taskStr}`;
+  }
 
   await Promise.all(
     targetIds.map(async (userId) => {
@@ -294,11 +357,60 @@ export async function notifyAdminsOnUserModuleChange(params: {
             read: false,
           },
         });
+        publishRealtimeEvent('appNotifications', undefined, 'create');
       } catch (err: any) {
         console.warn('[AdminUpdateNotifications] Failed to save AppNotification:', err?.message || err);
       }
 
       await sendFcmPushToUser(userId, title, body, url).catch(() => {});
+    })
+  );
+}
+
+export async function notifyAdminsOnUserLogin(params: {
+  userId: string;
+  userName: string;
+  userEmail: string;
+  platform: string;
+  deviceModel: string;
+  ipAddress: string;
+}) {
+  const { userId, userName, userEmail, platform, deviceModel, ipAddress } = params;
+  const admins = await db.user
+    .findMany({
+      where: {
+        role: { in: ['admin', 'administrator'] },
+        status: { notIn: ['inactive', 'disabled'] },
+      },
+      select: { id: true },
+    })
+    .catch(() => []);
+
+  const targetIds = admins.map((a) => a.id).filter((id) => id !== userId);
+  if (targetIds.length === 0) return;
+
+  const isMobile = platform === 'Android' || platform === 'iOS';
+  const sourceLabel = isMobile ? platform : 'PC / Web';
+  const display = userName || userEmail || 'User';
+  const title = `User Login: ${display} (${sourceLabel})`;
+  const body = `${deviceModel || sourceLabel}${ipAddress && ipAddress !== 'Unknown' ? ` • IP: ${ipAddress}` : ''}`;
+  const url = '/users';
+
+  await Promise.all(
+    targetIds.map(async (adminId) => {
+      await db.appNotification
+        .create({
+          data: {
+            userId: adminId,
+            title,
+            body,
+            url,
+            read: false,
+          },
+        })
+        .catch(() => {});
+      publishRealtimeEvent('appNotifications', undefined, 'create');
+      await sendFcmPushToUser(adminId, title, body, url).catch(() => {});
     })
   );
 }

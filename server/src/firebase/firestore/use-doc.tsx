@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import { ensureRealtimeConnection } from '@/lib/realtime-client';
 
 type WithId<T> = T & { id: string; uid?: string };
 
@@ -169,14 +170,42 @@ export function useDoc<T = any>(memoizedDocRef: any): UseDocResult<T> {
       }
     }
 
+    function handleRealtime(event: any) {
+      const { collection: rtCol, id: rtId } = event.detail || {};
+      if (!rtCol || !cleanPath) return;
+
+      const normRt = String(rtCol).toLowerCase().replace(/^\//, '').replace(/\/$/, '');
+      const normDoc = cleanPath.toLowerCase();
+      const docSegs = normDoc.split('/').filter(Boolean);
+      const docBase = (docSegs[0] || '').replace(/s$/, '');
+      const rtBase = (normRt.split('/').filter(Boolean)[0] || '').replace(/s$/, '');
+      const docId = docSegs[docSegs.length - 1];
+
+      if (rtBase === docBase && (!rtId || !docId || rtId === docId)) {
+        DOC_CACHE.delete(cleanPath);
+        load(true, true);
+      }
+    }
+
+    function handleRealtimeRefresh() {
+      if (!cleanPath) return;
+      DOC_CACHE.delete(cleanPath);
+      load(true, true);
+    }
+
     if (typeof window !== 'undefined') {
+      ensureRealtimeConnection();
       window.addEventListener('db-mutation', handleMutation);
+      window.addEventListener('db-realtime', handleRealtime);
+      window.addEventListener('db-realtime-refresh', handleRealtimeRefresh);
     }
 
     return () => {
       isMounted = false;
       if (typeof window !== 'undefined') {
         window.removeEventListener('db-mutation', handleMutation);
+        window.removeEventListener('db-realtime', handleRealtime);
+        window.removeEventListener('db-realtime-refresh', handleRealtimeRefresh);
       }
     };
   }, [cleanPath]);

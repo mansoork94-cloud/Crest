@@ -210,28 +210,43 @@ export default function UsersPage() {
       }
     });
 
-    const filterUsers = (userList: UserProfile[]) => {
+    const sortAndFilterUsers = (userList: UserProfile[]) => {
+      const sorted = [...userList].sort((a, b) => {
+        const aId = (a.staffId || '').trim();
+        const bId = (b.staffId || '').trim();
+        if (aId && !bId) return -1;
+        if (!aId && bId) return 1;
+        if (aId && bId) {
+          return aId.localeCompare(bId, undefined, { numeric: true, sensitivity: 'base' });
+        }
+        const aName = (a.displayName || a.email || '').toLowerCase();
+        const bName = (b.displayName || b.email || '').toLowerCase();
+        return aName.localeCompare(bName);
+      });
+
       if (!searchTerm) {
-        return userList;
+        return sorted;
       }
       const lowercasedFilter = searchTerm.toLowerCase();
-      return userList.filter(user => {
+      return sorted.filter(user => {
         const name = user.displayName || `${user.firstName || ''} ${user.lastName || ''}`.trim() || '';
         const email = user.email || '';
         const phone = user.phoneNumber || '';
+        const sid = user.staffId || '';
         return (
           name.toLowerCase().includes(lowercasedFilter) ||
           email.toLowerCase().includes(lowercasedFilter) ||
-          phone.includes(lowercasedFilter)
+          phone.includes(lowercasedFilter) ||
+          sid.toLowerCase().includes(lowercasedFilter)
         );
       });
     };
 
     return {
-      companyUsers: filterUsers(company),
-      clientUsers: filterUsers(client),
-      vacationUsers: filterUsers(vacation),
-      inactiveUsers: filterUsers(inactive),
+      companyUsers: sortAndFilterUsers(company),
+      clientUsers: sortAndFilterUsers(client),
+      vacationUsers: sortAndFilterUsers(vacation),
+      inactiveUsers: sortAndFilterUsers(inactive),
     };
   }, [users, searchTerm]);
 
@@ -570,7 +585,7 @@ export default function UsersPage() {
 
   const renderUserTable = (usersToRender: UserProfile[]) => {
     const visibleCols = Object.values(columnVisibility).filter(Boolean).length;
-    const colSpan = 3 + visibleCols;
+    const colSpan = 4 + visibleCols;
     return (
     <Table>
       <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
@@ -583,6 +598,7 @@ export default function UsersPage() {
               className="border-gray-300 data-[state=checked]:bg-[#52ab76] data-[state=checked]:border-[#52ab76]"
             />
           </TableHead>
+          <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 w-28">Staff ID</TableHead>
           <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">User Profile</TableHead>
           {columnVisibility.phoneNumber && <TableHead className="hidden md:table-cell text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Phone Number</TableHead>}
           {columnVisibility.role && <TableHead className="hidden md:table-cell text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Role</TableHead>}
@@ -613,6 +629,15 @@ export default function UsersPage() {
                   onCheckedChange={(checked) => handleSelect(userId, !!checked)}
                   aria-label={`Select user ${nameDisplay}`}
                 />
+              </TableCell>
+              <TableCell className="py-3.5">
+                {user.staffId ? (
+                  <Badge variant="outline" className="font-mono text-[11px] font-bold bg-[#edf6f0] text-[#2e5b3e] border-emerald-200">
+                    {user.staffId}
+                  </Badge>
+                ) : (
+                  <span className="text-xs text-muted-foreground">—</span>
+                )}
               </TableCell>
               <TableCell className="py-3.5">
                 <div className="flex items-center gap-3">

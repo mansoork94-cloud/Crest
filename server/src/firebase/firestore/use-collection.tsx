@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef, useMemo } from 'react';
+import { ensureRealtimeConnection } from '@/lib/realtime-client';
 
 export type WithId<T> = T & { id: string; uid?: string };
 
@@ -253,14 +254,41 @@ export function useCollection<T = any>(
       }
     }
 
+    function handleRealtime(event: any) {
+      const { collection: rtCol } = event.detail || {};
+      if (!rtCol || !collectionName) return;
+
+      const normRt = String(rtCol).toLowerCase().replace(/^\//, '').replace(/\/$/, '');
+      const normCol = collectionName.toLowerCase().replace(/^\//, '').replace(/\/$/, '');
+
+      const rBase = (normRt.split('/').filter(Boolean)[0] || '').replace(/s$/, '');
+      const cBase = (normCol.split('/').filter(Boolean)[0] || '').replace(/s$/, '');
+
+      if (rBase && cBase && rBase === cBase) {
+        COLLECTION_CACHE.delete(collectionName);
+        load(true, true);
+      }
+    }
+
+    function handleRealtimeRefresh() {
+      if (!collectionName) return;
+      COLLECTION_CACHE.delete(collectionName);
+      load(true, true);
+    }
+
     if (typeof window !== 'undefined') {
+      ensureRealtimeConnection();
       window.addEventListener('db-mutation', handleMutation);
+      window.addEventListener('db-realtime', handleRealtime);
+      window.addEventListener('db-realtime-refresh', handleRealtimeRefresh);
     }
 
     return () => {
       isMounted = false;
       if (typeof window !== 'undefined') {
         window.removeEventListener('db-mutation', handleMutation);
+        window.removeEventListener('db-realtime', handleRealtime);
+        window.removeEventListener('db-realtime-refresh', handleRealtimeRefresh);
       }
     };
   }, [collectionName]);

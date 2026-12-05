@@ -7,6 +7,7 @@ import { DataService } from '@/services/data-service';
 import { getRoleModulePermission, mergeWithDefaultMatrix } from '@/lib/permissions';
 import { syncUserToBranchDevices } from '@/lib/zkteco-adms';
 import { generateNextStaffId } from '@/lib/staff-id-server';
+import { publishRealtimeEvent } from '@/lib/realtime-bus';
 
 async function getAuthorizedUserManager() {
   const cookieStore = await cookies();
@@ -127,6 +128,7 @@ export async function POST(request: Request) {
       status,
     }).catch(() => 0);
 
+    publishRealtimeEvent('users', created.id, 'create');
     return NextResponse.json({ data: { uid: created.id, ...created, branch: branch || null }, zktecoQueued }, { status: 201 });
   } catch (error: any) {
     console.error('[Admin Users POST] Error:', error);
@@ -202,6 +204,7 @@ export async function PATCH(request: Request) {
     const refreshed = await DataService.getUserById(uid).catch(() => null);
     await syncUserToBranchDevices((refreshed || { ...updated, branch: branchVal }) as any).catch(() => 0);
 
+    publishRealtimeEvent('users', updated.id, 'update');
     return NextResponse.json({ data: { uid: updated.id, ...updated, branch: branchVal ?? (refreshed as any)?.branch ?? null } });
   } catch (error: any) {
     console.error('[Admin Users PATCH] Error:', error);

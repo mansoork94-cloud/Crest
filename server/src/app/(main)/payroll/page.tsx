@@ -96,7 +96,7 @@ function formatAed(val: number): string {
 export default function PayrollPage() {
   const { toast } = useToast();
   const [month, setMonth] = useState(getCurrentMonth);
-  const [calcMode, setCalcMode] = useState<'deduct-absent' | 'pro-rata' | 'fixed'>('deduct-absent');
+  const [calcMode, setCalcMode] = useState<'deduct-absent' | 'pro-rata' | 'fixed'>('pro-rata');
   const [branchFilter, setBranchFilter] = useState('ALL');
   const [searchTerm, setSearchTerm] = useState('');
   const [isLoading, setIsLoading] = useState(true);
@@ -118,7 +118,7 @@ export default function PayrollPage() {
     housingAllowance: 0,
     transportAllowance: 0,
     otherAllowance: 0,
-    standardShiftHours: 9,
+    standardShiftHours: 8,
     overtimeHourlyRate: 0,
     bankName: '',
     iban: '',
@@ -228,7 +228,7 @@ export default function PayrollPage() {
       housingAllowance: existing?.housingAllowance || 0,
       transportAllowance: existing?.transportAllowance || 0,
       otherAllowance: existing?.otherAllowance || 0,
-      standardShiftHours: existing?.standardShiftHours || 9,
+      standardShiftHours: existing?.standardShiftHours || 8,
       overtimeHourlyRate: existing?.overtimeHourlyRate || 0,
       bankName: existing?.bankName || '',
       iban: existing?.iban || '',
@@ -772,7 +772,7 @@ export default function PayrollPage() {
               <Input
                 type="number"
                 value={salForm.standardShiftHours}
-                onChange={(e) => setSalForm((p) => ({ ...p, standardShiftHours: Number(e.target.value) || 9 }))}
+                onChange={(e) => setSalForm((p) => ({ ...p, standardShiftHours: Number(e.target.value) || 8 }))}
                 className="h-9 text-xs font-mono"
               />
             </div>

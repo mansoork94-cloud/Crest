@@ -3,6 +3,8 @@ import { DataService } from '@/services/data-service';
 import { verifyPassword, createSessionToken } from '@/lib/auth';
 import { COOKIE_NAME, sessionCookieOptions } from '@/lib/session-cookie';
 import { extractClientIp, recordUserDeviceLogin } from '@/lib/device-logins';
+import { notifyAdminsOnUserLogin } from '@/lib/admin-update-notifications';
+import { publishRealtimeEvent } from '@/lib/realtime-bus';
 
 export async function POST(request: Request) {
   try {
@@ -53,13 +55,30 @@ export async function POST(request: Request) {
     response.cookies.set(COOKIE_NAME, token, sessionCookieOptions(isHttps));
 
     // Record device & login metadata (also updates User.lastLoginAt)
+    const ipAddress = extractClientIp(request);
+    const userAgent = request.headers.get('user-agent') || '';
+    const displayName = user.displayName || `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email;
+    const rawDevice = deviceInfo && typeof deviceInfo === 'object' ? deviceInfo : null;
+
     await recordUserDeviceLogin({
       userId: user.id,
       userEmail: user.email,
-      userName: user.displayName || `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email,
-      deviceInfo: deviceInfo && typeof deviceInfo === 'object' ? deviceInfo : null,
-      ipAddress: extractClientIp(request),
-      userAgent: request.headers.get('user-agent') || '',
+      userName: displayName,
+      deviceInfo: rawDevice,
+      ipAddress,
+      userAgent,
+    }).catch(() => {});
+
+    publishRealtimeEvent('users', user.id, 'update');
+    publishRealtimeEvent('userDevices', user.id, 'update');
+
+    notifyAdminsOnUserLogin({
+      userId: user.id,
+      userName: displayName,
+      userEmail: user.email,
+      platform: String(rawDevice?.platform || 'Web'),
+      deviceModel: String(rawDevice?.deviceModel || (userAgent.includes('Windows') ? 'PC Browser (Windows)' : 'Web Browser')),
+      ipAddress,
     }).catch(() => {});
 
     return response;

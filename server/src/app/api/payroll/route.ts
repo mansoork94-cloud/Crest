@@ -201,7 +201,7 @@ export async function POST(request: Request) {
       housingAllowance: Math.max(0, Number(body?.housingAllowance) || 0),
       transportAllowance: Math.max(0, Number(body?.transportAllowance) || 0),
       otherAllowance: Math.max(0, Number(body?.otherAllowance) || 0),
-      standardShiftHours: Math.max(1, Number(body?.standardShiftHours) || 9),
+      standardShiftHours: Math.max(1, Number(body?.standardShiftHours) || 8),
       overtimeHourlyRate: Math.max(0, Number(body?.overtimeHourlyRate) || 0),
       bankName: String(body?.bankName || '').trim(),
       iban: String(body?.iban || '').trim(),
@@ -222,7 +222,7 @@ export async function POST(request: Request) {
     const now = new Date();
     const defaultMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
     const month = String(body?.month || defaultMonth).slice(0, 7);
-    const calcMode = String(body?.calcMode || 'deduct-absent').trim(); // 'deduct-absent' | 'pro-rata' | 'fixed'
+    const calcMode = String(body?.calcMode || 'pro-rata').trim(); // 'deduct-absent' | 'pro-rata' | 'fixed'
     const { start, end, workingDays, elapsedWorkingDays } = getMonthDateRange(month);
 
     DataService.invalidateCache('systemSettings');
@@ -271,7 +271,7 @@ export async function POST(request: Request) {
       const housingAllowance = sal?.housingAllowance || 0;
       const transportAllowance = sal?.transportAllowance || 0;
       const otherAllowance = sal?.otherAllowance || 0;
-      const standardShiftHours = sal?.standardShiftHours || 9;
+      const standardShiftHours = sal?.standardShiftHours || 8;
       const grossSalary = basicSalary + housingAllowance + transportAllowance + otherAllowance;
 
       const userAtt = attendanceRows.filter((a) => a.userId === uid);
