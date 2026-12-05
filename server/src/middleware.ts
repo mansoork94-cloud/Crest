@@ -45,6 +45,11 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
+  // ZKTeco ADMS / iClock hardware push endpoints must bypass session auth & client redirects
+  if (pathname.startsWith('/iclock/')) {
+    return NextResponse.next();
+  }
+
   if (pathname.startsWith('/api/')) {
     const origin = request.headers.get('origin');
     const allowed = origin && allowedOrigins.includes(origin);

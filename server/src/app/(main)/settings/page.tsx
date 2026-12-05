@@ -235,6 +235,16 @@ export default function SettingsPage() {
             permissionModule: 'settings_database',
           },
           {
+            id: 'zkteco-adms',
+            title: 'ZKTeco Attendance (ADMS Push)',
+            description: 'Direct ZKTeco biometric machine push integration (/iclock/cdata), device status, and punch logs.',
+            href: '/settings/zkteco',
+            icon: Server,
+            badge: 'ADMS Live',
+            adminOnly: true,
+            highlight: true,
+          },
+          {
             id: 'server-port',
             title: 'Server Port & Network',
             description: 'Configure on-premise HTTP port and local network access for desktop & mobile apps.',
