@@ -21,10 +21,32 @@ export interface ZktecoPunchLog {
   receivedAt: string;
 }
 
+export interface ZktecoCommand {
+  id: string;
+  sn: string;
+  command: string;
+  label: string;
+  status: 'pending' | 'sent' | 'ok' | 'error';
+  returnCode?: string;
+  createdAt: string;
+  sentAt?: string;
+  completedAt?: string;
+}
+
+export interface ZktecoDeviceUser {
+  pin: string;
+  name: string;
+  privilege: string;
+  card: string;
+  updatedAt: string;
+}
+
 export interface ZktecoStateDoc {
   id: string;
   devices: Record<string, ZktecoDeviceInfo>;
   logs: ZktecoPunchLog[];
+  commands: ZktecoCommand[];
+  deviceUsers: Record<string, ZktecoDeviceUser[]>;
 }
 
 const STATE_DOC_ID = 'zkteco-adms-state';
@@ -35,6 +57,11 @@ export async function getZktecoState(): Promise<ZktecoStateDoc> {
     id: STATE_DOC_ID,
     devices: (doc?.devices && typeof doc.devices === 'object' ? doc.devices : {}) as Record<string, ZktecoDeviceInfo>,
     logs: Array.isArray(doc?.logs) ? doc.logs : [],
+    commands: Array.isArray(doc?.commands) ? doc.commands : [],
+    deviceUsers: (doc?.deviceUsers && typeof doc.deviceUsers === 'object' ? doc.deviceUsers : {}) as Record<
+      string,
+      ZktecoDeviceUser[]
+    >,
   };
 }
 
@@ -44,6 +71,8 @@ async function saveZktecoState(state: ZktecoStateDoc) {
     id: STATE_DOC_ID,
     devices: state.devices,
     logs: state.logs.slice(0, 60),
+    commands: state.commands.slice(0, 80),
+    deviceUsers: state.deviceUsers,
   });
 }
 
@@ -204,4 +233,157 @@ export async function processZktecoAttLog(sn: string, rawBody: string, ip: strin
   }
 
   return processedCount;
+}
+
+export function buildPushUserCommand(
+  pin: string,
+  name: string,
+  privilege = '0',
+  card = '',
+  password = ''
+): string {
+  const safeName = name.replace(/[\t\r\n]/g, ' ').trim().slice(0, 24);
+  const safePin = pin.replace(/[\t\r\n]/g, '').trim();
+  const safeCard = card.replace(/[\t\r\n]/g, '').trim();
+  const safePass = password.replace(/[\t\r\n]/g, '').trim();
+  return `DATA UPDATE USERINFO PIN=${safePin}\tName=${safeName}\tPri=${privilege}\tPasswd=${safePass}\tCard=${safeCard}\tGrp=1\tTZ=0000000100000000`;
+}
+
+export function buildDeleteUserCommand(pin: string): string {
+  const safePin = pin.replace(/[\t\r\n]/g, '').trim();
+  return `DATA DELETE USERINFO PIN=${safePin}`;
+}
+
+export function buildDownloadUsersCommand(): string {
+  return 'DATA QUERY USERINFO';
+}
+
+export async function queueZktecoCommand(sn: string, command: string, label: string): Promise<ZktecoCommand> {
+  const state = await getZktecoState();
+  const cmdId = `${Date.now().toString().slice(-6)}${Math.floor(Math.random() * 90 + 10)}`;
+  const entry: ZktecoCommand = {
+    id: cmdId,
+    sn: sn.trim(),
+    command,
+    label,
+    status: 'pending',
+    createdAt: new Date().toISOString(),
+  };
+  state.commands.unshift(entry);
+  await saveZktecoState(state);
+  return entry;
+}
+
+export async function popPendingCommandsForDevice(sn: string): Promise<ZktecoCommand[]> {
+  if (!sn) return [];
+  const state = await getZktecoState();
+  const pending = state.commands.filter((c) => c.sn === sn && c.status === 'pending').slice(0, 10);
+  if (pending.length === 0) return [];
+
+  const now = new Date().toISOString();
+  const pendingIds = new Set(pending.map((c) => c.id));
+  state.commands = state.commands.map((c) =>
+    pendingIds.has(c.id) ? { ...c, status: 'sent', sentAt: now } : c
+  );
+  await saveZktecoState(state);
+  return pending;
+}
+
+export async function recordZktecoCommandResult(sn: string, rawBody: string) {
+  const lines = rawBody
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  if (lines.length === 0) return;
+
+  const state = await getZktecoState();
+  let changed = false;
+  const now = new Date().toISOString();
+
+  for (const line of lines) {
+    // Format: ID=123456&Return=0&CMD=DATA
+    const params = new URLSearchParams(line);
+    const id = params.get('ID') || params.get('id');
+    const ret = params.get('Return') ?? params.get('return');
+    if (!id) continue;
+
+    state.commands = state.commands.map((c) => {
+      if (c.id === id && (!sn || c.sn === sn)) {
+        changed = true;
+        return {
+          ...c,
+          status: ret === '0' ? 'ok' : 'error',
+          returnCode: ret ?? '',
+          completedAt: now,
+        };
+      }
+      return c;
+    });
+  }
+
+  if (changed) {
+    await saveZktecoState(state);
+  }
+}
+
+export async function processZktecoUserUpload(sn: string, rawBody: string, ip: string): Promise<number> {
+  const lines = rawBody
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  const state = await getZktecoState();
+  const deviceSn = sn || 'UNKNOWN';
+  const existingList = Array.isArray(state.deviceUsers[deviceSn]) ? [...state.deviceUsers[deviceSn]] : [];
+  const byPin = new Map<string, ZktecoDeviceUser>();
+  for (const u of existingList) {
+    byPin.set(u.pin, u);
+  }
+
+  let count = 0;
+  const now = new Date().toISOString();
+
+  for (const line of lines) {
+    // Handles: "USER PIN=101\tName=John\tPri=0\tPasswd=\tCard=..." or "PIN=101\tName=John..."
+    const cleaned = line.startsWith('USER ') ? line.slice(5) : line;
+    if (!cleaned.includes('PIN=')) continue;
+
+    const fields: Record<string, string> = {};
+    for (const part of cleaned.split('\t')) {
+      const idx = part.indexOf('=');
+      if (idx > 0) {
+        const key = part.slice(0, idx).trim().toUpperCase();
+        const val = part.slice(idx + 1).trim();
+        fields[key] = val;
+      }
+    }
+
+    const pin = fields['PIN'];
+    if (!pin) continue;
+
+    byPin.set(pin, {
+      pin,
+      name: fields['NAME'] || '',
+      privilege: fields['PRI'] || '0',
+      card: fields['CARD'] || '',
+      updatedAt: now,
+    });
+    count++;
+  }
+
+  state.deviceUsers[deviceSn] = Array.from(byPin.values()).sort((a, b) =>
+    a.pin.localeCompare(b.pin, undefined, { numeric: true })
+  );
+
+  const prevDev = state.devices[deviceSn];
+  state.devices[deviceSn] = {
+    sn: deviceSn,
+    ip: ip || prevDev?.ip || 'unknown',
+    lastSeenAt: now,
+    totalPunches: prevDev?.totalPunches || 0,
+    lastTable: 'USERINFO',
+  };
+
+  await saveZktecoState(state);
+  return count;
 }

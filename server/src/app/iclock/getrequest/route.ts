@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { recordZktecoHeartbeat } from '@/lib/zkteco-adms';
+import { popPendingCommandsForDevice, recordZktecoHeartbeat } from '@/lib/zkteco-adms';
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -8,7 +8,13 @@ export async function GET(request: Request) {
 
   await recordZktecoHeartbeat(sn, ip, 'HEARTBEAT').catch(() => {});
 
-  return new NextResponse('OK', {
+  const commands = await popPendingCommandsForDevice(sn).catch(() => []);
+  const body =
+    commands.length > 0
+      ? commands.map((c) => `C:${c.id}:${c.command}`).join('\n') + '\n'
+      : 'OK';
+
+  return new NextResponse(body, {
     status: 200,
     headers: { 'Content-Type': 'text/plain; charset=utf-8' },
   });

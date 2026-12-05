@@ -13,6 +13,10 @@ import {
   Send,
   Copy,
   Clock,
+  UserPlus,
+  Download,
+  Trash2,
+  Terminal,
 } from 'lucide-react';
 import { PageHeroBanner, MatrixKpiCard, MatrixKpiGrid } from '@/components/layout/page-hero-banner';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -42,10 +46,41 @@ interface ZktecoPunchLog {
   receivedAt: string;
 }
 
+interface ZktecoCommand {
+  id: string;
+  sn: string;
+  command: string;
+  label: string;
+  status: 'pending' | 'sent' | 'ok' | 'error';
+  returnCode?: string;
+  createdAt: string;
+  sentAt?: string;
+  completedAt?: string;
+}
+
+interface ZktecoDeviceUser {
+  pin: string;
+  name: string;
+  privilege: string;
+  card: string;
+  updatedAt: string;
+}
+
+interface StaffOption {
+  id: string;
+  displayName: string | null;
+  email: string;
+  staffId: string | null;
+  role: string;
+}
+
 export default function ZktecoSettingsPage() {
   const { toast } = useToast();
   const [devices, setDevices] = useState<ZktecoDeviceInfo[]>([]);
   const [logs, setLogs] = useState<ZktecoPunchLog[]>([]);
+  const [commands, setCommands] = useState<ZktecoCommand[]>([]);
+  const [deviceUsersMap, setDeviceUsersMap] = useState<Record<string, ZktecoDeviceUser[]>>({});
+  const [staffList, setStaffList] = useState<StaffOption[]>([]);
   const [staffWithId, setStaffWithId] = useState(0);
   const [totalActiveStaff, setTotalActiveStaff] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
@@ -54,6 +89,15 @@ export default function ZktecoSettingsPage() {
   const [isSendingTest, setIsSendingTest] = useState(false);
   const [originHost, setOriginHost] = useState('');
   const [originPort, setOriginPort] = useState('443');
+
+  // Push user & device user management state
+  const [selectedDeviceSn, setSelectedDeviceSn] = useState('');
+  const [pushPin, setPushPin] = useState('');
+  const [pushName, setPushName] = useState('');
+  const [pushCard, setPushCard] = useState('');
+  const [pushPrivilege, setPushPrivilege] = useState('0');
+  const [isPushingUser, setIsPushingUser] = useState(false);
+  const [isDownloadingUsers, setIsDownloadingUsers] = useState(false);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -68,10 +112,19 @@ export default function ZktecoSettingsPage() {
       const res = await fetch('/api/zkteco/status');
       if (!res.ok) throw new Error('Failed to load ZKTeco status');
       const data = await res.json();
-      setDevices(data.devices || []);
+      const loadedDevices: ZktecoDeviceInfo[] = data.devices || [];
+      setDevices(loadedDevices);
       setLogs(data.logs || []);
+      setCommands(data.commands || []);
+      setDeviceUsersMap(data.deviceUsers || {});
+      setStaffList(data.staff || []);
       setStaffWithId(data.staffWithId || 0);
       setTotalActiveStaff(data.totalActiveStaff || 0);
+      setSelectedDeviceSn((prev) => {
+        if (prev && loadedDevices.some((d) => d.sn === prev)) return prev;
+        const realDev = loadedDevices.find((d) => !d.sn.startsWith('SIMULATOR') && !d.sn.startsWith('TEST'));
+        return realDev?.sn || loadedDevices[0]?.sn || '';
+      });
     } catch (err: any) {
       toast({ variant: 'destructive', title: 'Error', description: err?.message || 'Unable to fetch ADMS status.' });
     } finally {
@@ -110,6 +163,130 @@ export default function ZktecoSettingsPage() {
     navigator.clipboard?.writeText(value);
     toast({ title: 'Copied', description: `${label} copied to clipboard.` });
   };
+
+  const handleSelectStaffToPush = (staffIdValue: string) => {
+    const found = staffList.find((s) => s.id === staffIdValue);
+    if (!found) return;
+    setPushPin(found.staffId || '');
+    setPushName((found.displayName || found.email || '').slice(0, 24));
+  };
+
+  const handlePushUserToDevice = async () => {
+    if (!selectedDeviceSn) {
+      toast({ variant: 'destructive', title: 'Select a target ZKTeco device first.' });
+      return;
+    }
+    if (!pushPin.trim() || !pushName.trim()) {
+      toast({ variant: 'destructive', title: 'PIN and Name are required.' });
+      return;
+    }
+    setIsPushingUser(true);
+    try {
+      const res = await fetch('/api/zkteco/status', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'push-user',
+          sn: selectedDeviceSn,
+          pin: pushPin.trim(),
+          name: pushName.trim(),
+          card: pushCard.trim(),
+          privilege: pushPrivilege,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to queue push user command');
+      toast({
+        title: 'User Push Queued',
+        description: `User ${pushPin.trim()} (${pushName.trim()}) will be added to ${selectedDeviceSn} on its next heartbeat (~10s).`,
+      });
+      setPushPin('');
+      setPushName('');
+      setPushCard('');
+      await loadStatus();
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'Push Failed', description: err?.message || 'Could not queue command.' });
+    } finally {
+      setIsPushingUser(false);
+    }
+  };
+
+  const handleDownloadUsersFromDevice = async (snOverride?: string) => {
+    const targetSn = snOverride || selectedDeviceSn;
+    if (!targetSn) {
+      toast({ variant: 'destructive', title: 'Select a ZKTeco device first.' });
+      return;
+    }
+    setIsDownloadingUsers(true);
+    try {
+      const res = await fetch('/api/zkteco/status', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'download-users', sn: targetSn }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to queue download users command');
+      toast({
+        title: 'Download Users Queued',
+        description: `Requested user list from ${targetSn}. Wait 10–20 seconds and click Refresh.`,
+      });
+      await loadStatus();
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'Download Failed', description: err?.message || 'Could not queue command.' });
+    } finally {
+      setIsDownloadingUsers(false);
+    }
+  };
+
+  const handleDeleteDeviceUser = async (sn: string, pin: string) => {
+    try {
+      const res = await fetch('/api/zkteco/status', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'delete-user', sn, pin }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to queue delete command');
+      toast({
+        title: 'Delete User Queued',
+        description: `Queued removal of PIN ${pin} from ${sn}.`,
+      });
+      await loadStatus();
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'Delete Failed', description: err?.message || 'Could not queue command.' });
+    }
+  };
+
+  const handleExportDeviceUsersCsv = () => {
+    const rows = deviceUsersMap[selectedDeviceSn] || [];
+    if (rows.length === 0) return;
+    const header = ['Device SN', 'PIN', 'Name', 'Privilege', 'Card', 'Matched CREST Staff'];
+    const csvLines = [
+      header.join(','),
+      ...rows.map((u) => {
+        const matched = staffList.find(
+          (s) => s.staffId && s.staffId.trim().replace(/^0+/, '').toLowerCase() === u.pin.trim().replace(/^0+/, '').toLowerCase()
+        );
+        return [
+          selectedDeviceSn,
+          u.pin,
+          `"${(u.name || '').replace(/"/g, '""')}"`,
+          u.privilege === '14' ? 'Admin' : 'User',
+          u.card || '',
+          `"${(matched?.displayName || '').replace(/"/g, '""')}"`,
+        ].join(',');
+      }),
+    ];
+    const blob = new Blob([csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `zkteco-users-${selectedDeviceSn || 'device'}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const selectedDeviceUsers = selectedDeviceSn ? deviceUsersMap[selectedDeviceSn] || [] : [];
 
   const matchedCount = logs.filter((l) => l.action === 'check-in' || l.action === 'check-out').length;
   const unmatchedCount = logs.filter((l) => l.action === 'unmatched-pin').length;
@@ -245,6 +422,318 @@ export default function ZktecoSettingsPage() {
           </CardContent>
         </Card>
       </div>
+
+      <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+        <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3 px-4 sm:px-5">
+          <CardTitle className="text-sm font-bold text-gray-900">Connected ZKTeco Devices</CardTitle>
+          <CardDescription className="text-xs">Terminals that have communicated with this server via ADMS (/iclock/cdata or /iclock/getrequest).</CardDescription>
+        </CardHeader>
+        <CardContent className="p-0">
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
+                <TableRow className="hover:bg-transparent border-none">
+                  <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Serial Number (SN)</TableHead>
+                  <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">IP Address</TableHead>
+                  <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Last Event</TableHead>
+                  <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Total Punches</TableHead>
+                  <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Last Seen</TableHead>
+                  <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 text-right">Status</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {devices.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={6} className="text-center py-8 text-xs text-gray-400">
+                      <Server className="h-5 w-5 mx-auto mb-1.5 opacity-40" />
+                      No ZKTeco devices have connected yet.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  devices.map((dev) => {
+                    const lastSeenMs = dev.lastSeenAt ? new Date(dev.lastSeenAt).getTime() : 0;
+                    const isOnline = lastSeenMs > 0 && Date.now() - lastSeenMs < 5 * 60 * 1000;
+                    return (
+                      <TableRow key={dev.sn} className="text-xs">
+                        <TableCell className="font-mono font-bold text-gray-900">{dev.sn}</TableCell>
+                        <TableCell className="font-mono text-gray-600">{dev.ip || '—'}</TableCell>
+                        <TableCell className="text-gray-600">{dev.lastTable || 'Heartbeat'}</TableCell>
+                        <TableCell className="font-mono font-bold text-gray-800">{dev.totalPunches ?? 0}</TableCell>
+                        <TableCell className="font-mono text-gray-600">
+                          {dev.lastSeenAt ? new Date(dev.lastSeenAt).toLocaleString() : '—'}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="inline-flex items-center gap-2">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                setSelectedDeviceSn(dev.sn);
+                                handleDownloadUsersFromDevice(dev.sn);
+                              }}
+                              disabled={isDownloadingUsers}
+                              className="h-7 px-2.5 text-[11px] font-semibold rounded-lg"
+                            >
+                              <Download className="h-3 w-3 mr-1" />
+                              Download Users
+                            </Button>
+                            {isOnline ? (
+                              <Badge className="bg-emerald-50 text-[#2e5b3e] border border-emerald-200 text-[10px]">Online</Badge>
+                            ) : (
+                              <Badge variant="secondary" className="text-[10px]">Idle</Badge>
+                            )}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <Card className="lg:col-span-5 rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+          <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3 px-4 sm:px-5">
+            <CardTitle className="text-sm font-bold text-gray-900 flex items-center gap-2">
+              <UserPlus className="h-4 w-4 text-[#2e5b3e]" />
+              Push / Add User to Device
+            </CardTitle>
+            <CardDescription className="text-xs">
+              Send a new or updated user directly to your ZKTeco terminal over ADMS.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="p-4 sm:p-5 space-y-3">
+            <div className="space-y-2">
+              <Select value={selectedDeviceSn} onValueChange={setSelectedDeviceSn}>
+                <SelectTrigger className="h-9 text-xs rounded-lg">
+                  <SelectValue placeholder="Select target ZKTeco device..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {devices.map((d) => (
+                    <SelectItem key={d.sn} value={d.sn} className="text-xs font-mono">
+                      {d.sn} ({d.ip || 'device'})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Select onValueChange={handleSelectStaffToPush}>
+                <SelectTrigger className="h-9 text-xs rounded-lg">
+                  <SelectValue placeholder="Pick CREST staff to auto-fill (optional)..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {staffList.map((s) => (
+                    <SelectItem key={s.id} value={s.id} className="text-xs">
+                      {s.displayName || s.email} {s.staffId ? `(ID: ${s.staffId})` : '(No Staff ID)'}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <div className="grid grid-cols-2 gap-2">
+                <Input
+                  value={pushPin}
+                  onChange={(e) => setPushPin(e.target.value)}
+                  placeholder="PIN / Staff ID *"
+                  className="h-9 text-xs rounded-lg font-mono"
+                />
+                <Input
+                  value={pushName}
+                  onChange={(e) => setPushName(e.target.value)}
+                  placeholder="User Name *"
+                  className="h-9 text-xs rounded-lg"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <Input
+                  value={pushCard}
+                  onChange={(e) => setPushCard(e.target.value)}
+                  placeholder="Card Number (optional)"
+                  className="h-9 text-xs rounded-lg font-mono"
+                />
+                <Select value={pushPrivilege} onValueChange={setPushPrivilege}>
+                  <SelectTrigger className="h-9 text-xs rounded-lg">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="0" className="text-xs">Normal User</SelectItem>
+                    <SelectItem value="14" className="text-xs">Device Admin</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <Button
+                type="button"
+                onClick={handlePushUserToDevice}
+                disabled={isPushingUser || !selectedDeviceSn || !pushPin.trim() || !pushName.trim()}
+                className="w-full h-9 text-xs font-bold rounded-lg bg-[#2e5b3e] hover:bg-[#234730] text-white"
+              >
+                <UserPlus className="h-3.5 w-3.5 mr-1.5" />
+                {isPushingUser ? 'Queueing...' : 'Push User to Device'}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="lg:col-span-7 rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+          <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3 px-4 sm:px-5 flex flex-row items-center justify-between gap-2">
+            <div>
+              <CardTitle className="text-sm font-bold text-gray-900">
+                Device Users {selectedDeviceSn ? `(${selectedDeviceSn})` : ''}
+              </CardTitle>
+              <CardDescription className="text-xs">
+                Users downloaded from the selected ZKTeco terminal ({selectedDeviceUsers.length} synced).
+              </CardDescription>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => handleDownloadUsersFromDevice()}
+                disabled={isDownloadingUsers || !selectedDeviceSn}
+                className="h-8 px-3 text-xs font-semibold rounded-lg"
+              >
+                <Download className="h-3.5 w-3.5 mr-1.5" />
+                {isDownloadingUsers ? 'Requesting...' : 'Download from Device'}
+              </Button>
+              {selectedDeviceUsers.length > 0 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleExportDeviceUsersCsv}
+                  className="h-8 px-3 text-xs font-semibold rounded-lg"
+                >
+                  Export CSV
+                </Button>
+              )}
+            </div>
+          </CardHeader>
+          <CardContent className="p-0">
+            <div className="overflow-x-auto max-h-80">
+              <Table>
+                <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
+                  <TableRow className="hover:bg-transparent border-none">
+                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">PIN</TableHead>
+                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Device Name</TableHead>
+                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Role</TableHead>
+                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Matched CREST Staff</TableHead>
+                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 text-right">Action</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {selectedDeviceUsers.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={5} className="text-center py-8 text-xs text-gray-400">
+                        Click <strong>Download from Device</strong> above, wait 10–20 seconds, then click <strong>Refresh</strong>.
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    selectedDeviceUsers.map((u) => {
+                      const matched = staffList.find(
+                        (s) =>
+                          s.staffId &&
+                          s.staffId.trim().replace(/^0+/, '').toLowerCase() === u.pin.trim().replace(/^0+/, '').toLowerCase()
+                      );
+                      return (
+                        <TableRow key={u.pin} className="text-xs">
+                          <TableCell className="font-mono font-bold text-gray-900">{u.pin}</TableCell>
+                          <TableCell className="font-medium text-gray-800">{u.name || '—'}</TableCell>
+                          <TableCell>
+                            <Badge variant="secondary" className="text-[10px]">
+                              {u.privilege === '14' ? 'Admin' : 'User'}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-gray-700">
+                            {matched ? (
+                              <span className="text-[#2e5b3e] font-medium">{matched.displayName || matched.email}</span>
+                            ) : (
+                              <span className="text-amber-600">Unmatched</span>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7 text-red-600 hover:text-red-700 hover:bg-red-50"
+                              title={`Remove PIN ${u.pin} from ${selectedDeviceSn}`}
+                              onClick={() => handleDeleteDeviceUser(selectedDeviceSn, u.pin)}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {commands.length > 0 && (
+        <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+          <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3 px-4 sm:px-5">
+            <CardTitle className="text-sm font-bold text-gray-900 flex items-center gap-2">
+              <Terminal className="h-4 w-4 text-[#2e5b3e]" />
+              Recent Device Commands
+            </CardTitle>
+            <CardDescription className="text-xs">
+              ADMS commands queued for your ZKTeco terminals (picked up automatically on heartbeat).
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="p-0">
+            <div className="overflow-x-auto max-h-60">
+              <Table>
+                <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
+                  <TableRow className="hover:bg-transparent border-none">
+                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Cmd ID</TableHead>
+                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Device SN</TableHead>
+                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Action</TableHead>
+                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Queued At</TableHead>
+                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 text-right">Status</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {commands.slice(0, 15).map((cmd) => (
+                    <TableRow key={cmd.id} className="text-xs">
+                      <TableCell className="font-mono text-gray-500">{cmd.id}</TableCell>
+                      <TableCell className="font-mono font-bold text-gray-800">{cmd.sn}</TableCell>
+                      <TableCell className="text-gray-800">{cmd.label}</TableCell>
+                      <TableCell className="font-mono text-gray-500">{new Date(cmd.createdAt).toLocaleString()}</TableCell>
+                      <TableCell className="text-right">
+                        {cmd.status === 'ok' && (
+                          <Badge className="bg-emerald-50 text-[#2e5b3e] border border-emerald-200 text-[10px]">Completed</Badge>
+                        )}
+                        {cmd.status === 'sent' && (
+                          <Badge className="bg-blue-50 text-blue-700 border border-blue-200 text-[10px]">Sent to Device</Badge>
+                        )}
+                        {cmd.status === 'pending' && (
+                          <Badge className="bg-amber-50 text-amber-800 border border-amber-200 text-[10px]">Pending</Badge>
+                        )}
+                        {cmd.status === 'error' && (
+                          <Badge className="bg-red-50 text-red-700 border border-red-200 text-[10px]">
+                            Error ({cmd.returnCode || '?'})
+                          </Badge>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
         <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3 px-4 sm:px-5">

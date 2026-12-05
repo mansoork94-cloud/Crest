@@ -2,7 +2,14 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { verifySessionToken } from '@/lib/auth';
 import { db } from '@/lib/db';
-import { getZktecoState, processZktecoAttLog } from '@/lib/zkteco-adms';
+import {
+  buildDeleteUserCommand,
+  buildDownloadUsersCommand,
+  buildPushUserCommand,
+  getZktecoState,
+  processZktecoAttLog,
+  queueZktecoCommand,
+} from '@/lib/zkteco-adms';
 
 async function requireAdminOrManager() {
   const cookieStore = await cookies();
@@ -29,6 +36,9 @@ export async function GET() {
   return NextResponse.json({
     devices: Object.values(state.devices),
     logs: state.logs,
+    commands: state.commands,
+    deviceUsers: state.deviceUsers,
+    staff,
     staffWithId: staff.filter((s) => Boolean(s.staffId?.trim())).length,
     totalActiveStaff: staff.length,
   });
@@ -39,6 +49,43 @@ export async function POST(request: Request) {
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   const body = await request.json().catch(() => ({}));
+  const action = String(body?.action || 'simulate').trim();
+
+  if (action === 'push-user') {
+    const sn = String(body?.sn || '').trim();
+    const pin = String(body?.pin || '').trim();
+    const name = String(body?.name || '').trim();
+    const privilege = String(body?.privilege || '0').trim();
+    const card = String(body?.card || '').trim();
+    if (!sn || !pin || !name) {
+      return NextResponse.json({ error: 'Device SN, PIN, and Name are required' }, { status: 400 });
+    }
+    const cmdStr = buildPushUserCommand(pin, name, privilege, card);
+    const cmd = await queueZktecoCommand(sn, cmdStr, `Push User ${pin} (${name})`);
+    return NextResponse.json({ success: true, command: cmd });
+  }
+
+  if (action === 'delete-user') {
+    const sn = String(body?.sn || '').trim();
+    const pin = String(body?.pin || '').trim();
+    if (!sn || !pin) {
+      return NextResponse.json({ error: 'Device SN and PIN are required' }, { status: 400 });
+    }
+    const cmdStr = buildDeleteUserCommand(pin);
+    const cmd = await queueZktecoCommand(sn, cmdStr, `Delete User ${pin}`);
+    return NextResponse.json({ success: true, command: cmd });
+  }
+
+  if (action === 'download-users') {
+    const sn = String(body?.sn || '').trim();
+    if (!sn) {
+      return NextResponse.json({ error: 'Device SN is required' }, { status: 400 });
+    }
+    const cmdStr = buildDownloadUsersCommand();
+    const cmd = await queueZktecoCommand(sn, cmdStr, `Download Users from ${sn}`);
+    return NextResponse.json({ success: true, command: cmd });
+  }
+
   const pin = String(body?.pin || '').trim();
   const statusCode = String(body?.statusCode || '0').trim();
   const sn = String(body?.sn || 'SIMULATOR-01').trim();
