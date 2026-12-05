@@ -95,12 +95,12 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(`${clientUrl}${pathname}${search}`, 307);
   }
 
-  return withCors(NextResponse.next());
+  return NextResponse.next();
 }
 
 export const config = {
   // Skip Next.js internals and static files so they are always served directly.
   matcher: [
-    '/((?!_next|favicon\\.ico|sw\\.js|workbox-.*|manifest\\.json|icons/|.*\\.(?:png|jpg|jpeg|gif|svg|webp|ico|js|css|txt|woff2?))$).*',
+    '/((?!_next|favicon\\.ico|sw\\.js|workbox-.*|manifest\\.json|icons/|.*\\.(?:png|jpg|jpeg|gif|svg|webp|ico|js|css|txt|woff2?)$).*)',
   ],
 };
