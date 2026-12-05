@@ -3,7 +3,10 @@ import { cookies } from 'next/headers';
 import { randomUUID } from 'crypto';
 import { verifySessionToken, hashPassword } from '@/lib/auth';
 import { db } from '@/lib/db';
+import { DataService } from '@/services/data-service';
 import { getRoleModulePermission, mergeWithDefaultMatrix } from '@/lib/permissions';
+import { syncUserToBranchDevices } from '@/lib/zkteco-adms';
+import { generateNextStaffId } from '@/lib/staff-id-server';
 
 async function getAuthorizedUserManager() {
   const cookieStore = await cookies();
@@ -18,15 +21,10 @@ async function getAuthorizedUserManager() {
   }
   if (!user || user.status === 'inactive' || user.status === 'disabled') return null;
 
-  const companyProfileRow = await db.companyProfile.findFirst().catch(() => null);
-  let rawMatrix: any = null;
-  try {
-    const pm = (companyProfileRow as any)?.permissionMatrix;
-    rawMatrix = typeof pm === 'string' ? JSON.parse(pm) : pm;
-  } catch {
-    rawMatrix = null;
-  }
-  const matrix = mergeWithDefaultMatrix(rawMatrix);
+  if (user.role === 'admin') return user;
+
+  const permDoc = await DataService.getDoc('rolePermissions', 'matrix').catch(() => null);
+  const matrix = mergeWithDefaultMatrix(permDoc?.matrix || permDoc);
   const mobilePerm = getRoleModulePermission(matrix, user.role, 'mobile_user_management');
   const webPerm = getRoleModulePermission(matrix, user.role, 'users');
 
@@ -55,8 +53,14 @@ export async function POST(request: Request) {
     const body = await request.json();
     const email = String(body.email || '').trim().toLowerCase();
     const password = String(body.password || '').trim();
-    const displayName = String(body.displayName || '').trim();
+    const inputFirst = String(body.firstName || '').trim();
+    const inputLast = String(body.lastName || '').trim();
+    const combinedInput = `${inputFirst} ${inputLast}`.trim();
+    const displayName = String(body.displayName || combinedInput).trim();
     const phoneNumber = String(body.phoneNumber || '').trim();
+    const rawStaffId = String(body.staffId || '').trim();
+    const staffId = rawStaffId || (await generateNextStaffId());
+    const branch = String(body.branch || '').trim();
     const roleRaw = String(body.role || 'project staff').trim().toLowerCase();
     const role = VALID_ROLES.has(roleRaw) ? roleRaw : 'project staff';
     const statusRaw = String(body.status || 'active').trim().toLowerCase();
@@ -69,7 +73,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Password must be at least 6 characters.' }, { status: 400 });
     }
     if (!displayName) {
-      return NextResponse.json({ error: 'Display name is required.' }, { status: 400 });
+      return NextResponse.json({ error: 'First name / Display name is required.' }, { status: 400 });
     }
 
     const existing = await db.user.findUnique({ where: { email } });
@@ -78,8 +82,8 @@ export async function POST(request: Request) {
     }
 
     const nameParts = displayName.split(/\s+/);
-    const firstName = nameParts[0] || displayName;
-    const lastName = nameParts.slice(1).join(' ');
+    const firstName = inputFirst || nameParts[0] || displayName;
+    const lastName = inputLast || (inputFirst ? '' : nameParts.slice(1).join(' '));
     const passwordHash = await hashPassword(password);
 
     const created = await db.user.create({
@@ -91,6 +95,7 @@ export async function POST(request: Request) {
         lastName,
         displayName,
         phoneNumber: phoneNumber || null,
+        staffId: staffId || null,
         role,
         status,
         dutyStatus: 'on-duty',
@@ -100,12 +105,29 @@ export async function POST(request: Request) {
         email: true,
         displayName: true,
         phoneNumber: true,
+        staffId: true,
         role: true,
         status: true,
       },
     });
 
-    return NextResponse.json({ data: { uid: created.id, ...created } }, { status: 201 });
+    if (branch) {
+      await db.$executeRawUnsafe('UPDATE `User` SET `branch` = ? WHERE `id` = ?', branch, created.id).catch(() => {});
+    }
+    DataService.invalidateCache('users');
+
+    const zktecoQueued = await syncUserToBranchDevices({
+      staffId: staffId || null,
+      displayName,
+      firstName,
+      lastName,
+      email,
+      role,
+      branch: branch || null,
+      status,
+    }).catch(() => 0);
+
+    return NextResponse.json({ data: { uid: created.id, ...created, branch: branch || null }, zktecoQueued }, { status: 201 });
   } catch (error: any) {
     console.error('[Admin Users POST] Error:', error);
     return NextResponse.json({ error: error?.message || 'Failed to create user' }, { status: 500 });
@@ -141,6 +163,11 @@ export async function PATCH(request: Request) {
     if (typeof body.phoneNumber === 'string') {
       updates.phoneNumber = body.phoneNumber.trim() || null;
     }
+    if (typeof body.staffId === 'string') {
+      updates.staffId = body.staffId.trim() || null;
+    }
+    const hasBranch = typeof body.branch === 'string';
+    const branchVal = hasBranch ? (body.branch.trim() || null) : undefined;
     if (typeof body.role === 'string') {
       const r = body.role.trim().toLowerCase();
       if (VALID_ROLES.has(r)) updates.role = r;
@@ -161,12 +188,21 @@ export async function PATCH(request: Request) {
         email: true,
         displayName: true,
         phoneNumber: true,
+        staffId: true,
         role: true,
         status: true,
       },
     });
 
-    return NextResponse.json({ data: { uid: updated.id, ...updated } });
+    if (hasBranch) {
+      await db.$executeRawUnsafe('UPDATE `User` SET `branch` = ? WHERE `id` = ?', branchVal, uid).catch(() => {});
+    }
+    DataService.invalidateCache('users');
+
+    const refreshed = await DataService.getUserById(uid).catch(() => null);
+    await syncUserToBranchDevices((refreshed || { ...updated, branch: branchVal }) as any).catch(() => 0);
+
+    return NextResponse.json({ data: { uid: updated.id, ...updated, branch: branchVal ?? (refreshed as any)?.branch ?? null } });
   } catch (error: any) {
     console.error('[Admin Users PATCH] Error:', error);
     return NextResponse.json({ error: error?.message || 'Failed to update user' }, { status: 500 });

@@ -819,12 +819,6 @@ export default function UsersPage() {
               <KeyRound className="mr-1.5 h-4 w-4" />
               Change All Passwords
             </Button>
-            <Button asChild className="rounded-xl px-4 h-9 text-xs font-bold bg-white text-[#1d442d] hover:bg-emerald-50 shadow-xs transition-all">
-              <Link href="/signup">
-                <Plus className="mr-1.5 h-4 w-4" />
-                Add New User
-              </Link>
-            </Button>
           </>
         }
       />

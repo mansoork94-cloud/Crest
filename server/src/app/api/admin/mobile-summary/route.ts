@@ -4,6 +4,7 @@ import { verifySessionToken } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { getRoleModulePermission, mergeWithDefaultMatrix } from '@/lib/permissions';
 import { getLatestDeviceByUser } from '@/lib/device-logins';
+import { DataService } from '@/services/data-service';
 
 async function getAuthenticatedAdmin() {
   const cookieStore = await cookies();
@@ -53,6 +54,7 @@ export async function GET() {
           displayName: true,
           photoURL: true,
           phoneNumber: true,
+          staffId: true,
           jobTitle: true,
           role: true,
           status: true,
@@ -99,7 +101,13 @@ export async function GET() {
       }),
     ]);
 
-    const latestDeviceMap = await getLatestDeviceByUser().catch(() => ({} as Record<string, any>));
+    const [latestDeviceMap, branchRows, permDoc, companyProfileRow] = await Promise.all([
+      getLatestDeviceByUser().catch(() => ({} as Record<string, any>)),
+      db.$queryRawUnsafe<Array<{ id: string; branch: string | null }>>('SELECT `id`, `branch` FROM `User`').catch(() => []),
+      DataService.getDoc('rolePermissions', 'matrix').catch(() => null),
+      db.companyProfile.findFirst().catch(() => null),
+    ]);
+    const branchById = new Map(branchRows.map((r) => [r.id, r.branch || '']));
 
     const userMap = new Map(
       users.map((u) => {
@@ -112,6 +120,8 @@ export async function GET() {
             displayName: u.displayName || `${u.firstName || ''} ${u.lastName || ''}`.trim() || u.email,
             photoURL: u.photoURL || null,
             phoneNumber: u.phoneNumber || '',
+            staffId: u.staffId || '',
+            branch: branchById.get(u.id) || (u as any).branch || '',
             jobTitle: u.jobTitle || '',
             role: u.role,
             status: u.status,
@@ -172,20 +182,31 @@ export async function GET() {
       };
     });
 
-    const companyProfileRow = await db.companyProfile.findFirst().catch(() => null);
-    let rawMatrix: any = null;
-    try {
-      const pm = (companyProfileRow as any)?.permissionMatrix;
-      rawMatrix = typeof pm === 'string' ? JSON.parse(pm) : pm;
-    } catch {
-      rawMatrix = null;
-    }
+    const rawMatrix = permDoc?.matrix || permDoc || null;
     const matrix = mergeWithDefaultMatrix(rawMatrix);
     const canCreateModules = getRoleModulePermission(matrix, admin.role, 'mobile_module_create') !== 'none';
-    const canManageUsers = getRoleModulePermission(matrix, admin.role, 'mobile_user_management') !== 'none';
+    const canManageUsers =
+      String(admin.role || '').toLowerCase() === 'admin' ||
+      getRoleModulePermission(matrix, admin.role, 'mobile_user_management') !== 'none';
+
+    const branchOptions: string[] = [
+      companyProfileRow?.city ? `Main Branch (${companyProfileRow.city})` : 'Main Branch',
+    ];
+    const rawBranches = Array.isArray((companyProfileRow as any)?.branches)
+      ? (companyProfileRow as any).branches
+      : [];
+    for (const b of rawBranches) {
+      const bName = String(b?.name || '').trim();
+      if (!bName) continue;
+      const bCity = String(b?.city || '').trim();
+      const label =
+        bCity && !bName.toLowerCase().includes(bCity.toLowerCase()) ? `${bName} (${bCity})` : bName;
+      if (!branchOptions.includes(label)) branchOptions.push(label);
+    }
 
     return NextResponse.json({
       date: todayStr,
+      branches: branchOptions,
       mobilePermissions: {
         canCreateModules,
         canManageUsers,

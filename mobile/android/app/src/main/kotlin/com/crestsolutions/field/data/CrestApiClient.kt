@@ -116,7 +116,7 @@ class CrestApiClient(context: Context) {
             put("platform", "Android")
             put("deviceModel", deviceModel.ifBlank { "Android Device" })
             put("osVersion", "Android ${Build.VERSION.RELEASE ?: ""}".trim())
-            put("appVersion", "4.7")
+            put("appVersion", "4.8")
         }
         val payload = JSONObject().apply {
             put("email", email.trim())
@@ -1638,6 +1638,8 @@ class CrestApiClient(context: Context) {
                     email = u.optString("email"),
                     displayName = u.optString("displayName", u.optString("email")),
                     phoneNumber = u.optString("phoneNumber", ""),
+                    staffId = u.optString("staffId", ""),
+                    branch = u.optString("branch", ""),
                     jobTitle = u.optString("jobTitle", ""),
                     role = u.optString("role", "project staff"),
                     status = u.optString("status", "active"),
@@ -1740,8 +1742,14 @@ class CrestApiClient(context: Context) {
             )
         }
 
+        val branchesArr = o.optJSONArray("branches") ?: JSONArray()
+        val branchesList = (0 until branchesArr.length()).mapNotNull { i ->
+            branchesArr.optString(i).takeIf { it.isNotBlank() && it != "null" }
+        }
+
         AdminMobileSummary(
             date = o.optString("date", ""),
+            branches = branchesList,
             users = parseUsers(o.optJSONArray("users")),
             liveAttendance = liveList,
             notCheckedIn = parseUsers(o.optJSONArray("notCheckedIn")),
@@ -1956,20 +1964,28 @@ class CrestApiClient(context: Context) {
     }
 
     suspend fun createAdminUser(
-        displayName: String,
+        firstName: String,
+        lastName: String,
         email: String,
         password: String,
         role: String,
         phoneNumber: String,
-        status: String
+        status: String,
+        staffId: String = "",
+        branch: String = ""
     ): Result<Unit> = runCatching {
+        val fullName = listOf(firstName.trim(), lastName.trim()).filter { it.isNotEmpty() }.joinToString(" ")
         val payload = JSONObject().apply {
-            put("displayName", displayName.trim())
+            put("firstName", firstName.trim())
+            put("lastName", lastName.trim())
+            put("displayName", fullName)
             put("email", email.trim().lowercase())
-            put("password", password)
+            put("password", password.trim())
             put("role", role)
             put("phoneNumber", phoneNumber.trim())
             put("status", status)
+            if (staffId.isNotBlank()) put("staffId", staffId.trim())
+            if (branch.isNotBlank()) put("branch", branch.trim())
         }
         val res = request("POST", "/api/admin/users", payload)
         if (res.code !in 200..299) {
@@ -1980,18 +1996,26 @@ class CrestApiClient(context: Context) {
 
     suspend fun updateAdminUser(
         uid: String,
-        displayName: String,
+        firstName: String,
+        lastName: String,
         role: String,
         phoneNumber: String,
         status: String,
-        newPassword: String?
+        newPassword: String?,
+        staffId: String = "",
+        branch: String = ""
     ): Result<Unit> = runCatching {
+        val fullName = listOf(firstName.trim(), lastName.trim()).filter { it.isNotEmpty() }.joinToString(" ")
         val payload = JSONObject().apply {
             put("uid", uid)
-            put("displayName", displayName.trim())
+            put("firstName", firstName.trim())
+            put("lastName", lastName.trim())
+            put("displayName", fullName)
             put("role", role)
             put("phoneNumber", phoneNumber.trim())
             put("status", status)
+            put("staffId", staffId.trim())
+            put("branch", branch.trim())
             if (!newPassword.isNullOrBlank()) put("password", newPassword.trim())
         }
         val res = request("PATCH", "/api/admin/users", payload)

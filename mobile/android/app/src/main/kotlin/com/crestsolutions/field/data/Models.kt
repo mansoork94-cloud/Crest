@@ -331,6 +331,8 @@ data class AdminUserRecord(
     val email: String,
     val displayName: String,
     val phoneNumber: String = "",
+    val staffId: String = "",
+    val branch: String = "",
     val jobTitle: String = "",
     val role: String = "project staff",
     val status: String = "active",
@@ -405,6 +407,7 @@ data class AdminPurchaseRequestRecord(
 
 data class AdminMobileSummary(
     val date: String = "",
+    val branches: List<String> = emptyList(),
     val users: List<AdminUserRecord> = emptyList(),
     val liveAttendance: List<AdminLiveAttendanceItem> = emptyList(),
     val notCheckedIn: List<AdminUserRecord> = emptyList(),

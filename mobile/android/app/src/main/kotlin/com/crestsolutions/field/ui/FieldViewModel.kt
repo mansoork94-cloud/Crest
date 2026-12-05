@@ -994,21 +994,25 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun createAdminUser(
-        displayName: String,
+        firstName: String,
+        lastName: String,
         email: String,
         password: String,
         role: String,
         phoneNumber: String,
         status: String,
+        staffId: String = "",
+        branch: String = "",
         onDone: () -> Unit = {}
     ) {
+        val fullName = listOf(firstName.trim(), lastName.trim()).filter { it.isNotEmpty() }.joinToString(" ")
         viewModelScope.launch {
             _uiState.update { it.copy(isActionBusy = true, errorMessage = null) }
-            api.createAdminUser(displayName, email, password, role, phoneNumber, status)
+            api.createAdminUser(firstName, lastName, email, password, role, phoneNumber, status, staffId, branch)
                 .onSuccess {
                     loadAdminData()
                     refreshSilently()
-                    _uiState.update { it.copy(isActionBusy = false, statusMessage = "User created: $displayName") }
+                    _uiState.update { it.copy(isActionBusy = false, statusMessage = "User created: $fullName") }
                     onDone()
                 }
                 .onFailure { err ->
@@ -1019,20 +1023,24 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
 
     fun updateAdminUser(
         uid: String,
-        displayName: String,
+        firstName: String,
+        lastName: String,
         role: String,
         phoneNumber: String,
         status: String,
         newPassword: String?,
+        staffId: String = "",
+        branch: String = "",
         onDone: () -> Unit = {}
     ) {
+        val fullName = listOf(firstName.trim(), lastName.trim()).filter { it.isNotEmpty() }.joinToString(" ")
         viewModelScope.launch {
             _uiState.update { it.copy(isActionBusy = true, errorMessage = null) }
-            api.updateAdminUser(uid, displayName, role, phoneNumber, status, newPassword)
+            api.updateAdminUser(uid, firstName, lastName, role, phoneNumber, status, newPassword, staffId, branch)
                 .onSuccess {
                     loadAdminData()
                     refreshSilently()
-                    _uiState.update { it.copy(isActionBusy = false, statusMessage = "User updated: $displayName") }
+                    _uiState.update { it.copy(isActionBusy = false, statusMessage = "User updated: $fullName") }
                     onDone()
                 }
                 .onFailure { err ->

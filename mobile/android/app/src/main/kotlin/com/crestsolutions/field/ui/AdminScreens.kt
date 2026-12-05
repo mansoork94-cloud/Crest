@@ -720,6 +720,19 @@ fun AdminPeopleScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(u.displayName, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                     Text("${u.role.uppercase()} • ${u.email}", fontSize = 11.sp, color = Color.Gray)
+                                    val hrMeta = listOfNotNull(
+                                        u.staffId.takeIf { it.isNotBlank() }?.let { "ID: $it" },
+                                        u.branch.takeIf { it.isNotBlank() }
+                                    ).joinToString(" • ")
+                                    if (hrMeta.isNotBlank()) {
+                                        Text(
+                                            text = hrMeta,
+                                            fontSize = 10.sp,
+                                            color = CrestForest,
+                                            fontWeight = FontWeight.SemiBold,
+                                            modifier = Modifier.padding(top = 2.dp)
+                                        )
+                                    }
                                     val devSummary = listOfNotNull(
                                         u.lastPlatform,
                                         u.lastDeviceModel,

@@ -1,18 +1,19 @@
 'use client';
 
 import { useAuth } from "@/firebase/auth/auth-provider";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   const { user, isLoading } = useAuth();
   const router = useRouter();
+  const pathname = usePathname();
 
   useEffect(() => {
-    if (!isLoading && user) {
+    if (!isLoading && user && pathname !== '/signup') {
       router.push('/dashboard');
     }
-  }, [user, isLoading, router]);
+  }, [user, isLoading, pathname, router]);
 
   return (
     <div className="min-h-screen relative flex items-center justify-center bg-gradient-to-br from-background via-muted/30 to-primary/5 p-4 overflow-hidden" suppressHydrationWarning>

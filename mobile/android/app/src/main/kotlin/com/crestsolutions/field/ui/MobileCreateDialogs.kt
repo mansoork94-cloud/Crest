@@ -464,28 +464,49 @@ private fun StaffMultiSelectDialog(
 @Composable
 fun AdminUserFormDialog(
     existing: AdminUserRecord?,
+    branches: List<String> = emptyList(),
     isBusy: Boolean,
-    onCreate: (displayName: String, email: String, password: String, role: String, phone: String, status: String) -> Unit,
-    onUpdate: (uid: String, displayName: String, role: String, phone: String, status: String, newPassword: String?) -> Unit,
+    onCreate: (firstName: String, lastName: String, email: String, password: String, role: String, phone: String, status: String, staffId: String, branch: String) -> Unit,
+    onUpdate: (uid: String, firstName: String, lastName: String, role: String, phone: String, status: String, newPassword: String?, staffId: String, branch: String) -> Unit,
     onDismiss: () -> Unit
 ) {
     val isEdit = existing != null
-    var displayName by remember(existing?.uid) { mutableStateOf(existing?.displayName ?: "") }
+    val initParts = remember(existing?.uid) {
+        val raw = existing?.displayName?.trim().orEmpty()
+        if (raw.isBlank()) "" to "" else {
+            val sp = raw.split(Regex("\\s+"))
+            sp.firstOrNull().orEmpty() to sp.drop(1).joinToString(" ")
+        }
+    }
+    var firstName by remember(existing?.uid) { mutableStateOf(initParts.first) }
+    var lastName by remember(existing?.uid) { mutableStateOf(initParts.second) }
     var email by remember(existing?.uid) { mutableStateOf(existing?.email ?: "") }
     var password by remember(existing?.uid) { mutableStateOf("") }
     var phone by remember(existing?.uid) { mutableStateOf(existing?.phoneNumber ?: "") }
-    var role by remember(existing?.uid) { mutableStateOf(existing?.role?.ifBlank { "project staff" } ?: "project staff") }
-    var status by remember(existing?.uid) { mutableStateOf(existing?.status?.ifBlank { "active" } ?: "active") }
+    var staffId by remember(existing?.uid) { mutableStateOf(existing?.staffId ?: "") }
+    var branch by remember(existing?.uid) { mutableStateOf(existing?.branch ?: "") }
+    var role by remember(existing?.uid) { mutableStateOf(existing?.role ?: "") }
+    var status by remember(existing?.uid) { mutableStateOf(existing?.status ?: "") }
 
-    val roles = listOf("project staff", "supervisor", "manager", "office-staff", "sales", "storekeeper", "admin")
+    val roles = listOf("project staff", "supervisor", "manager", "office-staff", "sales", "storekeeper", "admin", "client")
     val statuses = listOf("active", "inactive", "disabled")
-    val valid = displayName.isNotBlank() &&
-        (isEdit || (email.contains("@") && password.length >= 6)) &&
-        (!isEdit || password.isBlank() || password.length >= 6)
+    val trimmedEmail = email.trim()
+    val trimmedPass = password.trim()
+    val valid = firstName.trim().isNotBlank() &&
+        (isEdit || (trimmedEmail.contains("@") && trimmedEmail.contains(".") && trimmedPass.length >= 6)) &&
+        (!isEdit || trimmedPass.isBlank() || trimmedPass.length >= 6)
+
+    val validationHint = when {
+        firstName.trim().isBlank() -> "Enter First Name to continue"
+        !isEdit && (!trimmedEmail.contains("@") || !trimmedEmail.contains(".")) -> "Enter a valid Email Address"
+        !isEdit && trimmedPass.length < 6 -> "Password must be at least 6 characters"
+        isEdit && trimmedPass.isNotBlank() && trimmedPass.length < 6 -> "New password must be at least 6 characters"
+        else -> null
+    }
 
     CrestModalDialog(
         title = if (isEdit) "Edit User Account" else "Create New User",
-        subtitle = if (isEdit) (existing?.email ?: "Update role & credentials") else "Add staff account & role",
+        subtitle = if (isEdit) (existing?.email ?: "Update role & credentials") else "Leave Staff ID blank to auto-generate",
         icon = Icons.Default.PersonAdd,
         onDismiss = onDismiss,
         footer = {
@@ -494,22 +515,33 @@ fun AdminUserFormDialog(
                 confirmEnabled = !isBusy && valid,
                 onCancel = onDismiss,
                 onConfirm = {
+                    val resolvedRole = role.ifBlank { "project staff" }
+                    val resolvedStatus = status.ifBlank { "active" }
                     if (isEdit && existing != null) {
-                        onUpdate(existing.uid, displayName, role, phone, status, password.ifBlank { null })
+                        onUpdate(existing.uid, firstName.trim(), lastName.trim(), resolvedRole, phone, resolvedStatus, trimmedPass.ifBlank { null }, staffId, branch)
                     } else {
-                        onCreate(displayName, email, password, role, phone, status)
+                        onCreate(firstName.trim(), lastName.trim(), trimmedEmail, trimmedPass, resolvedRole, phone, resolvedStatus, staffId, branch)
                     }
                 }
             )
         }
     ) {
-                OutlinedTextField(
-                    value = displayName,
-                    onValueChange = { displayName = it },
-                    label = { Text("Full Name *") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = firstName,
+                        onValueChange = { firstName = it },
+                        label = { Text("First Name *") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = lastName,
+                        onValueChange = { lastName = it },
+                        label = { Text("Last Name") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
                 OutlinedTextField(
                     value = email,
                     onValueChange = { email = it },
@@ -526,13 +558,39 @@ fun AdminUserFormDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
-                    value = phone,
-                    onValueChange = { phone = it },
-                    label = { Text("Phone Number") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = phone,
+                        onValueChange = { phone = it },
+                        label = { Text("Phone Number") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = staffId,
+                        onValueChange = { staffId = it },
+                        label = { Text(if (isEdit) "Staff ID" else "Staff ID (Auto)") },
+                        placeholder = { if (!isEdit) Text("Auto", fontSize = 12.sp) },
+                        singleLine = true,
+                        modifier = Modifier.weight(0.8f)
+                    )
+                }
+
+                if (branches.isNotEmpty()) {
+                    Text("Company Branch", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = CrestForest)
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        branches.forEach { br ->
+                            FilterChip(
+                                selected = branch.equals(br, ignoreCase = true),
+                                onClick = { branch = if (branch.equals(br, ignoreCase = true)) "" else br },
+                                label = { Text(br, fontSize = 11.sp) }
+                            )
+                        }
+                    }
+                }
 
                 Text("Role", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = CrestForest)
                 Row(
@@ -557,6 +615,15 @@ fun AdminUserFormDialog(
                             label = { Text(st.replaceFirstChar { it.uppercase() }, fontSize = 11.sp) }
                         )
                     }
+                }
+
+                if (validationHint != null) {
+                    Text(
+                        text = validationHint,
+                        fontSize = 11.sp,
+                        color = Color(0xFFB45309),
+                        fontWeight = FontWeight.Medium
+                    )
                 }
     }
 }

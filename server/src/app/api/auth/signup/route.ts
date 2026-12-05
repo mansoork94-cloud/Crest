@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { DataService } from '@/services/data-service';
 import { hashPassword, createSessionToken } from '@/lib/auth';
+import { generateNextStaffId } from '@/lib/staff-id-server';
 
 export async function POST(request: Request) {
   try {
@@ -17,6 +18,7 @@ export async function POST(request: Request) {
 
     const passwordHash = await hashPassword(password);
     const displayName = `${firstName || ''} ${lastName || ''}`.trim() || email;
+    const nextStaffId = await generateNextStaffId();
 
     const user = await DataService.createUser({
       email,
@@ -25,7 +27,8 @@ export async function POST(request: Request) {
       lastName: lastName || '',
       displayName,
       phoneNumber: phoneNumber || '',
-      role: 'sales',
+      staffId: nextStaffId,
+      role: 'project staff',
       status: 'inactive',
       dutyStatus: 'on-duty',
     });

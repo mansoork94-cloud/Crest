@@ -1065,14 +1065,15 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
     if (showCreateUserDialog || editingAdminUser != null) {
         AdminUserFormDialog(
             existing = editingAdminUser,
+            branches = state.adminSummary?.branches ?: emptyList(),
             isBusy = state.isActionBusy,
-            onCreate = { name, email, pass, role, phone, status ->
-                viewModel.createAdminUser(name, email, pass, role, phone, status) {
+            onCreate = { firstName, lastName, email, pass, role, phone, status, staffId, branch ->
+                viewModel.createAdminUser(firstName, lastName, email, pass, role, phone, status, staffId, branch) {
                     showCreateUserDialog = false
                 }
             },
-            onUpdate = { uid, name, role, phone, status, newPass ->
-                viewModel.updateAdminUser(uid, name, role, phone, status, newPass) {
+            onUpdate = { uid, firstName, lastName, role, phone, status, newPass, staffId, branch ->
+                viewModel.updateAdminUser(uid, firstName, lastName, role, phone, status, newPass, staffId, branch) {
                     editingAdminUser = null
                 }
             },
