@@ -6,6 +6,7 @@ import { notifyPointsAchievedOnCreate } from '@/lib/points-notifications';
 import { notifyAdminsOnUserModuleChange } from '@/lib/admin-update-notifications';
 import { syncScheduleAssignmentsToModules } from '@/lib/schedule-assignment-sync';
 import { checkHolidayCheckInBlock } from '@/lib/holiday-checkin-guard';
+import { syncUserToBranchDevices } from '@/lib/zkteco-adms';
 
 export const dynamic = 'force-dynamic';
 
@@ -57,7 +58,12 @@ export async function POST(
         { status: 422 }
       );
     }
-    if (collection.toLowerCase() === 'schedules' && (body?.assignments || (created as any)?.assignments)) {
+    const lowerCollection = collection.toLowerCase();
+    let zktecoQueued = 0;
+    if (lowerCollection === 'users' || lowerCollection === 'userprofiles') {
+      zktecoQueued = await syncUserToBranchDevices(created as any).catch(() => 0);
+    }
+    if (lowerCollection === 'schedules' && (body?.assignments || (created as any)?.assignments)) {
       await syncScheduleAssignmentsToModules(body?.assignments || (created as any)?.assignments).catch(() => {});
     }
     if (!skipNotifications) {
@@ -79,7 +85,7 @@ export async function POST(
         patchBody: body,
       }).catch(() => {});
     }
-    return NextResponse.json({ data: created }, { status: 201 });
+    return NextResponse.json({ data: created, zktecoQueued }, { status: 201 });
   } catch (error: any) {
     console.error(`Error creating document in ${collection}:`, error);
     return NextResponse.json({ error: error.message }, { status: 500 });

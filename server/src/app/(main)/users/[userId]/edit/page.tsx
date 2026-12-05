@@ -129,6 +129,27 @@ export default function EditUserPage() {
   );
   const { data: userToEdit, isLoading: isUserLoading } = useDoc<UserProfile>(userDocRef);
 
+  const companyProfileRef = useMemoFirebase(
+    () => (firestore ? doc(firestore, 'companyProfile', 'main') : null),
+    [firestore]
+  );
+  const { data: companyProfile } = useDoc<any>(companyProfileRef);
+
+  const branchOptions = useMemo(() => {
+    const opts: string[] = [];
+    const mainLabel = companyProfile?.city ? `Main Branch (${companyProfile.city})` : 'Main Branch';
+    opts.push(mainLabel);
+    const rawBranches = Array.isArray(companyProfile?.branches) ? companyProfile.branches : [];
+    for (const b of rawBranches) {
+      const bName = String(b?.name || '').trim();
+      if (!bName) continue;
+      const bCity = String(b?.city || '').trim();
+      const label = bCity && !bName.toLowerCase().includes(bCity.toLowerCase()) ? `${bName} (${bCity})` : bName;
+      if (!opts.includes(label)) opts.push(label);
+    }
+    return opts;
+  }, [companyProfile]);
+
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [photoURL, setPhotoURL] = useState('');
@@ -141,6 +162,7 @@ export default function EditUserPage() {
   const [gender, setGender] = useState<string>('');
   const [jobType, setJobType] = useState<string>('');
   const [joinDate, setJoinDate] = useState('');
+  const [branch, setBranch] = useState('');
   const [role, setRole] = useState<UserRole>('project staff');
   const [status, setStatus] = useState<UserStatus>('active');
   const [dutyStatus, setDutyStatus] = useState<UserDutyStatus>('on-duty');
@@ -183,6 +205,7 @@ export default function EditUserPage() {
     setGender(userToEdit.gender || '');
     setJobType(userToEdit.jobType || '');
     setJoinDate(userToEdit.joinDate || '');
+    setBranch((userToEdit as any).branch || '');
     setRole(userToEdit.role);
     setStatus(userToEdit.status);
     setDutyStatus(userToEdit.dutyStatus || 'on-duty');
@@ -211,6 +234,7 @@ export default function EditUserPage() {
       gender !== (userToEdit.gender || '') ||
       jobType !== (userToEdit.jobType || '') ||
       joinDate !== (userToEdit.joinDate || '') ||
+      branch !== ((userToEdit as any).branch || '') ||
       role !== userToEdit.role ||
       status !== userToEdit.status ||
       dutyStatus !== (userToEdit.dutyStatus || 'on-duty') ||
@@ -330,6 +354,7 @@ export default function EditUserPage() {
         gender: gender || null,
         jobType: jobType || null,
         joinDate,
+        branch: branch || null,
         role,
         status,
         dutyStatus,
@@ -573,7 +598,7 @@ export default function EditUserPage() {
 
           {/* TAB 1: ROLE, ACCESS & EMPLOYMENT */}
           <TabsContent value="access" className="p-5 sm:p-6 space-y-5 m-0">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
               <div className="space-y-1.5">
                 <Label className="text-xs font-semibold">System Role</Label>
                 <Select
@@ -625,6 +650,22 @@ export default function EditUserPage() {
                     {DUTY_STATUSES.map((d) => (
                       <SelectItem key={d} value={d} className="text-xs capitalize">
                         {d}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold">Branch</Label>
+                <Select value={branch} onValueChange={setBranch}>
+                  <SelectTrigger className="h-9 text-xs">
+                    <SelectValue placeholder="Select company branch" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {branchOptions.map((b) => (
+                      <SelectItem key={b} value={b} className="text-xs">
+                        {b}
                       </SelectItem>
                     ))}
                   </SelectContent>

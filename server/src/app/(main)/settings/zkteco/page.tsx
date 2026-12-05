@@ -17,7 +17,18 @@ import {
   Download,
   Trash2,
   Terminal,
+  Pencil,
+  MapPin,
 } from 'lucide-react';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
 import { PageHeroBanner, MatrixKpiCard, MatrixKpiGrid } from '@/components/layout/page-hero-banner';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -33,6 +44,9 @@ interface ZktecoDeviceInfo {
   lastSeenAt: string;
   totalPunches: number;
   lastTable?: string;
+  name?: string;
+  location?: string;
+  branch?: string;
 }
 
 interface ZktecoPunchLog {
@@ -81,6 +95,7 @@ export default function ZktecoSettingsPage() {
   const [commands, setCommands] = useState<ZktecoCommand[]>([]);
   const [deviceUsersMap, setDeviceUsersMap] = useState<Record<string, ZktecoDeviceUser[]>>({});
   const [staffList, setStaffList] = useState<StaffOption[]>([]);
+  const [branchOptions, setBranchOptions] = useState<string[]>([]);
   const [staffWithId, setStaffWithId] = useState(0);
   const [totalActiveStaff, setTotalActiveStaff] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
@@ -98,6 +113,13 @@ export default function ZktecoSettingsPage() {
   const [pushPrivilege, setPushPrivilege] = useState('0');
   const [isPushingUser, setIsPushingUser] = useState(false);
   const [isDownloadingUsers, setIsDownloadingUsers] = useState(false);
+
+  // Edit device name, branch & location dialog state
+  const [editingDevice, setEditingDevice] = useState<ZktecoDeviceInfo | null>(null);
+  const [editDeviceName, setEditDeviceName] = useState('');
+  const [editDeviceBranch, setEditDeviceBranch] = useState('');
+  const [editDeviceLocation, setEditDeviceLocation] = useState('');
+  const [isSavingDevice, setIsSavingDevice] = useState(false);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -118,6 +140,7 @@ export default function ZktecoSettingsPage() {
       setCommands(data.commands || []);
       setDeviceUsersMap(data.deviceUsers || {});
       setStaffList(data.staff || []);
+      setBranchOptions(Array.isArray(data.branches) ? data.branches : ['Main Branch']);
       setStaffWithId(data.staffWithId || 0);
       setTotalActiveStaff(data.totalActiveStaff || 0);
       setSelectedDeviceSn((prev) => {
@@ -286,6 +309,59 @@ export default function ZktecoSettingsPage() {
     URL.revokeObjectURL(url);
   };
 
+  const handleDeleteDevice = async (sn: string) => {
+    try {
+      const res = await fetch('/api/zkteco/status', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'delete-device', sn }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to delete device');
+      toast({ title: 'Device Removed', description: `Removed ${sn} from connected devices.` });
+      await loadStatus();
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'Delete Failed', description: err?.message || 'Could not remove device.' });
+    }
+  };
+
+  const openEditDevice = (dev: ZktecoDeviceInfo) => {
+    setEditingDevice(dev);
+    setEditDeviceName(dev.name || '');
+    setEditDeviceBranch(dev.branch || '');
+    setEditDeviceLocation(dev.location || '');
+  };
+
+  const handleSaveDeviceDetails = async () => {
+    if (!editingDevice) return;
+    setIsSavingDevice(true);
+    try {
+      const res = await fetch('/api/zkteco/status', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'update-device',
+          sn: editingDevice.sn,
+          name: editDeviceName.trim(),
+          branch: editDeviceBranch.trim(),
+          location: editDeviceLocation.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to save device');
+      toast({
+        title: 'Device Updated',
+        description: `Saved name & location for ${editingDevice.sn}.`,
+      });
+      setEditingDevice(null);
+      await loadStatus();
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'Save Failed', description: err?.message || 'Could not update device.' });
+    } finally {
+      setIsSavingDevice(false);
+    }
+  };
+
   const selectedDeviceUsers = selectedDeviceSn ? deviceUsersMap[selectedDeviceSn] || [] : [];
 
   const matchedCount = logs.filter((l) => l.action === 'check-in' || l.action === 'check-out').length;
@@ -434,17 +510,18 @@ export default function ZktecoSettingsPage() {
               <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
                 <TableRow className="hover:bg-transparent border-none">
                   <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Serial Number (SN)</TableHead>
+                  <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Device Name &amp; Location</TableHead>
                   <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">IP Address</TableHead>
                   <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Last Event</TableHead>
                   <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Total Punches</TableHead>
                   <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Last Seen</TableHead>
-                  <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 text-right">Status</TableHead>
+                  <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 text-right">Actions &amp; Status</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {devices.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center py-8 text-xs text-gray-400">
+                    <TableCell colSpan={7} className="text-center py-8 text-xs text-gray-400">
                       <Server className="h-5 w-5 mx-auto mb-1.5 opacity-40" />
                       No ZKTeco devices have connected yet.
                     </TableCell>
@@ -456,6 +533,34 @@ export default function ZktecoSettingsPage() {
                     return (
                       <TableRow key={dev.sn} className="text-xs">
                         <TableCell className="font-mono font-bold text-gray-900">{dev.sn}</TableCell>
+                        <TableCell>
+                          {dev.name || dev.branch || dev.location ? (
+                            <div className="space-y-0.5">
+                              <div className="font-semibold text-gray-900 flex items-center gap-1.5 flex-wrap">
+                                <span>{dev.name || 'Unnamed Device'}</span>
+                                {dev.branch && (
+                                  <Badge className="bg-emerald-50 text-[#2e5b3e] border border-emerald-200 text-[10px] font-semibold">
+                                    {dev.branch}
+                                  </Badge>
+                                )}
+                              </div>
+                              {dev.location && (
+                                <div className="text-[11px] text-gray-500 flex items-center gap-1">
+                                  <MapPin className="h-3 w-3 text-[#2e5b3e]" />
+                                  {dev.location}
+                                </div>
+                              )}
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => openEditDevice(dev)}
+                              className="text-[11px] text-[#2e5b3e] hover:underline font-medium"
+                            >
+                              + Assign Branch &amp; Name
+                            </button>
+                          )}
+                        </TableCell>
                         <TableCell className="font-mono text-gray-600">{dev.ip || '—'}</TableCell>
                         <TableCell className="text-gray-600">{dev.lastTable || 'Heartbeat'}</TableCell>
                         <TableCell className="font-mono font-bold text-gray-800">{dev.totalPunches ?? 0}</TableCell>
@@ -463,7 +568,7 @@ export default function ZktecoSettingsPage() {
                           {dev.lastSeenAt ? new Date(dev.lastSeenAt).toLocaleString() : '—'}
                         </TableCell>
                         <TableCell className="text-right">
-                          <div className="inline-flex items-center gap-2">
+                          <div className="inline-flex items-center gap-1.5">
                             <Button
                               type="button"
                               variant="outline"
@@ -477,6 +582,26 @@ export default function ZktecoSettingsPage() {
                             >
                               <Download className="h-3 w-3 mr-1" />
                               Download Users
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => openEditDevice(dev)}
+                              title="Edit Name & Location"
+                              className="h-7 w-7 text-gray-600 hover:text-[#2e5b3e] hover:bg-emerald-50"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleDeleteDevice(dev.sn)}
+                              title="Delete Device"
+                              className="h-7 w-7 text-red-600 hover:text-red-700 hover:bg-red-50"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
                             </Button>
                             {isOnline ? (
                               <Badge className="bg-emerald-50 text-[#2e5b3e] border border-emerald-200 text-[10px]">Online</Badge>
@@ -514,8 +639,8 @@ export default function ZktecoSettingsPage() {
                 </SelectTrigger>
                 <SelectContent>
                   {devices.map((d) => (
-                    <SelectItem key={d.sn} value={d.sn} className="text-xs font-mono">
-                      {d.sn} ({d.ip || 'device'})
+                    <SelectItem key={d.sn} value={d.sn} className="text-xs">
+                      {d.name ? `${d.name}${d.location ? ` — ${d.location}` : ''} (${d.sn})` : `${d.sn} (${d.ip || 'device'})`}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -789,6 +914,68 @@ export default function ZktecoSettingsPage() {
           </div>
         </CardContent>
       </Card>
+
+      <Dialog open={Boolean(editingDevice)} onOpenChange={(open) => !open && setEditingDevice(null)}>
+        <DialogContent className="sm:max-w-md rounded-xl">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold">Assign Device Name &amp; Location</DialogTitle>
+            <DialogDescription className="text-xs">
+              Configure a friendly name and location for terminal <strong className="font-mono">{editingDevice?.sn}</strong>.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="zk-dev-name" className="text-xs font-semibold">Device Name</Label>
+              <Input
+                id="zk-dev-name"
+                value={editDeviceName}
+                onChange={(e) => setEditDeviceName(e.target.value)}
+                placeholder="e.g. Head Office BioPro SA20"
+                className="h-9 text-xs rounded-lg"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold">Company Branch</Label>
+              <Select value={editDeviceBranch} onValueChange={setEditDeviceBranch}>
+                <SelectTrigger className="h-9 text-xs rounded-lg">
+                  <SelectValue placeholder="Select company branch (including Main)..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {branchOptions.map((br) => (
+                    <SelectItem key={br} value={br} className="text-xs">
+                      {br}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="zk-dev-location" className="text-xs font-semibold">Location / Site</Label>
+              <Input
+                id="zk-dev-location"
+                value={editDeviceLocation}
+                onChange={(e) => setEditDeviceLocation(e.target.value)}
+                placeholder="e.g. Abu Dhabi Main Office"
+                className="h-9 text-xs rounded-lg"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" size="sm" onClick={() => setEditingDevice(null)} className="rounded-lg text-xs">
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleSaveDeviceDetails}
+              disabled={isSavingDevice}
+              className="rounded-lg text-xs font-bold bg-[#2e5b3e] hover:bg-[#234730] text-white"
+            >
+              {isSavingDevice ? 'Saving...' : 'Save Device'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

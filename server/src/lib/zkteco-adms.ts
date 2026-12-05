@@ -7,6 +7,9 @@ export interface ZktecoDeviceInfo {
   lastSeenAt: string;
   totalPunches: number;
   lastTable?: string;
+  name?: string;
+  location?: string;
+  branch?: string;
 }
 
 export interface ZktecoPunchLog {
@@ -50,12 +53,52 @@ export interface ZktecoStateDoc {
 }
 
 const STATE_DOC_ID = 'zkteco-adms-state';
+const META_DOC_ID = 'zkteco-device-meta';
+
+interface ZktecoDeviceMeta {
+  name?: string;
+  location?: string;
+  branch?: string;
+}
+
+async function getZktecoDeviceMetaMap(): Promise<Record<string, ZktecoDeviceMeta>> {
+  DataService.invalidateCache('systemSettings');
+  const doc = await DataService.getDoc('systemSettings', META_DOC_ID).catch(() => null);
+  return (doc?.meta && typeof doc.meta === 'object' ? doc.meta : {}) as Record<string, ZktecoDeviceMeta>;
+}
+
+async function saveZktecoDeviceMetaMap(meta: Record<string, ZktecoDeviceMeta>) {
+  await DataService.ensureCollectionTableExists('systemSettings');
+  await DataService.createDoc('systemSettings', {
+    id: META_DOC_ID,
+    meta,
+  });
+  DataService.invalidateCache('systemSettings');
+}
 
 export async function getZktecoState(): Promise<ZktecoStateDoc> {
-  const doc = await DataService.getDoc('systemSettings', STATE_DOC_ID).catch(() => null);
+  DataService.invalidateCache('systemSettings');
+  const [doc, metaMap] = await Promise.all([
+    DataService.getDoc('systemSettings', STATE_DOC_ID).catch(() => null),
+    getZktecoDeviceMetaMap(),
+  ]);
+  const rawDevices = (doc?.devices && typeof doc.devices === 'object' ? doc.devices : {}) as Record<
+    string,
+    ZktecoDeviceInfo
+  >;
+  const devices: Record<string, ZktecoDeviceInfo> = {};
+  for (const [sn, dev] of Object.entries(rawDevices)) {
+    const m = metaMap[sn];
+    devices[sn] = {
+      ...dev,
+      name: m?.name ?? dev.name,
+      location: m?.location ?? dev.location,
+      branch: m?.branch ?? dev.branch,
+    };
+  }
   return {
     id: STATE_DOC_ID,
-    devices: (doc?.devices && typeof doc.devices === 'object' ? doc.devices : {}) as Record<string, ZktecoDeviceInfo>,
+    devices,
     logs: Array.isArray(doc?.logs) ? doc.logs : [],
     commands: Array.isArray(doc?.commands) ? doc.commands : [],
     deviceUsers: (doc?.deviceUsers && typeof doc.deviceUsers === 'object' ? doc.deviceUsers : {}) as Record<
@@ -81,6 +124,7 @@ export async function recordZktecoHeartbeat(sn: string, ip: string, lastTable?: 
   const state = await getZktecoState();
   const prev = state.devices[sn];
   state.devices[sn] = {
+    ...prev,
     sn,
     ip: ip || prev?.ip || 'unknown',
     lastSeenAt: new Date().toISOString(),
@@ -220,6 +264,7 @@ export async function processZktecoAttLog(sn: string, rawBody: string, ip: strin
 
   const prevDev = state.devices[sn || 'UNKNOWN'];
   state.devices[sn || 'UNKNOWN'] = {
+    ...prevDev,
     sn: sn || 'UNKNOWN',
     ip: ip || prevDev?.ip || 'unknown',
     lastSeenAt: new Date().toISOString(),
@@ -377,6 +422,7 @@ export async function processZktecoUserUpload(sn: string, rawBody: string, ip: s
 
   const prevDev = state.devices[deviceSn];
   state.devices[deviceSn] = {
+    ...prevDev,
     sn: deviceSn,
     ip: ip || prevDev?.ip || 'unknown',
     lastSeenAt: now,
@@ -386,4 +432,80 @@ export async function processZktecoUserUpload(sn: string, rawBody: string, ip: s
 
   await saveZktecoState(state);
   return count;
+}
+
+export async function updateZktecoDevice(
+  sn: string,
+  name: string,
+  location: string,
+  branch = ''
+): Promise<ZktecoDeviceInfo | null> {
+  const key = sn.trim();
+  if (!key) return null;
+  const [state, metaMap] = await Promise.all([getZktecoState(), getZktecoDeviceMetaMap()]);
+  const prev = state.devices[key];
+  if (!prev) return null;
+
+  metaMap[key] = {
+    name: name.trim(),
+    location: location.trim(),
+    branch: branch.trim(),
+  };
+  await saveZktecoDeviceMetaMap(metaMap);
+
+  return {
+    ...prev,
+    name: name.trim(),
+    location: location.trim(),
+    branch: branch.trim(),
+  };
+}
+
+export async function deleteZktecoDevice(sn: string): Promise<boolean> {
+  const key = sn.trim();
+  if (!key) return false;
+  const [state, metaMap] = await Promise.all([getZktecoState(), getZktecoDeviceMetaMap()]);
+  if (!state.devices[key]) return false;
+  delete state.devices[key];
+  delete state.deviceUsers[key];
+  delete metaMap[key];
+  await Promise.all([saveZktecoState(state), saveZktecoDeviceMetaMap(metaMap)]);
+  return true;
+}
+
+export async function syncUserToBranchDevices(user: {
+  staffId?: string | null;
+  displayName?: string | null;
+  firstName?: string | null;
+  lastName?: string | null;
+  email?: string | null;
+  role?: string | null;
+  branch?: string | null;
+  status?: string | null;
+}): Promise<number> {
+  const staffId = String(user?.staffId || '').trim();
+  const branch = String(user?.branch || '').trim();
+  if (!staffId || !branch) return 0;
+  if (user?.status && user.status !== 'active') return 0;
+
+  const state = await getZktecoState();
+  const normBranch = branch.toLowerCase();
+  const matchingDevices = Object.values(state.devices).filter(
+    (d) => (d.branch || '').trim().toLowerCase() === normBranch
+  );
+  if (matchingDevices.length === 0) return 0;
+
+  const name =
+    String(user?.displayName || '').trim() ||
+    `${user?.firstName || ''} ${user?.lastName || ''}`.trim() ||
+    String(user?.email || staffId);
+  const privilege = user?.role === 'admin' ? '14' : '0';
+  const cmdStr = buildPushUserCommand(staffId, name, privilege);
+
+  let queued = 0;
+  for (const dev of matchingDevices) {
+    await queueZktecoCommand(dev.sn, cmdStr, `Auto-Push ${staffId} (${name}) [${branch}]`);
+    queued++;
+  }
+  return queued;
 }

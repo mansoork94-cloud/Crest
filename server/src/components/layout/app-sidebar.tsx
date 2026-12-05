@@ -39,6 +39,8 @@ import {
   PhoneForwarded,
   CalendarPlus,
   Megaphone,
+  Banknote,
+  HandCoins,
 } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/firebase/auth/auth-provider';
@@ -667,6 +669,50 @@ export default function AppSidebar() {
                             "transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap",
                             isCollapsed ? "max-w-0 opacity-0" : "max-w-[200px] opacity-100"
                           )}>{canManageHR ? "Attendance Management" : "Attendance"}</span>
+                        </SafeLink>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+
+                    <SidebarMenuItem>
+                      <SidebarMenuButton
+                        asChild
+                        isActive={pathname.startsWith('/advances')}
+                        tooltip={canManageHR ? "Advances & Deductions" : "Salary Advances"}
+                        className={cn(
+                          "h-9 px-3 rounded-lg text-xs font-medium transition-all duration-200",
+                          pathname.startsWith('/advances')
+                            ? "bg-amber-500/20 text-white font-semibold border-l-2 border-amber-400"
+                            : "text-sidebar-foreground/75 hover:text-white hover:bg-white/5 hover:translate-x-0.5"
+                        )}
+                      >
+                        <SafeLink href="/advances">
+                          <HandCoins className="h-3.5 w-3.5" />
+                          <span className={cn(
+                            "transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap",
+                            isCollapsed ? "max-w-0 opacity-0" : "max-w-[200px] opacity-100"
+                          )}>{canManageHR ? "Advances & Deductions" : "Salary Advances"}</span>
+                        </SafeLink>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+
+                    <SidebarMenuItem>
+                      <SidebarMenuButton
+                        asChild
+                        isActive={pathname.startsWith('/payroll')}
+                        tooltip={canManageHR ? "Payroll Management" : "My Payslips"}
+                        className={cn(
+                          "h-9 px-3 rounded-lg text-xs font-medium transition-all duration-200",
+                          pathname.startsWith('/payroll')
+                            ? "bg-amber-500/20 text-white font-semibold border-l-2 border-amber-400"
+                            : "text-sidebar-foreground/75 hover:text-white hover:bg-white/5 hover:translate-x-0.5"
+                        )}
+                      >
+                        <SafeLink href="/payroll">
+                          <Banknote className="h-3.5 w-3.5" />
+                          <span className={cn(
+                            "transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap",
+                            isCollapsed ? "max-w-0 opacity-0" : "max-w-[200px] opacity-100"
+                          )}>{canManageHR ? "Payroll" : "My Payslips"}</span>
                         </SafeLink>
                       </SidebarMenuButton>
                     </SidebarMenuItem>

@@ -385,6 +385,13 @@ export class DataService {
   static async getUsers() {
     try {
       const users = await db.user.findMany({ orderBy: { createdAt: 'desc' } });
+      if (users.length > 0 && !('branch' in users[0])) {
+        const branchRows: Array<{ id: string; branch: string | null }> = await db
+          .$queryRawUnsafe('SELECT `id`, `branch` FROM `User`')
+          .catch(() => []);
+        const branchById = new Map(branchRows.map((r) => [r.id, r.branch]));
+        return users.map((u) => this.normalizeUser({ ...u, branch: branchById.get(u.id) ?? null }));
+      }
       return users.map((u) => this.normalizeUser(u));
     } catch (e: any) {
       console.error('getUsers error:', e);
@@ -395,6 +402,12 @@ export class DataService {
   static async getUserById(id: string) {
     try {
       const user = await db.user.findUnique({ where: { id } });
+      if (user && !('branch' in user)) {
+        const rows: Array<{ branch: string | null }> = await db
+          .$queryRawUnsafe('SELECT `branch` FROM `User` WHERE `id` = ? LIMIT 1', id)
+          .catch(() => []);
+        return this.normalizeUser({ ...user, branch: rows[0]?.branch ?? null });
+      }
       return this.normalizeUser(user);
     } catch {
       return null;
@@ -422,7 +435,7 @@ export class DataService {
   private static readonly USER_ALLOWED_KEYS = [
     'id', 'email', 'passwordHash', 'firstName', 'lastName', 'displayName',
     'photoURL', 'signatureURL', 'phoneNumber', 'staffId', 'emiratesId',
-    'jobTitle', 'dateOfBirth', 'gender', 'jobType', 'joinDate',
+    'jobTitle', 'dateOfBirth', 'gender', 'jobType', 'joinDate', 'branch',
     'role', 'status', 'dutyStatus', 'clientId', 'clientIds', 'projectIds',
     'dashboardSettings', 'fcmToken', 'lastLoginAt', 'createdAt', 'updatedAt',
   ];
@@ -583,9 +596,18 @@ export class DataService {
         payload.email = payload.email.trim();
       }
 
+      const hasBranch = 'branch' in payload;
+      const branchVal = hasBranch ? (payload.branch || null) : undefined;
+      if (hasBranch) {
+        delete payload.branch;
+      }
+
       const updated = await db.user.update({ where: { id }, data: payload });
+      if (hasBranch) {
+        await db.$executeRawUnsafe('UPDATE `User` SET `branch` = ? WHERE `id` = ?', branchVal, id).catch(() => {});
+      }
       this.invalidateCache('users');
-      return this.normalizeUser(updated);
+      return this.normalizeUser(hasBranch ? { ...updated, branch: branchVal } : updated);
     } catch (e: any) {
       console.warn('DB updateUser error:', e?.message || e);
       return null;
@@ -2587,7 +2609,7 @@ export class DataService {
           'id', 'name', 'tagline', 'about', 'logoUrl', 'faviconUrl', 'stampUrl',
           'address', 'poBox', 'city', 'country', 'phone', 'mobile', 'email', 'website',
           'tradeLicenseNo', 'trnNumber', 'mccLicenseNo',
-          'bankName', 'bankAccountName', 'bankAccountNumber', 'iban', 'createdAt',
+          'bankName', 'bankAccountName', 'bankAccountNumber', 'iban', 'branches', 'createdAt',
         ],
         dateKeys: ['createdAt'],
         defaults: { name: 'CREST' },

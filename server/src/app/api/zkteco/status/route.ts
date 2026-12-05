@@ -6,9 +6,11 @@ import {
   buildDeleteUserCommand,
   buildDownloadUsersCommand,
   buildPushUserCommand,
+  deleteZktecoDevice,
   getZktecoState,
   processZktecoAttLog,
   queueZktecoCommand,
+  updateZktecoDevice,
 } from '@/lib/zkteco-adms';
 
 async function requireAdminOrManager() {
@@ -26,12 +28,32 @@ export async function GET() {
   const user = await requireAdminOrManager();
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const state = await getZktecoState();
-  const staff = await db.user.findMany({
-    where: { status: 'active' },
-    select: { id: true, displayName: true, email: true, staffId: true, role: true },
-    orderBy: { displayName: 'asc' },
-  });
+  const [state, staff, company] = await Promise.all([
+    getZktecoState(),
+    db.user.findMany({
+      where: { status: 'active' },
+      select: { id: true, displayName: true, email: true, staffId: true, role: true },
+      orderBy: { displayName: 'asc' },
+    }),
+    db.companyProfile.findFirst().catch(() => null),
+  ]);
+
+  const branchOptions: string[] = [];
+  const mainLabel = company?.city
+    ? `Main Branch (${company.city})`
+    : 'Main Branch';
+  branchOptions.push(mainLabel);
+
+  const rawBranches = Array.isArray((company as any)?.branches) ? (company as any).branches : [];
+  for (const b of rawBranches) {
+    const bName = String(b?.name || '').trim();
+    if (!bName) continue;
+    const bCity = String(b?.city || '').trim();
+    const label = bCity && !bName.toLowerCase().includes(bCity.toLowerCase()) ? `${bName} (${bCity})` : bName;
+    if (!branchOptions.includes(label)) {
+      branchOptions.push(label);
+    }
+  }
 
   return NextResponse.json({
     devices: Object.values(state.devices),
@@ -39,6 +61,7 @@ export async function GET() {
     commands: state.commands,
     deviceUsers: state.deviceUsers,
     staff,
+    branches: branchOptions,
     staffWithId: staff.filter((s) => Boolean(s.staffId?.trim())).length,
     totalActiveStaff: staff.length,
   });
@@ -50,6 +73,30 @@ export async function POST(request: Request) {
 
   const body = await request.json().catch(() => ({}));
   const action = String(body?.action || 'simulate').trim();
+
+  if (action === 'update-device') {
+    const sn = String(body?.sn || '').trim();
+    const name = String(body?.name || '').trim();
+    const location = String(body?.location || '').trim();
+    const branch = String(body?.branch || '').trim();
+    if (!sn) {
+      return NextResponse.json({ error: 'Device SN is required' }, { status: 400 });
+    }
+    const updated = await updateZktecoDevice(sn, name, location, branch);
+    if (!updated) {
+      return NextResponse.json({ error: 'Device not found' }, { status: 404 });
+    }
+    return NextResponse.json({ success: true, device: updated });
+  }
+
+  if (action === 'delete-device') {
+    const sn = String(body?.sn || '').trim();
+    if (!sn) {
+      return NextResponse.json({ error: 'Device SN is required' }, { status: 400 });
+    }
+    await deleteZktecoDevice(sn);
+    return NextResponse.json({ success: true });
+  }
 
   if (action === 'push-user') {
     const sn = String(body?.sn || '').trim();

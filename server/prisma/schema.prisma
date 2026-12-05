@@ -24,6 +24,7 @@ model User {
   gender            String?
   jobType           String?
   joinDate          String?
+  branch            String?
   role              String   @default("project staff")
   status            String   @default("inactive")
   dutyStatus        String?  @default("on-duty")
@@ -740,6 +741,7 @@ model CompanyProfile {
   bankAccountName   String?
   bankAccountNumber String?
   iban              String?
+  branches          Json?
   createdAt         DateTime @default(now())
 }
 

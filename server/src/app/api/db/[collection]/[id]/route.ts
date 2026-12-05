@@ -10,6 +10,7 @@ import {
 } from '@/lib/points-notifications';
 import { notifyAdminsOnUserModuleChange } from '@/lib/admin-update-notifications';
 import { syncScheduleAssignmentsToModules } from '@/lib/schedule-assignment-sync';
+import { syncUserToBranchDevices } from '@/lib/zkteco-adms';
 
 export async function GET(
   request: Request,
@@ -49,7 +50,13 @@ export async function PATCH(
 
     const updated = await DataService.updateDoc(collection, id, body);
 
-    if (updated && collection.toLowerCase() === 'schedules' && (body?.assignments || (updated as any)?.assignments)) {
+    const lowerCol = collection.toLowerCase();
+    let zktecoQueued = 0;
+    if (updated && (lowerCol === 'users' || lowerCol === 'userprofiles')) {
+      zktecoQueued = await syncUserToBranchDevices(updated as any).catch(() => 0);
+    }
+
+    if (updated && lowerCol === 'schedules' && (body?.assignments || (updated as any)?.assignments)) {
       await syncScheduleAssignmentsToModules(body?.assignments || (updated as any)?.assignments).catch(() => {});
     }
 
@@ -72,7 +79,7 @@ export async function PATCH(
       }).catch(() => {});
     }
 
-    return NextResponse.json({ data: updated });
+    return NextResponse.json({ data: updated, zktecoQueued });
   } catch (error: any) {
     console.error(`Error updating document ${docId} in ${collectionName}:`, error);
     return NextResponse.json({ error: error.message }, { status: 500 });
