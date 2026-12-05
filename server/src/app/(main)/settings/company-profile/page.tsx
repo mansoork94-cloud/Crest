@@ -1,5 +1,6 @@
 'use client';
 
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -22,7 +23,7 @@ import type { CompanyProfile } from '@/lib/types';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Building2, FileImage, Globe, Landmark, Loader2, ShieldCheck, Trash2 } from 'lucide-react';
+import { ArrowLeft, Building2, FileImage, Globe, Landmark, Loader2, Save, ShieldCheck, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -197,10 +198,10 @@ export default function CompanyProfilePage() {
 
   if (isLoading || !canManage) {
     return (
-      <div className="space-y-6">
-        <Skeleton className="h-8 w-36 mb-6" />
-        <Card>
-          <CardHeader>
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <Skeleton className="h-24 w-full rounded-2xl" />
+        <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+          <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
             <Skeleton className="h-7 w-48" />
             <Skeleton className="h-4 w-64 mt-2" />
           </CardHeader>
@@ -220,21 +221,48 @@ export default function CompanyProfilePage() {
   }
 
   return (
-    <div className="max-w-5xl mx-auto">
-      <Button variant="ghost" asChild className="mb-4">
-        <Link href="/settings">
-          <ArrowLeft className="mr-1 h-4 w-4" />
-          Back to Settings
-        </Link>
-      </Button>
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+      <PageHeroBanner
+        title="Company Profile"
+        subtitle="Manage your company identity, branding assets, licensing, contact information, and billing details."
+        badge={companyProfile?.name ? 'Configured' : 'Setup'}
+        icon={<Building2 className="h-5 w-5" />}
+        actions={
+          <>
+            <Button
+              variant="outline"
+              asChild
+              className="rounded-xl h-9 px-3.5 text-xs font-bold bg-white/10 text-white border-white/20 hover:bg-white/20 hover:text-white"
+            >
+              <Link href="/settings">
+                <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+                Back to Settings
+              </Link>
+            </Button>
+            <Button
+              type="submit"
+              form="company-profile-form"
+              disabled={form.formState.isSubmitting}
+              className="rounded-xl h-9 px-4 text-xs font-bold bg-white text-[#1d442d] hover:bg-emerald-50 shadow-xs"
+            >
+              {form.formState.isSubmitting ? (
+                <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Save className="mr-1.5 h-3.5 w-3.5" />
+              )}
+              {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
+            </Button>
+          </>
+        }
+      />
 
-      <Card className="rounded-2xl border-border/80 shadow-sm">
+      <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)}>
-            <CardHeader className="border-b bg-muted/10">
-              <CardTitle className="font-headline text-2xl text-[#2e5b3e]">Company Profile</CardTitle>
-              <CardDescription>
-                Manage your company identity, branding assets, licensing, contact information, and billing details.
+          <form id="company-profile-form" onSubmit={form.handleSubmit(onSubmit)}>
+            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+              <CardTitle className="text-base font-bold text-[#2e5b3e]">Company Details &amp; Branding</CardTitle>
+              <CardDescription className="text-xs text-gray-500">
+                Assets and registration fields appear across generated PDF reports and mobile applications.
               </CardDescription>
             </CardHeader>
 

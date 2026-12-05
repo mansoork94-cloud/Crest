@@ -1,5 +1,6 @@
 'use client';
 
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -217,9 +218,9 @@ export default function PermissionsMatrixPage() {
 
   if (isAuthLoading || isPermissionsLoading || isLoading || !isAllowed) {
     return (
-      <div className="space-y-4 max-w-7xl mx-auto p-4 sm:p-6">
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
         <Skeleton className="h-28 w-full rounded-2xl" />
-        <Skeleton className="h-96 w-full rounded-2xl" />
+        <Skeleton className="h-96 w-full rounded-xl" />
       </div>
     );
   }
@@ -227,64 +228,50 @@ export default function PermissionsMatrixPage() {
   return (
     <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
       {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-gradient-to-r from-[#1c3d28] via-[#265035] to-[#2e6342] text-white p-5 rounded-2xl shadow-sm">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
+      <PageHeroBanner
+        title="Roles & Permission Matrix"
+        subtitle="Configure module access levels across all CREST roles. Click any cell to cycle between Full, Assigned, View, and No Access."
+        badge={isDirty ? 'Unsaved Changes' : `${CREST_ROLES.length} Roles`}
+        icon={<ShieldCheck className="h-5 w-5" />}
+        actions={
+          <>
             <Button
               asChild
-              variant="ghost"
-              size="sm"
-              className="h-7 px-2 text-emerald-100 hover:text-white hover:bg-white/10 -ml-2"
+              variant="outline"
+              className="rounded-xl h-9 px-3.5 text-xs font-bold bg-white/10 text-white border-white/20 hover:bg-white/20 hover:text-white"
             >
               <Link href="/settings">
-                <ArrowLeft className="h-3.5 w-3.5 mr-1" /> Settings
+                <ArrowLeft className="h-3.5 w-3.5 mr-1.5" /> Back to Settings
               </Link>
             </Button>
-          </div>
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <ShieldCheck className="h-6 w-6 text-amber-300" />
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
-              Roles & Permission Matrix
-            </h1>
-            {isDirty && (
-              <Badge className="bg-amber-400 text-slate-950 font-bold text-xs">
-                Unsaved Changes
-              </Badge>
+            {isAdmin && (
+              <>
+                <Button
+                  variant="outline"
+                  onClick={handleResetDefaults}
+                  disabled={isSaving}
+                  className="rounded-xl h-9 px-3.5 text-xs font-bold bg-white/10 text-white border-white/20 hover:bg-white/20 hover:text-white"
+                >
+                  <RotateCcw className="h-3.5 w-3.5 mr-1.5" />
+                  Reset Defaults
+                </Button>
+                <Button
+                  onClick={handleSave}
+                  disabled={isSaving || !isDirty}
+                  className="rounded-xl h-9 px-4 text-xs font-bold bg-white text-[#1d442d] hover:bg-emerald-50 shadow-xs"
+                >
+                  {isSaving ? (
+                    <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                  ) : (
+                    <Save className="h-3.5 w-3.5 mr-1.5" />
+                  )}
+                  Save Matrix
+                </Button>
+              </>
             )}
-          </div>
-          <p className="text-xs sm:text-sm text-emerald-100/90 mt-1">
-            Configure module access levels across all CREST roles. Click any cell to cycle between Full, Assigned, View, and No Access.
-          </p>
-        </div>
-
-        {isAdmin && (
-          <div className="flex items-center gap-2 flex-wrap">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleResetDefaults}
-              disabled={isSaving}
-              className="bg-white/10 hover:bg-white/20 text-white border-white/25 h-9 text-xs font-semibold rounded-xl"
-            >
-              <RotateCcw className="h-3.5 w-3.5 mr-1.5" />
-              Reset Defaults
-            </Button>
-            <Button
-              size="sm"
-              onClick={handleSave}
-              disabled={isSaving || !isDirty}
-              className="bg-amber-400 hover:bg-amber-300 text-slate-950 h-9 text-xs font-bold rounded-xl"
-            >
-              {isSaving ? (
-                <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
-              ) : (
-                <Save className="h-3.5 w-3.5 mr-1.5" />
-              )}
-              Save Matrix
-            </Button>
-          </div>
-        )}
-      </div>
+          </>
+        }
+      />
 
       {/* Legend Bar */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
@@ -307,16 +294,16 @@ export default function PermissionsMatrixPage() {
       {/* Main Tabs: Full Matrix vs Per-Role Editor */}
       <Tabs defaultValue="matrix" className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <TabsList className="bg-white border border-gray-200 p-1 rounded-xl h-auto">
+          <TabsList className="bg-gray-100/70 p-1 rounded-xl border border-gray-200/50 h-9.5">
             <TabsTrigger
               value="matrix"
-              className="rounded-lg text-xs font-bold px-3.5 py-2 data-[state=active]:bg-[#2e5b3e] data-[state=active]:text-white"
+              className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 transition-all"
             >
               Full Permission Matrix
             </TabsTrigger>
             <TabsTrigger
               value="by-role"
-              className="rounded-lg text-xs font-bold px-3.5 py-2 data-[state=active]:bg-[#2e5b3e] data-[state=active]:text-white"
+              className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 transition-all"
             >
               Configure By Role
             </TabsTrigger>
@@ -342,10 +329,10 @@ export default function PermissionsMatrixPage() {
 
         {/* TAB 1: FULL MATRIX TABLE */}
         <TabsContent value="matrix">
-          <Card className="rounded-xl border border-gray-100 bg-white shadow-xs overflow-hidden">
-            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 flex flex-row items-center justify-between">
+          <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5 flex flex-row items-center justify-between">
               <div>
-                <CardTitle className="text-base font-bold text-gray-900">
+                <CardTitle className="text-base font-bold text-[#2e5b3e]">
                   Modules × Roles Access Matrix
                 </CardTitle>
                 <CardDescription className="text-xs text-gray-500">
@@ -362,19 +349,19 @@ export default function PermissionsMatrixPage() {
             </CardHeader>
             <CardContent className="p-0 overflow-x-auto">
               <Table>
-                <TableHeader>
-                  <TableRow className="bg-gray-50/70">
-                    <TableHead className="min-w-[230px] text-xs font-bold text-gray-800 sticky left-0 bg-gray-50/95 z-10">
+                <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead className="min-w-[230px] text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 sticky left-0 bg-[#edf6f0] z-10">
                       CREST Module
                     </TableHead>
                     {CREST_ROLES.map((role) => (
-                      <TableHead key={role.key} className="text-center min-w-[96px]">
+                      <TableHead key={role.key} className="text-center min-w-[96px] text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">
                         <div className="flex flex-col items-center gap-0.5 py-1">
-                          <span className="text-xs font-bold text-gray-900 flex items-center gap-1">
+                          <span className="text-[11px] font-bold text-[#2e5b3e] flex items-center gap-1">
                             {role.shortLabel}
-                            {role.locked && <Lock className="h-2.5 w-2.5 text-emerald-700" />}
+                            {role.locked && <Lock className="h-2.5 w-2.5 text-[#2e5b3e]" />}
                           </span>
-                          <span className="text-[10px] font-medium text-gray-400">
+                          <span className="text-[10px] font-medium text-emerald-700/70 normal-case tracking-normal">
                             {roleCounts[role.key] || 0} user{(roleCounts[role.key] || 0) === 1 ? '' : 's'}
                           </span>
                         </div>
@@ -446,9 +433,9 @@ export default function PermissionsMatrixPage() {
             ))}
           </div>
 
-          <Card className="rounded-xl border border-gray-100 bg-white shadow-xs">
-            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4">
-              <CardTitle className="text-sm font-bold text-gray-900">
+          <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+              <CardTitle className="text-sm font-bold text-[#2e5b3e]">
                 {CREST_ROLES.find((r) => r.key === selectedRoleKey)?.label} — Module Permissions
               </CardTitle>
               <CardDescription className="text-xs text-gray-500">

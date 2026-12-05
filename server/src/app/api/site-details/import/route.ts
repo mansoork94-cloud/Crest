@@ -4,6 +4,7 @@ import * as XLSX from 'xlsx';
 import mammoth from 'mammoth';
 import { verifySessionToken } from '@/lib/auth';
 import { db } from '@/lib/db';
+import { DataService } from '@/services/data-service';
 
 export interface ParsedNvrImport {
   nvrNumber: string;
@@ -123,6 +124,44 @@ function parseHdds(raw: string): Array<{ size: string; count: number }> {
     .filter((h) => h.size);
 }
 
+function parseCameraFromRow(row: Record<string, any>, fallbackIndex: number): ParsedCameraImport | null {
+  const name = pick(row, ['name', 'cameraName', 'cam']);
+  const ip = pick(row, ['ipAddress', 'ip']);
+  if (!name && !ip) return null;
+  return {
+    name: name || `CAM-${fallbackIndex}`,
+    ipAddress: ip || '0.0.0.0',
+    nvr: pick(row, ['nvr', 'nvrNumber']),
+    brand: pick(row, ['brand']),
+    model: pick(row, ['model']),
+    level: pick(row, ['level', 'floor']),
+    drawingNumber: pick(row, ['drawingNumber', 'drawingNo']),
+    location: pick(row, ['location', 'area']),
+    resolution: pick(row, ['resolution']),
+    encoding: pick(row, ['encoding', 'codec']),
+    frameRate: numVal(pick(row, ['frameRate', 'fps'])),
+    bitrate: numVal(pick(row, ['bitrate'])),
+    username: pick(row, ['username', 'user']),
+    password: pick(row, ['password', 'pass']),
+  };
+}
+
+function parseExcelCamerasOnly(buffer: Buffer): ParsedCameraImport[] {
+  const wb = XLSX.read(buffer, { type: 'buffer' });
+  const sheetNames = wb.SheetNames || [];
+  if (sheetNames.length === 0) return [];
+  const camSheet =
+    sheetNames.find((s) => normKey(s).includes('camera') || normKey(s).includes('cam')) ||
+    sheetNames[0];
+  const rows = XLSX.utils.sheet_to_json<Record<string, any>>(wb.Sheets[camSheet], { defval: '' });
+  const cameras: ParsedCameraImport[] = [];
+  for (const row of rows) {
+    const cam = parseCameraFromRow(row, cameras.length + 1);
+    if (cam) cameras.push(cam);
+  }
+  return cameras;
+}
+
 function normalizeSiteType(raw: string): 'CCTV' | 'Networking' | 'Both' {
   const v = raw.toLowerCase();
   if (v.includes('both')) return 'Both';
@@ -233,26 +272,9 @@ function parseExcelWorkbook(buffer: Buffer, fileName: string): ParsedSiteImport[
 
   if (camSheet && camSheet !== sitesSheet) {
     for (const row of getRows(camSheet)) {
-      const name = pick(row, ['name', 'cameraName', 'cam']);
-      const ip = pick(row, ['ipAddress', 'ip']);
-      if (!name && !ip) continue;
       const site = resolveTargetSite(row);
-      site.cameras.push({
-        name: name || `CAM-${site.cameras.length + 1}`,
-        ipAddress: ip || '0.0.0.0',
-        nvr: pick(row, ['nvr', 'nvrNumber']),
-        brand: pick(row, ['brand']),
-        model: pick(row, ['model']),
-        level: pick(row, ['level', 'floor']),
-        drawingNumber: pick(row, ['drawingNumber', 'drawingNo']),
-        location: pick(row, ['location', 'area']),
-        resolution: pick(row, ['resolution']),
-        encoding: pick(row, ['encoding', 'codec']),
-        frameRate: numVal(pick(row, ['frameRate', 'fps'])),
-        bitrate: numVal(pick(row, ['bitrate'])),
-        username: pick(row, ['username', 'user']),
-        password: pick(row, ['password', 'pass']),
-      });
+      const cam = parseCameraFromRow(row, site.cameras.length + 1);
+      if (cam) site.cameras.push(cam);
     }
   }
 
@@ -461,7 +483,41 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
   const { searchParams } = new URL(request.url);
-  if (searchParams.get('template') === 'xlsx') {
+  const template = searchParams.get('template');
+  if (template === 'cameras-xlsx') {
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(
+      wb,
+      XLSX.utils.json_to_sheet([
+        {
+          'Name': 'CAM-01 Entrance',
+          'IP Address': '192.168.1.101',
+          'Level': 'Ground',
+          'Drawing Number': 'DWG-01',
+          'Brand': 'Hikvision',
+          'Model': 'DS-2CD2143G2-I',
+          'NVR': 'NVR-1',
+          'Frame Rate': 25,
+          'Bitrate': 4096,
+          'Encoding': 'H.265',
+          'Resolution': '4MP',
+          'Location': 'Main Lobby',
+          'Username': 'admin',
+          'Password': 'ChangeMe@123',
+        },
+      ]),
+      'Cameras'
+    );
+    const buf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+    return new NextResponse(buf, {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'Content-Disposition': 'attachment; filename="crest-cameras-template.xlsx"',
+      },
+    });
+  }
+  if (template === 'xlsx') {
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(
       wb,
@@ -547,7 +603,264 @@ export async function GET(request: Request) {
       },
     });
   }
+  const reqUrl = new URL(request.url);
+  if (reqUrl.searchParams.get('template') === 'nvrs-xlsx') {
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(
+      wb,
+      XLSX.utils.json_to_sheet([
+        {
+          'NVR Number': 'NVR01',
+          'IP Address': '192.168.1.100',
+          'Brand': 'Hikvision',
+          'Model': 'DS-7732NI-K4',
+          'Total Channels': 32,
+          'Firmware Version': 'V4.71.005',
+          'Username': 'admin',
+          'Password': 'ChangeMe@123',
+          'HDDs': '8TB x 4',
+        },
+        {
+          'NVR Number': 'NVR02',
+          'IP Address': '192.168.1.101',
+          'Brand': 'Hikvision',
+          'Model': 'DS-7716NI-K4',
+          'Total Channels': 16,
+          'Firmware Version': 'V4.71.005',
+          'Username': 'admin',
+          'Password': 'ChangeMe@123',
+          'HDDs': '4TB x 2',
+        },
+      ]),
+      'NVRs'
+    );
+    const buf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+    return new NextResponse(buf, {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'Content-Disposition': 'attachment; filename="crest-nvrs-template.xlsx"',
+      },
+    });
+  }
   return NextResponse.json({ ok: true });
+}
+
+function sheetRowsWithSmartHeader(sheet: XLSX.WorkSheet): Record<string, any>[] {
+  const direct = XLSX.utils.sheet_to_json<Record<string, any>>(sheet, { defval: '' });
+  if (direct.length > 0) {
+    const firstKeys = Object.keys(direct[0] || {}).map((k) => normKey(k));
+    const hasUsefulHeader = firstKeys.some((k) =>
+      ['ip', 'ipaddress', 'name', 'cameraname', 'camera', 'nvr', 'nvrnumber', 'nvrno', 'brand', 'model', 'host'].some((h) =>
+        k.includes(h)
+      )
+    );
+    if (hasUsefulHeader) return direct;
+  }
+
+  const matrix = XLSX.utils.sheet_to_json<any[]>(sheet, { header: 1, defval: '' });
+  let headerRowIdx = -1;
+  for (let i = 0; i < Math.min(matrix.length, 15); i++) {
+    const cells = (matrix[i] || []).map((c) => normKey(c)).filter(Boolean);
+    const hits = cells.filter((c) =>
+      ['ip', 'ipaddress', 'name', 'camera', 'nvr', 'brand', 'model', 'host', 'resolution', 'channel', 'hdd', 'location'].some((k) =>
+        c.includes(k)
+      )
+    ).length;
+    if (hits >= 2) {
+      headerRowIdx = i;
+      break;
+    }
+  }
+  if (headerRowIdx < 0) return direct;
+
+  const headers = (matrix[headerRowIdx] || []).map((h, idx) => strVal(h) || `Col_${idx + 1}`);
+  const out: Record<string, any>[] = [];
+  for (let r = headerRowIdx + 1; r < matrix.length; r++) {
+    const rowArr = matrix[r] || [];
+    const obj: Record<string, any> = {};
+    let nonEmpty = false;
+    for (let c = 0; c < headers.length; c++) {
+      const val = strVal(rowArr[c]);
+      if (val) nonEmpty = true;
+      obj[headers[c]] = val;
+    }
+    if (nonEmpty) out.push(obj);
+  }
+  return out;
+}
+
+function parseNvrStandaloneRow(row: Record<string, any>, fallbackIndex: number): ParsedNvrImport | null {
+  const nvrNumber = pick(row, [
+    'NVR Number', 'NVR No', 'NVR', 'NVR Name', 'Recorder', 'Device Name', 'Name', 'Unit', 'No',
+  ]);
+  const ipAddress = pick(row, [
+    'IP Address', 'IP', 'NVR IP', 'Host', 'Host IP', 'IP Addr', 'Address',
+  ]);
+  if (!nvrNumber && !ipAddress) return null;
+  if (normKey(nvrNumber) === 'total' || normKey(ipAddress) === 'total') return null;
+
+  const brand = pick(row, ['Brand', 'Make', 'Manufacturer']);
+  const model = pick(row, ['Model', 'Model No', 'Model Number', 'Part No']);
+  const chStr = pick(row, [
+    'Total Channels', 'Channels', 'Channel', 'Ch', 'Max Channels', 'Camera Capacity', 'Total Cameras', 'Cameras',
+  ]);
+  const firmwareVersion = pick(row, ['Firmware Version', 'Firmware', 'FW', 'Version']);
+  const username = pick(row, ['Username', 'User Name', 'User', 'Login']);
+  const password = pick(row, ['Password', 'Pass', 'Pwd']);
+  const hddStr = pick(row, ['HDDs', 'HDD', 'Storage', 'Hard Disk', 'Disk', 'Capacity', 'Storage Capacity']);
+
+  return {
+    nvrNumber: nvrNumber || `NVR${String(fallbackIndex).padStart(2, '0')}`,
+    ipAddress: ipAddress || '0.0.0.0',
+    ...(brand ? { brand } : {}),
+    ...(model ? { model } : {}),
+    totalChannels: numVal(chStr),
+    ...(firmwareVersion ? { firmwareVersion } : {}),
+    ...(username ? { username } : {}),
+    ...(password ? { password } : {}),
+    hdds: parseHdds(hddStr),
+  };
+}
+
+function parseCameraStandaloneRow(row: Record<string, any>, fallbackIndex: number): ParsedCameraImport | null {
+  const name = pick(row, [
+    'Camera Name', 'Name', 'Cam Name', 'Cam', 'Camera', 'Camera No', 'Channel', 'Ch', 'Tag', 'ID',
+  ]);
+  const ipAddress = pick(row, [
+    'IP Address', 'IP', 'Camera IP', 'Host', 'Host IP', 'IP Addr',
+  ]);
+  if (!name && !ipAddress) return null;
+  if (normKey(name) === 'total' || normKey(ipAddress) === 'total') return null;
+
+  const nvr = pick(row, ['NVR', 'NVR Number', 'NVR No', 'Recorder', 'Assigned NVR']);
+  const brand = pick(row, ['Brand', 'Make', 'Manufacturer']);
+  const model = pick(row, ['Model', 'Model No', 'Model Number', 'Part No']);
+  const level = pick(row, ['Level', 'Floor', 'Zone', 'Area']);
+  const drawingNumber = pick(row, ['Drawing Number', 'Drawing No', 'Drawing', 'DWG', 'Dwg No']);
+  const location = pick(row, ['Location', 'Position', 'Area Description', 'Description', 'Place']);
+  const resolution = pick(row, ['Resolution', 'Res', 'MP', 'Megapixel']);
+  const encoding = pick(row, ['Encoding', 'Codec', 'Compression', 'Video Codec']);
+  const fpsStr = pick(row, ['Frame Rate', 'FPS', 'FrameRate']);
+  const brStr = pick(row, ['Bitrate', 'Bit Rate', 'Kbps']);
+  const username = pick(row, ['Username', 'User Name', 'User', 'Login']);
+  const password = pick(row, ['Password', 'Pass', 'Pwd']);
+
+  return {
+    name: name || `CAM-${String(fallbackIndex).padStart(3, '0')}`,
+    ipAddress: ipAddress || '0.0.0.0',
+    ...(nvr ? { nvr } : {}),
+    ...(brand ? { brand } : {}),
+    ...(model ? { model } : {}),
+    ...(level ? { level } : {}),
+    ...(drawingNumber ? { drawingNumber } : {}),
+    ...(location ? { location } : {}),
+    ...(resolution ? { resolution } : {}),
+    ...(encoding ? { encoding } : {}),
+    frameRate: numVal(fpsStr),
+    bitrate: numVal(brStr),
+    ...(username ? { username } : {}),
+    ...(password ? { password } : {}),
+  };
+}
+
+function parseExcelNvrsWithFallback(buffer: Buffer): ParsedNvrImport[] {
+  const wb = XLSX.read(buffer, { type: 'buffer' });
+  const prioritized = [
+    ...wb.SheetNames.filter((s) => /nvr|recorder/i.test(s)),
+    ...wb.SheetNames.filter((s) => !/nvr|recorder|camera/i.test(s)),
+    ...wb.SheetNames.filter((s) => /camera/i.test(s)),
+  ];
+  const nvrs: ParsedNvrImport[] = [];
+  for (const sheetName of prioritized) {
+    const sheet = wb.Sheets[sheetName];
+    if (!sheet) continue;
+    const rows = sheetRowsWithSmartHeader(sheet);
+    for (const row of rows) {
+      const parsed = parseNvrStandaloneRow(row, nvrs.length + 1);
+      if (parsed) nvrs.push(parsed);
+    }
+    if (nvrs.length > 0 && /nvr|recorder/i.test(sheetName)) break;
+  }
+  return nvrs;
+}
+
+function parseExcelCamerasWithFallback(buffer: Buffer): ParsedCameraImport[] {
+  const primary = parseExcelCamerasOnly(buffer);
+  if (primary.length > 0) return primary;
+
+  const wb = XLSX.read(buffer, { type: 'buffer' });
+  const prioritized = [
+    ...wb.SheetNames.filter((s) => /camera|cam/i.test(s)),
+    ...wb.SheetNames.filter((s) => !/camera|cam|nvr|other/i.test(s)),
+  ];
+  const cameras: ParsedCameraImport[] = [];
+  for (const sheetName of prioritized) {
+    const sheet = wb.Sheets[sheetName];
+    if (!sheet) continue;
+    const rows = sheetRowsWithSmartHeader(sheet);
+    for (const row of rows) {
+      const parsed = parseCameraStandaloneRow(row, cameras.length + 1);
+      if (parsed) cameras.push(parsed);
+    }
+    if (cameras.length > 0) break;
+  }
+  return cameras;
+}
+
+function decodeHtmlText(raw: string): string {
+  return raw
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+async function extractWordTablesObjects(buffer: Buffer): Promise<Record<string, string>[][]> {
+  const { value: html } = await mammoth.convertToHtml({ buffer });
+  const tables: Record<string, string>[][] = [];
+  const tableMatches = html.match(/<table[\s\S]*?<\/table>/gi) || [];
+
+  for (const tableHtml of tableMatches) {
+    const trMatches = tableHtml.match(/<tr[\s\S]*?<\/tr>/gi) || [];
+    const matrix: string[][] = trMatches.map((tr) => {
+      const cellMatches = tr.match(/<(?:th|td)[\s\S]*?<\/(?:th|td)>/gi) || [];
+      return cellMatches.map((cell) => decodeHtmlText(cell));
+    });
+    if (matrix.length < 2) continue;
+
+    // Check if 2-column key-value spec table
+    if (matrix[0].length === 2 && matrix.some((r) => /ip|nvr|brand|model|username|password/i.test(r[0] || ''))) {
+      const hasMultiHeader = matrix[0].some((c) => /^(nvr|camera|name|ip)/i.test(c)) && matrix[0].every((c) => !c.includes(':'));
+      if (!hasMultiHeader) {
+        const kv: Record<string, string> = {};
+        for (const row of matrix) {
+          if (row[0]) kv[row[0].replace(/:$/, '').trim()] = row[1] || '';
+        }
+        tables.push([kv]);
+        continue;
+      }
+    }
+
+    const headers = matrix[0].map((h, idx) => h || `Col_${idx + 1}`);
+    const objs: Record<string, string>[] = [];
+    for (let r = 1; r < matrix.length; r++) {
+      const row = matrix[r];
+      if (!row || row.every((c) => !c)) continue;
+      const obj: Record<string, string> = {};
+      for (let c = 0; c < headers.length; c++) {
+        obj[headers[c]] = row[c] || '';
+      }
+      objs.push(obj);
+    }
+    if (objs.length > 0) tables.push(objs);
+  }
+  return tables;
 }
 
 export async function POST(request: Request) {
@@ -566,23 +879,73 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: 'No file uploaded' }, { status: 400 });
       }
       const lower = file.name.toLowerCase();
+      const mode = strVal(formData.get('mode'));
       const buffer = Buffer.from(await file.arrayBuffer());
 
-      let sites: ParsedSiteImport[] = [];
-      if (lower.endsWith('.xlsx') || lower.endsWith('.xls') || lower.endsWith('.csv')) {
-        sites = parseExcelWorkbook(buffer, file.name);
-      } else if (lower.endsWith('.docx')) {
-        sites = await parseWordDocument(buffer, file.name);
-      } else if (lower.endsWith('.doc')) {
+      if (lower.endsWith('.doc')) {
         return NextResponse.json(
           { error: 'Legacy .doc format is not supported. Please save as .docx or .xlsx.' },
           { status: 400 }
         );
-      } else {
+      }
+
+      const isExcel = lower.endsWith('.xlsx') || lower.endsWith('.xls') || lower.endsWith('.csv');
+      const isWord = lower.endsWith('.docx');
+      if (!isExcel && !isWord) {
         return NextResponse.json(
           { error: 'Unsupported file type. Please upload .xlsx, .xls, .csv, or .docx.' },
           { status: 400 }
         );
+      }
+
+      if (mode === 'cameras') {
+        let cameras: ParsedCameraImport[] = [];
+        if (isExcel) {
+          cameras = parseExcelCamerasWithFallback(buffer);
+        } else {
+          const parsedSites = await parseWordDocument(buffer, file.name);
+          cameras = parsedSites.flatMap((s) => s.cameras || []);
+          if (cameras.length === 0) {
+            const tables = await extractWordTablesObjects(buffer);
+            for (const rows of tables) {
+              for (const row of rows) {
+                const keys = Object.keys(row).map((k) => normKey(k));
+                const looksLikeNvrTable = keys.some((k) => k === 'hdd' || k === 'hdds' || k === 'totalchannels' || k === 'nvrnumber');
+                if (looksLikeNvrTable) continue;
+                const parsed = parseCameraStandaloneRow(row, cameras.length + 1);
+                if (parsed) cameras.push(parsed);
+              }
+            }
+          }
+        }
+        return NextResponse.json({ cameras });
+      }
+
+      if (mode === 'nvrs') {
+        let nvrs: ParsedNvrImport[] = [];
+        if (isExcel) {
+          nvrs = parseExcelNvrsWithFallback(buffer);
+        } else {
+          const parsedSites = await parseWordDocument(buffer, file.name);
+          nvrs = parsedSites.flatMap((s) => s.nvrs || []);
+          if (nvrs.length === 0) {
+            const tables = await extractWordTablesObjects(buffer);
+            for (const rows of tables) {
+              for (const row of rows) {
+                const parsed = parseNvrStandaloneRow(row, nvrs.length + 1);
+                if (parsed) nvrs.push(parsed);
+              }
+            }
+          }
+        }
+        return NextResponse.json({ nvrs });
+      }
+
+      let sites: ParsedSiteImport[] = [];
+      if (isExcel) {
+        sites = parseExcelWorkbook(buffer, file.name);
+      } else {
+        sites = await parseWordDocument(buffer, file.name);
       }
 
       return NextResponse.json({ sites });
@@ -603,16 +966,42 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: 'Target site detail not found' }, { status: 404 });
       }
 
-      const combinedNvrs = (body.sites as ParsedSiteImport[]).flatMap((s) => s.nvrs || []);
-      const combinedCams = (body.sites as ParsedSiteImport[]).flatMap((s) => s.cameras || []);
+      const rawNvrs = (body.sites as ParsedSiteImport[]).flatMap((s) => s.nvrs || []);
+      const rawCams = (body.sites as ParsedSiteImport[]).flatMap((s) => s.cameras || []);
       const combinedDevs = (body.sites as ParsedSiteImport[]).flatMap((s) => s.otherDevices || []);
       const firstSite = (body.sites as ParsedSiteImport[])[0];
 
-      for (const nvr of combinedNvrs) {
-        await db.nVR.create({
-          data: {
+      const seenNvrNames = new Set(existingSite.nvrs.map((n) => (n.nvrNumber || '').trim().toLowerCase()).filter(Boolean));
+      const seenNvrIps = new Set(existingSite.nvrs.map((n) => (n.ipAddress || '').trim().toLowerCase()).filter((ip) => ip && ip !== '0.0.0.0'));
+      const combinedNvrs = rawNvrs.filter((nvr) => {
+        const num = (nvr.nvrNumber || '').trim().toLowerCase();
+        const ip = (nvr.ipAddress || '').trim().toLowerCase();
+        if ((num && seenNvrNames.has(num)) || (ip && ip !== '0.0.0.0' && seenNvrIps.has(ip))) {
+          return false;
+        }
+        if (num) seenNvrNames.add(num);
+        if (ip && ip !== '0.0.0.0') seenNvrIps.add(ip);
+        return true;
+      });
+
+      const seenCamNames = new Set(existingSite.cameras.map((c) => (c.name || '').trim().toLowerCase()).filter(Boolean));
+      const seenCamIps = new Set(existingSite.cameras.map((c) => (c.ipAddress || '').trim().toLowerCase()).filter((ip) => ip && ip !== '0.0.0.0'));
+      const combinedCams = rawCams.filter((cam) => {
+        const nm = (cam.name || '').trim().toLowerCase();
+        const ip = (cam.ipAddress || '').trim().toLowerCase();
+        if ((nm && seenCamNames.has(nm)) || (ip && ip !== '0.0.0.0' && seenCamIps.has(ip))) {
+          return false;
+        }
+        if (nm) seenCamNames.add(nm);
+        if (ip && ip !== '0.0.0.0') seenCamIps.add(ip);
+        return true;
+      });
+
+      if (combinedNvrs.length > 0) {
+        await db.nVR.createMany({
+          data: combinedNvrs.map((nvr) => ({
             siteDetailId: existingSite.id,
-            nvrNumber: nvr.nvrNumber || 'NVR-1',
+            nvrNumber: nvr.nvrNumber || 'NVR01',
             ipAddress: nvr.ipAddress || '0.0.0.0',
             brand: nvr.brand || null,
             model: nvr.model || null,
@@ -621,13 +1010,13 @@ export async function POST(request: Request) {
             username: nvr.username || null,
             password: nvr.password || null,
             hdds: nvr.hdds && nvr.hdds.length > 0 ? JSON.stringify(nvr.hdds) : null,
-          },
+          })),
         });
       }
 
-      for (const cam of combinedCams) {
-        await db.camera.create({
-          data: {
+      if (combinedCams.length > 0) {
+        await db.camera.createMany({
+          data: combinedCams.map((cam) => ({
             siteDetailId: existingSite.id,
             name: cam.name || 'Camera',
             ipAddress: cam.ipAddress || '0.0.0.0',
@@ -643,13 +1032,13 @@ export async function POST(request: Request) {
             bitrate: cam.bitrate ?? null,
             username: cam.username || null,
             password: cam.password || null,
-          },
+          })),
         });
       }
 
-      for (const dev of combinedDevs) {
-        await db.otherDevice.create({
-          data: {
+      if (combinedDevs.length > 0) {
+        await db.otherDevice.createMany({
+          data: combinedDevs.map((dev) => ({
             siteDetailId: existingSite.id,
             device: dev.device || 'Device',
             brand: dev.brand || null,
@@ -658,7 +1047,7 @@ export async function POST(request: Request) {
             firmware: dev.firmware || null,
             username: dev.username || null,
             password: dev.password || null,
-          },
+          })),
         });
       }
 
@@ -674,6 +1063,11 @@ export async function POST(request: Request) {
           totalNvrs: existingSite.nvrs.length + combinedNvrs.length,
         },
       });
+
+      DataService.invalidateCache('siteDetails');
+      DataService.invalidateCache(`siteDetails/${existingSite.id}/cameras`);
+      DataService.invalidateCache(`siteDetails/${existingSite.id}/nvrs`);
+      DataService.invalidateCache(`siteDetails/${existingSite.id}/otherDevices`);
 
       return NextResponse.json({
         success: true,
@@ -727,11 +1121,11 @@ export async function POST(request: Request) {
         },
       });
 
-      for (const nvr of rawSite.nvrs || []) {
-        await db.nVR.create({
-          data: {
+      if ((rawSite.nvrs || []).length > 0) {
+        await db.nVR.createMany({
+          data: (rawSite.nvrs || []).map((nvr) => ({
             siteDetailId: createdSite.id,
-            nvrNumber: nvr.nvrNumber || 'NVR-1',
+            nvrNumber: nvr.nvrNumber || 'NVR01',
             ipAddress: nvr.ipAddress || '0.0.0.0',
             brand: nvr.brand || null,
             model: nvr.model || null,
@@ -740,13 +1134,13 @@ export async function POST(request: Request) {
             username: nvr.username || null,
             password: nvr.password || null,
             hdds: nvr.hdds && nvr.hdds.length > 0 ? JSON.stringify(nvr.hdds) : null,
-          },
+          })),
         });
       }
 
-      for (const cam of rawSite.cameras || []) {
-        await db.camera.create({
-          data: {
+      if ((rawSite.cameras || []).length > 0) {
+        await db.camera.createMany({
+          data: (rawSite.cameras || []).map((cam) => ({
             siteDetailId: createdSite.id,
             name: cam.name || 'Camera',
             ipAddress: cam.ipAddress || '0.0.0.0',
@@ -762,13 +1156,13 @@ export async function POST(request: Request) {
             bitrate: cam.bitrate ?? null,
             username: cam.username || null,
             password: cam.password || null,
-          },
+          })),
         });
       }
 
-      for (const dev of rawSite.otherDevices || []) {
-        await db.otherDevice.create({
-          data: {
+      if ((rawSite.otherDevices || []).length > 0) {
+        await db.otherDevice.createMany({
+          data: (rawSite.otherDevices || []).map((dev) => ({
             siteDetailId: createdSite.id,
             device: dev.device || 'Device',
             brand: dev.brand || null,
@@ -777,12 +1171,14 @@ export async function POST(request: Request) {
             firmware: dev.firmware || null,
             username: dev.username || null,
             password: dev.password || null,
-          },
+          })),
         });
       }
 
       createdCount++;
     }
+
+    DataService.invalidateCache('siteDetails');
 
     return NextResponse.json({ success: true, createdCount });
   } catch (error: any) {

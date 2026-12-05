@@ -20,6 +20,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, Loader2, Plus, Trash2, UserCheck } from 'lucide-react';
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
 
 const userAssetsSchema = z.object({
   tools: z.array(
@@ -156,43 +157,65 @@ export default function UserAssetsPage() {
 
   if (isLoading || (profile && profile.role !== 'admin' && profile.role !== 'manager')) {
     return (
-      <div className="max-w-5xl mx-auto p-4 space-y-4">
-        <Skeleton className="h-8 w-24" />
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <Skeleton className="h-28 w-full rounded-2xl" />
         <Skeleton className="h-96 w-full rounded-xl" />
       </div>
     );
   }
 
   if (!user) {
-    return <div className="p-8 text-center text-sm text-gray-500">Staff member not found.</div>;
+    return (
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <PageHeroBanner
+          title="Staff Member Not Found"
+          subtitle="The requested staff profile could not be loaded."
+          icon={<UserCheck className="h-5 w-5" />}
+          actions={
+            <Button type="button" variant="outline" onClick={() => router.back()} className="rounded-xl px-3.5 h-9 text-xs font-bold bg-white/10 hover:bg-white/20 text-white border-white/20">
+              <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+              Back
+            </Button>
+          }
+        />
+      </div>
+    );
   }
 
   return (
-    <div className="max-w-6xl mx-auto space-y-5 p-3 sm:p-5 pb-12">
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={() => router.back()}
-        className="text-gray-600 hover:text-[#52ab76] font-semibold gap-1.5 hover:bg-emerald-50 rounded-lg h-8 px-2.5"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        Back
-      </Button>
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+      <PageHeroBanner
+        title={`Manage Kit — ${user.displayName || user.email}`}
+        subtitle="Add, update, or link this staff member's tools to specific projects."
+        badge={`${fields.length} Items`}
+        icon={<UserCheck className="h-5 w-5" />}
+        actions={
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => router.back()}
+            className="rounded-xl px-3.5 h-9 text-xs font-bold bg-white/10 hover:bg-white/20 text-white border-white/20"
+          >
+            <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+            Back
+          </Button>
+        }
+      />
 
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)}>
-          <Card className="rounded-xl border border-gray-100 shadow-sm bg-white overflow-hidden">
-            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-4 px-5 sm:px-6">
+          <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
               <div className="flex items-center gap-2.5">
                 <div className="p-1.5 rounded-lg bg-emerald-50 text-[#52ab76]">
                   <UserCheck className="h-5 w-5" />
                 </div>
                 <div>
-                  <CardTitle className="text-lg font-bold text-gray-900">
-                    Manage Kit — {user.displayName || user.email}
+                  <CardTitle className="text-base font-bold text-gray-900">
+                    Assigned Equipment &amp; Tools
                   </CardTitle>
                   <CardDescription className="text-xs text-gray-500">
-                    Add, update, or link this staff member&apos;s tools to specific projects.
+                    Manage personal kit and project-allocated assets for {user.displayName || user.email}.
                   </CardDescription>
                 </div>
               </div>
@@ -201,15 +224,15 @@ export default function UserAssetsPage() {
             <CardContent className="p-5 sm:p-6 space-y-5">
               <div className="rounded-lg border border-gray-200/80 overflow-x-auto bg-white">
                 <Table>
-                  <TableHeader className="bg-gray-50/80">
-                    <TableRow className="hover:bg-transparent">
-                      <TableHead className="text-[11px] font-semibold uppercase h-8">Tool / Asset *</TableHead>
-                      <TableHead className="text-[11px] font-semibold uppercase h-8">Project</TableHead>
-                      <TableHead className="text-[11px] font-semibold uppercase h-8">Brand / Model</TableHead>
-                      <TableHead className="text-[11px] font-semibold uppercase h-8">Serial</TableHead>
-                      <TableHead className="text-[11px] font-semibold uppercase h-8 w-20">Qty</TableHead>
-                      <TableHead className="text-[11px] font-semibold uppercase h-8 w-32">Condition</TableHead>
-                      <TableHead className="w-10"></TableHead>
+                  <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
+                    <TableRow className="hover:bg-transparent border-none">
+                      <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Tool / Asset *</TableHead>
+                      <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Project</TableHead>
+                      <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Brand / Model</TableHead>
+                      <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Serial</TableHead>
+                      <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 w-20">Qty</TableHead>
+                      <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 w-32">Condition</TableHead>
+                      <TableHead className="w-10 h-9"></TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>

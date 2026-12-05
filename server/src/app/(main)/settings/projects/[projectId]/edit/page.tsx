@@ -1,5 +1,6 @@
 'use client';
 
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
 import { useState, useEffect, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -10,7 +11,7 @@ import { useProjects } from '@/context/projects-context';
 import { useCollection, useFirestore, useMemoFirebase, useDoc } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
-import { PlusCircle, ArrowLeft, Check, ChevronsUpDown, Loader2, Info } from 'lucide-react';
+import { PlusCircle, ArrowLeft, Check, ChevronsUpDown, Loader2, Info, FolderKanban, Save } from 'lucide-react';
 import AddClientDialog from '@/components/clients/add-client-dialog';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { useParams, useRouter } from 'next/navigation';
@@ -180,34 +181,56 @@ export default function EditProjectPage() {
   
   if (isLoading) {
       return (
-        <div className="max-w-4xl mx-auto space-y-5 p-4">
-          <Skeleton className="h-8 w-44 rounded-xl" />
-          <Skeleton className="h-[420px] w-full rounded-2xl" />
+        <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+          <Skeleton className="h-24 w-full rounded-2xl" />
+          <Skeleton className="h-[420px] w-full rounded-xl" />
         </div>
       );
   }
 
   if (!project) {
       return (
-        <div className="max-w-4xl mx-auto p-6 text-center">
+        <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5 text-center">
           <p className="text-sm font-bold text-gray-700">Project not found.</p>
         </div>
       );
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-4 pb-12 p-3 sm:p-5">
-      <Button variant="ghost" size="sm" asChild className="rounded-lg text-xs font-semibold gap-2 hover:bg-emerald-50 text-gray-600 hover:text-[#52ab76] h-8 -ml-1">
-        <Link href={`/projects/${projectId}`}>
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Back to Project Dashboard
-        </Link>
-      </Button>
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+      <PageHeroBanner
+        title="Edit Project"
+        subtitle={`Update details and site partitioning for ${project.name}`}
+        badge={project.category || 'Project'}
+        icon={<FolderKanban className="h-5 w-5" />}
+        actions={
+          <>
+            <Button
+              variant="outline"
+              asChild
+              className="rounded-xl h-9 px-3.5 text-xs font-bold bg-white/10 text-white border-white/20 hover:bg-white/20 hover:text-white"
+            >
+              <Link href={`/projects/${projectId}`}>
+                <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+                Back to Project Dashboard
+              </Link>
+            </Button>
+            <Button
+              onClick={handleSaveChanges}
+              disabled={!name || !selectedClientId || !category || isSaving}
+              className="rounded-xl h-9 px-4 text-xs font-bold bg-white text-[#1d442d] hover:bg-emerald-50 shadow-xs"
+            >
+              {isSaving ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Save className="mr-1.5 h-3.5 w-3.5" />}
+              {isSaving ? 'Saving...' : 'Save Changes'}
+            </Button>
+          </>
+        }
+      />
 
-      <Card className="rounded-xl border border-gray-100 shadow-sm bg-white overflow-hidden">
-        <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-4 px-5 sm:px-6">
-          <CardTitle className="text-xl sm:text-2xl font-bold text-gray-900 tracking-tight">Edit Project</CardTitle>
-          <CardDescription className="text-xs text-gray-500 mt-0.5">Update details for {project.name}</CardDescription>
+      <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+        <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+          <CardTitle className="text-base font-bold text-[#2e5b3e]">Project Configuration</CardTitle>
+          <CardDescription className="text-xs text-gray-500 mt-0.5">Update schedule, client, and site associations for {project.name}</CardDescription>
         </CardHeader>
 
         <CardContent className="p-5 sm:p-6 space-y-5">

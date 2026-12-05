@@ -354,6 +354,24 @@ class CrestApiClient(context: Context) {
                 else -> 0
             }
 
+            var leadName: String? = null
+            var leadPhotoUrl: String? = null
+            val membersArr = o.optJSONArray("members") ?: run {
+                val raw = o.optString("members", "")
+                if (raw.startsWith("[")) runCatching { JSONArray(raw) }.getOrNull() else null
+            }
+            if (membersArr != null) {
+                for (mIdx in 0 until membersArr.length()) {
+                    val mObj = membersArr.optJSONObject(mIdx) ?: continue
+                    if (mObj.optString("role").equals("lead", ignoreCase = true)) {
+                        leadName = mObj.optString("displayName").takeIf { it.isNotBlank() && it != "null" }
+                            ?: mObj.optString("email").takeIf { it.isNotBlank() && it != "null" }
+                        leadPhotoUrl = mObj.optString("photoURL").takeIf { it.isNotBlank() && it != "null" }
+                        break
+                    }
+                }
+            }
+
             projects.add(
                 ProjectItem(
                     id = o.optString("id"),
@@ -364,7 +382,9 @@ class CrestApiClient(context: Context) {
                     startDate = o.optString("startDate").takeIf { it.isNotBlank() && it != "null" },
                     workScopes = scopes,
                     groupWorkLogs = groupLogs.sortedByDescending { it.date },
-                    progressPercent = progress
+                    progressPercent = progress,
+                    leadName = leadName,
+                    leadPhotoUrl = leadPhotoUrl
                 )
             )
         }
@@ -755,6 +775,21 @@ class CrestApiClient(context: Context) {
         }
         val res = request("PATCH", "/api/db/siteDetails/$siteId", payload)
         if (res.code !in 200..299) throw Exception("Failed to update site details (${res.code})")
+    }
+
+    suspend fun updateSiteDeviceCredentials(
+        siteId: String,
+        subcollection: String,
+        deviceId: String,
+        username: String,
+        password: String
+    ): Result<Unit> = runCatching {
+        val payload = JSONObject().apply {
+            put("username", username)
+            put("password", password)
+        }
+        val res = request("PATCH", "/api/db/siteDetails/$siteId/$subcollection/$deviceId", payload)
+        if (res.code !in 200..299) throw Exception("Failed to update credentials (${res.code})")
     }
 
     suspend fun getNotifications(userId: String): Result<List<AppNotificationItem>> = runCatching {

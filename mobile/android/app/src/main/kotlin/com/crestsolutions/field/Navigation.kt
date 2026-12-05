@@ -549,6 +549,7 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                                     projects = state.projects,
                                     currentUser = currentUser,
                                     staffUsers = state.staffUsers,
+                                    serverBaseUrl = state.serverUrl,
                                     isBusy = state.isActionBusy,
                                     focusedProjectId = focusedItemId,
                                     onFocusConsumed = { focusedItemId = null },
@@ -648,6 +649,9 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                                     isBusy = state.isActionBusy,
                                     onUpdateSiteDetail = { siteId, verificationStatus, operationalStatus, notes ->
                                         viewModel.updateSiteDetail(siteId, verificationStatus, operationalStatus, notes)
+                                    },
+                                    onUpdateDeviceCredentials = { siteId, subcollection, deviceId, username, password ->
+                                        viewModel.updateSiteDeviceCredentials(siteId, subcollection, deviceId, username, password)
                                     }
                                 )
                             }
@@ -788,6 +792,7 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                     projects = state.projects,
                     currentUser = currentUser,
                     staffUsers = state.staffUsers,
+                    serverBaseUrl = state.serverUrl,
                     isBusy = state.isActionBusy,
                     focusedProjectId = if (selectedTab == 2) focusedItemId else null,
                     onFocusConsumed = { focusedItemId = null },
@@ -910,6 +915,9 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                                 isBusy = state.isActionBusy,
                                 onUpdateSiteDetail = { siteId, verificationStatus, operationalStatus, notes ->
                                     viewModel.updateSiteDetail(siteId, verificationStatus, operationalStatus, notes)
+                                },
+                                onUpdateDeviceCredentials = { siteId, subcollection, deviceId, username, password ->
+                                    viewModel.updateSiteDeviceCredentials(siteId, subcollection, deviceId, username, password)
                                 }
                             )
                         }

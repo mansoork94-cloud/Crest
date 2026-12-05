@@ -18,7 +18,10 @@ import {
 import { useProjects } from '@/context/projects-context';
 import { useRouter, useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
-import { ArrowLeft, PlusCircle, Trash2, Check, ChevronsUpDown, GripVertical, Loader2 } from 'lucide-react';
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Badge } from '@/components/ui/badge';
+import { ArrowLeft, PlusCircle, Trash2, Check, ChevronsUpDown, GripVertical, Loader2, Edit, FolderKanban, CheckSquare } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { TaskPriority, TaskStatus, WorkScope, WorkScopeTemplate } from '@/lib/types';
@@ -318,23 +321,100 @@ function getSafeWorkScopes(wsData: any): any[] {
     }
   }
   
-  if (isLoading) return <div className="p-8"><Loader2 className="animate-spin h-8 w-8 mx-auto" /></div>;
-  if (!project) return <div>Project not found.</div>;
-  if (!workScope) return <div>Work scope not found.</div>;
+  if (isLoading) {
+    return (
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <Skeleton className="h-24 w-full rounded-2xl" />
+        <Skeleton className="h-96 w-full rounded-xl" />
+      </div>
+    );
+  }
+  if (!project) {
+    return (
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <PageHeroBanner
+          title="Edit Work Scope"
+          subtitle="Project not found."
+          icon={<Edit className="h-5 w-5" />}
+          actions={
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => router.back()}
+              className="rounded-xl px-3.5 h-9 text-xs font-bold bg-white/15 hover:bg-white/25 text-white border border-white/20 shadow-xs gap-1.5"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back
+            </Button>
+          }
+        />
+        <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+          <CardContent className="p-6 text-sm text-gray-600">Project not found.</CardContent>
+        </Card>
+      </div>
+    );
+  }
+  if (!workScope) {
+    return (
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <PageHeroBanner
+          title="Edit Work Scope"
+          subtitle="Work scope not found."
+          icon={<Edit className="h-5 w-5" />}
+          actions={
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => router.back()}
+              className="rounded-xl px-3.5 h-9 text-xs font-bold bg-white/15 hover:bg-white/25 text-white border border-white/20 shadow-xs gap-1.5"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back
+            </Button>
+          }
+        />
+        <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+          <CardContent className="p-6 text-sm text-gray-600">Work scope not found.</CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   return (
-    <Form {...form}>
-        <Button variant="ghost" onClick={() => router.back()} className="mb-6">
-            <ArrowLeft className="mr-2 h-4 w-4" />
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+      <PageHeroBanner
+        title="Edit Work Scope"
+        subtitle={`Update details and task ordering for ${workScope.name} (${project.name}).`}
+        badge={`${fields.length} Task${fields.length !== 1 ? 's' : ''}`}
+        icon={<Edit className="h-5 w-5" />}
+        actions={
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => router.back()}
+            className="rounded-xl px-3.5 h-9 text-xs font-bold bg-white/15 hover:bg-white/25 text-white border border-white/20 shadow-xs gap-1.5"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
             Back
-        </Button>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-            <Card>
-                <CardHeader>
-                    <CardTitle className="font-headline text-2xl">Edit Work Scope</CardTitle>
-                    <CardDescription>Update details for {workScope.name}.</CardDescription>
+          </Button>
+        }
+      />
+
+      <Form {...form}>
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+            <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+                    <div className="flex items-center gap-2.5">
+                        <div className="p-2 rounded-xl bg-[#edf6f0] text-[#2e5b3e]">
+                            <FolderKanban className="h-4 w-4" />
+                        </div>
+                        <div>
+                            <CardTitle className="text-base font-bold text-gray-900">Scope Configuration</CardTitle>
+                            <CardDescription className="text-xs text-gray-500">Update details for {workScope.name}.</CardDescription>
+                        </div>
+                    </div>
                 </CardHeader>
-                <CardContent className="space-y-6">
+                <CardContent className="p-4 sm:p-6 space-y-5">
                     <FormField
                         control={form.control}
                         name="name"
@@ -421,28 +501,40 @@ function getSafeWorkScopes(wsData: any): any[] {
                 </CardContent>
             </Card>
 
-            <Card>
-                <CardHeader>
-                    <CardTitle>Tasks</CardTitle>
-                    <CardDescription>Add, edit, or remove tasks. Drag and drop to reorder.</CardDescription>
+            <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+                    <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2.5">
+                            <div className="p-2 rounded-xl bg-[#edf6f0] text-[#2e5b3e]">
+                                <CheckSquare className="h-4 w-4" />
+                            </div>
+                            <div>
+                                <CardTitle className="text-base font-bold text-gray-900">Tasks</CardTitle>
+                                <CardDescription className="text-xs text-gray-500">Add, edit, or remove tasks. Drag and drop to reorder.</CardDescription>
+                            </div>
+                        </div>
+                        <Badge variant="outline" className="rounded-full px-3 py-0.5 text-xs font-semibold bg-white border-gray-200 text-gray-700">
+                            {fields.length} Task{fields.length !== 1 ? 's' : ''}
+                        </Badge>
+                    </div>
                 </CardHeader>
-                <CardContent>
-                    <div className="rounded-md border overflow-hidden">
+                <CardContent className="p-4 sm:p-5">
+                    <div className="rounded-xl border border-gray-100 overflow-hidden bg-white">
                         <DndContext 
                             sensors={sensors}
                             collisionDetection={closestCenter}
                             onDragEnd={handleDragEnd}
                         >
                             <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead className="w-[40px]"></TableHead>
-                                        <TableHead>Task Name</TableHead>
-                                        <TableHead>Priority</TableHead>
-                                        <TableHead>Due Date</TableHead>
-                                        <TableHead>Minutes/Qty</TableHead>
-                                        <TableHead>Quantity</TableHead>
-                                        <TableHead className="w-[50px]"></TableHead>
+                                <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
+                                    <TableRow className="hover:bg-transparent border-none">
+                                        <TableHead className="w-[40px] h-9"></TableHead>
+                                        <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Task Name</TableHead>
+                                        <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Priority</TableHead>
+                                        <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Due Date</TableHead>
+                                        <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Minutes/Qty</TableHead>
+                                        <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Quantity</TableHead>
+                                        <TableHead className="w-[50px] h-9"></TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
@@ -478,13 +570,14 @@ function getSafeWorkScopes(wsData: any): any[] {
                 </CardContent>
             </Card>
             
-            <div className="flex justify-end pt-4">
-                <Button type="submit" disabled={form.formState.isSubmitting || isSubmitting} className="rounded-xl h-11 px-8 font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-500/20">
+            <div className="flex justify-end pt-2">
+                <Button type="submit" disabled={form.formState.isSubmitting || isSubmitting} className="rounded-xl h-10 px-6 text-xs font-bold bg-[#52ab76] hover:bg-[#439663] text-white shadow-sm">
                     {(form.formState.isSubmitting || isSubmitting) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     Save Changes
                 </Button>
             </div>
         </form>
     </Form>
+    </div>
   );
 }

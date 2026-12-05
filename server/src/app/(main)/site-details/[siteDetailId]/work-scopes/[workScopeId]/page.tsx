@@ -10,7 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { ArrowLeft, PlusCircle, Trash2, Check, ChevronsUpDown, Loader2, GripVertical, Lock } from 'lucide-react';
+import { ArrowLeft, PlusCircle, Trash2, Check, ChevronsUpDown, Loader2, GripVertical, Lock, Layers } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
@@ -24,6 +24,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
 
 // Drag and Drop Imports
 import {
@@ -211,41 +212,73 @@ export default function SiteWorkScopeDashboard() {
     router.push(`/site-details/${siteDetailId}?tab=work-scopes`);
   };
 
-  if (isSiteLoading || !siteDetail || !workScope) return <Skeleton className="h-screen w-full" />;
+  if (isSiteLoading || !siteDetail || !workScope) {
+    return (
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <Skeleton className="h-24 w-full rounded-2xl" />
+        <Skeleton className="h-64 w-full rounded-xl" />
+      </div>
+    );
+  }
 
   return (
-    <div className="flex flex-col h-full">
-      <header className="bg-card border-b p-4 sm:p-6">
-        <div className="max-w-7xl mx-auto">
-            <Button variant="ghost" onClick={() => router.back()} className="mb-4">
-                <ArrowLeft className="mr-2 h-4 w-4" /> Back to {siteDetail.name}
-            </Button>
-            <h1 className="text-3xl font-headline font-bold">{workScope.name}</h1>
-            <p className="mt-1 text-muted-foreground">{workScope.description}</p>
-        </div>
-      </header>
-      <div className="flex-1 overflow-auto p-4 sm:p-6 bg-muted/5">
-        <Form {...form}><form onSubmit={form.handleSubmit(onSubmit)} className="max-w-7xl mx-auto space-y-6">
-            <Card><CardHeader><CardTitle>Deliverables</CardTitle></CardHeader>
-                <CardContent className="p-0">
-                    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-                        <Table><TableHeader><TableRow>
-                            <TableHead className="w-[40px]"></TableHead><TableHead>Task Deliverable</TableHead><TableHead>Priority</TableHead>
-                            <TableHead>Due Date</TableHead><TableHead>Mins/Qty</TableHead><TableHead>Qty</TableHead><TableHead className="w-[50px]"></TableHead>
-                        </TableRow></TableHeader>
-                        <TableBody><SortableContext items={fields.map(f => f.id)} strategy={verticalListSortingStrategy}>
-                            {fields.map((field, index) => {
-                                const isExisting = workScope.tasks.some(t => t.id === field.id);
-                                return <SortableTaskRow key={field.id} id={field.id} index={index} form={form} remove={remove} canRemove={fields.length > 1} canManage={canAddTask} canEditStructure={canEditStructure} isExistingTask={isExisting} taskTemplates={filteredTaskTemplates} openTaskPopovers={openTaskPopovers} setOpenTaskPopovers={setOpenTaskPopovers} handleTaskTemplateSelect={(idx, t) => { update(idx, { ...fields[idx], name: t.name, minutesPerQty: t.defaultMinutesPerQty || 0 }); setOpenTaskPopovers(prev => ({...prev, [idx]: false})); }} />
-                            })}
-                        </SortableContext></TableBody></Table>
-                    </DndContext>
-                    {canAddTask && <div className="p-4"><Button type="button" variant="outline" onClick={() => append({ name: '', priority: 'Medium', dueDate: '', minutesPerQty: 0, quantity: 1 })}><PlusCircle className="mr-2 h-4 w-4" /> Add Task</Button></div>}
-                </CardContent>
-            </Card>
-            {canAddTask && <div className="flex justify-end"><Button type="submit" disabled={!form.formState.isDirty}><Loader2 className={cn("mr-2 h-4 w-4 animate-spin hidden", form.formState.isSubmitting && "block")} />Save Changes</Button></div>}
-        </form></Form>
-      </div>
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+      <PageHeroBanner
+        title={workScope.name}
+        subtitle={workScope.description || `Manage deliverables and task targets for ${siteDetail.name}.`}
+        badge={`${fields.length} Deliverable${fields.length === 1 ? '' : 's'}`}
+        icon={<Layers className="h-5 w-5" />}
+        actions={
+          <Button
+            variant="outline"
+            onClick={() => router.back()}
+            className="bg-white/10 hover:bg-white/20 text-white border-white/20 rounded-xl h-9 px-3.5 text-xs font-bold gap-1.5"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Back to {siteDetail.name}
+          </Button>
+        }
+      />
+
+      <Form {...form}><form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+          <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+              <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5 flex flex-row items-center justify-between">
+                  <div>
+                      <CardTitle className="text-base font-bold text-gray-900">Deliverables</CardTitle>
+                      <CardDescription className="text-xs text-gray-500">Drag to reorder tasks or update quantities and target dates.</CardDescription>
+                  </div>
+                  {canAddTask && (
+                      <Button type="button" variant="outline" size="sm" className="h-8 text-xs font-semibold border-gray-200 hover:bg-emerald-50 hover:text-[#52ab76] rounded-lg" onClick={() => append({ name: '', priority: 'Medium', dueDate: '', minutesPerQty: 0, quantity: 1 })}>
+                          <PlusCircle className="mr-1.5 h-3.5 w-3.5 text-[#52ab76]" /> Add Task
+                      </Button>
+                  )}
+              </CardHeader>
+              <CardContent className="p-0">
+                  <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+                      <Table>
+                          <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
+                              <TableRow className="hover:bg-transparent border-none">
+                                  <TableHead className="w-[40px] text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9"></TableHead>
+                                  <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Task Deliverable</TableHead>
+                                  <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Priority</TableHead>
+                                  <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Due Date</TableHead>
+                                  <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Mins/Qty</TableHead>
+                                  <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Qty</TableHead>
+                                  <TableHead className="w-[50px] text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9"></TableHead>
+                              </TableRow>
+                          </TableHeader>
+                          <TableBody><SortableContext items={fields.map(f => f.id)} strategy={verticalListSortingStrategy}>
+                              {fields.map((field, index) => {
+                                  const isExisting = workScope.tasks.some(t => t.id === field.id);
+                                  return <SortableTaskRow key={field.id} id={field.id} index={index} form={form} remove={remove} canRemove={fields.length > 1} canManage={canAddTask} canEditStructure={canEditStructure} isExistingTask={isExisting} taskTemplates={filteredTaskTemplates} openTaskPopovers={openTaskPopovers} setOpenTaskPopovers={setOpenTaskPopovers} handleTaskTemplateSelect={(idx, t) => { update(idx, { ...fields[idx], name: t.name, minutesPerQty: t.defaultMinutesPerQty || 0 }); setOpenTaskPopovers(prev => ({...prev, [idx]: false})); }} />
+                              })}
+                          </SortableContext></TableBody>
+                      </Table>
+                  </DndContext>
+              </CardContent>
+          </Card>
+          {canAddTask && <div className="flex justify-end"><Button type="submit" disabled={!form.formState.isDirty} className="bg-[#52ab76] hover:bg-[#439663] text-white rounded-lg h-9 px-6 text-xs font-bold shadow-xs transition-colors"><Loader2 className={cn("mr-2 h-4 w-4 animate-spin hidden", form.formState.isSubmitting && "block")} />Save Changes</Button></div>}
+      </form></Form>
     </div>
   );
 }

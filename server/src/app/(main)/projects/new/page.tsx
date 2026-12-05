@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -191,14 +192,14 @@ export default function NewProjectPage() {
 
   if (isLoading || (profile && profile.role !== 'admin')) {
     return (
-      <div className="max-w-4xl mx-auto space-y-6">
-        <Skeleton className="h-10 w-48 rounded-xl" />
-        <Card className="rounded-2xl">
-          <CardHeader>
-            <Skeleton className="h-7 w-48" />
-            <Skeleton className="h-4 w-64 mt-2" />
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <Skeleton className="h-24 w-full rounded-2xl" />
+        <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+          <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+            <Skeleton className="h-6 w-48" />
+            <Skeleton className="h-4 w-64 mt-1.5" />
           </CardHeader>
-          <CardContent className="space-y-6 pt-6">
+          <CardContent className="space-y-5 p-6">
             <Skeleton className="h-10 w-full rounded-xl" />
             <Skeleton className="h-32 w-full rounded-xl" />
           </CardContent>
@@ -208,39 +209,36 @@ export default function NewProjectPage() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6 pb-12">
-      {/* Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <Button 
-            variant="outline" 
-            size="icon" 
-            onClick={() => router.back()} 
-            className="h-10 w-10 rounded-xl hover:bg-muted transition-colors shrink-0"
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+      <PageHeroBanner
+        title="Initiate New Project"
+        subtitle="Enter primary project specifications, client assignment, and scope details."
+        icon={<FolderKanban className="h-5 w-5" />}
+        actions={
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => router.back()}
+            className="rounded-xl px-3.5 h-9 text-xs font-bold bg-white/15 hover:bg-white/25 text-white border border-white/20 shadow-xs gap-1.5"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Back
           </Button>
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-headline font-bold tracking-tight">Initiate New Project</h1>
-            <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-              Enter primary project specifications, client assignment, and scope details.
-            </p>
-          </div>
-        </div>
-      </div>
+        }
+      />
 
       <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
           {/* Card 1: Primary Information */}
-          <Card className="shadow-sm border-border/80 rounded-2xl overflow-hidden">
-            <CardHeader className="bg-muted/30 border-b border-border/60 py-4 px-6">
+          <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
               <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-xl bg-primary/10 text-primary">
+                <div className="p-2 rounded-xl bg-[#edf6f0] text-[#2e5b3e]">
                   <FolderKanban className="h-4 w-4" />
                 </div>
                 <div>
-                  <CardTitle className="text-base font-semibold">Project Identity & Classification</CardTitle>
-                  <CardDescription className="text-xs">Primary project credentials and client assignment.</CardDescription>
+                  <CardTitle className="text-base font-bold text-gray-900">Project Identity & Classification</CardTitle>
+                  <CardDescription className="text-xs text-gray-500">Primary project credentials and client assignment.</CardDescription>
                 </div>
               </div>
             </CardHeader>
@@ -409,15 +407,15 @@ export default function NewProjectPage() {
           </Card>
 
           {/* Card 2: Architecture & Site Inventory */}
-          <Card className="shadow-sm border-border/80 rounded-2xl overflow-hidden">
-            <CardHeader className="bg-muted/30 border-b border-border/60 py-4 px-6">
+          <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
               <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-xl bg-indigo-500/10 text-indigo-500">
+                <div className="p-2 rounded-xl bg-indigo-50 text-indigo-600">
                   <Network className="h-4 w-4" />
                 </div>
                 <div>
-                  <CardTitle className="text-base font-semibold">Architecture & Site Inventory</CardTitle>
-                  <CardDescription className="text-xs">Configure site allocation and multi-site partitioning behavior.</CardDescription>
+                  <CardTitle className="text-base font-bold text-gray-900">Architecture & Site Inventory</CardTitle>
+                  <CardDescription className="text-xs text-gray-500">Configure site allocation and multi-site partitioning behavior.</CardDescription>
                 </div>
               </div>
             </CardHeader>
@@ -512,15 +510,15 @@ export default function NewProjectPage() {
           </Card>
 
           {/* Card 3: Scope Description */}
-          <Card className="shadow-sm border-border/80 rounded-2xl overflow-hidden">
-            <CardHeader className="bg-muted/30 border-b border-border/60 py-4 px-6">
+          <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
               <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-xl bg-amber-500/10 text-amber-500">
+                <div className="p-2 rounded-xl bg-amber-50 text-amber-600">
                   <FileText className="h-4 w-4" />
                 </div>
                 <div>
-                  <CardTitle className="text-base font-semibold">Description & Objectives</CardTitle>
-                  <CardDescription className="text-xs">Provide technical details and project objectives.</CardDescription>
+                  <CardTitle className="text-base font-bold text-gray-900">Description & Objectives</CardTitle>
+                  <CardDescription className="text-xs text-gray-500">Provide technical details and project objectives.</CardDescription>
                 </div>
               </div>
             </CardHeader>
@@ -546,19 +544,19 @@ export default function NewProjectPage() {
             </CardContent>
 
             {/* Footer Action Buttons */}
-            <CardFooter className="bg-muted/20 border-t border-border/60 py-4 px-6 flex items-center justify-between">
+            <CardFooter className="bg-[#fafcfb] border-t border-gray-100 py-3.5 px-4 sm:px-5 flex items-center justify-between">
               <Button 
                 type="button" 
                 variant="ghost" 
                 onClick={() => router.back()} 
-                className="rounded-xl text-muted-foreground hover:text-foreground"
+                className="rounded-xl text-xs font-semibold text-gray-600 hover:text-gray-900"
               >
                 Cancel
               </Button>
               <Button 
                 type="submit" 
                 disabled={form.formState.isSubmitting}
-                className="rounded-xl px-6 h-10 font-semibold shadow-md shadow-primary/20 transition-all hover:scale-[1.02] active:scale-[0.98]"
+                className="rounded-xl px-6 h-10 text-xs font-bold bg-[#52ab76] hover:bg-[#439663] text-white shadow-sm transition-all"
               >
                 {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 {form.formState.isSubmitting ? 'Saving Progress...' : 'Create Project'}

@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -212,7 +212,7 @@ export default function AnnouncementsPage() {
   }, [announcements, search, priorityFilter]);
 
   return (
-    <div className="space-y-6 pb-10">
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
       {/* Header */}
       <PageHeroBanner
         title="Announcements"
@@ -233,7 +233,7 @@ export default function AnnouncementsPage() {
       />
 
       {/* Filter bar */}
-      <Card className="rounded-2xl border border-gray-100 shadow-2xs">
+      <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
         <CardContent className="p-4 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
           <div className="relative flex-1 max-w-md">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none" />
@@ -241,19 +241,21 @@ export default function AnnouncementsPage() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search announcements, roles, or sender..."
-              className="pl-9 h-9 rounded-xl"
+              className="pl-9 h-9 rounded-lg text-xs bg-white border-gray-200 focus-visible:ring-emerald-500"
             />
           </div>
-          <div className="flex items-center gap-1.5 flex-wrap">
+          <div className="inline-flex items-center gap-1 bg-gray-100/70 p-1 rounded-xl border border-gray-200/50 flex-wrap">
             {(['all', 'urgent', 'important', 'normal'] as const).map((p) => (
               <Button
                 key={p}
                 size="sm"
-                variant={priorityFilter === p ? 'default' : 'outline'}
+                variant="ghost"
                 onClick={() => setPriorityFilter(p)}
                 className={cn(
-                  'rounded-lg h-8 text-xs font-semibold capitalize',
-                  priorityFilter === p && 'bg-[#2e5b3e] hover:bg-[#244931]'
+                  'rounded-lg h-7.5 px-3 text-xs font-bold capitalize transition-all',
+                  priorityFilter === p
+                    ? 'bg-white text-[#2e5b3e] shadow-2xs hover:bg-white'
+                    : 'text-gray-600 hover:text-gray-900'
                 )}
               >
                 {p}
@@ -270,7 +272,7 @@ export default function AnnouncementsPage() {
           <span className="text-sm font-medium">Loading announcements...</span>
         </div>
       ) : filtered.length === 0 ? (
-        <Card className="rounded-2xl border-dashed border-2 border-gray-200 bg-gray-50/50">
+        <Card className="rounded-xl border-dashed border-2 border-gray-200 bg-white shadow-sm overflow-hidden">
           <CardContent className="py-16 text-center space-y-2">
             <Megaphone className="h-10 w-10 text-gray-300 mx-auto" />
             <p className="text-base font-bold text-gray-700">No announcements yet</p>
@@ -290,15 +292,22 @@ export default function AnnouncementsPage() {
               <Card
                 key={item.id}
                 className={cn(
-                  'rounded-2xl border shadow-2xs overflow-hidden transition-shadow hover:shadow-md',
+                  'rounded-xl border shadow-sm overflow-hidden transition-shadow hover:shadow-md bg-white',
                   isUrgent
-                    ? 'border-rose-200 bg-rose-50/30'
+                    ? 'border-rose-200'
                     : isImportant
-                      ? 'border-amber-200 bg-amber-50/30'
-                      : 'border-gray-100 bg-white'
+                      ? 'border-amber-200'
+                      : 'border-gray-100'
                 )}
               >
-                <CardHeader className="pb-2">
+                <CardHeader className={cn(
+                  'border-b py-3.5 px-4 sm:px-5',
+                  isUrgent
+                    ? 'bg-rose-50/50 border-rose-100'
+                    : isImportant
+                      ? 'bg-amber-50/50 border-amber-100'
+                      : 'bg-[#fafcfb] border-gray-100'
+                )}>
                   <div className="flex items-start justify-between gap-3">
                     <div className="space-y-1.5 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
@@ -349,7 +358,7 @@ export default function AnnouncementsPage() {
                   </div>
                 </CardHeader>
 
-                <CardContent className="space-y-3">
+                <CardContent className="p-4 sm:p-5 space-y-3">
                   <p className="text-sm text-gray-700 whitespace-pre-wrap leading-relaxed">
                     {item.message}
                   </p>

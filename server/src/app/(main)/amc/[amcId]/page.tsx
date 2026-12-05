@@ -1,5 +1,6 @@
 'use client';
 import { useParams, useRouter } from 'next/navigation';
+import { PageHeroBanner, MatrixKpiCard, MatrixKpiGrid } from '@/components/layout/page-hero-banner';
 import { useFirestore, useDoc, useMemoFirebase, updateDocumentNonBlocking } from '@/firebase';
 import { doc } from 'firebase/firestore';
 import type { AMC, PPMVisit } from '@/lib/types';
@@ -61,10 +62,16 @@ export default function AmcDetailsPage() {
 
     if (isAmcLoading) {
         return (
-            <div className="space-y-5 p-3 sm:p-5 max-w-7xl mx-auto">
-                <Skeleton className="h-8 w-36 rounded-lg" />
-                <Card className="rounded-xl border border-gray-100">
-                    <CardHeader className="py-4">
+            <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+                <Skeleton className="h-24 w-full rounded-2xl" />
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <Skeleton className="h-20 rounded-xl" />
+                    <Skeleton className="h-20 rounded-xl" />
+                    <Skeleton className="h-20 rounded-xl" />
+                    <Skeleton className="h-20 rounded-xl" />
+                </div>
+                <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                    <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-4">
                         <Skeleton className="h-7 w-48 rounded-md" />
                         <Skeleton className="h-4 w-64 mt-2 rounded-md" />
                     </CardHeader>
@@ -79,17 +86,24 @@ export default function AmcDetailsPage() {
     
     if (!amc) {
         return (
-            <div className="space-y-5 p-3 sm:p-5 max-w-7xl mx-auto">
-                <Button 
-                    variant="ghost" 
-                    size="sm" 
-                    onClick={() => router.back()} 
-                    className="text-gray-600 hover:text-[#52ab76] font-semibold gap-1.5 hover:bg-emerald-50 rounded-lg h-8 px-2.5 transition-colors mb-2"
-                >
-                    <ArrowLeft className="h-4 w-4" />
-                    Back to AMCs
-                </Button>
-                <Card className="rounded-xl border border-gray-100 p-8 text-center bg-white">
+            <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+                <PageHeroBanner
+                    title="AMC Not Found"
+                    subtitle="The requested maintenance contract could not be located."
+                    icon={<Wrench className="h-5 w-5" />}
+                    actions={
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => router.back()}
+                            className="rounded-xl h-9 px-3.5 text-xs font-bold bg-white/10 hover:bg-white/20 text-white hover:text-white border-white/20"
+                        >
+                            <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+                            Back to AMCs
+                        </Button>
+                    }
+                />
+                <Card className="rounded-xl border border-gray-100 p-8 text-center bg-white shadow-sm">
                     <Wrench className="h-10 w-10 text-gray-400 mx-auto mb-3" />
                     <h2 className="text-lg font-bold text-gray-900">AMC Not Found</h2>
                     <p className="text-xs text-gray-500 mt-1">The requested maintenance contract could not be located.</p>
@@ -103,128 +117,97 @@ export default function AmcDetailsPage() {
 
     return (
         <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
-            {/* Top Navigation Bar */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                    <Button 
-                        variant="ghost" 
-                        size="sm" 
-                        onClick={() => router.back()} 
-                        className="text-gray-600 hover:text-[#52ab76] font-semibold gap-1.5 hover:bg-emerald-50 rounded-lg h-8 px-2.5 transition-colors shrink-0"
-                    >
-                        <ArrowLeft className="h-4 w-4" />
-                        Back to AMCs
-                    </Button>
-                </div>
+            <PageHeroBanner
+                title={amc.name}
+                subtitle={`Client Organization: ${amc.clientName}`}
+                badge={`${amc.amcType || 'NONE'} • ${amc.status === 'active' ? 'Active' : amc.status || 'Inactive'}`}
+                icon={<Wrench className="h-5 w-5" />}
+                actions={
+                    <>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => router.back()}
+                            className="rounded-xl h-9 px-3.5 text-xs font-bold bg-white/10 hover:bg-white/20 text-white hover:text-white border-white/20"
+                        >
+                            <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+                            Back to AMCs
+                        </Button>
+                        <Button asChild className="rounded-xl px-4 h-9 text-xs font-bold bg-white text-[#1d442d] hover:bg-emerald-50 shadow-xs transition-all">
+                            <Link href={`/amc/${amc.id}/edit`}>
+                                <Edit className="mr-1.5 h-3.5 w-3.5" /> Edit AMC Contract
+                            </Link>
+                        </Button>
+                    </>
+                }
+            />
 
-                <Button asChild className="rounded-lg px-4 h-9 text-xs font-bold bg-[#52ab76] hover:bg-[#439663] text-white shadow-xs transition-all self-start sm:self-auto">
-                    <Link href={`/amc/${amc.id}/edit`}>
-                        <Edit className="mr-1.5 h-3.5 w-3.5" /> Edit AMC Contract
-                    </Link>
-                </Button>
-            </div>
+            <MatrixKpiGrid>
+                <MatrixKpiCard
+                    label="Contract Value"
+                    value={amc.contractValue > 0 ? `${amc.contractValue.toLocaleString()} AED` : 'N/A'}
+                    icon={<DollarSign className="h-4.5 w-4.5" />}
+                    valueClassName="text-[#2e5b3e]"
+                />
+                <MatrixKpiCard
+                    label="Site Type / Scope"
+                    value={amc.siteType || amc.amcType || 'N/A'}
+                    icon={<Tag className="h-4.5 w-4.5" />}
+                    iconBgClassName="bg-indigo-50 text-indigo-600"
+                />
+                <MatrixKpiCard
+                    label="Entity ID"
+                    value={amc.mccId || 'N/A'}
+                    icon={<ShieldCheck className="h-4.5 w-4.5" />}
+                    valueClassName="font-mono"
+                />
+                <MatrixKpiCard
+                    label="PPM Visits"
+                    value={`${completedVisitsCount} / ${totalVisitsCount} Completed`}
+                    icon={<Clock className="h-4.5 w-4.5" />}
+                    iconBgClassName="bg-amber-50 text-amber-600"
+                />
+            </MatrixKpiGrid>
 
-            {/* Main Header Card */}
+            {/* Main Contract Specifications Card */}
             <Card className="rounded-xl border border-gray-100 shadow-sm bg-white overflow-hidden">
-                <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-4 px-5 sm:px-6">
-                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                        <div className="flex items-start gap-3">
-                            <div className="p-2.5 rounded-xl bg-gradient-to-br from-[#52ab76] to-[#2e5b3e] text-white font-bold flex items-center justify-center text-sm shadow-xs shrink-0 mt-0.5">
-                                {amc.name ? amc.name.charAt(0).toUpperCase() : 'A'}
-                            </div>
-                            <div>
-                                <div className="flex items-center gap-2 flex-wrap">
-                                    <h1 className="text-xl font-bold text-gray-900 tracking-tight">{amc.name}</h1>
-                                    <Badge 
-                                        variant="outline" 
-                                        className={`text-[10px] font-bold border px-2.5 py-0.5 rounded-full uppercase tracking-wider ${
-                                            amc.amcType === 'ADMCC' 
-                                                ? 'bg-emerald-50 text-[#2e5b3e] border-emerald-200' 
-                                                : amc.amcType === 'SIRA' 
-                                                ? 'bg-indigo-50 text-indigo-700 border-indigo-200' 
-                                                : 'bg-gray-50 text-gray-700 border-gray-200'
-                                        }`}
-                                    >
-                                        {amc.amcType || 'NONE'}
-                                    </Badge>
-                                    <Badge 
-                                        variant="outline" 
-                                        className={`text-[10px] font-bold border px-2.5 py-0.5 rounded-full inline-flex items-center gap-1 ${
-                                            amc.status === 'active'
-                                                ? 'bg-emerald-50 text-[#2e5b3e] border-emerald-200/80'
-                                                : 'bg-rose-50 text-rose-700 border-rose-200'
-                                        }`}
-                                    >
-                                        <span className={`h-1.5 w-1.5 rounded-full ${amc.status === 'active' ? 'bg-[#52ab76]' : 'bg-rose-500'}`} />
-                                        {amc.status === 'active' ? 'Active' : amc.status || 'Inactive'}
-                                    </Badge>
-                                </div>
-                                <CardDescription className="text-xs text-gray-500 mt-1 flex items-center gap-1.5">
-                                    <Building2 className="h-3.5 w-3.5 text-gray-400" />
-                                    <span>Client Organization: <strong className="text-gray-700">{amc.clientName}</strong></span>
-                                </CardDescription>
-                            </div>
+                <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-5 sm:px-6">
+                    <div className="flex items-center justify-between gap-3 flex-wrap">
+                        <div className="flex items-center gap-2">
+                            <Wrench className="h-4 w-4 text-[#52ab76]" />
+                            <CardTitle className="text-sm font-bold uppercase tracking-wider text-[#2e5b3e]">Contract Specifications</CardTitle>
                         </div>
-
-                        {amc.contractValue > 0 && (
-                            <div className="bg-emerald-50/70 border border-emerald-100 rounded-xl px-4 py-2.5 text-right shrink-0">
-                                <p className="text-[10px] font-bold uppercase tracking-wider text-[#2e5b3e]">Contract Value</p>
-                                <p className="text-lg font-extrabold text-gray-900">{amc.contractValue.toLocaleString()} AED</p>
-                            </div>
-                        )}
+                        <div className="flex items-center gap-2">
+                            <Badge 
+                                variant="outline" 
+                                className={`text-[10px] font-bold border px-2.5 py-0.5 rounded-full uppercase tracking-wider ${
+                                    amc.amcType === 'ADMCC' 
+                                        ? 'bg-emerald-50 text-[#2e5b3e] border-emerald-200' 
+                                        : amc.amcType === 'SIRA' 
+                                        ? 'bg-indigo-50 text-indigo-700 border-indigo-200' 
+                                        : 'bg-gray-50 text-gray-700 border-gray-200'
+                                }`}
+                            >
+                                {amc.amcType || 'NONE'}
+                            </Badge>
+                            <Badge 
+                                variant="outline" 
+                                className={`text-[10px] font-bold border px-2.5 py-0.5 rounded-full inline-flex items-center gap-1 ${
+                                    amc.status === 'active'
+                                        ? 'bg-emerald-50 text-[#2e5b3e] border-emerald-200/80'
+                                        : 'bg-rose-50 text-rose-700 border-rose-200'
+                                }`}
+                            >
+                                <span className={`h-1.5 w-1.5 rounded-full ${amc.status === 'active' ? 'bg-[#52ab76]' : 'bg-rose-500'}`} />
+                                {amc.status === 'active' ? 'Active' : amc.status || 'Inactive'}
+                            </Badge>
+                        </div>
                     </div>
                 </CardHeader>
 
                 <CardContent className="p-5 sm:p-6">
-                    {/* KPI Quick Info Grid */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
-                        <div className="p-3 rounded-xl border border-gray-100 bg-gray-50/50 flex items-center gap-3">
-                            <div className="p-2 rounded-lg bg-emerald-50 text-[#52ab76]">
-                                <Building2 className="h-4 w-4" />
-                            </div>
-                            <div className="min-w-0">
-                                <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Client Name</p>
-                                <p className="text-xs font-bold text-gray-900 truncate">{amc.clientName}</p>
-                            </div>
-                        </div>
-
-                        <div className="p-3 rounded-xl border border-gray-100 bg-gray-50/50 flex items-center gap-3">
-                            <div className="p-2 rounded-lg bg-indigo-50 text-indigo-600">
-                                <Tag className="h-4 w-4" />
-                            </div>
-                            <div className="min-w-0">
-                                <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Site Type / Scope</p>
-                                <p className="text-xs font-bold text-gray-900 truncate">{amc.siteType || amc.amcType || 'N/A'}</p>
-                            </div>
-                        </div>
-
-                        <div className="p-3 rounded-xl border border-gray-100 bg-gray-50/50 flex items-center gap-3">
-                            <div className="p-2 rounded-lg bg-emerald-50 text-[#2e5b3e]">
-                                <ShieldCheck className="h-4 w-4" />
-                            </div>
-                            <div className="min-w-0">
-                                <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Entity ID</p>
-                                <p className="text-xs font-bold font-mono text-gray-900 truncate">{amc.mccId || 'N/A'}</p>
-                            </div>
-                        </div>
-
-                        <div className="p-3 rounded-xl border border-gray-100 bg-gray-50/50 flex items-center gap-3">
-                            <div className="p-2 rounded-lg bg-amber-50 text-amber-600">
-                                <Clock className="h-4 w-4" />
-                            </div>
-                            <div className="min-w-0">
-                                <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">PPM Visits</p>
-                                <p className="text-xs font-bold text-gray-900 truncate">{completedVisitsCount} / {totalVisitsCount} Completed</p>
-                            </div>
-                        </div>
-                    </div>
-
                     {/* Detailed Info Grid */}
                     <div className="space-y-4">
-                        <div className="flex items-center gap-2 pb-2 border-b border-gray-100">
-                            <Wrench className="h-4 w-4 text-[#52ab76]" />
-                            <h3 className="text-xs font-bold uppercase tracking-wider text-[#2e5b3e]">Contract Specifications</h3>
-                        </div>
 
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
                             <div className="space-y-1">

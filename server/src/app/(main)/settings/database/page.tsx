@@ -1,5 +1,6 @@
 'use client';
 
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
 import { useState, useRef } from 'react';
 import { useFirestore, useAuth } from '@/firebase';
 import { collection, getDocs } from 'firebase/firestore';
@@ -144,63 +145,45 @@ export default function DatabaseManagementPage() {
         }
     };
 
-    // Download complete backup JSON
+    // Download complete MySQL .sql backup
     const handleDownloadBackup = async () => {
         if (!isAdmin) return;
 
         setIsBackingUp(true);
-        setBackupProgress(0);
-        const backupData: Record<string, any[]> = {};
-        
+        setBackupProgress(25);
         try {
-            if (firestore) {
-                for (let i = 0; i < COLLECTIONS.length; i++) {
-                    const collectionName = COLLECTIONS[i];
-                    try {
-                        const colRef = collection(firestore, collectionName);
-                        const snapshot = await getDocs(colRef);
-                        backupData[collectionName] = snapshot.docs.map(doc => ({
-                            id: doc.id,
-                            ...doc.data()
-                        }));
-                    } catch {
-                        const res = await fetch(`/api/db/${collectionName}`).then(r => r.json()).catch(() => ({ data: [] }));
-                        backupData[collectionName] = res.data || [];
-                    }
-                    setBackupProgress(Math.round(((i + 1) / COLLECTIONS.length) * 100));
-                }
-            } else {
-                for (let i = 0; i < COLLECTIONS.length; i++) {
-                    const collectionName = COLLECTIONS[i];
-                    const res = await fetch(`/api/db/${collectionName}`).then(r => r.json()).catch(() => ({ data: [] }));
-                    backupData[collectionName] = res.data || [];
-                    setBackupProgress(Math.round(((i + 1) / COLLECTIONS.length) * 100));
-                }
+            const res = await fetch('/api/db/sql?action=export');
+            if (!res.ok) {
+                const err = await res.json().catch(() => ({}));
+                throw new Error(err.error || 'Failed to export MySQL database.');
             }
-
-            const blob = new Blob([JSON.stringify(backupData, null, 2)], { type: 'application/json' });
+            setBackupProgress(75);
+            const sqlText = await res.text();
+            const blob = new Blob([sqlText], { type: 'application/sql; charset=utf-8' });
             const url = URL.createObjectURL(blob);
             const link = document.createElement('a');
             const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-            
+
             link.href = url;
-            link.download = `crest-backup-${timestamp}.json`;
+            link.download = `crest-mysql-backup-${timestamp}.sql`;
             document.body.appendChild(link);
             link.click();
             document.body.removeChild(link);
-            
+            URL.revokeObjectURL(url);
+
+            setBackupProgress(100);
             setLastBackupSize((blob.size / 1024).toFixed(2) + ' KB');
-            
+
             toast({
-                title: 'Backup Successful',
-                description: 'The application database has been downloaded.',
+                title: 'MySQL Backup Successful',
+                description: 'The complete MySQL .sql dump has been downloaded.',
             });
         } catch (error: any) {
-            console.error("Backup error:", error);
+            console.error('Backup error:', error);
             toast({
                 variant: 'destructive',
                 title: 'Backup Failed',
-                description: error.message || 'An error occurred during export.',
+                description: error.message || 'An error occurred during SQL export.',
             });
         } finally {
             setIsBackingUp(false);
@@ -211,11 +194,12 @@ export default function DatabaseManagementPage() {
     const handleVerifyFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         if (e.target.files && e.target.files[0]) {
             const file = e.target.files[0];
-            if (!file.name.endsWith('.json')) {
+            const lower = file.name.toLowerCase();
+            if (!lower.endsWith('.sql') && !lower.endsWith('.json')) {
                 toast({
                     variant: 'destructive',
                     title: 'Invalid File Format',
-                    description: 'Please select a valid JSON database file.',
+                    description: 'Please select a valid .sql (or legacy .json) database backup file.',
                 });
                 return;
             }
@@ -230,6 +214,53 @@ export default function DatabaseManagementPage() {
         setIsVerifying(true);
         try {
             const fileContent = await verifySelectedFile.text();
+            const lower = verifySelectedFile.name.toLowerCase();
+
+            if (lower.endsWith('.sql')) {
+                const tableCounts: Record<string, number> = {};
+                const createMatches = fileContent.matchAll(/CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?`?([a-zA-Z0-9_]+)`?/gi);
+                for (const m of createMatches) {
+                    if (m[1]) tableCounts[m[1]] = tableCounts[m[1]] || 0;
+                }
+                const insertMatches = fileContent.matchAll(/INSERT\s+(?:IGNORE\s+)?INTO\s+`?([a-zA-Z0-9_]+)`?[\s\S]*?VALUES\s*([\s\S]*?);/gi);
+                for (const m of insertMatches) {
+                    const tbl = m[1];
+                    const valsBlock = m[2] || '';
+                    const rowCount = (valsBlock.match(/\)\s*(?:,|$)/g) || []).length || 1;
+                    tableCounts[tbl] = (tableCounts[tbl] || 0) + rowCount;
+                }
+                const tableKeys = Object.keys(tableCounts);
+                if (tableKeys.length === 0) {
+                    toast({
+                        variant: 'destructive',
+                        title: 'Verification Failed',
+                        description: 'No valid SQL CREATE TABLE or INSERT INTO statements were found.',
+                    });
+                    return;
+                }
+                const totalRecords = tableKeys.reduce((sum, k) => sum + tableCounts[k], 0);
+                const collectionDetails: VerificationSummary['collectionDetails'] = tableKeys.map((name) => ({
+                    name,
+                    count: tableCounts[name],
+                    status: name.startsWith('dyn_') ? 'dynamic' : 'standard',
+                }));
+                const summary: VerificationSummary = {
+                    fileName: verifySelectedFile.name,
+                    fileSizeKB: (verifySelectedFile.size / 1024).toFixed(2) + ' KB',
+                    isValidJson: true,
+                    totalCollections: tableKeys.length,
+                    totalRecords,
+                    collectionDetails,
+                };
+                setVerificationSummary(summary);
+                setShowVerificationDialog(true);
+                toast({
+                    title: 'SQL Backup Verified Clean',
+                    description: `Verified ${summary.totalRecords} SQL rows across ${summary.totalCollections} tables.`,
+                });
+                return;
+            }
+
             let parsedData: Record<string, any>;
             try {
                 parsedData = JSON.parse(fileContent);
@@ -290,11 +321,12 @@ export default function DatabaseManagementPage() {
     const handleRestoreFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         if (e.target.files && e.target.files[0]) {
             const file = e.target.files[0];
-            if (!file.name.endsWith('.json')) {
+            const lower = file.name.toLowerCase();
+            if (!lower.endsWith('.sql') && !lower.endsWith('.json')) {
                 toast({
                     variant: 'destructive',
                     title: 'Invalid File Format',
-                    description: 'Please select a valid JSON backup file.',
+                    description: 'Please select a valid .sql (or legacy .json) backup file.',
                 });
                 return;
             }
@@ -314,6 +346,26 @@ export default function DatabaseManagementPage() {
 
         try {
             const fileContent = await fileToRestore.text();
+            if (fileToRestore.name.toLowerCase().endsWith('.sql')) {
+                setRestoreStatusText('Executing MySQL .sql statements...');
+                setRestoreProgress(40);
+                const res = await fetch('/api/db/sql', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ sqlText: fileContent }),
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    throw new Error(data.error || 'Failed to execute SQL restore.');
+                }
+                setRestoreProgress(100);
+                setRestoreStatusText('SQL restoration complete');
+                toast({
+                    title: 'MySQL Database Restored',
+                    description: `Successfully executed ${data.executedStatements || 0} SQL statement(s).`,
+                });
+                return;
+            }
             let parsedData: Record<string, any>;
             try {
                 parsedData = JSON.parse(fileContent);
@@ -443,23 +495,35 @@ export default function DatabaseManagementPage() {
     }
 
     return (
-        <div className="max-w-4xl mx-auto space-y-6 pb-12">
-            <Button variant="ghost" asChild className="mb-2">
-                <Link href="/settings">
-                    <ArrowLeft className="mr-2 h-4 w-4" /> Back to Settings
-                </Link>
-            </Button>
+        <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+            <PageHeroBanner
+                title="Database Backup & Restore"
+                subtitle="Export complete JSON backups, audit backup files, restore records safely, or perform factory resets."
+                badge={`${COLLECTIONS.length} Collections`}
+                icon={<Database className="h-5 w-5" />}
+                actions={
+                    <Button
+                        variant="outline"
+                        asChild
+                        className="rounded-xl h-9 px-3.5 text-xs font-bold bg-white/10 text-white border-white/20 hover:bg-white/20 hover:text-white"
+                    >
+                        <Link href="/settings">
+                            <ArrowLeft className="mr-1.5 h-3.5 w-3.5" /> Back to Settings
+                        </Link>
+                    </Button>
+                }
+            />
 
             {/* 1. Export Section */}
-            <Card className="border-primary/20">
-                <CardHeader>
+            <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
                     <div className="flex items-center gap-3">
-                        <div className="h-10 w-10 bg-primary/10 rounded flex items-center justify-center text-primary">
-                            <Download className="h-5 w-5" />
+                        <div className="h-9 w-9 bg-emerald-50 rounded-xl flex items-center justify-center text-[#2e5b3e]">
+                            <Download className="h-4.5 w-4.5" />
                         </div>
                         <div>
-                            <CardTitle className="font-headline text-2xl">Export Database</CardTitle>
-                            <CardDescription>Export all system records for offline storage and audit purposes.</CardDescription>
+                            <CardTitle className="text-base font-bold text-[#2e5b3e]">Export MySQL Database (.sql)</CardTitle>
+                            <CardDescription className="text-xs text-gray-500">Export all MySQL tables and records as a standard .sql dump for backup and audit.</CardDescription>
                         </div>
                     </div>
                 </CardHeader>
@@ -467,20 +531,20 @@ export default function DatabaseManagementPage() {
                     <div className="bg-muted/30 p-6 rounded-lg border border-dashed text-center space-y-4">
                         <div className="max-w-md mx-auto space-y-2">
                             <p className="text-sm font-medium">Backup technical inventory, projects, and logs.</p>
-                            <p className="text-xs text-muted-foreground">The generated file contains a complete snapshot of all primary collections in JSON format.</p>
+                            <p className="text-xs text-muted-foreground">The generated file contains a complete MySQL schema and data snapshot in `.sql` format.</p>
                         </div>
                         
                         {isBackingUp ? (
                             <div className="space-y-4 max-w-sm mx-auto py-4">
                                 <div className="flex justify-between text-xs font-black uppercase tracking-widest text-primary">
-                                    <span>Processing Clusters...</span>
+                                    <span>Generating SQL Dump...</span>
                                     <span>{backupProgress}%</span>
                                 </div>
                                 <Progress value={backupProgress} className="h-2" />
                             </div>
                         ) : (
-                            <Button size="lg" onClick={handleDownloadBackup} className="gap-2 px-8">
-                                <Download className="h-5 w-5" /> Download Complete JSON Backup
+                            <Button size="lg" onClick={handleDownloadBackup} className="gap-2 px-8 bg-[#52ab76] hover:bg-[#439663] text-white">
+                                <Download className="h-5 w-5" /> Download Complete SQL Backup (.sql)
                             </Button>
                         )}
                     </div>
@@ -498,28 +562,28 @@ export default function DatabaseManagementPage() {
             </Card>
 
             {/* 2. DEDICATED VERIFY DATABASE FILE SECTION */}
-            <Card className="border-blue-500/20">
-                <CardHeader>
+            <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
                     <div className="flex items-center gap-3">
-                        <div className="h-10 w-10 bg-blue-500/10 rounded flex items-center justify-center text-blue-600">
-                            <ShieldCheck className="h-6 w-6" />
+                        <div className="h-9 w-9 bg-blue-50 rounded-xl flex items-center justify-center text-blue-600">
+                            <ShieldCheck className="h-5 w-5" />
                         </div>
                         <div>
-                            <CardTitle className="font-headline text-2xl">Verify Database File</CardTitle>
-                            <CardDescription>Dedicated auditor to inspect JSON syntax, collection counts, and table compatibility.</CardDescription>
+                            <CardTitle className="text-base font-bold text-gray-900">Verify SQL Backup File</CardTitle>
+                            <CardDescription className="text-xs text-gray-500">Dedicated auditor to inspect .sql (or legacy .json) syntax, table counts, and row counts.</CardDescription>
                         </div>
                     </div>
                 </CardHeader>
                 <CardContent className="space-y-6 pt-4">
                     <div className="bg-muted/30 p-6 rounded-lg border border-dashed text-center space-y-4">
                         <div className="max-w-md mx-auto space-y-2">
-                            <p className="text-sm font-medium">Select a `.json` database backup file to run a diagnostic audit.</p>
-                            <p className="text-xs text-muted-foreground">Verification inspects file syntax, counts records per cluster, and checks schema readiness without modifying database data.</p>
+                            <p className="text-sm font-medium">Select a `.sql` database backup file to run a diagnostic audit.</p>
+                            <p className="text-xs text-muted-foreground">Verification inspects SQL statements and counts records per table without modifying database data.</p>
                         </div>
 
                         <input 
                             type="file" 
-                            accept=".json" 
+                            accept=".sql,.json" 
                             ref={verifyFileInputRef} 
                             onChange={handleVerifyFileChange} 
                             className="hidden" 
@@ -533,7 +597,7 @@ export default function DatabaseManagementPage() {
                                 className="gap-2"
                             >
                                 <FileJson className="h-5 w-5" />
-                                {verifySelectedFile ? verifySelectedFile.name : 'Select JSON File to Verify'}
+                                {verifySelectedFile ? verifySelectedFile.name : 'Select SQL File to Verify'}
                             </Button>
 
                             {verifySelectedFile && (
@@ -556,28 +620,28 @@ export default function DatabaseManagementPage() {
             </Card>
 
             {/* 3. Upload & Restore Database Section */}
-            <Card className="border-orange-500/20">
-                <CardHeader>
+            <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
                     <div className="flex items-center gap-3">
-                        <div className="h-10 w-10 bg-orange-500/10 rounded flex items-center justify-center text-orange-500">
-                            <Upload className="h-5 w-5" />
+                        <div className="h-9 w-9 bg-orange-50 rounded-xl flex items-center justify-center text-orange-600">
+                            <Upload className="h-4.5 w-4.5" />
                         </div>
                         <div>
-                            <CardTitle className="font-headline text-2xl">Upload &amp; Restore Database</CardTitle>
-                            <CardDescription>Import a verified JSON backup file to populate or restore application records.</CardDescription>
+                            <CardTitle className="text-base font-bold text-gray-900">Upload &amp; Restore SQL Database</CardTitle>
+                            <CardDescription className="text-xs text-gray-500">Import a verified .sql backup file (or legacy .json) to restore MySQL tables and records.</CardDescription>
                         </div>
                     </div>
                 </CardHeader>
                 <CardContent className="space-y-6 pt-4">
                     <div className="bg-muted/30 p-6 rounded-lg border border-dashed text-center space-y-4">
                         <div className="max-w-md mx-auto space-y-2">
-                            <p className="text-sm font-medium">Select a `.json` backup file from your computer to restore.</p>
-                            <p className="text-xs text-muted-foreground">Restoring database records will merge or populate collections with data from your backup file.</p>
+                            <p className="text-sm font-medium">Select a `.sql` backup file from your computer to restore.</p>
+                            <p className="text-xs text-muted-foreground">Restoring a `.sql` dump will recreate and populate MySQL tables from your backup file.</p>
                         </div>
 
                         <input 
                             type="file" 
-                            accept=".json" 
+                            accept=".sql,.json" 
                             ref={fileInputRef} 
                             onChange={handleRestoreFileChange} 
                             className="hidden" 
@@ -622,15 +686,15 @@ export default function DatabaseManagementPage() {
             </Card>
 
             {/* 4. Reset Application Database Section */}
-            <Card className="border-red-500/30">
-                <CardHeader>
+            <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
                     <div className="flex items-center gap-3">
-                        <div className="h-10 w-10 bg-red-500/10 rounded flex items-center justify-center text-red-600">
-                            <RotateCcw className="h-5 w-5" />
+                        <div className="h-9 w-9 bg-red-50 rounded-xl flex items-center justify-center text-red-600">
+                            <RotateCcw className="h-4.5 w-4.5" />
                         </div>
                         <div>
-                            <CardTitle className="font-headline text-2xl text-red-600 dark:text-red-500">Reset Database</CardTitle>
-                            <CardDescription>Purge database records, clear operational logs, or re-seed system defaults.</CardDescription>
+                            <CardTitle className="text-base font-bold text-red-600 dark:text-red-500">Reset Database</CardTitle>
+                            <CardDescription className="text-xs text-gray-500">Purge database records, clear operational logs, or re-seed system defaults.</CardDescription>
                         </div>
                     </div>
                 </CardHeader>
@@ -672,21 +736,21 @@ export default function DatabaseManagementPage() {
             </Card>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <Card className="shadow-none bg-muted/20">
-                    <CardHeader className="p-4">
-                        <CardTitle className="text-xs font-black uppercase tracking-widest text-foreground/70">Audit Coverage</CardTitle>
+                <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                    <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+                        <CardTitle className="text-xs font-black uppercase tracking-widest text-[#2e5b3e]">Audit Coverage</CardTitle>
                     </CardHeader>
-                    <CardContent className="p-4 pt-0">
+                    <CardContent className="p-4 sm:p-5">
                         <p className="text-xs text-muted-foreground leading-relaxed">
                             Export, Verification, Import, and Reset support {COLLECTIONS.length} distinct system collections, covering Sales, Projects, Maintenance, Personnel, and Fleet records.
                         </p>
                     </CardContent>
                 </Card>
-                <Card className="shadow-none bg-muted/20">
-                    <CardHeader className="p-4">
-                        <CardTitle className="text-xs font-black uppercase tracking-widest text-foreground/70">Security Notice</CardTitle>
+                <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                    <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+                        <CardTitle className="text-xs font-black uppercase tracking-widest text-[#2e5b3e]">Security Notice</CardTitle>
                     </CardHeader>
-                    <CardContent className="p-4 pt-0">
+                    <CardContent className="p-4 sm:p-5">
                         <p className="text-xs text-muted-foreground leading-relaxed">
                             Backup files contain sensitive business intelligence and PII. Resetting database permanently erases record history.
                         </p>
@@ -731,11 +795,11 @@ export default function DatabaseManagementPage() {
                                 </h3>
                                 <div className="border rounded-md max-h-64 overflow-y-auto">
                                     <Table>
-                                        <TableHeader>
-                                            <TableRow className="bg-muted/50">
-                                                <TableHead>Collection Name</TableHead>
-                                                <TableHead className="text-center">Records</TableHead>
-                                                <TableHead className="text-right">Table Status</TableHead>
+                                        <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
+                                            <TableRow className="hover:bg-transparent">
+                                                <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Collection Name</TableHead>
+                                                <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 text-center">Records</TableHead>
+                                                <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 text-right">Table Status</TableHead>
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
@@ -900,10 +964,10 @@ export default function DatabaseManagementPage() {
                             </div>
                             <div className="border rounded-md max-h-60 overflow-y-auto">
                                 <Table>
-                                    <TableHeader>
-                                        <TableRow className="bg-muted/50">
-                                            <TableHead>Collection / Table</TableHead>
-                                            <TableHead className="text-right">Status / Cleared</TableHead>
+                                    <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
+                                        <TableRow className="hover:bg-transparent">
+                                            <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Collection / Table</TableHead>
+                                            <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 text-right">Status / Cleared</TableHead>
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>

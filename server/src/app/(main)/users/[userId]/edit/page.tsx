@@ -66,9 +66,11 @@ import {
   Trash2,
   Upload,
   User,
+  UserCog,
   UserMinus,
   UserX,
 } from 'lucide-react';
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
 
 const ROLES: UserRole[] = [
   'admin',
@@ -458,130 +460,116 @@ export default function EditUserPage() {
 
   if (isLoading) {
     return (
-      <div className="max-w-4xl mx-auto p-4 space-y-4">
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
         <Skeleton className="h-32 w-full rounded-2xl" />
-        <Skeleton className="h-80 w-full rounded-2xl" />
+        <Skeleton className="h-80 w-full rounded-xl" />
       </div>
     );
   }
 
   if (!userToEdit) {
-    return <div className="p-8 text-center text-sm text-gray-500">User not found.</div>;
+    return (
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <PageHeroBanner
+          title="User Not Found"
+          subtitle="The requested user account could not be found."
+          icon={<UserCog className="h-5 w-5" />}
+          actions={
+            <Button asChild variant="outline" className="rounded-xl px-3.5 h-9 text-xs font-bold bg-white/10 hover:bg-white/20 text-white border-white/20">
+              <Link href="/users">
+                <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+                Back to Users
+              </Link>
+            </Button>
+          }
+        />
+      </div>
+    );
   }
 
   const displayName = `${firstName} ${lastName}`.trim() || userToEdit.displayName || userToEdit.email;
   const initials = displayName.charAt(0).toUpperCase();
 
   return (
-    <div className="max-w-4xl mx-auto space-y-5 p-3 sm:p-5 pb-12">
-      {/* Top Action Bar */}
-      <div className="flex items-center justify-between gap-2">
-        <Button
-          variant="ghost"
-          size="sm"
-          asChild
-          className="text-gray-600 hover:text-[#2e5b3e] hover:bg-emerald-50 h-8 px-2 -ml-2"
-        >
-          <Link href="/users">
-            <ArrowLeft className="h-4 w-4 mr-1.5" />
-            Back to Users
-          </Link>
-        </Button>
-
-        <Button
-          size="sm"
-          onClick={handleSaveChanges}
-          disabled={isSaving}
-          className="h-9 bg-[#2e5b3e] hover:bg-[#234730] text-xs font-semibold gap-1.5 px-5"
-        >
-          {isSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
-          Save User Changes
-        </Button>
-      </div>
-
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
       {/* Hero Banner */}
-      <Card className="rounded-2xl border border-emerald-100 bg-gradient-to-r from-[#2e5b3e] to-[#3c7651] text-white shadow-md overflow-hidden">
-        <CardContent className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <Avatar className="h-16 w-16 border-2 border-white/80 bg-white/15">
-              {photoURL ? <AvatarImage src={photoURL} alt={displayName} className="object-cover" /> : null}
-              <AvatarFallback className="bg-emerald-900/50 text-white text-xl font-black">
-                {initials}
-              </AvatarFallback>
-            </Avatar>
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-xl font-extrabold">{displayName}</h1>
-                <Badge className="bg-white/20 hover:bg-white/20 text-white border-none text-[10px] uppercase font-bold">
-                  {role}
-                </Badge>
-                <Badge
-                  className={`border-none text-[10px] uppercase font-bold ${
-                    status === 'active'
-                      ? 'bg-emerald-300/30 text-emerald-50'
-                      : 'bg-red-400/35 text-red-50'
-                  }`}
-                >
-                  {status}
-                </Badge>
-              </div>
-              <p className="text-xs text-emerald-100 flex items-center gap-1.5">
-                <Mail className="h-3.5 w-3.5" />
-                {userToEdit.email}
-                {staffId ? ` • ID: ${staffId}` : ''}
-              </p>
-            </div>
-          </div>
+      <PageHeroBanner
+        title={displayName}
+        subtitle={`${userToEdit.email}${staffId ? ` • ID: ${staffId}` : ''}`}
+        badge={`${role.toUpperCase()} • ${status.toUpperCase()}`}
+        icon={<UserCog className="h-5 w-5" />}
+        actions={
+          <>
+            <Button
+              asChild
+              variant="outline"
+              className="rounded-xl px-3.5 h-9 text-xs font-bold bg-white/10 hover:bg-white/20 text-white border-white/20"
+            >
+              <Link href="/users">
+                <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+                Back to Users
+              </Link>
+            </Button>
 
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={handleSendTestNotification}
-            disabled={isSendingTest}
-            className="h-8 text-xs font-bold bg-white/15 hover:bg-white/25 text-white border border-white/20 gap-1.5 shrink-0"
-          >
-            {isSendingTest ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <BellRing className="h-3.5 w-3.5" />}
-            Send Test Alert
-          </Button>
-        </CardContent>
-      </Card>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleSendTestNotification}
+              disabled={isSendingTest}
+              className="rounded-xl px-3.5 h-9 text-xs font-bold bg-white/10 hover:bg-white/20 text-white border-white/20 gap-1.5"
+            >
+              {isSendingTest ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <BellRing className="h-3.5 w-3.5" />}
+              Send Test Alert
+            </Button>
+
+            <Button
+              type="button"
+              onClick={handleSaveChanges}
+              disabled={isSaving}
+              className="rounded-xl px-4 h-9 text-xs font-bold bg-white text-[#1d442d] hover:bg-emerald-50 shadow-xs transition-all gap-1.5"
+            >
+              {isSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+              Save User Changes
+            </Button>
+          </>
+        }
+      />
 
       {/* 4-Tab Editor */}
-      <Card className="rounded-xl border border-gray-100 shadow-sm bg-white overflow-hidden">
+      <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
         <Tabs defaultValue="access" className="w-full">
-          <div className="px-5 pt-4 border-b border-gray-100 bg-[#fafcfb]">
-            <TabsList className="bg-emerald-50/70 p-1 rounded-xl h-auto flex flex-wrap gap-1 w-full sm:w-auto">
+          <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+            <TabsList className="bg-gray-100/70 p-1 rounded-xl border border-gray-200/50 h-auto flex flex-wrap gap-1 w-full sm:w-auto justify-start">
               <TabsTrigger
                 value="access"
-                className="rounded-lg text-xs font-bold data-[state=active]:bg-[#2e5b3e] data-[state=active]:text-white gap-1.5 px-3 py-2"
+                className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 py-2 gap-1.5 transition-all"
               >
                 <Briefcase className="h-3.5 w-3.5" />
                 Role &amp; Employment
               </TabsTrigger>
               <TabsTrigger
                 value="personal"
-                className="rounded-lg text-xs font-bold data-[state=active]:bg-[#2e5b3e] data-[state=active]:text-white gap-1.5 px-3 py-2"
+                className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 py-2 gap-1.5 transition-all"
               >
                 <User className="h-3.5 w-3.5" />
                 Personal Info
               </TabsTrigger>
               <TabsTrigger
                 value="media"
-                className="rounded-lg text-xs font-bold data-[state=active]:bg-[#2e5b3e] data-[state=active]:text-white gap-1.5 px-3 py-2"
+                className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 py-2 gap-1.5 transition-all"
               >
                 <Camera className="h-3.5 w-3.5" />
                 Photo &amp; Signature
               </TabsTrigger>
               <TabsTrigger
                 value="security"
-                className="rounded-lg text-xs font-bold data-[state=active]:bg-[#2e5b3e] data-[state=active]:text-white gap-1.5 px-3 py-2"
+                className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 py-2 gap-1.5 transition-all"
               >
                 <KeyRound className="h-3.5 w-3.5" />
                 Password &amp; Offboarding
               </TabsTrigger>
             </TabsList>
-          </div>
+          </CardHeader>
 
           {/* TAB 1: ROLE, ACCESS & EMPLOYMENT */}
           <TabsContent value="access" className="p-5 sm:p-6 space-y-5 m-0">

@@ -17,13 +17,14 @@ import { useFirestore, useDoc, useMemoFirebase, useCollection } from '@/firebase
 import { collection, doc, writeBatch } from 'firebase/firestore';
 import { useRouter, useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { ArrowLeft, PlusCircle, Trash2 } from 'lucide-react';
+import { ArrowLeft, PlusCircle, Trash2, Video } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { SiteDetail, CameraBrand, Camera } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
 
 const cameraRowSchema = z.object({
   name: z.string().min(1, 'Required'),
@@ -138,57 +139,88 @@ export default function BulkAddCamerasPage() {
   const isLoading = isSiteDetailLoading || areBrandsLoading || areCamerasLoading;
 
   if (isLoading) {
-    return <Skeleton className="h-screen w-full" />
+    return (
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <Skeleton className="h-24 w-full rounded-2xl" />
+        <Skeleton className="h-64 w-full rounded-xl" />
+      </div>
+    );
   }
 
   return (
-    <Form {...form}>
-        <Button variant="ghost" onClick={() => router.back()} className="mb-6">
-            <ArrowLeft />
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+      <PageHeroBanner
+        title="Bulk Add Cameras"
+        subtitle={`Add multiple cameras to ${siteDetail?.name || 'this site'} at once.`}
+        badge={`${fields.length} Row${fields.length === 1 ? '' : 's'}`}
+        icon={<Video className="h-5 w-5" />}
+        actions={
+          <Button
+            variant="outline"
+            onClick={() => router.back()}
+            className="bg-white/10 hover:bg-white/20 text-white border-white/20 rounded-xl h-9 px-3.5 text-xs font-bold gap-1.5"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
             Back
-        </Button>
-        <Card>
-            <CardHeader>
-                <CardTitle className="font-headline text-2xl">Bulk Add Cameras</CardTitle>
-                <CardDescription>
-                    Add multiple cameras to the site at once.
-                </CardDescription>
+          </Button>
+        }
+      />
+
+      <Form {...form}>
+        <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5 flex flex-row items-center justify-between">
+                <div>
+                    <CardTitle className="text-base font-bold text-gray-900">Camera Entries</CardTitle>
+                    <CardDescription className="text-xs text-gray-500">
+                        Enter camera details row by row and save in a single batch.
+                    </CardDescription>
+                </div>
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-8 text-xs font-semibold border-gray-200 hover:bg-emerald-50 hover:text-[#52ab76] rounded-lg"
+                    onClick={() => append({ name: '', ipAddress: '', brand: '', model: '', nvr: '' })}
+                >
+                    <PlusCircle className="mr-1.5 h-3.5 w-3.5 text-[#52ab76]" />
+                    Add Row
+                </Button>
             </CardHeader>
-            <CardContent>
-                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
-                    <div className="rounded-md border">
+            <CardContent className="p-4 sm:p-5">
+                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+                    <div className="rounded-xl border border-gray-100 overflow-hidden">
                         <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>Camera Name</TableHead>
-                                    <TableHead>IP Address</TableHead>
-                                    <TableHead>Brand</TableHead>
-                                    <TableHead>Model</TableHead>
-                                    <TableHead>NVR</TableHead>
-                                    <TableHead className="w-[50px]"></TableHead>
+                            <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
+                                <TableRow className="hover:bg-transparent border-none">
+                                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Camera Name</TableHead>
+                                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">IP Address</TableHead>
+                                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Brand</TableHead>
+                                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Model</TableHead>
+                                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">NVR</TableHead>
+                                    <TableHead className="w-[50px] text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9"></TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
                                 {fields.map((field, index) => (
-                                    <TableRow key={field.id}>
+                                    <TableRow key={field.id} className="hover:bg-[#f8fbf9] transition-colors border-b border-gray-100/80">
                                         <TableCell>
-                                            <FormField control={form.control} name={`cameras.${index}.name`} render={({ field }) => (<FormItem><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                            <FormField control={form.control} name={`cameras.${index}.name`} render={({ field }) => (<FormItem><FormControl><Input {...field} className="h-9 text-xs rounded-lg border-gray-200 bg-white" /></FormControl><FormMessage /></FormItem>)} />
                                         </TableCell>
                                         <TableCell>
-                                            <FormField control={form.control} name={`cameras.${index}.ipAddress`} render={({ field }) => (<FormItem><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                            <FormField control={form.control} name={`cameras.${index}.ipAddress`} render={({ field }) => (<FormItem><FormControl><Input {...field} className="h-9 text-xs font-mono rounded-lg border-gray-200 bg-white" /></FormControl><FormMessage /></FormItem>)} />
                                         </TableCell>
                                         <TableCell>
-                                            <FormField control={form.control} name={`cameras.${index}.brand`} render={({ field }) => (<FormItem><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                            <FormField control={form.control} name={`cameras.${index}.brand`} render={({ field }) => (<FormItem><FormControl><Input {...field} className="h-9 text-xs rounded-lg border-gray-200 bg-white" /></FormControl><FormMessage /></FormItem>)} />
                                         </TableCell>
                                         <TableCell>
-                                            <FormField control={form.control} name={`cameras.${index}.model`} render={({ field }) => (<FormItem><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                            <FormField control={form.control} name={`cameras.${index}.model`} render={({ field }) => (<FormItem><FormControl><Input {...field} className="h-9 text-xs rounded-lg border-gray-200 bg-white" /></FormControl><FormMessage /></FormItem>)} />
                                         </TableCell>
                                         <TableCell>
-                                            <FormField control={form.control} name={`cameras.${index}.nvr`} render={({ field }) => (<FormItem><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                            <FormField control={form.control} name={`cameras.${index}.nvr`} render={({ field }) => (<FormItem><FormControl><Input {...field} className="h-9 text-xs rounded-lg border-gray-200 bg-white" /></FormControl><FormMessage /></FormItem>)} />
                                         </TableCell>
                                         <TableCell>
-                                            <Button variant="ghost" size="icon" type="button" onClick={() => remove(index)} disabled={fields.length <= 1}>
-                                                <Trash2 className="h-4 w-4 text-destructive" />
+                                            <Button variant="ghost" size="icon" type="button" onClick={() => remove(index)} disabled={fields.length <= 1} className="h-8 w-8 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg">
+                                                <Trash2 className="h-4 w-4" />
                                             </Button>
                                         </TableCell>
                                     </TableRow>
@@ -196,22 +228,15 @@ export default function BulkAddCamerasPage() {
                             </TableBody>
                         </Table>
                     </div>
-                     <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => append({ name: '', ipAddress: '', brand: '', model: '', nvr: '' })}
-                    >
-                        <PlusCircle className="mr-2 h-4 w-4" />
-                        Add Row
-                    </Button>
-                    <div className="flex justify-end pt-4">
-                        <Button type="submit" disabled={form.formState.isSubmitting}>
+                    <div className="flex justify-end pt-3 border-t border-gray-100">
+                        <Button type="submit" disabled={form.formState.isSubmitting} className="bg-[#52ab76] hover:bg-[#439663] text-white rounded-lg h-9 px-6 text-xs font-bold shadow-xs transition-colors">
                             {form.formState.isSubmitting ? 'Adding...' : 'Add All Cameras'}
                         </Button>
                     </div>
                 </form>
             </CardContent>
         </Card>
-    </Form>
+      </Form>
+    </div>
   );
 }

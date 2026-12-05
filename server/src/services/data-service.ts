@@ -161,12 +161,20 @@ export class DataService {
       tasks: Array.isArray(ws?.tasks) ? ws.tasks : this.parseJsonIfNeeded(ws?.tasks, []),
     }));
 
+    const nvrs = Array.isArray(siteDetail.nvrs)
+      ? siteDetail.nvrs.map((n: any) => ({
+          ...n,
+          hdds: this.safeParseHdds(n.hdds),
+        }))
+      : undefined;
+
     return {
       ...siteDetail,
       id: siteDetail.id,
       attachments: Array.isArray(attachments) ? attachments : [],
       groupWorkLogs: Array.isArray(groupWorkLogs) ? groupWorkLogs : [],
       workScopes,
+      ...(nvrs !== undefined ? { nvrs } : {}),
     };
   }
 
@@ -349,6 +357,9 @@ export class DataService {
 
   // Verify and auto-create database table for dynamic or unmapped collections
   public static async ensureCollectionTableExists(collectionName: string, sampleData?: any) {
+    if (this.parseSiteDetailSubcollection(collectionName)) {
+      return { exists: true, isPrisma: true };
+    }
     const model = this.getModel(collectionName);
     if (model) {
       return { exists: true, isPrisma: true };
@@ -394,7 +405,16 @@ export class DataService {
     try {
       const user = await db.user.findUnique({ where: { email } });
       return this.normalizeUser(user);
-    } catch {
+    } catch (e: any) {
+      const msg = String(e?.message || e || '');
+      if (
+        msg.includes('max_connections_per_hour') ||
+        msg.includes('1226') ||
+        msg.includes("Can't reach database server") ||
+        msg.includes('ECONNREFUSED')
+      ) {
+        throw e;
+      }
       return null;
     }
   }
@@ -648,23 +668,50 @@ export class DataService {
   // --- PROJECTS ---
   static async getProjects() {
     try {
-      const projects = await db.project.findMany({
-        include: {
-          workScopes: {
-            include: {
-              tasks: {
-                include: {
-                  workLogs: true,
+      const [projects, users] = await Promise.all([
+        db.project.findMany({
+          include: {
+            workScopes: {
+              include: {
+                tasks: {
+                  include: {
+                    workLogs: true,
+                  },
                 },
               },
             },
+            projectSites: true,
+            groupWorkLogs: true,
           },
-          projectSites: true,
-          groupWorkLogs: true,
-        },
-        orderBy: { createdAt: 'desc' },
+          orderBy: { createdAt: 'desc' },
+        }),
+        db.user.findMany({
+          select: { id: true, email: true, displayName: true, firstName: true, lastName: true, photoURL: true },
+        }),
+      ]);
+      const userById = new Map(users.map((u) => [u.id, u]));
+      const userByEmail = new Map(users.map((u) => [u.email.toLowerCase(), u]));
+      return projects.map((p) => {
+        const normalized = this.normalizeProject(p);
+        if (normalized && Array.isArray(normalized.members)) {
+          normalized.members = normalized.members.map((m: any) => {
+            const u =
+              userById.get(m?.uid || m?.id) ||
+              (m?.email ? userByEmail.get(String(m.email).toLowerCase()) : undefined);
+            if (!u) return m;
+            return {
+              ...m,
+              displayName:
+                m.displayName ||
+                u.displayName ||
+                `${u.firstName || ''} ${u.lastName || ''}`.trim() ||
+                u.email,
+              photoURL: u.photoURL || m.photoURL || null,
+            };
+          });
+        }
+        return normalized;
       });
-      return projects.map(p => this.normalizeProject(p));
     } catch (e: any) {
       console.error('getProjects error:', e);
       return [];
@@ -1604,7 +1651,29 @@ export class DataService {
         payload.assistanceUids = this.toJsonStr(payload.assistanceUids, '[]');
       }
       const created = await db.generalTask.create({ data: payload });
-      return this.normalizeGeneralTask(created);
+      if (Array.isArray(data?.members) && data.members.length > 0) {
+        const seen = new Set<string>();
+        const memberRows = data.members
+          .map((m: any) => ({
+            generalTaskId: created.id,
+            userId: String(m?.uid || m?.userId || m?.id || '').trim(),
+            displayName: String(m?.displayName || m?.email || 'User'),
+            role: String(m?.role || 'viewer'),
+          }))
+          .filter((m: any) => {
+            if (!m.userId || seen.has(m.userId)) return false;
+            seen.add(m.userId);
+            return true;
+          });
+        if (memberRows.length > 0) {
+          await db.generalTaskMember.createMany({ data: memberRows }).catch(() => {});
+        }
+      }
+      const createdWithMembers = await db.generalTask.findUnique({
+        where: { id: created.id },
+        include: { members: true },
+      });
+      return this.normalizeGeneralTask(createdWithMembers || created);
     } catch (e: any) {
       console.warn('DB createGeneralTask error:', e?.message || e);
       return null;
@@ -1628,7 +1697,32 @@ export class DataService {
       if (payload.assistanceUids !== undefined) {
         payload.assistanceUids = this.toJsonStr(payload.assistanceUids, '[]');
       }
-      const updated = await db.generalTask.update({ where: { id }, data: payload });
+
+      if (Array.isArray(data?.members)) {
+        await db.generalTaskMember.deleteMany({ where: { generalTaskId: id } });
+        const seen = new Set<string>();
+        const memberRows = data.members
+          .map((m: any) => ({
+            generalTaskId: id,
+            userId: String(m?.uid || m?.userId || m?.id || '').trim(),
+            displayName: String(m?.displayName || m?.email || 'User'),
+            role: String(m?.role || 'viewer'),
+          }))
+          .filter((m: any) => {
+            if (!m.userId || seen.has(m.userId)) return false;
+            seen.add(m.userId);
+            return true;
+          });
+        if (memberRows.length > 0) {
+          await db.generalTaskMember.createMany({ data: memberRows });
+        }
+      }
+
+      const updated = await db.generalTask.update({
+        where: { id },
+        data: payload,
+        include: { members: true },
+      });
       return this.normalizeGeneralTask(updated);
     } catch (e: any) {
       console.warn('DB updateGeneralTask error:', e?.message || e);
@@ -2097,7 +2191,7 @@ export class DataService {
         include: { cameras: true, nvrs: true, otherDevices: true },
         orderBy: { createdAt: 'desc' },
       });
-      return items.map(item => this.normalizeSiteDetail(item));
+      return items.map((item) => this.normalizeSiteDetail(item));
     } catch (e: any) {
       console.error('getSiteDetails error:', e);
       return [];
@@ -2184,15 +2278,49 @@ export class DataService {
     return g.__crestCollectionInFlight;
   }
 
+  private static parseSiteDetailSubcollection(
+    collectionName: string
+  ): { siteDetailId: string; subcollection: 'cameras' | 'nvrs' | 'otherDevices' } | null {
+    const m = collectionName.match(
+      /^(?:sitedetails|site-details)\/([^/]+)\/(cameras|nvrs|otherdevices|other-devices)$/i
+    );
+    if (!m) return null;
+    const rawSub = m[2].toLowerCase().replace('-', '');
+    const subcollection =
+      rawSub === 'cameras' ? 'cameras' : rawSub === 'nvrs' ? 'nvrs' : 'otherDevices';
+    return { siteDetailId: m[1], subcollection };
+  }
+
+  private static safeParseHdds(raw: any): Array<{ size: string; count: number }> {
+    if (Array.isArray(raw)) return raw;
+    if (typeof raw === 'string' && raw.trim()) {
+      try {
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+    return [];
+  }
+
   static invalidateCache(collectionName?: string) {
     if (!collectionName) {
       this.collectionCache.clear();
       return;
     }
+    const sub = this.parseSiteDetailSubcollection(collectionName);
+    if (sub) {
+      this.collectionCache.delete(collectionName.toLowerCase());
+      this.collectionCache.delete(`sitedetails/${sub.siteDetailId.toLowerCase()}/${sub.subcollection.toLowerCase()}`);
+      this.collectionCache.delete('sitedetails');
+      this.collectionCache.delete('site-details');
+      return;
+    }
     const base = collectionName.toLowerCase().replace(/[-_]/g, '').replace(/s$/, '');
     for (const key of Array.from(this.collectionCache.keys())) {
       const kBase = key.toLowerCase().replace(/[-_]/g, '').replace(/s$/, '');
-      if (kBase === base) {
+      if (kBase === base || (base === 'sitedetail' && key.toLowerCase().startsWith('sitedetails/'))) {
         this.collectionCache.delete(key);
       }
     }
@@ -2225,6 +2353,18 @@ export class DataService {
 
   private static async _fetchCollectionUncached(collectionName: string) {
     try {
+      const siteSub = this.parseSiteDetailSubcollection(collectionName);
+      if (siteSub) {
+        if (siteSub.subcollection === 'cameras') {
+          return await db.camera.findMany({ where: { siteDetailId: siteSub.siteDetailId } });
+        }
+        if (siteSub.subcollection === 'nvrs') {
+          const rows = await db.nVR.findMany({ where: { siteDetailId: siteSub.siteDetailId } });
+          return rows.map((r) => ({ ...r, hdds: this.safeParseHdds(r.hdds) }));
+        }
+        return await db.otherDevice.findMany({ where: { siteDetailId: siteSub.siteDetailId } });
+      }
+
       const lower = collectionName.toLowerCase();
       if (lower === 'users' || lower === 'userprofiles') return await this.getUsers();
       if (lower === 'clients') return await this.getClients();
@@ -2319,6 +2459,18 @@ export class DataService {
       if (lower === 'schedules' || lower === 'schedule') {
         return await this.getScheduleById(id);
       }
+      const siteSub = this.parseSiteDetailSubcollection(collectionName);
+      if (siteSub) {
+        if (siteSub.subcollection === 'cameras') {
+          return await db.camera.findUnique({ where: { id } });
+        }
+        if (siteSub.subcollection === 'nvrs') {
+          const row = await db.nVR.findUnique({ where: { id } });
+          return row ? { ...row, hdds: this.safeParseHdds(row.hdds) } : null;
+        }
+        return await db.otherDevice.findUnique({ where: { id } });
+      }
+
       if (lower === 'sitedetails' || lower === 'site-details' || lower === 'sitedetail') {
         return await this.getSiteDetailById(id);
       }
@@ -2547,6 +2699,71 @@ export class DataService {
   static async createDoc(collectionName: string, data: any) {
     this.invalidateCache(collectionName);
     try {
+      const siteSub = this.parseSiteDetailSubcollection(collectionName);
+      if (siteSub) {
+        if (siteSub.subcollection === 'cameras') {
+          const created = await db.camera.create({
+            data: {
+              ...(data.id ? { id: String(data.id) } : {}),
+              siteDetailId: siteSub.siteDetailId,
+              name: String(data.name || 'Camera'),
+              ipAddress: String(data.ipAddress || '0.0.0.0'),
+              nvr: data.nvr || null,
+              brand: data.brand || null,
+              model: data.model || null,
+              level: data.level || null,
+              drawingNumber: data.drawingNumber || null,
+              location: data.location || null,
+              resolution: data.resolution || null,
+              encoding: data.encoding || null,
+              frameRate: data.frameRate !== undefined && data.frameRate !== null && data.frameRate !== '' ? Number(data.frameRate) : null,
+              bitrate: data.bitrate !== undefined && data.bitrate !== null && data.bitrate !== '' ? Number(data.bitrate) : null,
+              username: data.username || null,
+              password: data.password || null,
+            },
+          });
+          return created;
+        }
+        if (siteSub.subcollection === 'nvrs') {
+          const hddsJson =
+            data.hdds !== undefined && data.hdds !== null
+              ? typeof data.hdds === 'string'
+                ? data.hdds
+                : JSON.stringify(data.hdds)
+              : null;
+          const created = await db.nVR.create({
+            data: {
+              ...(data.id ? { id: String(data.id) } : {}),
+              siteDetailId: siteSub.siteDetailId,
+              nvrNumber: String(data.nvrNumber || 'NVR01'),
+              ipAddress: String(data.ipAddress || '0.0.0.0'),
+              totalChannels: data.totalChannels !== undefined && data.totalChannels !== null && data.totalChannels !== '' ? Number(data.totalChannels) : null,
+              brand: data.brand || null,
+              model: data.model || null,
+              firmwareVersion: data.firmwareVersion || null,
+              username: data.username || null,
+              password: data.password || null,
+              hdds: hddsJson,
+            },
+          });
+          return { ...created, hdds: this.safeParseHdds(created.hdds) };
+        }
+        const created = await db.otherDevice.create({
+          data: {
+            ...(data.id ? { id: String(data.id) } : {}),
+            siteDetailId: siteSub.siteDetailId,
+            device: String(data.device || 'Device'),
+            brand: data.brand || null,
+            model: data.model || null,
+            quantity: data.quantity !== undefined && data.quantity !== null && data.quantity !== '' ? Number(data.quantity) : null,
+            firmware: data.firmware || null,
+            username: data.username || null,
+            password: data.password || null,
+          },
+        });
+        return created;
+      }
+
       // Step 1: Ensure table / model verification
       await this.ensureCollectionTableExists(collectionName, data);
 
@@ -2646,6 +2863,62 @@ export class DataService {
   static async updateDoc(collectionName: string, id: string, data: any) {
     this.invalidateCache(collectionName);
     try {
+      const siteSub = this.parseSiteDetailSubcollection(collectionName);
+      if (siteSub) {
+        if (siteSub.subcollection === 'cameras') {
+          const existing = await db.camera.findUnique({ where: { id } });
+          if (existing) {
+            const payload: any = {};
+            if (data.name !== undefined) payload.name = String(data.name);
+            if (data.ipAddress !== undefined) payload.ipAddress = String(data.ipAddress);
+            if (data.nvr !== undefined) payload.nvr = data.nvr || null;
+            if (data.brand !== undefined) payload.brand = data.brand || null;
+            if (data.model !== undefined) payload.model = data.model || null;
+            if (data.level !== undefined) payload.level = data.level || null;
+            if (data.drawingNumber !== undefined) payload.drawingNumber = data.drawingNumber || null;
+            if (data.location !== undefined) payload.location = data.location || null;
+            if (data.resolution !== undefined) payload.resolution = data.resolution || null;
+            if (data.encoding !== undefined) payload.encoding = data.encoding || null;
+            if (data.frameRate !== undefined) payload.frameRate = data.frameRate !== null && data.frameRate !== '' ? Number(data.frameRate) : null;
+            if (data.bitrate !== undefined) payload.bitrate = data.bitrate !== null && data.bitrate !== '' ? Number(data.bitrate) : null;
+            if (data.username !== undefined) payload.username = data.username || null;
+            if (data.password !== undefined) payload.password = data.password || null;
+            return await db.camera.update({ where: { id }, data: payload });
+          }
+        } else if (siteSub.subcollection === 'nvrs') {
+          const existing = await db.nVR.findUnique({ where: { id } });
+          if (existing) {
+            const payload: any = {};
+            if (data.nvrNumber !== undefined) payload.nvrNumber = String(data.nvrNumber);
+            if (data.ipAddress !== undefined) payload.ipAddress = String(data.ipAddress);
+            if (data.totalChannels !== undefined) payload.totalChannels = data.totalChannels !== null && data.totalChannels !== '' ? Number(data.totalChannels) : null;
+            if (data.brand !== undefined) payload.brand = data.brand || null;
+            if (data.model !== undefined) payload.model = data.model || null;
+            if (data.firmwareVersion !== undefined) payload.firmwareVersion = data.firmwareVersion || null;
+            if (data.username !== undefined) payload.username = data.username || null;
+            if (data.password !== undefined) payload.password = data.password || null;
+            if (data.hdds !== undefined) {
+              payload.hdds = data.hdds !== null ? (typeof data.hdds === 'string' ? data.hdds : JSON.stringify(data.hdds)) : null;
+            }
+            const updated = await db.nVR.update({ where: { id }, data: payload });
+            return { ...updated, hdds: this.safeParseHdds(updated.hdds) };
+          }
+        } else {
+          const existing = await db.otherDevice.findUnique({ where: { id } });
+          if (existing) {
+            const payload: any = {};
+            if (data.device !== undefined) payload.device = String(data.device);
+            if (data.brand !== undefined) payload.brand = data.brand || null;
+            if (data.model !== undefined) payload.model = data.model || null;
+            if (data.quantity !== undefined) payload.quantity = data.quantity !== null && data.quantity !== '' ? Number(data.quantity) : null;
+            if (data.firmware !== undefined) payload.firmware = data.firmware || null;
+            if (data.username !== undefined) payload.username = data.username || null;
+            if (data.password !== undefined) payload.password = data.password || null;
+            return await db.otherDevice.update({ where: { id }, data: payload });
+          }
+        }
+      }
+
       const lower = collectionName.toLowerCase();
       if (lower === 'users' || lower === 'userprofiles') {
         return await this.updateUser(id, data);
@@ -2765,6 +3038,29 @@ export class DataService {
   static async deleteDoc(collectionName: string, id: string) {
     this.invalidateCache(collectionName);
     try {
+      const siteSub = this.parseSiteDetailSubcollection(collectionName);
+      if (siteSub) {
+        if (siteSub.subcollection === 'cameras') {
+          const existing = await db.camera.findUnique({ where: { id } });
+          if (existing) {
+            await db.camera.delete({ where: { id } });
+            return { deleted: true };
+          }
+        } else if (siteSub.subcollection === 'nvrs') {
+          const existing = await db.nVR.findUnique({ where: { id } });
+          if (existing) {
+            await db.nVR.delete({ where: { id } });
+            return { deleted: true };
+          }
+        } else {
+          const existing = await db.otherDevice.findUnique({ where: { id } });
+          if (existing) {
+            await db.otherDevice.delete({ where: { id } });
+            return { deleted: true };
+          }
+        }
+      }
+
       const lower = collectionName.toLowerCase();
       if (lower === 'users' || lower === 'userprofiles') {
         return await this.deleteUser(id);

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -272,15 +273,10 @@ export default function NewMeetingPage() {
 
   if (isLoading || (profile && !['admin', 'manager', 'staff', 'sales'].includes(profile.role))) {
     return (
-      <div className="space-y-6">
-        <Button variant="ghost" asChild className="mb-6">
-            <Link href="/meeting">
-                <ArrowLeft />
-                Back to Meetings
-            </Link>
-        </Button>
-        <Card>
-          <CardHeader>
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <Skeleton className="h-24 w-full rounded-2xl" />
+        <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+          <CardHeader className="bg-[#fafcfb] border-b border-gray-100">
             <Skeleton className="h-7 w-48" />
             <Skeleton className="h-4 w-64 mt-2" />
           </CardHeader>
@@ -294,22 +290,35 @@ export default function NewMeetingPage() {
   }
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6 pb-12">
-        <Button variant="ghost" asChild className="mb-6">
-            <Link href="/meeting">
-                <ArrowLeft />
-                Back to Meetings
-            </Link>
-        </Button>
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <PageHeroBanner
+            title="New Meeting"
+            subtitle="Schedule a sales or client engagement, record location/link, and assign internal staff."
+            badge={meetingType || 'Meeting'}
+            icon={<Calendar className="h-5 w-5" />}
+            actions={
+                <Button
+                    asChild
+                    variant="outline"
+                    size="sm"
+                    className="rounded-xl h-9 px-3.5 text-xs font-bold bg-white/10 hover:bg-white/20 text-white hover:text-white border-white/20"
+                >
+                    <Link href="/meeting">
+                        <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+                        Back to Meetings
+                    </Link>
+                </Button>
+            }
+        />
         
         <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-                <Card>
-                    <CardHeader>
-                        <div className="flex justify-between items-start">
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+                <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                    <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-5 sm:px-6">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                             <div>
-                                <CardTitle className="font-headline text-2xl">New Meeting</CardTitle>
-                                <CardDescription>Fill in the details for a sales engagement.</CardDescription>
+                                <CardTitle className="text-base font-bold text-gray-900">Meeting Details</CardTitle>
+                                <CardDescription className="text-xs text-gray-500">Fill in the details for a sales engagement.</CardDescription>
                             </div>
                             <FormField
                                 control={form.control}
@@ -588,12 +597,12 @@ export default function NewMeetingPage() {
                 </Card>
 
                 {isManagerOrAdmin && (
-                <Card>
-                    <CardHeader>
-                        <CardTitle className="text-xl font-bold">Assign Internal Staff</CardTitle>
-                        <CardDescription>Select team members involved in this meeting.</CardDescription>
+                <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                    <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-5 sm:px-6">
+                        <CardTitle className="text-base font-bold text-gray-900">Assign Internal Staff</CardTitle>
+                        <CardDescription className="text-xs text-gray-500">Select team members involved in this meeting.</CardDescription>
                     </CardHeader>
-                    <CardContent>
+                    <CardContent className="p-5 sm:p-6">
                         <div className="flex gap-2 mb-4 p-4 border rounded-lg bg-muted/50">
                             <Popover open={openUserPopover} onOpenChange={setOpenUserPopover}>
                                 <PopoverTrigger asChild>
@@ -653,12 +662,13 @@ export default function NewMeetingPage() {
                             </Button>
                         </div>
 
+                        <div className="rounded-lg border border-gray-200/80 overflow-hidden bg-white">
                         <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>User</TableHead>
-                                    <TableHead>Role</TableHead>
-                                    <TableHead className="text-right">Actions</TableHead>
+                            <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
+                                <TableRow className="hover:bg-transparent border-none">
+                                    <TableHead className="py-2.5 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">User</TableHead>
+                                    <TableHead className="py-2.5 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Role</TableHead>
+                                    <TableHead className="py-2.5 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 text-right">Actions</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -707,13 +717,17 @@ export default function NewMeetingPage() {
                                 ))}
                             </TableBody>
                         </Table>
+                        </div>
                     </CardContent>
                 </Card>
                 )}
 
-                <div className="flex justify-end pt-4">
-                    <Button type="submit" size="lg" disabled={form.formState.isSubmitting}>
-                        {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                <div className="flex justify-end gap-3 pt-2">
+                    <Button type="button" variant="outline" size="sm" onClick={() => router.back()} className="h-9 rounded-lg text-xs font-semibold border-gray-200">
+                        Cancel
+                    </Button>
+                    <Button type="submit" disabled={form.formState.isSubmitting} className="h-9 px-5 text-xs font-bold rounded-lg bg-[#52ab76] hover:bg-[#439663] text-white shadow-xs">
+                        {form.formState.isSubmitting && <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />}
                         Create Meeting
                     </Button>
                 </div>

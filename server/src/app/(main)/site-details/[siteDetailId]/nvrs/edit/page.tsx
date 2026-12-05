@@ -17,7 +17,7 @@ import { useFirestore, updateDocumentNonBlocking, useDoc, useMemoFirebase, useCo
 import { collection, doc, arrayUnion, addDoc, updateDoc } from 'firebase/firestore';
 import { useRouter, useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { ArrowLeft, Check, ChevronsUpDown, Plus, PlusCircle, Trash2 } from 'lucide-react';
+import { ArrowLeft, Check, ChevronsUpDown, Plus, PlusCircle, Trash2, HardDrive } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { NVR, SiteDetail, NVRBrand } from '@/lib/types';
@@ -39,6 +39,7 @@ import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 import { apiAddDoc, apiUpdateDoc } from '@/lib/api-mutations';
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
 
 const hddSchema = z.object({
   size: z.string().min(1, 'Size is required'),
@@ -273,30 +274,55 @@ export default function EditNvrPage() {
   const isLoading = isNvrLoading || isSiteDetailLoading || areNvrsLoading || areBrandsLoading;
 
   if (isLoading) {
-      return <Skeleton className="h-screen w-full" />
+      return (
+        <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+          <Skeleton className="h-24 w-full rounded-2xl" />
+          <Skeleton className="h-96 w-full rounded-xl" />
+        </div>
+      );
   }
 
   if (!nvr) {
-      return <div>NVR not found</div>
+      return <div className="p-6 text-center text-xs text-gray-500">NVR not found</div>
   }
 
   return (
-    <>
-    <Form {...form}>
-        <Button variant="ghost" asChild className="mb-6">
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+      <PageHeroBanner
+        title={`Edit NVR: ${nvr.nvrNumber}`}
+        subtitle={`Update NVR parameters and storage configuration for ${nvr.nvrNumber}${siteDetail?.name ? ` (${siteDetail.name})` : ''}.`}
+        badge={nvr.ipAddress || 'NVR'}
+        icon={<HardDrive className="h-5 w-5" />}
+        actions={
+          <Button
+            variant="outline"
+            asChild
+            className="bg-white/10 hover:bg-white/20 text-white border-white/20 rounded-xl h-9 px-3.5 text-xs font-bold gap-1.5"
+          >
             <Link href={`/site-details/${siteDetailId}`}>
-                <ArrowLeft />
-                Back to Site Detail
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back to Site Detail
             </Link>
-        </Button>
-        <Card>
-            <CardHeader>
-                <CardTitle className="font-headline text-2xl">Edit NVR</CardTitle>
-                <CardDescription>
-                    Update details for {nvr.nvrNumber}.
-                </CardDescription>
+          </Button>
+        }
+      />
+
+      <Form {...form}>
+        <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+                <div className="flex items-center gap-3">
+                    <div className="p-1.5 rounded-lg bg-emerald-50 text-[#52ab76]">
+                        <HardDrive className="h-5 w-5" />
+                    </div>
+                    <div>
+                        <CardTitle className="text-base font-bold text-gray-900">NVR Specifications</CardTitle>
+                        <CardDescription className="text-xs text-gray-500">
+                            Update details for {nvr.nvrNumber}.
+                        </CardDescription>
+                    </div>
+                </div>
             </CardHeader>
-            <CardContent>
+            <CardContent className="p-5 sm:p-6">
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                         <FormField
@@ -483,30 +509,31 @@ export default function EditNvrPage() {
                             )}
                         />
                     </div>
-                    <Card>
-                        <CardHeader>
+                    <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                        <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
                             <div className="flex justify-between items-center">
-                                <CardTitle className="text-lg">Storage</CardTitle>
+                                <CardTitle className="text-base font-bold text-gray-900">Storage</CardTitle>
                                 <Button
                                     type="button"
                                     variant="outline"
                                     size="sm"
                                     onClick={() => append({ size: '', count: 1 })}
+                                    className="h-8 text-xs font-semibold border-gray-200 hover:bg-emerald-50 hover:text-[#52ab76] rounded-lg"
                                 >
-                                    <PlusCircle className="mr-2 h-4 w-4" /> Add HDD
+                                    <PlusCircle className="mr-1.5 h-3.5 w-3.5 text-[#52ab76]" /> Add HDD
                                 </Button>
                             </div>
                         </CardHeader>
-                        <CardContent>
+                        <CardContent className="p-0">
                             {fields.length > 0 && (
                                 <Table>
-                                    <TableHeader>
-                                        <TableRow>
-                                            <TableHead>HDD Size (TB)</TableHead>
-                                            <TableHead>Count</TableHead>
-                                            <TableHead>Total</TableHead>
-                                            <TableHead>Usable</TableHead>
-                                            <TableHead className="w-[50px]"></TableHead>
+                                    <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
+                                        <TableRow className="hover:bg-transparent border-none">
+                                            <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">HDD Size (TB)</TableHead>
+                                            <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Count</TableHead>
+                                            <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Total</TableHead>
+                                            <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Usable</TableHead>
+                                            <TableHead className="w-[50px] text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9"></TableHead>
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
@@ -585,8 +612,8 @@ export default function EditNvrPage() {
                             <FormItem><FormLabel>Password</FormLabel><FormControl><Input type="text" {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>
                         )} />
                     </div>
-                    <div className="flex justify-end pt-4">
-                        <Button type="submit" disabled={form.formState.isSubmitting}>
+                    <div className="flex justify-end pt-4 border-t border-gray-100">
+                        <Button type="submit" disabled={form.formState.isSubmitting} className="bg-[#52ab76] hover:bg-[#439663] text-white rounded-lg h-9 px-6 text-xs font-bold shadow-xs transition-colors">
                             {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
                         </Button>
                     </div>
@@ -595,32 +622,32 @@ export default function EditNvrPage() {
         </Card>
     </Form>
     <Dialog open={showAddBrandDialog} onOpenChange={setShowAddBrandDialog}>
-        <DialogContent>
+        <DialogContent className="rounded-xl max-w-md">
             <DialogHeader>
-                <DialogTitle>Add New NVR Brand</DialogTitle>
-                <DialogDescription>Enter the name of the new NVR brand.</DialogDescription>
+                <DialogTitle className="text-base font-bold text-gray-900">Add New NVR Brand</DialogTitle>
+                <DialogDescription className="text-xs text-gray-500">Enter the name of the new NVR brand.</DialogDescription>
             </DialogHeader>
-            <Input value={newBrandName} onChange={(e) => setNewBrandName(e.target.value)} placeholder="Brand Name" />
+            <Input value={newBrandName} onChange={(e) => setNewBrandName(e.target.value)} placeholder="Brand Name" className="h-9 text-xs rounded-lg border-gray-200" />
             <DialogFooter>
-                <DialogClose asChild><Button variant="outline" type="button" onClick={() => setNewBrandName('')}>Cancel</Button></DialogClose>
-                <Button type="button" onClick={handleAddNewBrand}>Add Brand</Button>
+                <DialogClose asChild><Button variant="outline" type="button" onClick={() => setNewBrandName('')} className="h-8 text-xs font-semibold rounded-lg">Cancel</Button></DialogClose>
+                <Button type="button" onClick={handleAddNewBrand} className="h-8 text-xs font-bold rounded-lg bg-[#52ab76] hover:bg-[#439663] text-white">Add Brand</Button>
             </DialogFooter>
         </DialogContent>
     </Dialog>
 
     <Dialog open={showAddModelDialog} onOpenChange={setShowAddModelDialog}>
-        <DialogContent>
+        <DialogContent className="rounded-xl max-w-md">
             <DialogHeader>
-                <DialogTitle>Add New Model for {selectedBrandName}</DialogTitle>
-                <DialogDescription>Enter the new model number.</DialogDescription>
+                <DialogTitle className="text-base font-bold text-gray-900">Add New Model for {selectedBrandName}</DialogTitle>
+                <DialogDescription className="text-xs text-gray-500">Enter the new model number.</DialogDescription>
             </DialogHeader>
-            <Input value={newModelName} onChange={(e) => setNewModelName(e.target.value)} placeholder="Model Number" />
+            <Input value={newModelName} onChange={(e) => setNewModelName(e.target.value)} placeholder="Model Number" className="h-9 text-xs rounded-lg border-gray-200" />
             <DialogFooter>
-                <DialogClose asChild><Button variant="outline" type="button" onClick={() => setNewModelName('')}>Cancel</Button></DialogClose>
-                <Button type="button" onClick={handleAddNewModel}>Add Model</Button>
+                <DialogClose asChild><Button variant="outline" type="button" onClick={() => setNewModelName('')} className="h-8 text-xs font-semibold rounded-lg">Cancel</Button></DialogClose>
+                <Button type="button" onClick={handleAddNewModel} className="h-8 text-xs font-bold rounded-lg bg-[#52ab76] hover:bg-[#439663] text-white">Add Model</Button>
             </DialogFooter>
         </DialogContent>
     </Dialog>
-    </>
+    </div>
   );
 }

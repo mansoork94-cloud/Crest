@@ -2,6 +2,7 @@
 'use client';
 
 import { useParams, useRouter } from 'next/navigation';
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
 import { useMemo, useState, useEffect } from 'react';
 import { useFirestore, useDoc, useMemoFirebase, useAuth, useCollection } from '@/firebase';
 import { collection, doc, query, where } from 'firebase/firestore';
@@ -93,17 +94,36 @@ export default function ProjectCompletionReportPage() {
   const isLoading = isProjectLoading || isCompanyLoading || isHandoversLoading || isUsersLoading;
 
   if (isLoading) {
-    return <Skeleton className="h-screen w-full" />;
+    return (
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <Skeleton className="h-24 w-full rounded-2xl" />
+        <Skeleton className="h-96 w-full rounded-xl" />
+      </div>
+    );
   }
 
   if (!project) {
     return (
-      <div className="p-6">
-        <Button variant="ghost" onClick={() => router.back()} className="mb-6">
-          <ArrowLeft className="mr-2 h-4 w-4" />
-          Back
-        </Button>
-        <p>Project not found.</p>
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <PageHeroBanner
+          title="Project Completion Report"
+          subtitle="The requested project could not be found."
+          icon={<CheckCircle2 className="h-5 w-5" />}
+          actions={
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => router.back()}
+              className="rounded-xl px-3.5 h-9 text-xs font-bold bg-white/15 hover:bg-white/25 text-white border border-white/20 shadow-xs gap-1.5"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back
+            </Button>
+          }
+        />
+        <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+          <CardContent className="p-6 text-sm text-gray-600">Project not found.</CardContent>
+        </Card>
       </div>
     );
   }
@@ -111,28 +131,47 @@ export default function ProjectCompletionReportPage() {
   const completionDate = handoverInfo ? new Date(handoverInfo.requestedAt) : new Date(project.updatedAt);
 
   return (
-    <div className="max-w-4xl mx-auto pb-8">
-      <div className="flex justify-between items-center mb-4 print:hidden">
-        <Button variant="ghost" onClick={() => router.back()}>
-          <ArrowLeft className="mr-2 h-4 w-4" />
-          Back
-        </Button>
-        {canPrint && (
-          <Button onClick={() => window.print()} className="gap-2">
-            <Printer className="h-4 w-4" /> Print Report
-          </Button>
-        )}
-      </div>
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5 print:p-0 print:pb-0 print:max-w-none print:space-y-0">
+      <PageHeroBanner
+        title="Project Completion Report"
+        subtitle={`${project.name}${project.clientName ? ` • ${project.clientName}` : ''}`}
+        badge="Completed"
+        icon={<CheckCircle2 className="h-5 w-5" />}
+        actions={
+          <>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => router.back()}
+              className="rounded-xl px-3.5 h-9 text-xs font-bold bg-white/15 hover:bg-white/25 text-white border border-white/20 shadow-xs gap-1.5"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back
+            </Button>
+            {canPrint && (
+              <Button
+                type="button"
+                onClick={() => window.print()}
+                className="rounded-xl px-4 h-9 text-xs font-bold bg-white text-[#1d442d] hover:bg-emerald-50 shadow-xs gap-1.5"
+              >
+                <Printer className="h-3.5 w-3.5" />
+                Print Report
+              </Button>
+            )}
+          </>
+        }
+      />
 
+      <div className="max-w-4xl mx-auto pb-8 print:pb-0 print:max-w-none">
       {/* Signatory Selection - Hidden on Print */}
-      <Card className="mb-6 print:hidden border-primary/20 bg-primary/5">
-        <CardHeader className="py-3 px-4">
-          <CardTitle className="text-sm font-bold flex items-center gap-2">
-            <UserCheck className="h-4 w-4 text-primary" />
+      <Card className="mb-6 print:hidden rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+        <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+          <CardTitle className="text-sm font-bold flex items-center gap-2 text-gray-900">
+            <UserCheck className="h-4 w-4 text-[#2e5b3e]" />
             Signatory Selection
           </CardTitle>
         </CardHeader>
-        <CardContent className="px-4 pb-4">
+        <CardContent className="p-4 sm:px-5">
           <div className="flex flex-wrap gap-4">
             {allAvailableSignatories.map(sig => (
               <div key={sig.uid} className="flex items-center space-x-2">
@@ -350,6 +389,7 @@ export default function ProjectCompletionReportPage() {
             <p className="text-[6px] text-muted-foreground italic uppercase tracking-widest">End of Service Document | crest project solutions</p>
           </div>
         </section>
+      </div>
       </div>
     </div>
   );

@@ -20,7 +20,8 @@ import { collection, doc } from 'firebase/firestore';
 import { useRouter, useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Loader2, Search, UserCheck, Shield, LifeBuoy, PlusCircle, Check, ChevronsUpDown, Calendar } from 'lucide-react';
+import { ArrowLeft, Loader2, Search, UserCheck, Shield, LifeBuoy, PlusCircle, Check, ChevronsUpDown, Calendar, Activity, AlertCircle } from 'lucide-react';
+import { PageHeroBanner, MatrixKpiCard, MatrixKpiGrid } from '@/components/layout/page-hero-banner';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
@@ -140,12 +141,16 @@ export default function EditEnquiryPage() {
 
   if (isLoading) {
     return (
-        <div className="max-w-4xl mx-auto space-y-6 pb-12">
-            <Button variant="ghost" onClick={() => router.back()}>
-                <ArrowLeft className="mr-2 h-4 w-4" /> Back
-            </Button>
-            <Card>
-                <CardHeader>
+        <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+            <Skeleton className="h-24 w-full rounded-2xl" />
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <Skeleton className="h-20 rounded-xl" />
+                <Skeleton className="h-20 rounded-xl" />
+                <Skeleton className="h-20 rounded-xl" />
+                <Skeleton className="h-20 rounded-xl" />
+            </div>
+            <Card className="rounded-xl border border-gray-100 shadow-sm bg-white overflow-hidden">
+                <CardHeader className="bg-[#fafcfb] border-b border-gray-100">
                     <Skeleton className="h-8 w-64" />
                     <Skeleton className="h-4 w-96 mt-2" />
                 </CardHeader>
@@ -164,42 +169,98 @@ export default function EditEnquiryPage() {
 
   if (!enquiry) {
       return (
-          <div className="max-w-4xl mx-auto p-12 text-center">
-              <p className="text-muted-foreground">Enquiry record not found.</p>
-              <Button onClick={() => router.back()} variant="link" className="mt-4">
-                  Back
-              </Button>
+          <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+              <PageHeroBanner
+                  title="Enquiry Not Found"
+                  subtitle="The requested enquiry record could not be located."
+                  icon={<Search className="h-5 w-5" />}
+                  actions={
+                      <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => router.back()}
+                          className="rounded-xl h-9 px-3.5 text-xs font-bold bg-white/10 hover:bg-white/20 text-white hover:text-white border-white/20"
+                      >
+                          <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+                          Back
+                      </Button>
+                  }
+              />
+              <Card className="rounded-xl border border-gray-100 shadow-sm bg-white p-12 text-center">
+                  <p className="text-xs text-gray-500">Enquiry record not found.</p>
+              </Card>
           </div>
       )
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6 pb-12">
-        <Button variant="ghost" onClick={() => router.back()}>
-            <ArrowLeft className="mr-2 h-4 w-4" /> Back
-        </Button>
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <PageHeroBanner
+            title={enquiry.title || 'Enquiry Details'}
+            subtitle={`Prospect: ${enquiry.prospectName}${enquiry.companyName ? ` (${enquiry.companyName})` : ''}`}
+            badge={enquiry.status}
+            icon={<Search className="h-5 w-5" />}
+            actions={
+                <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => router.back()}
+                    className="rounded-xl h-9 px-3.5 text-xs font-bold bg-white/10 hover:bg-white/20 text-white hover:text-white border-white/20"
+                >
+                    <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+                    Back
+                </Button>
+            }
+        />
 
-        <Card>
-            <CardHeader>
-                <div className="flex justify-between items-start">
-                    <div className="flex items-center gap-3">
-                        <div className="h-10 w-10 bg-primary/10 rounded flex items-center justify-center text-primary">
-                            <Search className="h-6 w-6" />
+        <MatrixKpiGrid>
+            <MatrixKpiCard
+                label="Enquiry Status"
+                value={enquiry.status}
+                icon={<Activity className="h-4.5 w-4.5" />}
+                valueClassName="text-[#2e5b3e]"
+            />
+            <MatrixKpiCard
+                label="Priority"
+                value={enquiry.priority}
+                icon={<AlertCircle className="h-4.5 w-4.5" />}
+                iconBgClassName="bg-amber-50 text-amber-600"
+            />
+            <MatrixKpiCard
+                label="Assigned To"
+                value={enquiry.assignedToName || 'Unassigned'}
+                icon={<UserCheck className="h-4.5 w-4.5" />}
+                iconBgClassName="bg-blue-50 text-blue-600"
+            />
+            <MatrixKpiCard
+                label="Registered Date"
+                value={enquiry.createdAt ? format(new Date(enquiry.createdAt), 'MMM dd, yyyy') : 'N/A'}
+                icon={<Calendar className="h-4.5 w-4.5" />}
+                iconBgClassName="bg-indigo-50 text-indigo-600"
+            />
+        </MatrixKpiGrid>
+
+        <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-5 sm:px-6">
+                <div className="flex justify-between items-center gap-3 flex-wrap">
+                    <div className="flex items-center gap-2.5">
+                        <div className="p-1.5 rounded-lg bg-emerald-50 text-[#52ab76]">
+                            <Search className="h-4 w-4" />
                         </div>
                         <div>
-                            <CardTitle className="font-headline text-2xl font-black uppercase tracking-tight">Edit Enquiry</CardTitle>
-                            <CardDescription>Update discovery details for this enquiry.</CardDescription>
+                            <CardTitle className="text-base font-bold text-gray-900">Edit Enquiry Specifications</CardTitle>
+                            <CardDescription className="text-xs text-gray-500">Update discovery details and internal routing for this enquiry.</CardDescription>
                         </div>
                     </div>
                     {enquiry.createdAt && (
-                        <div className="text-right text-[10px] text-muted-foreground uppercase font-black tracking-widest flex items-center gap-2 bg-muted/50 px-3 py-1.5 rounded-full border">
-                            <Calendar className="h-3 w-3" />
+                        <div className="text-right text-[10px] text-gray-500 uppercase font-bold tracking-wider flex items-center gap-1.5 bg-white px-3 py-1.5 rounded-full border border-gray-200">
+                            <Calendar className="h-3 w-3 text-[#52ab76]" />
                             Registered: {format(new Date(enquiry.createdAt), 'MMM dd, yyyy')}
                         </div>
                     )}
                 </div>
             </CardHeader>
-            <CardContent>
+            <CardContent className="p-5 sm:p-6">
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8 pt-4">
                         {/* Section 1: Core Topic */}
@@ -426,12 +487,12 @@ export default function EditEnquiryPage() {
                             />
                         </div>
 
-                        <div className="flex justify-end gap-4 pt-4">
-                            <Button variant="outline" type="button" onClick={() => router.back()} disabled={isSaving}>
+                        <div className="flex justify-end gap-3 pt-4 border-t border-gray-100">
+                            <Button variant="outline" size="sm" type="button" onClick={() => router.back()} disabled={isSaving} className="h-9 rounded-lg text-xs font-semibold border-gray-200">
                                 Cancel
                             </Button>
-                            <Button type="submit" size="lg" disabled={isSaving || !form.formState.isDirty}>
-                                {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            <Button type="submit" disabled={isSaving || !form.formState.isDirty} className="h-9 px-5 text-xs font-bold rounded-lg bg-[#52ab76] hover:bg-[#439663] text-white shadow-xs">
+                                {isSaving && <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />}
                                 {isSaving ? 'Saving...' : 'Save Changes'}
                             </Button>
                         </div>

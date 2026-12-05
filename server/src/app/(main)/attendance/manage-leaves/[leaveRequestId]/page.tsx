@@ -8,7 +8,8 @@ import type { LeaveRequest, LeaveRequestStatus, UserProfile, LeaveRequestComment
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Send, Loader2 } from 'lucide-react';
+import { ArrowLeft, Send, Loader2, CalendarDays } from 'lucide-react';
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
 import { format, formatDistanceToNow, differenceInDays } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
@@ -154,18 +155,15 @@ export default function LeaveRequestDetailsPage() {
     
     if (isLoading || profile?.role === 'client') {
         return (
-             <div className="space-y-6">
-                <Button variant="ghost" onClick={() => router.back()} className="mb-6">
-                    <ArrowLeft />
-                    Back
-                </Button>
-                <div className="grid md:grid-cols-3 gap-8">
+             <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+                <Skeleton className="h-28 w-full rounded-2xl" />
+                <div className="grid md:grid-cols-3 gap-6">
                     <div className="md:col-span-2 space-y-6">
-                        <Skeleton className="h-96 w-full" />
-                        <Skeleton className="h-64 w-full" />
+                        <Skeleton className="h-96 w-full rounded-xl" />
+                        <Skeleton className="h-64 w-full rounded-xl" />
                     </div>
                     <div>
-                        <Skeleton className="h-64 w-full" />
+                        <Skeleton className="h-64 w-full rounded-xl" />
                     </div>
                 </div>
             </div>
@@ -174,13 +172,20 @@ export default function LeaveRequestDetailsPage() {
 
     if (!request) {
         return (
-             <div>
-                <Button variant="ghost" onClick={() => router.back()} className="mb-6">
-                    <ArrowLeft />
-                    Back
-                </Button>
-                <Card>
-                    <CardHeader>
+             <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+                <PageHeroBanner
+                    title="Leave Request Not Found"
+                    subtitle="The leave request you are looking for could not be found."
+                    icon={<CalendarDays className="h-5 w-5" />}
+                    actions={
+                        <Button type="button" variant="outline" onClick={() => router.back()} className="rounded-xl px-3.5 h-9 text-xs font-bold bg-white/10 hover:bg-white/20 text-white border-white/20">
+                            <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+                            Back
+                        </Button>
+                    }
+                />
+                <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                    <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
                         <CardTitle>Not Found</CardTitle>
                         <CardDescription>The leave request you are looking for could not be found.</CardDescription>
                     </CardHeader>
@@ -191,13 +196,20 @@ export default function LeaveRequestDetailsPage() {
 
     if (!canManageRequest && !isOwner) {
          return (
-            <div>
-                <Button variant="ghost" onClick={() => router.back()} className="mb-6">
-                    <ArrowLeft />
-                    Back
-                </Button>
-                <Card>
-                    <CardHeader>
+            <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+                <PageHeroBanner
+                    title="Access Denied"
+                    subtitle="You do not have permission to view this leave request."
+                    icon={<CalendarDays className="h-5 w-5" />}
+                    actions={
+                        <Button type="button" variant="outline" onClick={() => router.back()} className="rounded-xl px-3.5 h-9 text-xs font-bold bg-white/10 hover:bg-white/20 text-white border-white/20">
+                            <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+                            Back
+                        </Button>
+                    }
+                />
+                <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                    <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
                         <CardTitle>Access Denied</CardTitle>
                         <CardDescription>You do not have permission to view this page.</CardDescription>
                     </CardHeader>
@@ -207,13 +219,21 @@ export default function LeaveRequestDetailsPage() {
     }
 
     return (
-        <div className="max-w-6xl mx-auto">
-            <Button variant="ghost" onClick={() => router.back()} className="mb-6">
-                <ArrowLeft />
-                Back
-            </Button>
-            <Card>
-                <CardHeader>
+        <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+            <PageHeroBanner
+                title={`${request.userName}'s Leave Request`}
+                subtitle={`${requestUser?.email ? `${requestUser.email} • ` : ''}Submitted ${formatDistanceToNow(new Date(request.requestedAt), { addSuffix: true })}`}
+                badge={status}
+                icon={<CalendarDays className="h-5 w-5" />}
+                actions={
+                    <Button type="button" variant="outline" onClick={() => router.back()} className="rounded-xl px-3.5 h-9 text-xs font-bold bg-white/10 hover:bg-white/20 text-white border-white/20">
+                        <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+                        Back
+                    </Button>
+                }
+            />
+            <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
                     <div className="flex items-start justify-between">
                         <div className="flex items-center gap-4">
                             <Avatar className="h-16 w-16">
@@ -322,8 +342,8 @@ export default function LeaveRequestDetailsPage() {
                     </CardContent>
                 </div>
                 {canEditRequest && (
-                    <CardFooter className="flex justify-end gap-2 border-t pt-6 mt-6">
-                        <Button onClick={handleSaveChanges} disabled={isSaving}>
+                    <CardFooter className="flex justify-end gap-2 border-t border-gray-100 bg-[#fafcfb] py-3.5 px-4 sm:px-5">
+                        <Button onClick={handleSaveChanges} disabled={isSaving} className="bg-[#2e5b3e] hover:bg-[#234730]">
                             {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                             {isSaving ? 'Saving Progress...' : 'Save Changes'}
                         </Button>

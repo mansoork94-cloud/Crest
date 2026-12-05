@@ -41,12 +41,22 @@ export default function WorkScopePage() {
 
   if (!project) {
     if (!isLoading) notFound();
-    return <div className="p-8 text-center"><Skeleton className="h-12 w-12 rounded-full mx-auto" /></div>;
+    return (
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <Skeleton className="h-24 w-full rounded-2xl" />
+        <Skeleton className="h-80 w-full rounded-xl" />
+      </div>
+    );
   }
 
   if (!workScope) {
     if (!isLoading) notFound();
-    return <div className="p-8 text-center"><Skeleton className="h-12 w-12 rounded-full mx-auto" /></div>;
+    return (
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <Skeleton className="h-24 w-full rounded-2xl" />
+        <Skeleton className="h-80 w-full rounded-xl" />
+      </div>
+    );
   }
 
   return <WorkScopeDashboard project={project} workScope={workScope} />;

@@ -62,6 +62,7 @@ export function FieldScreen({
   onUpdateInspection,
   onUpdateTool,
   onUpdateSiteDetail,
+  onUpdateSiteDeviceCredentials,
 }: {
   amcs: AmcItem[];
   siteVisits: SiteVisitItem[];
@@ -114,13 +115,24 @@ export function FieldScreen({
     operationalStatus: string,
     notes: string
   ) => Promise<void>;
+  onUpdateSiteDeviceCredentials?: (
+    siteId: string,
+    subcollection: 'nvrs' | 'cameras' | 'otherDevices',
+    deviceId: string,
+    username: string,
+    password: string
+  ) => Promise<void>;
 }) {
   const [subTab, setSubTab] = useState<FieldSubTab>(initialSubTab);
   const [editingPpm, setEditingPpm] = useState<AssignedPpmRow | null>(null);
   const [editingSv, setEditingSv] = useState<SiteVisitItem | null>(null);
   const [editingInsp, setEditingInsp] = useState<InspectionItemData | null>(null);
   const [editingTool, setEditingTool] = useState<ToolItem | null>(null);
-  const [editingSite, setEditingSite] = useState<SiteDetailItem | null>(null);
+  const [editingSiteId, setEditingSiteId] = useState<string | null>(null);
+  const editingSite = useMemo(
+    () => siteDetails.find((s) => s.id === editingSiteId) || null,
+    [siteDetails, editingSiteId]
+  );
   const [svFilter, setSvFilter] = useState<'planned' | 'completed' | 'all'>('planned');
   const [svSearch, setSvSearch] = useState('');
   const [inspFilter, setInspFilter] = useState<'Scheduled' | 'In Progress' | 'Completed' | 'Cancelled' | 'All'>('Scheduled');
@@ -919,7 +931,7 @@ export function FieldScreen({
                 <TouchableOpacity
                   key={site.id}
                   style={styles.card}
-                  onPress={() => setEditingSite(site)}
+                  onPress={() => setEditingSiteId(site.id)}
                 >
                   <View style={styles.cardHeaderRow}>
                     <View style={{ flex: 1 }}>
@@ -971,7 +983,7 @@ export function FieldScreen({
         <SiteDetailModal
           site={editingSite}
           isBusy={isBusy}
-          onClose={() => setEditingSite(null)}
+          onClose={() => setEditingSiteId(null)}
           onSave={async (verificationStatus, operationalStatus, notes) => {
             if (onUpdateSiteDetail) {
               await onUpdateSiteDetail(
@@ -981,7 +993,18 @@ export function FieldScreen({
                 notes
               );
             }
-            setEditingSite(null);
+            setEditingSiteId(null);
+          }}
+          onUpdateCredentials={async (subcollection, deviceId, username, password) => {
+            if (onUpdateSiteDeviceCredentials) {
+              await onUpdateSiteDeviceCredentials(
+                editingSite.id,
+                subcollection,
+                deviceId,
+                username,
+                password
+              );
+            }
           }}
         />
       )}
@@ -1687,6 +1710,7 @@ function SiteDetailModal({
   isBusy,
   onClose,
   onSave,
+  onUpdateCredentials,
 }: {
   site: SiteDetailItem;
   isBusy: boolean;
@@ -1696,10 +1720,19 @@ function SiteDetailModal({
     operationalStatus: string,
     notes: string
   ) => Promise<void>;
+  onUpdateCredentials: (
+    subcollection: 'nvrs' | 'cameras' | 'otherDevices',
+    deviceId: string,
+    username: string,
+    password: string
+  ) => Promise<void>;
 }) {
   const [detailTab, setDetailTab] = useState<'overview' | 'nvrs' | 'cameras' | 'devices' | 'status'>('overview');
-  const [showPasswords, setShowPasswords] = useState(false);
+  const [showPasswords, setShowPasswords] = useState(true);
   const [camSearch, setCamSearch] = useState('');
+  const [editingCredKey, setEditingCredKey] = useState<string | null>(null);
+  const [editUsername, setEditUsername] = useState('');
+  const [editPassword, setEditPassword] = useState('');
   const [verificationStatus, setVerificationStatus] = useState(
     site.verificationStatus || 'Unverified'
   );
@@ -1719,6 +1752,105 @@ function SiteDetailModal({
         (c.location || '').toLowerCase().includes(q)
     );
   }, [site.cameras, camSearch]);
+
+  const renderCredEditChip = (
+    credKey: string,
+    currentUsername?: string,
+    currentPassword?: string
+  ) => (
+    <TouchableOpacity
+      onPress={() => {
+        setEditingCredKey(credKey);
+        setEditUsername(currentUsername || '');
+        setEditPassword(currentPassword || '');
+      }}
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        backgroundColor: '#ECFDF5',
+        borderWidth: 1,
+        borderColor: '#A7F3D0',
+        borderRadius: 8,
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+      }}
+    >
+      <Ionicons name="create-outline" size={12} color={Colors.forest} />
+      <Text style={{ fontSize: 10, fontWeight: '700', color: Colors.forest }}>Edit</Text>
+    </TouchableOpacity>
+  );
+
+  const renderCredEditorOrBox = (
+    credKey: string,
+    subcollection: 'nvrs' | 'cameras' | 'otherDevices',
+    deviceId: string,
+    username?: string,
+    password?: string
+  ) => {
+    if (editingCredKey === credKey) {
+      return (
+        <View
+          style={{
+            backgroundColor: '#FFFFFF',
+            borderRadius: 10,
+            borderWidth: 1,
+            borderColor: '#86EFAC',
+            padding: 10,
+            gap: 8,
+            marginTop: 4,
+          }}
+        >
+          <Text style={{ fontSize: 11, fontWeight: '800', color: Colors.forest }}>
+            Edit Username & Password
+          </Text>
+          <TextInput
+            style={styles.input}
+            value={editUsername}
+            onChangeText={setEditUsername}
+            placeholder="Username"
+            placeholderTextColor={Colors.textMuted}
+            autoCapitalize="none"
+          />
+          <TextInput
+            style={styles.input}
+            value={editPassword}
+            onChangeText={setEditPassword}
+            placeholder="Password"
+            placeholderTextColor={Colors.textMuted}
+            autoCapitalize="none"
+          />
+          <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
+            <TouchableOpacity
+              onPress={() => setEditingCredKey(null)}
+              disabled={isBusy}
+              style={{ paddingHorizontal: 10, paddingVertical: 6 }}
+            >
+              <Text style={{ fontSize: 12, fontWeight: '700', color: Colors.textMuted }}>Cancel</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={async () => {
+                await onUpdateCredentials(subcollection, deviceId, editUsername.trim(), editPassword);
+                setEditingCredKey(null);
+              }}
+              disabled={isBusy}
+              style={{
+                backgroundColor: Colors.forest,
+                borderRadius: 8,
+                paddingHorizontal: 12,
+                paddingVertical: 6,
+              }}
+            >
+              <Text style={{ fontSize: 12, fontWeight: '800', color: '#FFFFFF' }}>
+                {isBusy ? 'Saving...' : 'Save'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      );
+    }
+    return renderCredentials(username, password);
+  };
 
   const renderCredentials = (username?: string, password?: string) => {
     if (!username && !password) return null;
@@ -1924,11 +2056,16 @@ function SiteDetailModal({
           {site.nvrs.length === 0 ? (
             <EmptyStateCard title="No NVRs" subtitle="No NVRs recorded for this site." />
           ) : (
-            site.nvrs.map((nvr) => (
+            site.nvrs.map((nvr) => {
+              const credKey = `nvrs:${nvr.id}`;
+              return (
               <View key={nvr.id} style={styles.overviewCard}>
-                <Text style={{ fontSize: 14, fontWeight: '800', color: Colors.text }}>
-                  {nvr.nvrNumber || 'NVR'}
-                </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <Text style={{ fontSize: 14, fontWeight: '800', color: Colors.text, flex: 1 }}>
+                    {nvr.nvrNumber || 'NVR'}
+                  </Text>
+                  {renderCredEditChip(credKey, nvr.username, nvr.password)}
+                </View>
                 <Text style={styles.infoText}>
                   {[
                     nvr.brand,
@@ -1952,9 +2089,10 @@ function SiteDetailModal({
                     </Text>
                   </View>
                 ) : null}
-                {renderCredentials(nvr.username, nvr.password)}
+                {renderCredEditorOrBox(credKey, 'nvrs', nvr.id, nvr.username, nvr.password)}
               </View>
-            ))
+              );
+            })
           )}
         </>
       )}
@@ -1972,11 +2110,16 @@ function SiteDetailModal({
           {filteredCams.length === 0 ? (
             <EmptyStateCard title="No Cameras" subtitle="No cameras match your filter." />
           ) : (
-            filteredCams.map((cam) => (
+            filteredCams.map((cam) => {
+              const credKey = `cameras:${cam.id}`;
+              return (
               <View key={cam.id} style={styles.overviewCard}>
-                <Text style={{ fontSize: 13, fontWeight: '800', color: Colors.text }}>
-                  {cam.name}
-                </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <Text style={{ fontSize: 13, fontWeight: '800', color: Colors.text, flex: 1 }}>
+                    {cam.name}
+                  </Text>
+                  {renderCredEditChip(credKey, cam.username, cam.password)}
+                </View>
                 <Text style={styles.infoText}>
                   {[
                     cam.brand,
@@ -2010,9 +2153,10 @@ function SiteDetailModal({
                     </Text>
                   </View>
                 ) : null}
-                {renderCredentials(cam.username, cam.password)}
+                {renderCredEditorOrBox(credKey, 'cameras', cam.id, cam.username, cam.password)}
               </View>
-            ))
+              );
+            })
           )}
         </>
       )}
@@ -2023,11 +2167,16 @@ function SiteDetailModal({
           {site.otherDevices.length === 0 ? (
             <EmptyStateCard title="No Other Devices" subtitle="No other devices recorded for this site." />
           ) : (
-            site.otherDevices.map((dev) => (
+            site.otherDevices.map((dev) => {
+              const credKey = `otherDevices:${dev.id}`;
+              return (
               <View key={dev.id} style={styles.overviewCard}>
-                <Text style={{ fontSize: 13, fontWeight: '800', color: Colors.text }}>
-                  {dev.name}
-                </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <Text style={{ fontSize: 13, fontWeight: '800', color: Colors.text, flex: 1 }}>
+                    {dev.name}
+                  </Text>
+                  {renderCredEditChip(credKey, dev.username, dev.password)}
+                </View>
                 <Text style={styles.infoText}>
                   {[
                     dev.deviceType,
@@ -2048,9 +2197,10 @@ function SiteDetailModal({
                     </Text>
                   </View>
                 ) : null}
-                {renderCredentials(dev.username, dev.password)}
+                {renderCredEditorOrBox(credKey, 'otherDevices', dev.id, dev.username, dev.password)}
               </View>
-            ))
+              );
+            })
           )}
         </>
       )}

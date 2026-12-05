@@ -32,6 +32,7 @@ import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import SiteAttachments from '@/components/site-details/site-attachments';
 import { SiteDetailsImportDialog } from '@/components/site-details/site-details-import-dialog';
+import { PageHeroBanner, MatrixKpiCard, MatrixKpiGrid } from '@/components/layout/page-hero-banner';
 
 const SITE_DETAILS_LAST_TAB_KEY = 'siteDetailsLastTab';
 
@@ -455,66 +456,102 @@ function SiteDetailContent() {
 
     return (
         <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
-            {/* Back Link */}
-            <Button 
-                variant="ghost" 
-                onClick={() => router.back()} 
-                className="text-gray-600 hover:text-[#52ab76] font-semibold gap-1.5 hover:bg-emerald-50 rounded-lg h-8 px-2.5 transition-colors mb-2"
-            >
-                <ArrowLeft className="h-4 w-4" />
-                Back to Site Details
-            </Button>
+            {/* Hero Header */}
+            <PageHeroBanner
+                title={siteDetail.name}
+                subtitle={`Technical site details & equipment inventory for ${siteDetail.clientName}.`}
+                badge={[siteDetail.siteType, siteDetail.verificationStatus || 'Unverified', siteDetail.operationalStatus || 'Open'].filter(Boolean).join(' • ')}
+                icon={<Building2 className="h-5 w-5" />}
+                actions={
+                    <>
+                        <Button
+                            variant="outline"
+                            onClick={() => router.back()}
+                            className="bg-white/10 hover:bg-white/20 text-white border-white/20 rounded-xl h-9 px-3.5 text-xs font-bold gap-1.5"
+                        >
+                            <ArrowLeft className="h-3.5 w-3.5" />
+                            Back
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => setShowImportDialog(true)}
+                            className="bg-white/10 hover:bg-white/20 text-white border-white/20 rounded-xl h-9 px-3.5 text-xs font-bold gap-1.5"
+                        >
+                            <Upload className="h-3.5 w-3.5" />
+                            Import Word / Excel
+                        </Button>
+                        <Button asChild className="bg-white text-[#1d442d] hover:bg-emerald-50 rounded-xl h-9 px-4 text-xs font-bold shadow-xs transition-all">
+                            <Link href={`/site-details/${siteDetail.id}/edit`}>
+                                {isVerified ? <Lock className="mr-1.5 h-3.5 w-3.5 text-rose-600" /> : <Edit className="mr-1.5 h-3.5 w-3.5" />}
+                                {isVerified ? "View Locked Site" : "Edit Site Meta"}
+                            </Link>
+                        </Button>
+                    </>
+                }
+            />
 
-            {/* Site Detail Header Card */}
-            <Card className="rounded-xl border border-gray-100 shadow-sm bg-white overflow-hidden">
-                <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-4 px-5 sm:px-6">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                        <div className="flex items-center gap-3">
-                            <div className="p-2 rounded-xl bg-emerald-50 border border-emerald-100/80 text-[#52ab76]">
-                                <Building2 className="h-6 w-6" />
+            {/* KPI Summary Grid */}
+            <MatrixKpiGrid>
+                <MatrixKpiCard
+                    label="Total Cameras"
+                    value={cameras?.length ?? siteDetail.totalCameras ?? 0}
+                    icon={<Video className="h-4.5 w-4.5" />}
+                />
+                <MatrixKpiCard
+                    label="Total NVRs"
+                    value={nvrs?.length ?? siteDetail.totalNvrs ?? 0}
+                    icon={<HardDrive className="h-4.5 w-4.5" />}
+                    iconBgClassName="bg-blue-50 text-blue-600"
+                />
+                <MatrixKpiCard
+                    label="Other Devices"
+                    value={otherDevices?.length ?? 0}
+                    icon={<Package className="h-4.5 w-4.5" />}
+                    iconBgClassName="bg-indigo-50 text-indigo-600"
+                    valueClassName="text-indigo-700"
+                />
+                <MatrixKpiCard
+                    label="Verification"
+                    value={siteDetail.verificationStatus || 'Unverified'}
+                    icon={isVerified ? <ShieldCheck className="h-4.5 w-4.5" /> : <CircleAlert className="h-4.5 w-4.5" />}
+                    iconBgClassName={isVerified ? "bg-[#edf6f0] text-[#2e5b3e]" : "bg-amber-50 text-amber-600"}
+                    valueClassName={isVerified ? "text-[#2e5b3e]" : "text-amber-700"}
+                />
+            </MatrixKpiGrid>
+
+            {/* Site Metadata Card */}
+            <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="flex items-center gap-2.5">
+                            <div className="p-1.5 rounded-lg bg-[#edf6f0] text-[#2e5b3e]">
+                                <Layers className="h-4 w-4" />
                             </div>
                             <div>
-                                <div className="flex flex-wrap items-center gap-2">
-                                    <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900">{siteDetail.name}</h1>
-                                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold border ${
-                                        isVerified 
-                                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200' 
-                                            : 'bg-amber-50 text-amber-700 border-amber-200'
-                                    }`}>
-                                        {isVerified ? <CheckCircle2 className="h-3 w-3" /> : <CircleAlert className="h-3 w-3" />}
-                                        {siteDetail.verificationStatus || 'Unverified'}
-                                    </span>
-                                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold border ${
-                                        siteDetail.operationalStatus === 'Open' 
-                                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200' 
-                                            : 'bg-rose-50 text-rose-700 border-rose-200'
-                                    }`}>
-                                        {siteDetail.operationalStatus === 'Open' ? <CheckCircle2 className="h-3 w-3" /> : <Ban className="h-3 w-3" />}
-                                        {siteDetail.operationalStatus || 'Open'}
-                                    </span>
-                                </div>
-                                <p className="text-xs text-gray-500 mt-0.5">
-                                    Technical site details & equipment inventory for {siteDetail.clientName}.
-                                </p>
+                                <CardTitle className="text-sm font-bold text-gray-900">Site Metadata &amp; Configuration</CardTitle>
+                                <CardDescription className="text-xs text-gray-500">
+                                    Client assignment, operational status, and location details
+                                </CardDescription>
                             </div>
                         </div>
-
-                        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => setShowImportDialog(true)}
-                                className="rounded-lg h-9 px-3.5 text-xs font-semibold border-emerald-200 text-[#1d442d] hover:bg-emerald-50 shadow-xs transition-colors"
-                            >
-                                <Upload className="mr-1.5 h-3.5 w-3.5 text-[#52ab76]" />
-                                Import Word / Excel
-                            </Button>
-                            <Button asChild className={cn("rounded-lg h-9 px-4 text-xs font-semibold shadow-xs transition-colors", isVerified ? "bg-white text-gray-700 border border-gray-200 hover:bg-gray-50" : "bg-[#52ab76] hover:bg-[#439663] text-white")}>
-                                <Link href={`/site-details/${siteDetail.id}/edit`}>
-                                    {isVerified ? <Lock className="mr-1.5 h-3.5 w-3.5 text-rose-600" /> : <Edit className="mr-1.5 h-3.5 w-3.5" />}
-                                    {isVerified ? "View Locked Site" : "Edit Site Meta"}
-                                </Link>
-                            </Button>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold border ${
+                                isVerified 
+                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200' 
+                                    : 'bg-amber-50 text-amber-700 border-amber-200'
+                            }`}>
+                                {isVerified ? <CheckCircle2 className="h-3 w-3" /> : <CircleAlert className="h-3 w-3" />}
+                                {siteDetail.verificationStatus || 'Unverified'}
+                            </span>
+                            <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold border ${
+                                siteDetail.operationalStatus === 'Open' 
+                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200' 
+                                    : 'bg-rose-50 text-rose-700 border-rose-200'
+                            }`}>
+                                {siteDetail.operationalStatus === 'Open' ? <CheckCircle2 className="h-3 w-3" /> : <Ban className="h-3 w-3" />}
+                                {siteDetail.operationalStatus || 'Open'}
+                            </span>
                         </div>
                     </div>
                 </CardHeader>
@@ -592,13 +629,13 @@ function SiteDetailContent() {
             </Card>
 
             {/* Equipment Tabs & Management Card */}
-            <Card className="rounded-xl border border-gray-100 shadow-sm bg-white overflow-hidden">
+            <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
                 <Tabs value={activeTab} onValueChange={setActiveTab}>
-                    <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3 px-4 sm:px-5">
+                    <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
                         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-                            <TabsList className="bg-emerald-50/50 p-1 border border-emerald-100/60 rounded-xl h-10 w-full sm:w-auto flex flex-wrap">
+                            <TabsList className="bg-gray-100/70 p-1 rounded-xl h-9.5 border border-gray-200/50 w-full sm:w-auto overflow-x-auto justify-start">
                                 {visibleTabs.map(tab => (
-                                    <TabsTrigger key={tab.id} value={tab.id} className="text-xs font-semibold rounded-lg data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-xs transition-all gap-1.5 px-3">
+                                    <TabsTrigger key={tab.id} value={tab.id} className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 gap-1.5 transition-all">
                                         {tab.icon} {tab.label}
                                     </TabsTrigger>
                                 ))}
@@ -606,15 +643,22 @@ function SiteDetailContent() {
                             {!isVerified && (
                                 <div className="flex items-center gap-2 self-end sm:self-auto">
                                     {activeTab === 'nvrs' && (
-                                        <Button asChild className="bg-[#52ab76] hover:bg-[#439663] text-white rounded-lg h-8 px-3 text-xs font-semibold shadow-xs">
-                                            <Link href={`/site-details/${siteDetailId}/nvrs/new`}><Plus className="mr-1.5 h-3.5 w-3.5" /> Add NVR</Link>
-                                        </Button>
+                                        <div className="flex items-center gap-2">
+                                            <Button asChild variant="outline" className="h-8 text-xs font-semibold border-gray-200 hover:bg-emerald-50 rounded-lg">
+                                                <Link href={`/site-details/${siteDetailId}/nvrs/import`}>
+                                                    <Upload className="mr-1.5 h-3.5 w-3.5 text-[#52ab76]" /> Import Word / Excel
+                                                </Link>
+                                            </Button>
+                                            <Button asChild className="bg-[#52ab76] hover:bg-[#439663] text-white rounded-lg h-8 px-3 text-xs font-semibold shadow-xs">
+                                                <Link href={`/site-details/${siteDetailId}/nvrs/new`}><Plus className="mr-1.5 h-3.5 w-3.5" /> Add NVR</Link>
+                                            </Button>
+                                        </div>
                                     )}
                                     {activeTab === 'cameras' && (
                                         <div className="flex items-center gap-2">
                                             <Button asChild variant="outline" className="h-8 text-xs font-semibold border-gray-200 hover:bg-emerald-50 rounded-lg">
                                                 <Link href={`/site-details/${siteDetailId}/cameras/import`}>
-                                                    <Upload className="mr-1.5 h-3.5 w-3.5 text-[#52ab76]" /> Import
+                                                    <Upload className="mr-1.5 h-3.5 w-3.5 text-[#52ab76]" /> Import Word / Excel
                                                 </Link>
                                             </Button>
                                             <Button asChild className="bg-[#52ab76] hover:bg-[#439663] text-white rounded-lg h-8 px-3 text-xs font-semibold shadow-xs">
@@ -667,19 +711,19 @@ function SiteDetailContent() {
                             {areNvrsLoading ? <Skeleton className="h-48 w-full rounded-xl" /> : (
                                 <div className="rounded-xl border border-gray-100 overflow-hidden">
                                     <Table>
-                                        <TableHeader className="bg-[#edf6f0] border-b border-emerald-100/80">
+                                        <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
                                             <TableRow className="hover:bg-transparent border-none">
-                                                {!isVerified && <TableHead className="w-[44px] px-3.5 py-2.5"><Checkbox checked={allNvrsSelected ? true : (areNvrsIndeterminate ? 'indeterminate' : false)} onCheckedChange={handleNvrSelectAll} className="data-[state=checked]:bg-[#52ab76] data-[state=checked]:border-[#52ab76]" /></TableHead>}
-                                                <TableHead className="py-2.5"><button onClick={() => requestNvrSort('nvrNumber')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">NVR Number {getSortIndicator('nvrNumber', nvrSortConfig)}</button></TableHead>
-                                                {nvrColumnVisibility.totalChannels && <TableHead className="py-2.5"><button onClick={() => requestNvrSort('totalChannels')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Total Cameras {getSortIndicator('totalChannels', nvrSortConfig)}</button></TableHead>}
-                                                {nvrColumnVisibility.brand && <TableHead className="py-2.5"><button onClick={() => requestNvrSort('brand')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Brand {getSortIndicator('brand', nvrSortConfig)}</button></TableHead>}
-                                                {nvrColumnVisibility.model && <TableHead className="py-2.5"><button onClick={() => requestNvrSort('model')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Model {getSortIndicator('model', nvrSortConfig)}</button></TableHead>}
-                                                {nvrColumnVisibility.ipAddress && <TableHead className="py-2.5"><button onClick={() => requestNvrSort('ipAddress')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">IP Address {getSortIndicator('ipAddress', nvrSortConfig)}</button></TableHead>}
-                                                <TableHead className="py-2.5 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Storage</TableHead>
-                                                {nvrColumnVisibility.firmwareVersion && <TableHead className="py-2.5"><button onClick={() => requestNvrSort('firmwareVersion')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Firmware {getSortIndicator('firmwareVersion', nvrSortConfig)}</button></TableHead>}
-                                                {nvrColumnVisibility.username && <TableHead className="py-2.5"><button onClick={() => requestNvrSort('username')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Username {getSortIndicator('username', nvrSortConfig)}</button></TableHead>}
-                                                {nvrColumnVisibility.password && <TableHead className="py-2.5 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Password</TableHead>}
-                                                <TableHead className="py-2.5 text-right text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Actions</TableHead>
+                                                {!isVerified && <TableHead className="w-[44px] px-3.5 h-9 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider"><Checkbox checked={allNvrsSelected ? true : (areNvrsIndeterminate ? 'indeterminate' : false)} onCheckedChange={handleNvrSelectAll} className="data-[state=checked]:bg-[#52ab76] data-[state=checked]:border-[#52ab76]" /></TableHead>}
+                                                <TableHead className="h-9 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider"><button onClick={() => requestNvrSort('nvrNumber')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">NVR Number {getSortIndicator('nvrNumber', nvrSortConfig)}</button></TableHead>
+                                                {nvrColumnVisibility.totalChannels && <TableHead className="h-9 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider"><button onClick={() => requestNvrSort('totalChannels')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Total Cameras {getSortIndicator('totalChannels', nvrSortConfig)}</button></TableHead>}
+                                                {nvrColumnVisibility.brand && <TableHead className="h-9 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider"><button onClick={() => requestNvrSort('brand')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Brand {getSortIndicator('brand', nvrSortConfig)}</button></TableHead>}
+                                                {nvrColumnVisibility.model && <TableHead className="h-9 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider"><button onClick={() => requestNvrSort('model')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Model {getSortIndicator('model', nvrSortConfig)}</button></TableHead>}
+                                                {nvrColumnVisibility.ipAddress && <TableHead className="h-9 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider"><button onClick={() => requestNvrSort('ipAddress')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">IP Address {getSortIndicator('ipAddress', nvrSortConfig)}</button></TableHead>}
+                                                <TableHead className="h-9 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Storage</TableHead>
+                                                {nvrColumnVisibility.firmwareVersion && <TableHead className="h-9 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider"><button onClick={() => requestNvrSort('firmwareVersion')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Firmware {getSortIndicator('firmwareVersion', nvrSortConfig)}</button></TableHead>}
+                                                {nvrColumnVisibility.username && <TableHead className="h-9 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider"><button onClick={() => requestNvrSort('username')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Username {getSortIndicator('username', nvrSortConfig)}</button></TableHead>}
+                                                {nvrColumnVisibility.password && <TableHead className="h-9 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Password</TableHead>}
+                                                <TableHead className="h-9 text-right text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Actions</TableHead>
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
@@ -771,24 +815,24 @@ function SiteDetailContent() {
                             {areCamerasLoading ? <Skeleton className="h-48 w-full rounded-xl" /> : (
                                 <div className="rounded-xl border border-gray-100 overflow-hidden">
                                     <Table>
-                                        <TableHeader className="bg-[#edf6f0] border-b border-emerald-100/80">
+                                        <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
                                             <TableRow className="hover:bg-transparent border-none">
-                                                {!isVerified && <TableHead className="w-[44px] px-3.5 py-2.5"><Checkbox checked={allCamerasSelected ? true : (areCamerasIndeterminate ? 'indeterminate' : false)} onCheckedChange={handleCameraSelectAll} className="data-[state=checked]:bg-[#52ab76] data-[state=checked]:border-[#52ab76]" /></TableHead>}
-                                                <TableHead className="py-2.5"><button onClick={() => requestCameraSort('name')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Name {getSortIndicator('name', cameraSortConfig)}</button></TableHead>
-                                                {cameraColumnVisibility.level && <TableHead className="py-2.5"><button onClick={() => requestCameraSort('level')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Level {getSortIndicator('level', cameraSortConfig)}</button></TableHead>}
-                                                {cameraColumnVisibility.brand && <TableHead className="py-2.5"><button onClick={() => requestCameraSort('brand')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Brand {getSortIndicator('brand', cameraSortConfig)}</button></TableHead>}
-                                                {cameraColumnVisibility.model && <TableHead className="py-2.5"><button onClick={() => requestCameraSort('model')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Model {getSortIndicator('model', cameraSortConfig)}</button></TableHead>}
-                                                {cameraColumnVisibility.drawingNumber && <TableHead className="py-2.5"><button onClick={() => requestCameraSort('drawingNumber')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Drawing No. {getSortIndicator('drawingNumber', cameraSortConfig)}</button></TableHead>}
-                                                {cameraColumnVisibility.ipAddress && <TableHead className="py-2.5"><button onClick={() => requestCameraSort('ipAddress')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">IP Address {getSortIndicator('ipAddress', cameraSortConfig)}</button></TableHead>}
-                                                {cameraColumnVisibility.nvr && <TableHead className="py-2.5"><button onClick={() => requestCameraSort('nvr')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">NVR {getSortIndicator('nvr', cameraSortConfig)}</button></TableHead>}
-                                                {cameraColumnVisibility.frameRate && <TableHead className="py-2.5"><button onClick={() => requestCameraSort('frameRate')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Frame Rate {getSortIndicator('frameRate', cameraSortConfig)}</button></TableHead>}
-                                                {cameraColumnVisibility.bitrate && <TableHead className="py-2.5"><button onClick={() => requestCameraSort('bitrate')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Bitrate (kbps) {getSortIndicator('bitrate', cameraSortConfig)}</button></TableHead>}
-                                                {cameraColumnVisibility.encoding && <TableHead className="py-2.5"><button onClick={() => requestCameraSort('encoding')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Encoding {getSortIndicator('encoding', cameraSortConfig)}</button></TableHead>}
-                                                {cameraColumnVisibility.resolution && <TableHead className="py-2.5"><button onClick={() => requestCameraSort('resolution')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Resolution {getSortIndicator('resolution', cameraSortConfig)}</button></TableHead>}
-                                                {cameraColumnVisibility.location && <TableHead className="py-2.5"><button onClick={() => requestCameraSort('location')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Location {getSortIndicator('location', cameraSortConfig)}</button></TableHead>}
-                                                {cameraColumnVisibility.username && <TableHead className="py-2.5"><button onClick={() => requestCameraSort('username')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Username {getSortIndicator('username', cameraSortConfig)}</button></TableHead>}
-                                                {cameraColumnVisibility.password && <TableHead className="py-2.5 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Password</TableHead>}
-                                                <TableHead className="py-2.5 text-right text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Actions</TableHead>
+                                                {!isVerified && <TableHead className="w-[44px] px-3.5 h-9 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider"><Checkbox checked={allCamerasSelected ? true : (areCamerasIndeterminate ? 'indeterminate' : false)} onCheckedChange={handleCameraSelectAll} className="data-[state=checked]:bg-[#52ab76] data-[state=checked]:border-[#52ab76]" /></TableHead>}
+                                                <TableHead className="h-9 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider"><button onClick={() => requestCameraSort('name')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Name {getSortIndicator('name', cameraSortConfig)}</button></TableHead>
+                                                {cameraColumnVisibility.level && <TableHead className="h-9 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider"><button onClick={() => requestCameraSort('level')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Level {getSortIndicator('level', cameraSortConfig)}</button></TableHead>}
+                                                {cameraColumnVisibility.brand && <TableHead className="h-9 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider"><button onClick={() => requestCameraSort('brand')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Brand {getSortIndicator('brand', cameraSortConfig)}</button></TableHead>}
+                                                {cameraColumnVisibility.model && <TableHead className="h-9 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider"><button onClick={() => requestCameraSort('model')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Model {getSortIndicator('model', cameraSortConfig)}</button></TableHead>}
+                                                {cameraColumnVisibility.drawingNumber && <TableHead className="h-9 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider"><button onClick={() => requestCameraSort('drawingNumber')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Drawing No. {getSortIndicator('drawingNumber', cameraSortConfig)}</button></TableHead>}
+                                                {cameraColumnVisibility.ipAddress && <TableHead className="h-9 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider"><button onClick={() => requestCameraSort('ipAddress')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">IP Address {getSortIndicator('ipAddress', cameraSortConfig)}</button></TableHead>}
+                                                {cameraColumnVisibility.nvr && <TableHead className="h-9 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider"><button onClick={() => requestCameraSort('nvr')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">NVR {getSortIndicator('nvr', cameraSortConfig)}</button></TableHead>}
+                                                {cameraColumnVisibility.frameRate && <TableHead className="h-9 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider"><button onClick={() => requestCameraSort('frameRate')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Frame Rate {getSortIndicator('frameRate', cameraSortConfig)}</button></TableHead>}
+                                                {cameraColumnVisibility.bitrate && <TableHead className="h-9 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider"><button onClick={() => requestCameraSort('bitrate')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Bitrate (kbps) {getSortIndicator('bitrate', cameraSortConfig)}</button></TableHead>}
+                                                {cameraColumnVisibility.encoding && <TableHead className="h-9 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider"><button onClick={() => requestCameraSort('encoding')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Encoding {getSortIndicator('encoding', cameraSortConfig)}</button></TableHead>}
+                                                {cameraColumnVisibility.resolution && <TableHead className="h-9 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider"><button onClick={() => requestCameraSort('resolution')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Resolution {getSortIndicator('resolution', cameraSortConfig)}</button></TableHead>}
+                                                {cameraColumnVisibility.location && <TableHead className="h-9 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider"><button onClick={() => requestCameraSort('location')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Location {getSortIndicator('location', cameraSortConfig)}</button></TableHead>}
+                                                {cameraColumnVisibility.username && <TableHead className="h-9 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider"><button onClick={() => requestCameraSort('username')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Username {getSortIndicator('username', cameraSortConfig)}</button></TableHead>}
+                                                {cameraColumnVisibility.password && <TableHead className="h-9 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Password</TableHead>}
+                                                <TableHead className="h-9 text-right text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Actions</TableHead>
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
@@ -851,17 +895,17 @@ function SiteDetailContent() {
                             {areOtherDevicesLoading ? <Skeleton className="h-48 w-full rounded-xl" /> : (
                                 <div className="rounded-xl border border-gray-100 overflow-hidden">
                                     <Table>
-                                        <TableHeader className="bg-[#edf6f0] border-b border-emerald-100/80">
+                                        <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
                                             <TableRow className="hover:bg-transparent border-none">
-                                                {!isVerified && <TableHead className="w-[44px] px-3.5 py-2.5"><Checkbox checked={allOtherDevicesSelected ? true : (areOtherDevicesIndeterminate ? 'indeterminate' : false)} onCheckedChange={handleOtherDeviceSelectAll} className="data-[state=checked]:bg-[#52ab76] data-[state=checked]:border-[#52ab76]" /></TableHead>}
-                                                <TableHead className="py-2.5"><button onClick={() => requestOtherDeviceSort('device')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Device {getSortIndicator('device', otherDeviceSortConfig)}</button></TableHead>
-                                                {otherDeviceColumnVisibility.brand && <TableHead className="py-2.5"><button onClick={() => requestOtherDeviceSort('brand')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Brand {getSortIndicator('brand', otherDeviceSortConfig)}</button></TableHead>}
-                                                <TableHead className="py-2.5"><button onClick={() => requestOtherDeviceSort('quantity')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Quantity {getSortIndicator('quantity', otherDeviceSortConfig)}</button></TableHead>
-                                                {otherDeviceColumnVisibility.model && <TableHead className="py-2.5"><button onClick={() => requestOtherDeviceSort('model')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Model {getSortIndicator('model', otherDeviceSortConfig)}</button></TableHead>}
-                                                {otherDeviceColumnVisibility.firmware && <TableHead className="py-2.5"><button onClick={() => requestOtherDeviceSort('firmware')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Firmware/Size {getSortIndicator('firmware', otherDeviceSortConfig)}</button></TableHead>}
-                                                {otherDeviceColumnVisibility.username && <TableHead className="py-2.5 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Username</TableHead>}
-                                                {otherDeviceColumnVisibility.password && <TableHead className="py-2.5 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Password</TableHead>}
-                                                <TableHead className="py-2.5 text-right text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Actions</TableHead>
+                                                {!isVerified && <TableHead className="w-[44px] px-3.5 h-9 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider"><Checkbox checked={allOtherDevicesSelected ? true : (areOtherDevicesIndeterminate ? 'indeterminate' : false)} onCheckedChange={handleOtherDeviceSelectAll} className="data-[state=checked]:bg-[#52ab76] data-[state=checked]:border-[#52ab76]" /></TableHead>}
+                                                <TableHead className="h-9 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider"><button onClick={() => requestOtherDeviceSort('device')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Device {getSortIndicator('device', otherDeviceSortConfig)}</button></TableHead>
+                                                {otherDeviceColumnVisibility.brand && <TableHead className="h-9 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider"><button onClick={() => requestOtherDeviceSort('brand')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Brand {getSortIndicator('brand', otherDeviceSortConfig)}</button></TableHead>}
+                                                <TableHead className="h-9 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider"><button onClick={() => requestOtherDeviceSort('quantity')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Quantity {getSortIndicator('quantity', otherDeviceSortConfig)}</button></TableHead>
+                                                {otherDeviceColumnVisibility.model && <TableHead className="h-9 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider"><button onClick={() => requestOtherDeviceSort('model')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Model {getSortIndicator('model', otherDeviceSortConfig)}</button></TableHead>}
+                                                {otherDeviceColumnVisibility.firmware && <TableHead className="h-9 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider"><button onClick={() => requestOtherDeviceSort('firmware')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Firmware/Size {getSortIndicator('firmware', otherDeviceSortConfig)}</button></TableHead>}
+                                                {otherDeviceColumnVisibility.username && <TableHead className="h-9 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Username</TableHead>}
+                                                {otherDeviceColumnVisibility.password && <TableHead className="h-9 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Password</TableHead>}
+                                                <TableHead className="h-9 text-right text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Actions</TableHead>
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
@@ -917,17 +961,17 @@ function SiteDetailContent() {
                             {areOtherDevicesLoading ? <Skeleton className="h-48 w-full rounded-xl" /> : (
                                 <div className="rounded-xl border border-gray-100 overflow-hidden">
                                     <Table>
-                                        <TableHeader className="bg-[#edf6f0] border-b border-emerald-100/80">
+                                        <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
                                             <TableRow className="hover:bg-transparent border-none">
-                                                {!isVerified && <TableHead className="w-[44px] px-3.5 py-2.5"><Checkbox checked={allOtherDevicesSelected ? true : (areOtherDevicesIndeterminate ? 'indeterminate' : false)} onCheckedChange={handleOtherDeviceSelectAll} className="data-[state=checked]:bg-[#52ab76] data-[state=checked]:border-[#52ab76]" /></TableHead>}
-                                                <TableHead className="py-2.5"><button onClick={() => requestOtherDeviceSort('device')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Device {getSortIndicator('device', otherDeviceSortConfig)}</button></TableHead>
-                                                {otherDeviceColumnVisibility.brand && <TableHead className="py-2.5"><button onClick={() => requestOtherDeviceSort('brand')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Brand {getSortIndicator('brand', otherDeviceSortConfig)}</button></TableHead>}
-                                                <TableHead className="py-2.5"><button onClick={() => requestOtherDeviceSort('quantity')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Quantity {getSortIndicator('quantity', otherDeviceSortConfig)}</button></TableHead>
-                                                {otherDeviceColumnVisibility.model && <TableHead className="py-2.5"><button onClick={() => requestOtherDeviceSort('model')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Model {getSortIndicator('model', otherDeviceSortConfig)}</button></TableHead>}
-                                                {otherDeviceColumnVisibility.firmware && <TableHead className="py-2.5"><button onClick={() => requestOtherDeviceSort('firmware')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Firmware/Size {getSortIndicator('firmware', otherDeviceSortConfig)}</button></TableHead>}
-                                                {otherDeviceColumnVisibility.username && <TableHead className="py-2.5 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Username</TableHead>}
-                                                {otherDeviceColumnVisibility.password && <TableHead className="py-2.5 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Password</TableHead>}
-                                                <TableHead className="py-2.5 text-right text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Actions</TableHead>
+                                                {!isVerified && <TableHead className="w-[44px] px-3.5 h-9 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider"><Checkbox checked={allOtherDevicesSelected ? true : (areOtherDevicesIndeterminate ? 'indeterminate' : false)} onCheckedChange={handleOtherDeviceSelectAll} className="data-[state=checked]:bg-[#52ab76] data-[state=checked]:border-[#52ab76]" /></TableHead>}
+                                                <TableHead className="h-9 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider"><button onClick={() => requestOtherDeviceSort('device')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Device {getSortIndicator('device', otherDeviceSortConfig)}</button></TableHead>
+                                                {otherDeviceColumnVisibility.brand && <TableHead className="h-9 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider"><button onClick={() => requestOtherDeviceSort('brand')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Brand {getSortIndicator('brand', otherDeviceSortConfig)}</button></TableHead>}
+                                                <TableHead className="h-9 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider"><button onClick={() => requestOtherDeviceSort('quantity')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Quantity {getSortIndicator('quantity', otherDeviceSortConfig)}</button></TableHead>
+                                                {otherDeviceColumnVisibility.model && <TableHead className="h-9 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider"><button onClick={() => requestOtherDeviceSort('model')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Model {getSortIndicator('model', otherDeviceSortConfig)}</button></TableHead>}
+                                                {otherDeviceColumnVisibility.firmware && <TableHead className="h-9 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider"><button onClick={() => requestOtherDeviceSort('firmware')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Firmware/Size {getSortIndicator('firmware', otherDeviceSortConfig)}</button></TableHead>}
+                                                {otherDeviceColumnVisibility.username && <TableHead className="h-9 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Username</TableHead>}
+                                                {otherDeviceColumnVisibility.password && <TableHead className="h-9 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Password</TableHead>}
+                                                <TableHead className="h-9 text-right text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Actions</TableHead>
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>

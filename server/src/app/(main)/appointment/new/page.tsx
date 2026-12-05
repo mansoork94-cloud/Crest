@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -21,7 +22,7 @@ import { collection } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, Loader2 } from 'lucide-react';
+import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, Loader2, CalendarCheck } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { SalesCompany, AppointmentStatus, UserProfile, AppointmentMember } from '@/lib/types';
@@ -153,20 +154,46 @@ export default function NewAppointmentPage() {
   const isLoading = isCompaniesLoading || isAuthLoading || isUsersLoading || isProjectsLoading;
 
   if (isLoading || !canCreate) {
-    return <div className="p-8"><Skeleton className="h-96 w-full" /></div>;
+    return (
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <Skeleton className="h-24 w-full rounded-2xl" />
+        <Skeleton className="h-96 w-full rounded-xl" />
+      </div>
+    );
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
-        <Button variant="ghost" onClick={() => router.back()} className="mb-6">
-            <ArrowLeft className="mr-2 h-4 w-4" /> Back
-        </Button>
-        <Card>
-            <CardHeader>
-                <CardTitle className="font-headline text-2xl">Create New Appointment</CardTitle>
-                <CardDescription>Register a new sales or service engagement.</CardDescription>
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <PageHeroBanner
+            title="Create New Appointment"
+            subtitle="Register a new sales or service engagement and assign team members."
+            badge="New Appointment"
+            icon={<CalendarCheck className="h-5 w-5" />}
+            actions={
+                <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => router.back()}
+                    className="rounded-xl h-9 px-3.5 text-xs font-bold bg-white/10 hover:bg-white/20 text-white hover:text-white border-white/20"
+                >
+                    <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+                    Back
+                </Button>
+            }
+        />
+        <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-5 sm:px-6">
+                <div className="flex items-center gap-2.5">
+                    <div className="p-1.5 rounded-lg bg-emerald-50 text-[#52ab76]">
+                        <CalendarCheck className="h-4 w-4" />
+                    </div>
+                    <div>
+                        <CardTitle className="text-base font-bold text-gray-900">Appointment Details</CardTitle>
+                        <CardDescription className="text-xs text-gray-500">Register a new sales or service engagement.</CardDescription>
+                    </div>
+                </div>
             </CardHeader>
-            <CardContent>
+            <CardContent className="p-5 sm:p-6">
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -279,9 +306,12 @@ export default function NewAppointmentPage() {
                             </FormItem>
                             )}
                         />
-                        <div className="flex justify-end pt-4">
-                            <Button type="submit" disabled={form.formState.isSubmitting}>
-                                {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        <div className="flex justify-end gap-3 pt-4 border-t border-gray-100">
+                            <Button type="button" variant="outline" size="sm" onClick={() => router.back()} className="h-9 rounded-lg text-xs font-semibold border-gray-200">
+                                Cancel
+                            </Button>
+                            <Button type="submit" disabled={form.formState.isSubmitting} className="h-9 px-5 text-xs font-bold rounded-lg bg-[#52ab76] hover:bg-[#439663] text-white shadow-xs">
+                                {form.formState.isSubmitting && <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />}
                                 Create Appointment
                             </Button>
                         </div>

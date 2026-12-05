@@ -1,5 +1,6 @@
 'use client';
 
+import { PageHeroBanner, MatrixKpiCard, MatrixKpiGrid } from '@/components/layout/page-hero-banner';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -17,6 +18,7 @@ import {
   BellRing,
   CheckCircle2,
   Database,
+  KeyRound,
   Loader2,
   Send,
   Smartphone,
@@ -164,110 +166,74 @@ export default function PushSettingsPage() {
 
   if (isAuthLoading || isLoading || !isAdmin) {
     return (
-      <div className="space-y-4 max-w-4xl mx-auto p-4 sm:p-6">
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
         <Skeleton className="h-28 w-full rounded-2xl" />
-        <Skeleton className="h-64 w-full rounded-2xl" />
+        <Skeleton className="h-64 w-full rounded-xl" />
       </div>
     );
   }
 
+  const sourceLabel =
+    status?.source === 'database'
+      ? 'MySQL Database'
+      : status?.source === 'env'
+      ? 'Environment Vars'
+      : status?.source === 'file'
+      ? 'Local JSON File'
+      : 'Not Configured';
+
   return (
-    <div className="space-y-5 pb-12 max-w-4xl mx-auto p-3 sm:p-5">
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
       {/* Header */}
-      <div className="bg-gradient-to-r from-[#1c3d28] via-[#265035] to-[#2e6342] text-white p-5 rounded-2xl shadow-sm">
-        <Button
-          asChild
-          variant="ghost"
-          size="sm"
-          className="h-7 px-2 text-emerald-100 hover:text-white hover:bg-white/10 -ml-2 mb-1"
-        >
-          <Link href="/settings">
-            <ArrowLeft className="h-3.5 w-3.5 mr-1" /> Settings
-          </Link>
-        </Button>
-        <div className="flex items-center gap-2.5 flex-wrap">
-          <BellRing className="h-6 w-6 text-amber-300" />
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
-            Push Notifications (Firebase FCM)
-          </h1>
-          <Badge
-            className={
-              status?.configured
-                ? 'bg-emerald-400 text-slate-950 font-bold'
-                : 'bg-rose-400 text-slate-950 font-bold'
-            }
+      <PageHeroBanner
+        title="Push Notifications (Firebase FCM)"
+        subtitle="Store your Firebase Admin service account directly in MySQL so cloud deployments (Hostinger) and local servers send push notifications automatically."
+        badge={status?.configured ? `Active (${status.source.toUpperCase()})` : 'Not Configured'}
+        icon={<BellRing className="h-5 w-5" />}
+        actions={
+          <Button
+            asChild
+            variant="outline"
+            className="rounded-xl h-9 px-3.5 text-xs font-bold bg-white/10 text-white border-white/20 hover:bg-white/20 hover:text-white"
           >
-            {status?.configured ? `Active (${status.source.toUpperCase()})` : 'Not Configured'}
-          </Badge>
-        </div>
-        <p className="text-xs sm:text-sm text-emerald-100/90 mt-1">
-          Store your Firebase Admin service account directly in MySQL so cloud deployments (Hostinger) and local servers send push notifications automatically.
-        </p>
-      </div>
+            <Link href="/settings">
+              <ArrowLeft className="h-3.5 w-3.5 mr-1.5" /> Back to Settings
+            </Link>
+          </Button>
+        }
+      />
 
       {/* Status KPIs */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <Card className="rounded-xl border border-gray-100 bg-white">
-          <CardContent className="p-4">
-            <p className="text-[11px] font-bold uppercase text-gray-400">Credential Source</p>
-            <div className="flex items-center gap-1.5 mt-1">
-              {status?.configured ? (
-                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-              ) : (
-                <AlertCircle className="h-4 w-4 text-rose-500" />
-              )}
-              <span className="text-sm font-bold text-gray-900 capitalize">
-                {status?.source === 'database'
-                  ? 'MySQL Database'
-                  : status?.source === 'env'
-                  ? 'Environment Vars'
-                  : status?.source === 'file'
-                  ? 'Local JSON File'
-                  : 'Not Configured'}
-              </span>
-            </div>
-            {status?.projectId && (
-              <p className="text-[11px] text-gray-500 mt-1 truncate">Project: {status.projectId}</p>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card className="rounded-xl border border-gray-100 bg-white">
-          <CardContent className="p-4">
-            <p className="text-[11px] font-bold uppercase text-gray-400">Service Account</p>
-            <p className="text-xs font-semibold text-gray-800 mt-1.5 truncate">
-              {status?.clientEmail || 'Not configured'}
-            </p>
-            {status?.updatedBy && (
-              <p className="text-[10px] text-gray-400 mt-1">Saved by {status.updatedBy}</p>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card className="rounded-xl border border-gray-100 bg-white">
-          <CardContent className="p-4">
-            <p className="text-[11px] font-bold uppercase text-gray-400">Registered Devices</p>
-            <div className="flex items-center gap-1.5 mt-1">
-              <Smartphone className="h-4 w-4 text-[#2e5b3e]" />
-              <span className="text-xl font-black text-gray-900">
-                {status?.registeredDevicesCount ?? 0}
-              </span>
-            </div>
-            <p className="text-[10px] text-gray-500 mt-0.5">
-              {status?.registeredUsers?.length ?? 0} active staff with FCM tokens
-            </p>
-          </CardContent>
-        </Card>
-      </div>
+      <MatrixKpiGrid className="lg:grid-cols-3">
+        <MatrixKpiCard
+          label="Credential Source"
+          value={sourceLabel}
+          icon={status?.configured ? <CheckCircle2 className="h-4.5 w-4.5" /> : <AlertCircle className="h-4.5 w-4.5" />}
+          iconBgClassName={status?.configured ? 'bg-[#edf6f0] text-[#2e5b3e]' : 'bg-rose-50 text-rose-600'}
+        />
+        <MatrixKpiCard
+          label="Service Account"
+          value={status?.clientEmail || 'Not configured'}
+          valueClassName="text-sm font-bold"
+          icon={<KeyRound className="h-4.5 w-4.5" />}
+          iconBgClassName="bg-blue-50 text-blue-600"
+        />
+        <MatrixKpiCard
+          label="Registered Devices"
+          value={`${status?.registeredDevicesCount ?? 0} (${status?.registeredUsers?.length ?? 0} staff)`}
+          valueClassName="text-[#2e5b3e]"
+          icon={<Smartphone className="h-4.5 w-4.5" />}
+        />
+      </MatrixKpiGrid>
 
       {/* Upload / Save Service Account Card */}
-      <Card className="rounded-xl border border-gray-100 bg-white shadow-xs">
-        <CardHeader className="bg-[#fafcfb] border-b border-gray-100">
-          <CardTitle className="text-base font-bold flex items-center gap-2">
+      <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+        <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+          <CardTitle className="text-base font-bold text-[#2e5b3e] flex items-center gap-2">
             <Database className="h-4 w-4 text-[#2e5b3e]" />
             Firebase Admin Service Account (Stored in MySQL)
           </CardTitle>
-          <CardDescription className="text-xs">
+          <CardDescription className="text-xs text-gray-500">
             Upload your <code>firebase-adminsdk-*.json</code> file from Firebase Console → Project Settings → Service Accounts. The private key is never sent back to the browser.
           </CardDescription>
         </CardHeader>
@@ -316,9 +282,9 @@ export default function PushSettingsPage() {
       </Card>
 
       {/* Send Test Push Card */}
-      <Card className="rounded-xl border border-gray-100 bg-white shadow-xs">
-        <CardHeader className="bg-[#fafcfb] border-b border-gray-100">
-          <CardTitle className="text-base font-bold flex items-center gap-2">
+      <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+        <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+          <CardTitle className="text-base font-bold text-[#2e5b3e] flex items-center gap-2">
             <Send className="h-4 w-4 text-amber-600" />
             Test Live Push Notification
           </CardTitle>

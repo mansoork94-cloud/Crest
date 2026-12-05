@@ -8,7 +8,9 @@ import { useMemo, Suspense } from 'react';
 import type { Project } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft } from 'lucide-react';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
+import { ArrowLeft, Edit } from 'lucide-react';
 
 function EditDailyTaskLogContent() {
   const params = useParams<{ projectId: string; groupWorkLogId: string }>();
@@ -89,27 +91,73 @@ function EditDailyTaskLogContent() {
     }
   };
 
-  if (isLoading) return <Skeleton className="h-screen w-full" />;
+  if (isLoading) {
+    return (
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <Skeleton className="h-24 w-full rounded-2xl" />
+        <Skeleton className="h-96 w-full rounded-xl" />
+      </div>
+    );
+  }
   if (!project || !targetData) return notFound();
 
   return (
-      <div className="space-y-6">
-        <Button variant="ghost" onClick={() => router.back()} className="mb-2">
-            <ArrowLeft className="mr-2 h-4 w-4" /> Back to Dashboard
-        </Button>
-        <GroupTaskForm 
-            project={targetData.siteAsProject} 
-            groupWorkLog={targetData.log} 
-            isEmbedded={true}
-            onSave={handleSave}
-        />
-      </div>
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+      <PageHeroBanner
+        title="Edit Daily Task Log"
+        subtitle={siteId ? `${project.name} • ${targetData.siteAsProject.name}` : project.name}
+        badge={targetData.log.date}
+        icon={<Edit className="h-5 w-5" />}
+        actions={
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => router.back()}
+            className="rounded-xl px-3.5 h-9 text-xs font-bold bg-white/15 hover:bg-white/25 text-white border border-white/20 shadow-xs gap-1.5"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Back to Dashboard
+          </Button>
+        }
+      />
+
+      <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+        <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+          <div className="flex items-center gap-2.5">
+            <div className="p-2 rounded-xl bg-[#edf6f0] text-[#2e5b3e]">
+              <Edit className="h-4 w-4" />
+            </div>
+            <div>
+              <CardTitle className="text-base font-bold text-gray-900">Daily Work Log Details</CardTitle>
+              <CardDescription className="text-xs text-gray-500">
+                Modify logged hours, staff assignments, or completed task quantities.
+              </CardDescription>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="p-4 sm:p-5">
+          <GroupTaskForm 
+              project={targetData.siteAsProject} 
+              groupWorkLog={targetData.log} 
+              isEmbedded={true}
+              onSave={handleSave}
+          />
+        </CardContent>
+      </Card>
+    </div>
   );
 }
 
 export default function EditDailyTaskLogPage() {
   return (
-    <Suspense fallback={<Skeleton className="h-screen w-full" />}>
+    <Suspense
+      fallback={
+        <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+          <Skeleton className="h-24 w-full rounded-2xl" />
+          <Skeleton className="h-96 w-full rounded-xl" />
+        </div>
+      }
+    >
       <EditDailyTaskLogContent />
     </Suspense>
   );

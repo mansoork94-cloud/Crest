@@ -5,10 +5,12 @@ import { useParams, useRouter } from 'next/navigation';
 import { useProjects } from '@/context/projects-context';
 import type { Task, Project, WorkScope, WorkLog } from '@/lib/types';
 import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { PageHeroBanner, MatrixKpiCard, MatrixKpiGrid } from '@/components/layout/page-hero-banner';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Edit } from 'lucide-react';
+import { ArrowLeft, CheckSquare, Clock, Edit, Flag, Activity, History, ListChecks } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { format } from 'date-fns';
 import { Progress } from '@/components/ui/progress';
@@ -34,15 +36,15 @@ function WorkHistory({ workLogs }: { workLogs?: WorkLog[] }) {
   const safeLogs = parseSafeArray(workLogs);
 
   return (
-    <div className="rounded-lg border border-gray-100 overflow-hidden bg-white">
+    <div className="rounded-xl border border-gray-100 overflow-hidden bg-white">
       <Table>
-        <TableHeader>
-          <TableRow className="bg-[#edf6f0] hover:bg-[#edf6f0] border-b border-gray-100">
-            <TableHead className="text-[11px] font-semibold text-[#2e5b3e] h-7 py-1 px-3">Date</TableHead>
-            <TableHead className="text-[11px] font-semibold text-[#2e5b3e] h-7 py-1 px-3">Hours</TableHead>
-            <TableHead className="text-[11px] font-semibold text-[#2e5b3e] h-7 py-1 px-3">Users</TableHead>
-            <TableHead className="text-[11px] font-semibold text-[#2e5b3e] h-7 py-1 px-3">Qty Done</TableHead>
-            <TableHead className="text-[11px] font-semibold text-[#2e5b3e] h-7 py-1 px-3">Description</TableHead>
+        <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
+          <TableRow className="hover:bg-transparent border-none">
+            <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 py-2.5 px-3">Date</TableHead>
+            <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 py-2.5 px-3">Hours</TableHead>
+            <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 py-2.5 px-3">Users</TableHead>
+            <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 py-2.5 px-3">Qty Done</TableHead>
+            <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 py-2.5 px-3">Description</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -112,68 +114,138 @@ export default function TaskPage() {
 
   if (isLoading) {
     return (
-      <div className="p-3 max-w-5xl mx-auto space-y-3">
-        <Skeleton className="h-5 w-28" />
-        <Skeleton className="h-56 w-full rounded-xl" />
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <Skeleton className="h-24 w-full rounded-2xl" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {[1, 2, 3, 4].map((i) => (
+            <Skeleton key={i} className="h-20 rounded-xl" />
+          ))}
+        </div>
+        <Skeleton className="h-72 w-full rounded-xl" />
       </div>
     );
   }
 
   if (!project || !workScope || !task) {
-    return <div className="p-6 text-center text-muted-foreground text-sm">Task not found.</div>;
+    return (
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <PageHeroBanner
+          title="Task Not Found"
+          subtitle="The requested task could not be located."
+          icon={<CheckSquare className="h-5 w-5" />}
+          actions={
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => router.back()}
+              className="rounded-xl px-3.5 h-9 text-xs font-bold bg-white/15 hover:bg-white/25 text-white border border-white/20 shadow-xs gap-1.5"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back
+            </Button>
+          }
+        />
+        <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+          <CardContent className="p-6 text-center text-muted-foreground text-sm">Task not found.</CardContent>
+        </Card>
+      </div>
+    );
   }
 
   return (
-    <div className="max-w-5xl mx-auto p-2.5 sm:p-4 space-y-3">
-      {/* Back Link */}
-      <div>
-        <button
-          onClick={() => router.back()}
-          className="inline-flex items-center text-xs font-medium text-gray-500 hover:text-gray-900 transition-colors"
-        >
-          ← Back to {workScope.name}
-        </button>
-      </div>
-
-      {/* Main Container */}
-      <div className="bg-white border border-gray-100 rounded-xl p-3.5 sm:p-4 shadow-sm space-y-4">
-        {/* Top Header Row */}
-        <div className="flex justify-between items-start">
-          <div>
-            <h1 className="text-lg sm:text-xl font-bold tracking-tight text-gray-900">{task.name}</h1>
-            <p className="text-[11px] text-muted-foreground mt-0.5">View the task details.</p>
-          </div>
-          {canEdit && (
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+      <PageHeroBanner
+        title={task.name}
+        subtitle={`${project.name} • ${workScope.name}`}
+        badge={task.status}
+        icon={<CheckSquare className="h-5 w-5" />}
+        actions={
+          <>
             <Button
-              onClick={() => setIsEditTaskDialogOpen(true)}
-              className="bg-[#52ab76] hover:bg-[#439663] text-white font-medium text-xs px-3 h-7.5 gap-1.5 shadow-sm rounded-md"
+              type="button"
+              variant="ghost"
+              onClick={() => router.back()}
+              className="rounded-xl px-3.5 h-9 text-xs font-bold bg-white/15 hover:bg-white/25 text-white border border-white/20 shadow-xs gap-1.5"
             >
-              <Edit className="h-3 w-3" />
-              Edit Task
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back to {workScope.name}
             </Button>
-          )}
-        </div>
+            {canEdit && (
+              <Button
+                type="button"
+                onClick={() => setIsEditTaskDialogOpen(true)}
+                className="rounded-xl px-4 h-9 text-xs font-bold bg-white text-[#1d442d] hover:bg-emerald-50 shadow-xs gap-1.5"
+              >
+                <Edit className="h-3.5 w-3.5" />
+                Edit Task
+              </Button>
+            )}
+          </>
+        }
+      />
 
+      <MatrixKpiGrid>
+        <MatrixKpiCard
+          label="Status"
+          value={task.status}
+          valueClassName="text-[#2e5b3e]"
+          icon={<Activity className="h-4.5 w-4.5" />}
+        />
+        <MatrixKpiCard
+          label="Priority"
+          value={task.priority}
+          iconBgClassName="bg-amber-50 text-amber-600"
+          valueClassName="text-amber-700"
+          icon={<Flag className="h-4.5 w-4.5" />}
+        />
+        <MatrixKpiCard
+          label="Quantity Done"
+          value={task.quantity != null ? `${task.quantityDone || 0} / ${task.quantity}` : `${task.quantityDone || 0}`}
+          iconBgClassName="bg-emerald-50 text-[#52ab76]"
+          icon={<ListChecks className="h-4.5 w-4.5" />}
+        />
+        <MatrixKpiCard
+          label="Hours Logged"
+          value={`${task.loggedHours?.toFixed(2) || '0.00'} hrs`}
+          iconBgClassName="bg-indigo-50 text-indigo-600"
+          valueClassName="text-indigo-700"
+          icon={<Clock className="h-4.5 w-4.5" />}
+        />
+      </MatrixKpiGrid>
+
+      <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+        <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+          <div className="flex items-center gap-2.5">
+            <div className="p-2 rounded-xl bg-[#edf6f0] text-[#2e5b3e]">
+              <CheckSquare className="h-4 w-4" />
+            </div>
+            <div>
+              <CardTitle className="text-base font-bold text-gray-900">Task Details</CardTitle>
+              <CardDescription className="text-xs text-gray-500">Specifications, schedule targets, and completion metrics.</CardDescription>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="p-4 sm:p-5 space-y-4">
         {/* Task Form Inputs */}
-        <div className="grid gap-2.5">
+        <div className="grid gap-3">
           <div className="grid gap-1">
             <Label htmlFor="task-name" className="text-[11px] font-semibold text-gray-700">Task Name</Label>
             <Input
               id="task-name"
               value={task.name}
               disabled
-              className="h-8 text-xs bg-white border-gray-200 text-gray-900 rounded-md px-2.5 disabled:opacity-100"
+              className="h-9 text-xs bg-white border-gray-200 text-gray-900 rounded-lg px-2.5 disabled:opacity-100"
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="grid gap-1">
               <Label htmlFor="status" className="text-[11px] font-semibold text-gray-700">Status</Label>
               <Input
                 id="status"
                 value={task.status}
                 disabled
-                className="h-8 text-xs bg-white border-gray-200 text-gray-900 rounded-md px-2.5 disabled:opacity-100"
+                className="h-9 text-xs bg-white border-gray-200 text-gray-900 rounded-lg px-2.5 disabled:opacity-100"
               />
             </div>
             <div className="grid gap-1">
@@ -182,12 +254,12 @@ export default function TaskPage() {
                 id="priority"
                 value={task.priority}
                 disabled
-                className="h-8 text-xs bg-white border-gray-200 text-gray-900 rounded-md px-2.5 disabled:opacity-100"
+                className="h-9 text-xs bg-white border-gray-200 text-gray-900 rounded-lg px-2.5 disabled:opacity-100"
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="grid gap-1">
               <Label htmlFor="start-date" className="text-[11px] font-semibold text-gray-700">Start Date</Label>
               <Input
@@ -195,7 +267,7 @@ export default function TaskPage() {
                 type="text"
                 value={task.startDate ? format(new Date(task.startDate), 'MMM dd, yyyy') : 'Not started'}
                 disabled
-                className="h-8 text-xs bg-white border-gray-200 text-gray-900 rounded-md px-2.5 disabled:opacity-100"
+                className="h-9 text-xs bg-white border-gray-200 text-gray-900 rounded-lg px-2.5 disabled:opacity-100"
               />
             </div>
             <div className="grid gap-1">
@@ -205,12 +277,12 @@ export default function TaskPage() {
                 type="text"
                 value={task.dueDate || ''}
                 disabled
-                className="h-8 text-xs bg-white border-gray-200 text-gray-900 rounded-md px-2.5 disabled:opacity-100"
+                className="h-9 text-xs bg-white border-gray-200 text-gray-900 rounded-lg px-2.5 disabled:opacity-100"
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="grid gap-1">
               <Label htmlFor="minutes-per-qty" className="text-[11px] font-semibold text-gray-700">Minutes/Qty</Label>
               <Input
@@ -218,7 +290,7 @@ export default function TaskPage() {
                 type="text"
                 value={task.minutesPerQty ?? ''}
                 disabled
-                className="h-8 text-xs bg-white border-gray-200 text-gray-900 rounded-md px-2.5 disabled:opacity-100"
+                className="h-9 text-xs bg-white border-gray-200 text-gray-900 rounded-lg px-2.5 disabled:opacity-100"
               />
             </div>
             <div className="grid gap-1">
@@ -229,7 +301,7 @@ export default function TaskPage() {
                 value={task.quantity ?? ''}
                 placeholder="e.g. 1"
                 disabled
-                className="h-8 text-xs bg-white border-gray-200 text-gray-900 rounded-md px-2.5 disabled:opacity-100"
+                className="h-9 text-xs bg-white border-gray-200 text-gray-900 rounded-lg px-2.5 disabled:opacity-100"
               />
             </div>
           </div>
@@ -241,7 +313,7 @@ export default function TaskPage() {
               placeholder="Add any notes about this task..."
               value={task.notes || ''}
               disabled
-              className="min-h-[55px] text-xs bg-white border-gray-200 text-gray-900 placeholder:text-gray-400 p-2.5 rounded-md disabled:opacity-100 resize-none"
+              className="min-h-[60px] text-xs bg-white border-gray-200 text-gray-900 placeholder:text-gray-400 p-2.5 rounded-lg disabled:opacity-100 resize-none"
             />
           </div>
         </div>
@@ -249,16 +321,16 @@ export default function TaskPage() {
         {/* Progress Summary Section */}
         <div className="pt-1">
           <h3 className="text-xs sm:text-sm font-bold text-gray-900 mb-2">Progress Summary</h3>
-          <div className="rounded-lg border border-gray-100 bg-[#fcfdfc] p-3 space-y-2">
+          <div className="rounded-xl border border-gray-100 bg-[#fafcfb] p-3.5 space-y-2">
             {task.quantity != null && (
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-medium text-gray-500">Quantity Done:</span>
                   <span className="font-bold text-gray-900">{task.quantityDone || 0} / {task.quantity}</span>
                 </div>
                 <Progress
                   value={task.quantity > 0 ? Math.min(100, ((task.quantityDone || 0) / task.quantity) * 100) : 0}
-                  className="h-1.5 bg-gray-200 [&>div]:bg-[#52ab76] rounded-full"
+                  className="h-2 bg-gray-200 [&>div]:bg-[#52ab76] rounded-full"
                 />
               </div>
             )}
@@ -268,13 +340,25 @@ export default function TaskPage() {
             </div>
           </div>
         </div>
+        </CardContent>
+      </Card>
 
-        {/* Work History Section */}
-        <div className="pt-1">
-          <h3 className="text-xs sm:text-sm font-bold text-gray-900 mb-2">Work History</h3>
+      <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+        <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+          <div className="flex items-center gap-2.5">
+            <div className="p-2 rounded-xl bg-amber-50 text-amber-600">
+              <History className="h-4 w-4" />
+            </div>
+            <div>
+              <CardTitle className="text-base font-bold text-gray-900">Work History</CardTitle>
+              <CardDescription className="text-xs text-gray-500">Logged sessions and completed output for this task.</CardDescription>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="p-4 sm:p-5">
           <WorkHistory workLogs={task.workLogs} />
-        </div>
-      </div>
+        </CardContent>
+      </Card>
 
       <EditTaskDialog
         open={isEditTaskDialogOpen}

@@ -26,6 +26,7 @@ import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
 
 const purchaseRequestSchema = z.object({
   title: z.string().min(5, { message: 'Title must be at least 5 characters.' }),
@@ -89,20 +90,14 @@ export default function NewPurchaseRequestPage() {
 
   if (isLoading) {
     return (
-      <div className="max-w-4xl mx-auto space-y-6 pb-12 p-3 sm:p-5">
-        <div className="flex items-center gap-3">
-          <Skeleton className="h-10 w-10 rounded-xl" />
-          <div className="space-y-1">
-            <Skeleton className="h-7 w-48 rounded-xl" />
-            <Skeleton className="h-4 w-64 rounded-xl" />
-          </div>
-        </div>
-        <Card className="rounded-2xl border-border/80 shadow-sm overflow-hidden">
-          <CardHeader className="p-6">
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <Skeleton className="h-24 w-full rounded-2xl" />
+        <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+          <CardHeader className="bg-[#fafcfb] border-b border-gray-100 p-5 sm:p-6">
             <Skeleton className="h-6 w-40" />
             <Skeleton className="h-4 w-60 mt-1" />
           </CardHeader>
-          <CardContent className="space-y-6 p-6 pt-0">
+          <CardContent className="space-y-6 p-6 pt-4">
             <Skeleton className="h-10 w-full rounded-xl" />
             <Skeleton className="h-32 w-full rounded-xl" />
             <Skeleton className="h-10 w-full rounded-xl" />
@@ -113,40 +108,36 @@ export default function NewPurchaseRequestPage() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6 pb-12 p-3 sm:p-5">
-      {/* Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <Button 
-            variant="outline" 
-            size="icon" 
-            onClick={() => router.back()} 
-            className="h-10 w-10 rounded-xl hover:bg-muted transition-colors shrink-0"
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+      <PageHeroBanner
+        title="Create Purchase Request"
+        subtitle="Submit material, hardware, or equipment procurement details for administrative review."
+        badge="New Request"
+        icon={<ShoppingBag className="h-5 w-5" />}
+        actions={
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => router.back()}
+            className="rounded-xl h-9 px-3.5 text-xs font-bold bg-white/10 hover:bg-white/20 text-white hover:text-white border-white/20"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+            Back
           </Button>
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-headline font-bold tracking-tight text-foreground">
-              Create Purchase Request
-            </h1>
-            <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-              Submit material, hardware, or equipment procurement details for administrative review.
-            </p>
-          </div>
-        </div>
-      </div>
+        }
+      />
 
       <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-          <Card className="rounded-2xl border-border/80 shadow-sm overflow-hidden bg-card">
-            <CardHeader className="bg-muted/30 border-b border-border/60 py-4 px-6">
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+          <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-5 sm:px-6">
               <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-xl bg-primary/10 text-primary">
+                <div className="p-1.5 rounded-lg bg-emerald-50 text-[#52ab76]">
                   <ShoppingBag className="h-4 w-4" />
                 </div>
                 <div>
-                  <CardTitle className="text-base font-semibold">Request Specifications</CardTitle>
-                  <CardDescription className="text-xs">Provide item breakdown, business justification, and project scope.</CardDescription>
+                  <CardTitle className="text-base font-bold text-gray-900">Request Specifications</CardTitle>
+                  <CardDescription className="text-xs text-gray-500">Provide item breakdown, business justification, and project scope.</CardDescription>
                 </div>
               </div>
             </CardHeader>

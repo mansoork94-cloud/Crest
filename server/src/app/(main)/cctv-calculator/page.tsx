@@ -1,6 +1,6 @@
 'use client';
 
-import { PageHeroBanner } from '@/components/layout/page-hero-banner';
+import { PageHeroBanner, MatrixKpiCard, MatrixKpiGrid } from '@/components/layout/page-hero-banner';
 
 import { useState, useMemo, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -476,14 +476,14 @@ export default function CctvCalculatorPage() {
 
   if (!isMounted) {
     return (
-      <div className="max-w-7xl mx-auto space-y-6 pb-12 p-4 sm:p-6">
-        <Skeleton className="h-12 w-96 rounded-xl" />
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <Skeleton className="h-24 w-full rounded-2xl" />
         <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
           {[1, 2, 3, 4, 5].map((i) => (
-            <Skeleton key={i} className="h-24 rounded-2xl" />
+            <Skeleton key={i} className="h-24 rounded-xl" />
           ))}
         </div>
-        <Skeleton className="h-96 w-full rounded-2xl" />
+        <Skeleton className="h-96 w-full rounded-xl" />
       </div>
     );
   }
@@ -491,37 +491,51 @@ export default function CctvCalculatorPage() {
   const currentActiveTab = activeNvrId || nvrs[0]?.id;
 
   return (
-    <div className="max-w-7xl mx-auto space-y-5 pb-12 p-4 sm:p-6">
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
       {/* Header Bar */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <PageHeroBanner
-          title="CCTV Engineering Calculator"
-          subtitle="Real-time storage, RAID bay sizing, ADMCC/SIRA compliance, PoE/UPS power & IEC 62676-4 DORI lens analysis."
-          badge="Live V5 Engine"
-          icon={<Calculator className="h-5 w-5" />}
-          className="w-full"
-          actions={
+      <PageHeroBanner
+        title="CCTV Engineering Calculator"
+        subtitle="Real-time storage, RAID bay sizing, ADMCC/SIRA compliance, PoE/UPS power & IEC 62676-4 DORI lens analysis."
+        badge="Live V5 Engine"
+        icon={<Calculator className="h-5 w-5" />}
+        actions={
+          <>
             <Button
               type="button"
+              variant="outline"
               onClick={() => router.back()}
-              className="h-9 px-3.5 rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/20 text-xs font-bold"
+              className="rounded-xl h-9 px-3.5 text-xs font-bold bg-white/10 text-white border-white/20 hover:bg-white/20 hover:text-white"
             >
-              <ArrowLeft className="h-4 w-4 mr-1.5" />
+              <ArrowLeft className="h-3.5 w-3.5 mr-1.5" />
               Back
             </Button>
-          }
-        />
-
-        <div className="flex items-center gap-2 flex-wrap">
-          <div className="inline-flex rounded-xl bg-muted p-1 border border-border/60">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleResetCalculator}
+              className="rounded-xl h-9 px-3.5 text-xs font-bold bg-white/10 text-white border-white/20 hover:bg-white/20 hover:text-white gap-1.5"
+            >
+              <RefreshCw className="h-3.5 w-3.5" /> Reset
+            </Button>
+            <Button
+              type="button"
+              onClick={handleGenerateFullReport}
+              className="rounded-xl h-9 px-4 text-xs font-bold bg-white text-[#1d442d] hover:bg-emerald-50 shadow-xs gap-1.5"
+            >
+              <FileText className="h-3.5 w-3.5" /> Technical Report
+            </Button>
+          </>
+        }
+        secondaryActions={
+          <div className="inline-flex rounded-xl bg-black/15 p-1 border border-white/15 flex-wrap gap-1">
             <button
               type="button"
               onClick={() => setWorkspaceMode('storage')}
               className={cn(
-                'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5',
+                'px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5',
                 workspaceMode === 'storage'
-                  ? 'bg-background text-foreground shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground'
+                  ? 'bg-white text-[#1d442d] shadow-xs'
+                  : 'text-emerald-100 hover:text-white hover:bg-white/10'
               )}
             >
               <Calculator className="h-3.5 w-3.5" /> Storage &amp; Network
@@ -530,10 +544,10 @@ export default function CctvCalculatorPage() {
               type="button"
               onClick={() => setWorkspaceMode('disk')}
               className={cn(
-                'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5',
+                'px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5',
                 workspaceMode === 'disk'
-                  ? 'bg-background text-foreground shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground'
+                  ? 'bg-white text-[#1d442d] shadow-xs'
+                  : 'text-emerald-100 hover:text-white hover:bg-white/10'
               )}
             >
               <HardDrive className="h-3.5 w-3.5" /> Disk &amp; RAID
@@ -542,144 +556,59 @@ export default function CctvCalculatorPage() {
               type="button"
               onClick={() => setWorkspaceMode('dori')}
               className={cn(
-                'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5',
+                'px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5',
                 workspaceMode === 'dori'
-                  ? 'bg-background text-foreground shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground'
+                  ? 'bg-white text-[#1d442d] shadow-xs'
+                  : 'text-emerald-100 hover:text-white hover:bg-white/10'
               )}
             >
               <Eye className="h-3.5 w-3.5" /> Lens &amp; DORI
             </button>
           </div>
-
-          <Button
-            onClick={handleResetCalculator}
-            variant="outline"
-            className="h-9 px-3.5 rounded-xl text-xs font-semibold gap-1.5"
-          >
-            <RefreshCw className="h-3.5 w-3.5" /> Reset
-          </Button>
-          <Button
-            onClick={handleGenerateFullReport}
-            className="h-9 px-4 rounded-xl text-xs font-semibold gap-1.5 bg-[#52ab76] hover:bg-[#439663] text-white shadow-xs"
-          >
-            <FileText className="h-3.5 w-3.5" /> Technical Report
-          </Button>
-        </div>
-      </div>
+        }
+      />
 
       {/* Fleet Summary Strip (All NVRs Combined) */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-        <Card className="rounded-2xl border-border/70 bg-card shadow-xs">
-          <CardContent className="p-4 flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-              <Video className="h-4 w-4" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                Total Channels
-              </p>
-              <p className="text-xl font-black text-foreground leading-tight">
-                {fleetTotals.cameras}
-                <span className="text-xs font-normal text-muted-foreground ml-1">
-                  ({nvrs.length} NVR{nvrs.length > 1 ? 's' : ''})
-                </span>
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="rounded-2xl border-border/70 bg-card shadow-xs">
-          <CardContent className="p-4 flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400">
-              <Activity className="h-4 w-4" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                Total Throughput
-              </p>
-              <p className="text-xl font-black text-foreground leading-tight">
-                {fleetTotals.mbps.toFixed(1)}
-                <span className="text-xs font-normal text-muted-foreground ml-1">Mbps</span>
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="rounded-2xl border-border/70 bg-card shadow-xs">
-          <CardContent className="p-4 flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
-              <HardDrive className="h-4 w-4" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                Recommended HDD
-              </p>
-              <p className="text-xl font-black text-foreground leading-tight">
-                {fleetTotals.rawTB} TB
-                <span className="text-xs font-normal text-muted-foreground ml-1">
-                  ({fleetTotals.disks}×{diskSizeTB}T)
-                </span>
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="rounded-2xl border-border/70 bg-card shadow-xs">
-          <CardContent className="p-4 flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
-              <Zap className="h-4 w-4" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                Power &amp; UPS
-              </p>
-              <p className="text-xl font-black text-foreground leading-tight">
-                {fleetTotals.watts}W
-                <span className="text-xs font-normal text-muted-foreground ml-1">
-                  ({fleetTotals.upsVa}VA)
-                </span>
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="rounded-2xl border-border/70 bg-card shadow-xs col-span-2 sm:col-span-1">
-          <CardContent className="p-4 flex items-center gap-3">
-            <div
-              className={cn(
-                'p-2.5 rounded-xl',
-                fleetTotals.hasFail
-                  ? 'bg-red-500/10 text-red-600'
-                  : fleetTotals.hasWarn
-                  ? 'bg-amber-500/10 text-amber-600'
-                  : 'bg-emerald-500/10 text-emerald-600'
-              )}
-            >
-              {fleetTotals.hasFail ? (
-                <ShieldAlert className="h-4 w-4" />
-              ) : (
-                <ShieldCheck className="h-4 w-4" />
-              )}
-            </div>
-            <div className="min-w-0">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                Standard Check
-              </p>
-              <p className="text-sm font-black text-foreground truncate">
-                {COMPLIANCE_PRESETS[compliancePreset].shortLabel}
-              </p>
-              <p className="text-[11px] text-muted-foreground">
-                {fleetTotals.hasFail
-                  ? 'Action needed'
-                  : fleetTotals.hasWarn
-                  ? 'Review warnings'
-                  : 'Compliant'}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+      <MatrixKpiGrid className="grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
+        <MatrixKpiCard
+          label="Total Channels"
+          value={`${fleetTotals.cameras} (${nvrs.length} NVR${nvrs.length > 1 ? 's' : ''})`}
+          icon={<Video className="h-4.5 w-4.5" />}
+          iconBgClassName="bg-[#edf6f0] text-[#2e5b3e]"
+        />
+        <MatrixKpiCard
+          label="Total Throughput"
+          value={`${fleetTotals.mbps.toFixed(1)} Mbps`}
+          icon={<Activity className="h-4.5 w-4.5" />}
+          iconBgClassName="bg-blue-50 text-blue-600"
+        />
+        <MatrixKpiCard
+          label="Recommended HDD"
+          value={`${fleetTotals.rawTB} TB (${fleetTotals.disks}×${diskSizeTB}T)`}
+          icon={<HardDrive className="h-4.5 w-4.5" />}
+          iconBgClassName="bg-indigo-50 text-indigo-600"
+        />
+        <MatrixKpiCard
+          label="Power & UPS"
+          value={`${fleetTotals.watts}W (${fleetTotals.upsVa}VA)`}
+          icon={<Zap className="h-4.5 w-4.5" />}
+          iconBgClassName="bg-amber-50 text-amber-600"
+        />
+        <MatrixKpiCard
+          label="Standard Check"
+          value={`${COMPLIANCE_PRESETS[compliancePreset].shortLabel} · ${fleetTotals.hasFail ? 'Action needed' : fleetTotals.hasWarn ? 'Warnings' : 'Compliant'}`}
+          valueClassName="text-sm font-bold"
+          cardClassName="col-span-2 sm:col-span-1"
+          icon={fleetTotals.hasFail ? <ShieldAlert className="h-4.5 w-4.5" /> : <ShieldCheck className="h-4.5 w-4.5" />}
+          iconBgClassName={
+            fleetTotals.hasFail
+              ? 'bg-red-50 text-red-600'
+              : fleetTotals.hasWarn
+              ? 'bg-amber-50 text-amber-600'
+              : 'bg-[#edf6f0] text-[#2e5b3e]'
+          }
+        />
+      </MatrixKpiGrid>
 
       {workspaceMode === 'disk' ? (
         /* ================= VISUAL DISK & RAID ARCHITECT ================= */
@@ -710,7 +639,7 @@ export default function CctvCalculatorPage() {
           return (
             <div className="space-y-5">
               {/* Top Controls Bar for Disk Architect */}
-              <Card className="rounded-2xl border-border/80 shadow-xs">
+              <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
                 <CardContent className="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
@@ -925,10 +854,10 @@ export default function CctvCalculatorPage() {
                 </Card>
 
                 {/* Disk Health, Workload & Fault Tolerance Summary */}
-                <Card className="lg:col-span-5 rounded-2xl border-border/80 shadow-xs">
-                  <CardHeader className="bg-muted/30 border-b border-border/60 py-3.5 px-5">
-                    <CardTitle className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
-                      <HardDrive className="h-4 w-4 text-primary" /> Array Reliability &amp; Workload
+                <Card className="lg:col-span-5 rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                  <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+                    <CardTitle className="text-xs font-bold uppercase tracking-wider text-[#2e5b3e] flex items-center gap-2">
+                      <HardDrive className="h-4 w-4 text-[#2e5b3e]" /> Array Reliability &amp; Workload
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="p-5 space-y-4">
@@ -1006,24 +935,24 @@ export default function CctvCalculatorPage() {
               </div>
 
               {/* Drive Size Comparison Matrix (4TB -> 20TB) */}
-              <Card className="rounded-2xl border-border/80 shadow-xs overflow-hidden">
-                <CardHeader className="bg-muted/30 border-b border-border/60 py-3.5 px-5">
-                  <CardTitle className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+                  <CardTitle className="text-xs font-bold uppercase tracking-wider text-[#2e5b3e]">
                     Surveillance HDD Size Comparison Matrix — Click any row to apply
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="p-0 overflow-x-auto">
                   <table className="w-full text-xs">
-                    <thead>
-                      <tr className="border-b border-border/60 bg-muted/20 text-[10px] uppercase tracking-wider text-muted-foreground">
-                        <th className="text-left py-2.5 px-4 font-bold">Drive Size</th>
-                        <th className="text-left py-2.5 px-3 font-bold">HDD Kit</th>
-                        <th className="text-right py-2.5 px-3 font-bold">Raw TB</th>
-                        <th className="text-right py-2.5 px-3 font-bold">Usable TB</th>
-                        <th className="text-center py-2.5 px-3 font-bold">Chassis</th>
-                        <th className="text-center py-2.5 px-3 font-bold">Free Bays</th>
-                        <th className="text-right py-2.5 px-3 font-bold">TBW / Drive / Yr</th>
-                        <th className="text-left py-2.5 px-4 font-bold">Recommended Tier</th>
+                    <thead className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
+                      <tr className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">
+                        <th className="text-left py-2 px-4 font-bold h-9">Drive Size</th>
+                        <th className="text-left py-2 px-3 font-bold h-9">HDD Kit</th>
+                        <th className="text-right py-2 px-3 font-bold h-9">Raw TB</th>
+                        <th className="text-right py-2 px-3 font-bold h-9">Usable TB</th>
+                        <th className="text-center py-2 px-3 font-bold h-9">Chassis</th>
+                        <th className="text-center py-2 px-3 font-bold h-9">Free Bays</th>
+                        <th className="text-right py-2 px-3 font-bold h-9">TBW / Drive / Yr</th>
+                        <th className="text-left py-2 px-4 font-bold h-9">Recommended Tier</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1092,10 +1021,10 @@ export default function CctvCalculatorPage() {
       ) : workspaceMode === 'dori' ? (
         /* ================= LENS & DORI ESTIMATOR ================= */
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <Card className="lg:col-span-7 rounded-2xl border-border/80 shadow-sm">
-            <CardHeader className="bg-muted/30 border-b border-border/60 py-4 px-6">
-              <CardTitle className="text-base font-bold flex items-center gap-2">
-                <Eye className="h-4 w-4 text-primary" /> Lens Field-of-View &amp; DORI Parameters (IEC 62676-4)
+          <Card className="lg:col-span-7 rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+              <CardTitle className="text-base font-bold text-[#2e5b3e] flex items-center gap-2">
+                <Eye className="h-4 w-4 text-[#2e5b3e]" /> Lens Field-of-View &amp; DORI Parameters (IEC 62676-4)
               </CardTitle>
               <CardDescription className="text-xs">
                 Verify whether your chosen camera resolution and focal length meet Identification (250 PPM) or Recognition (125 PPM) at the target distance.
@@ -1263,7 +1192,7 @@ export default function CctvCalculatorPage() {
         /* ================= STORAGE, RAID & NETWORK ENGINEERING ================= */
         <>
           {/* Compliance Presets & Site Import Bar */}
-          <Card className="rounded-2xl border-border/80 shadow-xs bg-card">
+          <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
             <CardContent className="p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
               <div className="flex items-center gap-1.5 flex-wrap">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground mr-1">
@@ -1358,14 +1287,14 @@ export default function CctvCalculatorPage() {
           {/* NVR Tabs + 2-Column Engineering Workspace */}
           <Tabs value={currentActiveTab} onValueChange={setActiveNvrId}>
             <div className="flex items-center justify-between gap-3 flex-wrap">
-              <TabsList className="bg-muted/70 p-1 rounded-xl h-10 flex-wrap">
+              <TabsList className="bg-gray-100/70 p-1 rounded-xl border border-gray-200/50 h-auto flex-wrap">
                 {nvrs.map((nvr) => {
                   const m = metricsByNvrId[nvr.id];
                   return (
                     <TabsTrigger
                       key={nvr.id}
                       value={nvr.id}
-                      className="relative px-4 h-8 rounded-lg font-semibold text-xs data-[state=active]:bg-background data-[state=active]:shadow-xs"
+                      className="relative px-4 h-8 rounded-lg font-bold text-xs data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs transition-all"
                     >
                       <span>{nvr.name}</span>
                       <span className="ml-1.5 text-[10px] text-muted-foreground font-mono">
@@ -1411,8 +1340,8 @@ export default function CctvCalculatorPage() {
                     {/* LEFT COLUMN: Configuration (8 cols) */}
                     <div className="lg:col-span-8 space-y-5">
                       {/* NVR Header & Rename */}
-                      <Card className="rounded-2xl border-border/80 shadow-xs">
-                        <CardHeader className="bg-muted/25 border-b border-border/60 py-3.5 px-5">
+                      <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                        <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
                           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                             <div className="flex items-center gap-2.5 flex-1">
                               <Server className="h-4 w-4 text-primary shrink-0" />
@@ -1650,10 +1579,10 @@ export default function CctvCalculatorPage() {
                       </Card>
 
                       {/* Storage, RAID & Power Parameters */}
-                      <Card className="rounded-2xl border-border/80 shadow-xs">
-                        <CardHeader className="bg-muted/25 border-b border-border/60 py-3.5 px-5">
-                          <CardTitle className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
-                            <Cpu className="h-4 w-4 text-primary" /> Retention, RAID &amp; Hardware Parameters
+                      <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                        <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+                          <CardTitle className="text-xs font-bold uppercase tracking-wider text-[#2e5b3e] flex items-center gap-2">
+                            <Cpu className="h-4 w-4 text-[#2e5b3e]" /> Retention, RAID &amp; Hardware Parameters
                           </CardTitle>
                         </CardHeader>
                         <CardContent className="p-5 space-y-4">
@@ -1856,10 +1785,10 @@ export default function CctvCalculatorPage() {
                       </Card>
 
                       {/* Compliance & Risk Diagnostics */}
-                      <Card className="rounded-2xl border-border/80 shadow-xs">
-                        <CardHeader className="py-3 px-4 border-b border-border/60 bg-muted/20">
-                          <CardTitle className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                            <ShieldCheck className="h-3.5 w-3.5 text-primary" /> Engineering Diagnostics
+                      <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                        <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+                          <CardTitle className="text-[11px] font-bold uppercase tracking-wider text-[#2e5b3e] flex items-center gap-1.5">
+                            <ShieldCheck className="h-3.5 w-3.5 text-[#2e5b3e]" /> Engineering Diagnostics
                           </CardTitle>
                         </CardHeader>
                         <CardContent className="p-4 space-y-2">
@@ -1888,9 +1817,9 @@ export default function CctvCalculatorPage() {
                       </Card>
 
                       {/* Network, PoE & UPS Sizing */}
-                      <Card className="rounded-2xl border-border/80 shadow-xs">
-                        <CardHeader className="py-3 px-4 border-b border-border/60 bg-muted/20">
-                          <CardTitle className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                      <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                        <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+                          <CardTitle className="text-[11px] font-bold uppercase tracking-wider text-[#2e5b3e] flex items-center gap-1.5">
                             <Network className="h-3.5 w-3.5 text-blue-600" /> Network, PoE &amp; UPS Sizing
                           </CardTitle>
                         </CardHeader>
@@ -1919,9 +1848,9 @@ export default function CctvCalculatorPage() {
                       </Card>
 
                       {/* Storage Breakdown by Group */}
-                      <Card className="rounded-2xl border-border/80 shadow-xs">
-                        <CardHeader className="py-3 px-4 border-b border-border/60 bg-muted/20">
-                          <CardTitle className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                      <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                        <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+                          <CardTitle className="text-[11px] font-bold uppercase tracking-wider text-[#2e5b3e] flex items-center gap-1.5">
                             <Calculator className="h-3.5 w-3.5 text-indigo-600" /> Storage Share by Group
                           </CardTitle>
                         </CardHeader>

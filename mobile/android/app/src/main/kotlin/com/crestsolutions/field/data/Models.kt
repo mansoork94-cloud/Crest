@@ -109,7 +109,9 @@ data class ProjectItem(
     val startDate: String?,
     val workScopes: List<ProjectWorkScope>,
     val groupWorkLogs: List<GroupWorkLogItem>,
-    val progressPercent: Int
+    val progressPercent: Int,
+    val leadName: String? = null,
+    val leadPhotoUrl: String? = null
 )
 
 data class SiteVisitItem(

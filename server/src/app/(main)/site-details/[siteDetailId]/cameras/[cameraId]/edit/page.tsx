@@ -38,6 +38,7 @@ import {
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import { Badge } from '@/components/ui/badge';
 import { apiAddDoc, apiUpdateDoc } from '@/lib/api-mutations';
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
 
 const cameraSchema = z.object({
   name: z.string().min(1, 'Name is required'),
@@ -236,7 +237,12 @@ export default function EditCameraPage() {
   async function onSubmit(values: z.infer<typeof cameraSchema>) {
     if (!siteDetailId || !cameraId || isVerified) return;
     
-    if (existingCameras?.some(c => c.id !== cameraId && c.name.toLowerCase() === values.name.toLowerCase())) {
+    const normalizedName = values.name.trim().toLowerCase();
+    const originalName = (camera?.name || '').trim().toLowerCase();
+    if (
+      normalizedName !== originalName &&
+      existingCameras?.some(c => c.id !== cameraId && (c.name || '').trim().toLowerCase() === normalizedName)
+    ) {
       toast({
         variant: 'destructive',
         title: 'Duplicate Name',
@@ -245,7 +251,14 @@ export default function EditCameraPage() {
       return;
     }
 
-    if (existingCameras?.some(c => c.id !== cameraId && c.ipAddress === values.ipAddress)) {
+    const normalizedIp = values.ipAddress.trim();
+    const originalIp = (camera?.ipAddress || '').trim();
+    if (
+      normalizedIp &&
+      normalizedIp !== '0.0.0.0' &&
+      normalizedIp !== originalIp &&
+      existingCameras?.some(c => c.id !== cameraId && (c.ipAddress || '').trim() === normalizedIp)
+    ) {
       toast({
         variant: 'destructive',
         title: 'Duplicate IP Address',
@@ -305,10 +318,10 @@ export default function EditCameraPage() {
 
   if (isLoading) {
     return (
-      <div className="max-w-4xl mx-auto space-y-5 p-3 sm:p-5">
-        <Skeleton className="h-8 w-32 rounded-lg" />
-        <Card className="rounded-xl border border-gray-100 shadow-sm bg-white">
-          <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-4 px-5">
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <Skeleton className="h-24 w-full rounded-2xl" />
+        <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+          <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
             <Skeleton className="h-6 w-48" />
           </CardHeader>
           <CardContent className="p-6 space-y-4">
@@ -322,36 +335,43 @@ export default function EditCameraPage() {
 
   if (!camera) {
     return (
-      <div className="max-w-4xl mx-auto p-6 text-center text-gray-500">
+      <div className="max-w-7xl mx-auto p-6 text-center text-xs text-gray-500">
         Camera not found.
       </div>
     );
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-5 p-3 sm:p-5 pb-12">
-      {/* Back Button */}
-      <Button
-        variant="ghost"
-        onClick={() => router.back()}
-        className="text-gray-600 hover:text-[#52ab76] font-semibold gap-1.5 hover:bg-emerald-50 rounded-lg h-8 px-2.5 transition-colors mb-2"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        Back to Site Detail
-      </Button>
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+      <PageHeroBanner
+        title={isVerified ? `View Camera: ${camera.name}` : `Edit Camera: ${camera.name}`}
+        subtitle={isVerified ? `View-only specifications for ${camera.name}.` : `Update specifications and configuration for ${camera.name}.`}
+        badge={isVerified ? 'Verified • Locked' : (camera.ipAddress || 'Camera')}
+        icon={<Camera className="h-5 w-5" />}
+        actions={
+          <Button
+            variant="outline"
+            onClick={() => router.back()}
+            className="bg-white/10 hover:bg-white/20 text-white border-white/20 rounded-xl h-9 px-3.5 text-xs font-bold gap-1.5"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Back to Site Detail
+          </Button>
+        }
+      />
 
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)}>
-          <Card className="rounded-xl border border-gray-100 shadow-sm bg-white overflow-hidden">
+          <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
             {/* Header */}
-            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-4 px-5 sm:px-6">
+            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
                   <div className="p-1.5 rounded-lg bg-emerald-50 text-[#52ab76]">
                     <Camera className="h-5 w-5" />
                   </div>
                   <div>
-                    <CardTitle className="text-lg font-bold text-gray-900">{isVerified ? "View Camera" : "Edit Camera"}</CardTitle>
+                    <CardTitle className="text-base font-bold text-gray-900">{isVerified ? "View Camera" : "Camera Specifications"}</CardTitle>
                     <CardDescription className="text-xs text-gray-500">
                       {isVerified ? `View-only specifications for ${camera.name}.` : `Update specifications and configuration for ${camera.name}.`}
                     </CardDescription>

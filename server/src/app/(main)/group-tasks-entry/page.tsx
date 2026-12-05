@@ -9,7 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Loader2 } from 'lucide-react';
+import { ArrowLeft, Loader2, ListChecks } from 'lucide-react';
 import { useMemo, useState, Suspense } from 'react';
 import { Card } from '@/components/ui/card';
 import type { Project } from '@/lib/types';
@@ -103,26 +103,38 @@ function GroupTasksEntryContent() {
 
   if (isLoading) {
     return (
-        <div className="space-y-4">
-            <Skeleton className="h-10 w-48" />
-            <Skeleton className="h-96 w-full" />
-            <Skeleton className="h-96 w-full" />
+        <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+            <Skeleton className="h-24 w-full rounded-2xl" />
+            <Skeleton className="h-96 w-full rounded-xl" />
+            <Skeleton className="h-96 w-full rounded-xl" />
         </div>
     );
   }
   
   if (!isLoading && selectedProjects.length === 0) {
     return (
-        <div>
-             <Button variant="ghost" asChild className="mb-6">
-                <Link href="/schedule">
-                    <ArrowLeft className="mr-2 h-4 w-4" />
-                    Back to Schedule
-                </Link>
-            </Button>
-            <Card className="p-12 text-center">
-                <p className="text-muted-foreground">No active projects found for the selected IDs.</p>
-                <Button variant="link" asChild className="mt-2">
+        <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+            <PageHeroBanner
+                title="Daily Task Entry"
+                subtitle="No active projects found for the selected IDs."
+                icon={<ListChecks className="h-5 w-5" />}
+                actions={
+                    <Button
+                        asChild
+                        variant="outline"
+                        size="sm"
+                        className="rounded-xl h-9 px-3.5 text-xs font-bold bg-white/10 hover:bg-white/20 text-white hover:text-white border-white/20"
+                    >
+                        <Link href="/schedule">
+                            <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+                            Back to Schedule
+                        </Link>
+                    </Button>
+                }
+            />
+            <Card className="rounded-xl border border-gray-100 shadow-sm bg-white p-12 text-center">
+                <p className="text-xs text-gray-500">No active projects found for the selected IDs.</p>
+                <Button variant="link" asChild className="mt-2 text-[#2e5b3e]">
                     <Link href="/schedule">Return to Schedule</Link>
                 </Button>
             </Card>
@@ -136,24 +148,30 @@ function GroupTasksEntryContent() {
             title="Daily Task Entry"
             subtitle={`Logging work for ${initialDate || 'today'} across ${selectedProjects.length} active site(s)/project(s).`}
             badge={`${selectedProjects.length} Active`}
+            icon={<ListChecks className="h-5 w-5" />}
             actions={
-                <Button asChild className="rounded-xl h-9 px-4 text-xs font-bold bg-white/15 hover:bg-white/25 text-white border border-white/20">
+                <Button
+                    asChild
+                    variant="outline"
+                    size="sm"
+                    className="rounded-xl h-9 px-3.5 text-xs font-bold bg-white/10 hover:bg-white/20 text-white hover:text-white border-white/20"
+                >
                     <Link href="/schedule">
-                        <ArrowLeft className="mr-1.5 h-4 w-4" />
+                        <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
                         Back to Schedule
                     </Link>
                 </Button>
             }
         />
 
-        <Accordion type="multiple" defaultValue={projectIds.length > 0 ? [projectIds[0]] : []} className="w-full space-y-6">
+        <Accordion type="multiple" defaultValue={projectIds.length > 0 ? [projectIds[0]] : []} className="w-full space-y-5">
             {selectedProjects.map(project => (
-                <AccordionItem value={project.id} key={project.id} className="border rounded-xl bg-card shadow-sm overflow-hidden">
-                    <AccordionTrigger className="p-6 w-full text-left hover:no-underline [&[data-state=open]]:bg-muted/30">
+                <AccordionItem value={project.id} key={project.id} className="border border-gray-100 rounded-xl bg-white shadow-sm overflow-hidden">
+                    <AccordionTrigger className="p-5 sm:p-6 w-full text-left hover:no-underline bg-[#fafcfb] [&[data-state=open]]:border-b border-gray-100">
                         <div className="flex items-center justify-between w-full pr-4">
                             <div>
-                                <div className="font-headline text-xl">{project.name}</div>
-                                <p className="text-xs text-muted-foreground uppercase font-black tracking-widest mt-1">
+                                <div className="font-bold text-base sm:text-lg text-gray-900">{project.name}</div>
+                                <p className="text-[11px] text-gray-500 uppercase font-bold tracking-wider mt-1">
                                     {project.isSite ? 'Site Level Entry' : 'Project Level Entry'} • {project.clientName}
                                 </p>
                             </div>
@@ -164,7 +182,7 @@ function GroupTasksEntryContent() {
                             )}
                         </div>
                     </AccordionTrigger>
-                    <AccordionContent className="p-6 border-t bg-background">
+                    <AccordionContent className="p-5 sm:p-6 bg-white">
                         <GroupTaskForm 
                             project={project} 
                             initialDate={initialDate || undefined} 

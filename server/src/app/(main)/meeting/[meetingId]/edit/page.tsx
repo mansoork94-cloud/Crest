@@ -2,6 +2,7 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -268,41 +269,72 @@ export default function EditMeetingPage() {
 
   if (isLoading || !canEditDetails) {
     return (
-      <div className="space-y-6">
-        <Button variant="ghost" asChild className="mb-6">
-            <Link href="/meeting">
-                <ArrowLeft />
-                Back to Meetings
-            </Link>
-        </Button>
-        <Skeleton className="h-10 w-48" />
-        <Skeleton className="h-64 w-full" />
-        <Skeleton className="h-96 w-full" />
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <Skeleton className="h-24 w-full rounded-2xl" />
+        <Skeleton className="h-64 w-full rounded-xl" />
+        <Skeleton className="h-96 w-full rounded-xl" />
       </div>
     );
   }
 
   if (!meeting) {
-    return <div>Meeting not found.</div>;
+    return (
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <PageHeroBanner
+          title="Meeting Not Found"
+          subtitle="The requested meeting record could not be located."
+          icon={<Calendar className="h-5 w-5" />}
+          actions={
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="rounded-xl h-9 px-3.5 text-xs font-bold bg-white/10 hover:bg-white/20 text-white hover:text-white border-white/20"
+            >
+              <Link href="/meeting">
+                <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+                Back to Meetings
+              </Link>
+            </Button>
+          }
+        />
+        <Card className="rounded-xl border border-gray-100 shadow-sm bg-white p-12 text-center">
+          <p className="text-xs text-gray-500">Meeting not found.</p>
+        </Card>
+      </div>
+    );
   }
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6 pb-12">
-        <Button variant="ghost" asChild className="mb-6">
-            <Link href="/meeting">
-                <ArrowLeft />
-                Back to Meetings
-            </Link>
-        </Button>
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <PageHeroBanner
+            title={meeting.title || 'Edit Meeting'}
+            subtitle="Update meeting details, schedule, minutes, and staff assignments."
+            badge={meeting.status}
+            icon={<Calendar className="h-5 w-5" />}
+            actions={
+                <Button
+                    asChild
+                    variant="outline"
+                    size="sm"
+                    className="rounded-xl h-9 px-3.5 text-xs font-bold bg-white/10 hover:bg-white/20 text-white hover:text-white border-white/20"
+                >
+                    <Link href="/meeting">
+                        <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+                        Back to Meetings
+                    </Link>
+                </Button>
+            }
+        />
         
         <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-                <Card>
-                    <CardHeader>
-                        <div className="flex justify-between items-start">
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+                <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                    <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-5 sm:px-6">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                             <div>
-                                <CardTitle className="font-headline text-2xl">Meeting Info</CardTitle>
-                                <CardDescription>Update details for this meeting.</CardDescription>
+                                <CardTitle className="text-base font-bold text-gray-900">Meeting Info</CardTitle>
+                                <CardDescription className="text-xs text-gray-500">Update details for this meeting.</CardDescription>
                             </div>
                             <div className="flex flex-col items-end gap-4">
                                 <FormField
@@ -649,10 +681,10 @@ export default function EditMeetingPage() {
 
                 {isManagerOrAdmin && <MeetingMembers meeting={meeting} />}
 
-                <div className="flex justify-end gap-4 pt-4">
-                    <Button type="button" variant="outline" onClick={() => router.push('/meeting')}>Cancel</Button>
-                    <Button type="submit" disabled={form.formState.isSubmitting}>
-                        {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                <div className="flex justify-end gap-3 pt-2">
+                    <Button type="button" variant="outline" size="sm" onClick={() => router.push('/meeting')} className="h-9 rounded-lg text-xs font-semibold border-gray-200">Cancel</Button>
+                    <Button type="submit" disabled={form.formState.isSubmitting} className="h-9 px-5 text-xs font-bold rounded-lg bg-[#52ab76] hover:bg-[#439663] text-white shadow-xs">
+                        {form.formState.isSubmitting && <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />}
                         {form.formState.isSubmitting ? 'Saving Progress...' : 'Save Changes'}
                     </Button>
                 </div>

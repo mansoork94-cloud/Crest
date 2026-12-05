@@ -1,11 +1,12 @@
 'use client';
 
+import { PageHeroBanner, MatrixKpiCard, MatrixKpiGrid } from '@/components/layout/page-hero-banner';
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
 import { useMemo, useState, useEffect, Suspense } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { ArrowLeft, Printer, Clock, FileText, CheckCircle2, Wrench, ShieldQuestion, LifeBuoy, MapPin, Video, ClipboardList, ClipboardCheck, Moon, CalendarPlus, Trophy, Zap, MousePointer2, TrendingUp, FolderKanban } from 'lucide-react';
+import { ArrowLeft, Printer, Clock, FileText, CheckCircle2, Wrench, ShieldQuestion, LifeBuoy, MapPin, Video, ClipboardList, ClipboardCheck, Moon, CalendarPlus, Trophy, Zap, MousePointer2, TrendingUp, FolderKanban, UserCheck } from 'lucide-react';
 import { useFirestore, useCollection, useDoc, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
 import type { UserProfile, Project, Appointment, SiteVisit, Ticket, PurchaseRequest, CompanyProfile, Troubleshooting, Meeting, GeneralTask, Inspection, AMC, PointWeights, PPMReport } from '@/lib/types';
@@ -461,7 +462,7 @@ function StaffMemberReportContent() {
     const reportRange = (startDate && endDate) ? `${formatSafeDate(startDate, 'PPP')} to ${formatSafeDate(endDate, 'PPP')}` : 'Full History';
 
     return (
-        <div className="max-w-5xl mx-auto pb-12">
+        <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5 print:p-0 print:max-w-none">
             <style type="text/css" media="print">
             {`
                 @page { size: portrait; margin: 12mm; }
@@ -477,16 +478,33 @@ function StaffMemberReportContent() {
             `}
             </style>
 
-            <div className="flex justify-between items-center mb-6 print:hidden">
-                <Button variant="ghost" onClick={() => router.back()}>
-                    <ArrowLeft className="mr-2 h-4 w-4" />
-                    Back
-                </Button>
-                <Button onClick={() => window.print()} className="gap-2">
-                    <Printer className="mr-2 h-4 w-4" />
-                    Print Activity Audit
-                </Button>
-            </div>
+            <PageHeroBanner
+                title={staffUser.displayName || staffUser.email || 'Staff Report'}
+                subtitle={`${staffUser.jobTitle || staffUser.role} • Audit Context Period: ${reportRange}`}
+                badge={staffUser.status}
+                icon={<UserCheck className="h-5 w-5" />}
+                actions={
+                    <>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => router.back()}
+                            className="bg-white/10 hover:bg-white/20 text-white border-white/20 rounded-xl h-9 text-xs font-bold gap-1.5"
+                        >
+                            <ArrowLeft className="h-3.5 w-3.5" />
+                            Back
+                        </Button>
+                        <Button
+                            size="sm"
+                            onClick={() => window.print()}
+                            className="bg-white text-[#1d442d] hover:bg-emerald-50 rounded-xl h-9 text-xs font-bold gap-1.5 shadow-xs"
+                        >
+                            <Printer className="h-3.5 w-3.5" />
+                            Print Activity Audit
+                        </Button>
+                    </>
+                }
+            />
 
             <div className="hidden print:flex justify-between items-start mb-8 border-b-2 pb-6 border-slate-100">
                 <div className="flex items-center gap-4">
@@ -505,108 +523,119 @@ function StaffMemberReportContent() {
                 </div>
             </div>
 
-            <Card className="mb-6 overflow-hidden">
-                <CardHeader className="bg-muted/30 pb-8">
-                    <div className="flex items-center gap-6">
-                        <Avatar className="h-20 w-20 border-4 border-background shadow-sm">
+            <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+                    <div className="flex items-center gap-4">
+                        <Avatar className="h-14 w-14 border-2 border-white shadow-xs">
                             <AvatarImage src={staffUser.photoURL || undefined} alt={staffUser.displayName || ''} className="object-cover" />
-                            <AvatarFallback className="text-2xl font-bold bg-primary/10 text-primary">{staffUser.displayName?.charAt(0) || '?'}</AvatarFallback>
+                            <AvatarFallback className="text-lg font-bold bg-emerald-100 text-[#2e5b3e]">{staffUser.displayName?.charAt(0) || '?'}</AvatarFallback>
                         </Avatar>
-                        <div className="flex-1">
-                            <div className="flex items-center gap-3">
-                                <CardTitle className="text-2xl font-black tracking-tight">{staffUser.displayName}</CardTitle>
+                        <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2.5 flex-wrap">
+                                <CardTitle className="text-lg sm:text-xl font-extrabold tracking-tight text-gray-900">{staffUser.displayName}</CardTitle>
                                 {isAdmin && isPointsEnabled && (
-                                    <Badge variant="secondary" className="bg-primary/10 text-primary border-primary/20 h-7 px-3 font-black text-xs uppercase gap-1.5 shadow-sm">
-                                        <Trophy className="h-3.5 w-3.5" /> {reportData?.points || 0} Overall Points
+                                    <Badge variant="secondary" className="bg-emerald-50 text-[#2e5b3e] border border-emerald-200/80 h-6 px-2.5 font-bold text-[11px] uppercase gap-1 rounded-full">
+                                        <Trophy className="h-3 w-3" /> {reportData?.points || 0} Overall Points
                                     </Badge>
                                 )}
+                                <Badge variant={staffUser.status === 'active' ? 'default' : 'destructive'} className="h-5 font-bold uppercase text-[9px] rounded-full">
+                                    {staffUser.status}
+                                </Badge>
                             </div>
-                            <p className="text-sm font-bold text-primary uppercase tracking-widest">{staffUser.jobTitle || staffUser.role}</p>
-                            <CardDescription className="mt-1 font-medium italic">Audit Context Period: {reportRange}</CardDescription>
+                            <p className="text-xs font-bold text-[#2e5b3e] uppercase tracking-wider mt-0.5">{staffUser.jobTitle || staffUser.role}</p>
+                            <CardDescription className="text-xs text-gray-500 mt-0.5">Audit Context Period: {reportRange}</CardDescription>
                         </div>
                     </div>
                 </CardHeader>
-                <CardContent className="pt-0 -mt-4">
-                    <div className={cn("grid gap-4", (isAdmin && isPointsEnabled) ? "grid-cols-2 md:grid-cols-4" : "grid-cols-1 md:grid-cols-3")}>
-                        {isAdmin && isPointsEnabled && (
-                            <div className="p-4 bg-background border rounded-lg shadow-sm space-y-1 border-primary/20">
-                                <p className="text-[9px] uppercase font-black text-muted-foreground tracking-widest">Involvement Points</p>
-                                <div className="flex items-center gap-2">
-                                    <Zap className="h-4 w-4 text-primary" />
-                                    <p className="text-2xl font-black text-primary">{reportData?.points || 0}</p>
-                                </div>
-                            </div>
-                        )}
-                        <div className="p-4 bg-background border rounded-lg shadow-sm space-y-1">
-                            <p className="text-[9px] uppercase font-black text-muted-foreground tracking-widest">App Updates</p>
-                            <p className="text-2xl font-black text-primary">{reportData?.totalAppUpdates || 0}</p>
-                        </div>
-                        <div className="p-4 bg-background border rounded-lg shadow-sm space-y-1">
-                            <p className="text-[9px] uppercase font-black text-muted-foreground tracking-widest">Weighted Hours</p>
-                            <p className="text-2xl font-black">{reportData?.hoursLogged.toFixed(1) || '0.0'}</p>
-                        </div>
-                        <div className="p-4 bg-background border rounded-lg shadow-sm space-y-1">
-                            <p className="text-[9px] uppercase font-black text-muted-foreground tracking-widest">Account Status</p>
-                            <Badge variant={staffUser.status === 'active' ? 'default' : 'destructive'} className="h-6 font-bold uppercase text-[10px]">
-                                {staffUser.status}
-                            </Badge>
-                        </div>
-                    </div>
-                </CardContent>
             </Card>
 
-            <Card>
-                <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                        <FileText className="h-5 w-5 text-primary" />
+            <MatrixKpiGrid className={(isAdmin && isPointsEnabled) ? undefined : "lg:grid-cols-3"}>
+                {isAdmin && isPointsEnabled && (
+                    <MatrixKpiCard
+                        label="Involvement Points"
+                        value={reportData?.points || 0}
+                        icon={<Zap className="h-4.5 w-4.5" />}
+                        valueClassName="text-[#2e5b3e]"
+                    />
+                )}
+                <MatrixKpiCard
+                    label="App Updates"
+                    value={reportData?.totalAppUpdates || 0}
+                    icon={<MousePointer2 className="h-4.5 w-4.5" />}
+                    valueClassName="text-emerald-700"
+                    iconBgClassName="bg-emerald-50 text-emerald-600"
+                />
+                <MatrixKpiCard
+                    label="Weighted Hours"
+                    value={reportData?.hoursLogged.toFixed(1) || '0.0'}
+                    icon={<Clock className="h-4.5 w-4.5" />}
+                    valueClassName="text-blue-700"
+                    iconBgClassName="bg-blue-50 text-blue-600"
+                />
+                <MatrixKpiCard
+                    label="Logged Activities"
+                    value={reportData?.activities.length || 0}
+                    icon={<CheckCircle2 className="h-4.5 w-4.5" />}
+                    iconBgClassName="bg-amber-50 text-amber-600"
+                />
+            </MatrixKpiGrid>
+
+            <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+                    <CardTitle className="text-base font-bold text-gray-900 flex items-center gap-2">
+                        <div className="p-1.5 rounded-lg bg-emerald-50 text-[#52ab76]">
+                            <FileText className="h-4.5 w-4.5" />
+                        </div>
                         Consolidated Activity Log
                     </CardTitle>
-                    <CardDescription>Detailed record of technical involvement and system updates during the requested period.</CardDescription>
+                    <CardDescription className="text-xs text-gray-500">
+                        Detailed record of technical involvement and system updates during the requested period.
+                    </CardDescription>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="p-0">
                     {reportData?.activities && reportData.activities.length > 0 ? (
-                        <div className="rounded-md border overflow-hidden">
+                        <div className="overflow-x-auto">
                             <Table>
-                                <TableHeader>
-                                    <TableRow className="bg-muted/50">
-                                        <TableHead className="w-[120px]">Date</TableHead>
-                                        <TableHead className="w-[120px]">Category</TableHead>
-                                        <TableHead>Activity Title</TableHead>
-                                        {isAdmin && isPointsEnabled && <TableHead className="text-center w-[80px]">Pts</TableHead>}
-                                        <TableHead>Context / Metadata</TableHead>
+                                <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
+                                    <TableRow className="hover:bg-transparent border-none">
+                                        <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 pl-4 w-[120px]">Date</TableHead>
+                                        <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 w-[140px]">Category</TableHead>
+                                        <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Activity Title</TableHead>
+                                        {isAdmin && isPointsEnabled && <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 text-center w-[80px]">Pts</TableHead>}
+                                        <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 pr-5">Context / Metadata</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
                                 {reportData.activities.map((item, index) => (
-                                    <TableRow key={index} className="hover:bg-muted/30">
-                                        <TableCell className="font-medium whitespace-nowrap text-xs">
+                                    <TableRow key={index} className="border-b border-gray-100/80 hover:bg-[#f8fbf9] transition-colors">
+                                        <TableCell className="py-3 pl-4 font-medium whitespace-nowrap text-xs text-gray-600">
                                             {format(item.date, 'MMM dd, yyyy')}
                                         </TableCell>
-                                        <TableCell>
+                                        <TableCell className="py-3">
                                             <div className="flex items-center gap-2">
                                                 <div className="flex-shrink-0">{item.icon}</div>
-                                                <span className="text-[10px] font-black uppercase tracking-tighter text-muted-foreground whitespace-nowrap">
+                                                <span className="text-[10px] font-bold uppercase tracking-tight text-gray-500 whitespace-nowrap">
                                                     {item.type}
                                                 </span>
                                             </div>
                                         </TableCell>
-                                        <TableCell>
+                                        <TableCell className="py-3">
                                             {item.link ? (
-                                                <Link href={item.link} className="hover:underline text-sm font-bold text-foreground print:text-black">
+                                                <Link href={item.link} className="hover:underline text-xs sm:text-sm font-bold text-gray-900 hover:text-[#2e5b3e] print:text-black">
                                                     {item.title}
                                                 </Link>
                                             ) : (
-                                                <span className="text-sm font-bold text-foreground print:text-black">{item.title}</span>
+                                                <span className="text-xs sm:text-sm font-bold text-gray-900 print:text-black">{item.title}</span>
                                             )}
                                         </TableCell>
                                         {isAdmin && isPointsEnabled && (
-                                            <TableCell className="text-center">
-                                                <Badge variant="secondary" className="bg-primary/5 text-primary border-primary/10 font-bold">
+                                            <TableCell className="py-3 text-center">
+                                                <Badge variant="secondary" className="bg-emerald-50 text-[#2e5b3e] border border-emerald-200/80 font-bold rounded-full">
                                                     +{item.points}
                                                 </Badge>
                                             </TableCell>
                                         )}
-                                        <TableCell className="text-xs text-muted-foreground italic leading-tight print:text-black">
+                                        <TableCell className="py-3 pr-5 text-xs text-gray-500 italic leading-tight print:text-black">
                                             {item.details}
                                         </TableCell>
                                     </TableRow>
@@ -615,10 +644,10 @@ function StaffMemberReportContent() {
                             </Table>
                         </div>
                     ) : (
-                        <div className="text-center py-20 bg-muted/10 rounded-lg border border-dashed">
-                            <CheckCircle2 className="h-10 w-10 text-muted-foreground/30 mx-auto mb-3" />
-                            <p className="text-sm font-bold text-muted-foreground uppercase tracking-widest">No Activity Tracked</p>
-                            <p className="text-xs text-muted-foreground mt-1">Try expanding the date range to see more results.</p>
+                        <div className="text-center py-14">
+                            <CheckCircle2 className="h-8 w-8 text-gray-300 mx-auto mb-2" />
+                            <p className="text-xs font-bold text-gray-700 uppercase tracking-wider">No Activity Tracked</p>
+                            <p className="text-[11px] text-gray-400 mt-1">Try expanding the date range to see more results.</p>
                         </div>
                     )}
                 </CardContent>

@@ -40,6 +40,7 @@ import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 import { apiAddDoc, apiUpdateDoc } from '@/lib/api-mutations';
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
 
 const hddSchema = z.object({
   size: z.string().min(1, 'Size is required'),
@@ -275,10 +276,10 @@ export default function NewNvrPage() {
 
   if (isLoading) {
     return (
-      <div className="max-w-4xl mx-auto space-y-5 p-3 sm:p-5">
-        <Skeleton className="h-8 w-32 rounded-lg" />
-        <Card className="rounded-xl border border-gray-100 shadow-sm bg-white">
-          <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-4 px-5">
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <Skeleton className="h-24 w-full rounded-2xl" />
+        <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+          <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
             <Skeleton className="h-6 w-48" />
           </CardHeader>
           <CardContent className="p-6 space-y-4">
@@ -291,30 +292,37 @@ export default function NewNvrPage() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-5 p-3 sm:p-5 pb-12">
-      {/* Back Button */}
-      <Button
-        variant="ghost"
-        onClick={() => router.back()}
-        className="text-gray-600 hover:text-[#52ab76] font-semibold gap-1.5 hover:bg-emerald-50 rounded-lg h-8 px-2.5 transition-colors mb-2"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        Back to Site Detail
-      </Button>
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+      <PageHeroBanner
+        title="Add New NVR"
+        subtitle={`Configure network video recorder parameters, brand, storage drives, and IP address for ${siteDetail?.name || 'this site'}.`}
+        badge={siteDetail?.name || 'New NVR'}
+        icon={<HardDrive className="h-5 w-5" />}
+        actions={
+          <Button
+            variant="outline"
+            onClick={() => router.back()}
+            className="bg-white/10 hover:bg-white/20 text-white border-white/20 rounded-xl h-9 px-3.5 text-xs font-bold gap-1.5"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Back to Site Detail
+          </Button>
+        }
+      />
 
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)}>
-          <Card className="rounded-xl border border-gray-100 shadow-sm bg-white overflow-hidden">
+          <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
             {/* Header */}
-            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-4 px-5 sm:px-6">
+            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
               <div className="flex items-center gap-3">
                 <div className="p-1.5 rounded-lg bg-emerald-50 text-[#52ab76]">
                   <HardDrive className="h-5 w-5" />
                 </div>
                 <div>
-                  <CardTitle className="text-lg font-bold text-gray-900">Add New NVR</CardTitle>
+                  <CardTitle className="text-base font-bold text-gray-900">NVR Specifications</CardTitle>
                   <CardDescription className="text-xs text-gray-500">
-                    Configure network video recorder parameters, brand, storage drives, and IP address for {siteDetail?.name}.
+                    Set NVR number, network address, brand/model, and HDD bays.
                   </CardDescription>
                 </div>
               </div>
@@ -598,13 +606,13 @@ export default function NewNvrPage() {
                 <div className="rounded-xl border border-gray-100 overflow-hidden bg-white shadow-xs">
                   {fields.length > 0 ? (
                     <Table>
-                      <TableHeader className="bg-[#edf6f0] border-b border-emerald-100/80">
+                      <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
                         <TableRow className="hover:bg-transparent border-none">
-                          <TableHead className="py-2.5 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">HDD Size (TB)</TableHead>
-                          <TableHead className="py-2.5 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Count</TableHead>
-                          <TableHead className="py-2.5 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Total</TableHead>
-                          <TableHead className="py-2.5 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Usable (90%)</TableHead>
-                          <TableHead className="py-2.5 w-[50px] text-right text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">Action</TableHead>
+                          <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">HDD Size (TB)</TableHead>
+                          <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Count</TableHead>
+                          <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Total</TableHead>
+                          <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Usable (90%)</TableHead>
+                          <TableHead className="w-[50px] text-right text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Action</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>

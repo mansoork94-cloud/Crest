@@ -44,6 +44,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
 
 const siteDetailSchema = z.object({
   name: z.string().min(1, { message: 'Please enter a site name.' }),
@@ -272,10 +273,10 @@ export default function NewSiteDetailPage() {
 
   if (isLoading || !canManage) {
     return (
-      <div className="max-w-4xl mx-auto space-y-5 p-3 sm:p-5">
-        <Skeleton className="h-8 w-32 rounded-lg" />
-        <Card className="rounded-xl border border-gray-100 shadow-sm bg-white">
-          <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-4 px-5">
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <Skeleton className="h-24 w-full rounded-2xl" />
+        <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+          <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
             <Skeleton className="h-6 w-48" />
           </CardHeader>
           <CardContent className="p-6 space-y-4">
@@ -289,31 +290,38 @@ export default function NewSiteDetailPage() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-5 p-3 sm:p-5 pb-12">
-      {/* Back Button */}
-      <Button
-        variant="ghost"
-        onClick={() => router.back()}
-        className="text-gray-600 hover:text-[#52ab76] font-semibold gap-1.5 hover:bg-emerald-50 rounded-lg h-8 px-2.5 transition-colors mb-2"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        Back to Site Details
-      </Button>
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+      <PageHeroBanner
+        title="Create New Site Detail"
+        subtitle="Configure location metadata, CCTV settings, and technical contact details."
+        badge={siteType || 'New Site'}
+        icon={<Building2 className="h-5 w-5" />}
+        actions={
+          <Button
+            variant="outline"
+            onClick={() => router.back()}
+            className="bg-white/10 hover:bg-white/20 text-white border-white/20 rounded-xl h-9 px-3.5 text-xs font-bold gap-1.5"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Back to Site Details
+          </Button>
+        }
+      />
 
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)}>
-          <Card className="rounded-xl border border-gray-100 shadow-sm bg-white overflow-hidden">
+          <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
             {/* Header */}
-            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-4 px-5 sm:px-6">
+            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
                   <div className="p-1.5 rounded-lg bg-emerald-50 text-[#52ab76]">
                     <Building2 className="h-5 w-5" />
                   </div>
                   <div>
-                    <CardTitle className="text-lg font-bold text-gray-900">Create New Site Detail</CardTitle>
+                    <CardTitle className="text-base font-bold text-gray-900">Site Configuration</CardTitle>
                     <CardDescription className="text-xs text-gray-500">
-                      Configure location metadata, CCTV settings, and technical contact details.
+                      Set operational status, client association, and technical parameters.
                     </CardDescription>
                   </div>
                 </div>

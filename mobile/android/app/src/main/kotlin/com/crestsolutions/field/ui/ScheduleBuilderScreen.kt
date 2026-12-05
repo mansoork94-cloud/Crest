@@ -187,7 +187,13 @@ fun ScheduleBuilderDialog(
         listOf(SchedulableRow("officeDuty", "office", "Duty at Office", "In-Office Technical / Admin Duty"))
     }
     val projectRows = remember(projects) {
-        projects.map { SchedulableRow("projects", it.id, it.name, it.clientName.ifBlank { "Project" }) }
+        projects.map {
+            val sub = listOfNotNull(
+                it.clientName.takeIf { s -> s.isNotBlank() },
+                it.leadName?.takeIf { l -> l.isNotBlank() }?.let { l -> "Lead: $l" }
+            ).joinToString(" • ").ifBlank { "Project" }
+            SchedulableRow("projects", it.id, it.name, sub)
+        }
     }
     val tsRows = remember(troubleshootingList) {
         troubleshootingList

@@ -481,6 +481,18 @@ function getSafeWorkScopes(wsData: any): any[] {
       }).filter((m): m is ProjectMember => m !== null);
 
       if (!filterUnassigned || membersToShow.length > 0) {
+        const rawMembers = Array.isArray((item as any).members) ? (item as any).members : [];
+        const leadMember = rawMembers.find((m: any) => String(m?.role || '').toLowerCase() === 'lead');
+        const leadUid = leadMember?.uid || leadMember?.id;
+        const leadProfile = leadMember
+          ? allUsers.find((u) => u.uid === leadUid || u.email === leadMember.email)
+          : undefined;
+        const projectLeadName =
+          leadMember?.displayName ||
+          leadProfile?.displayName ||
+          (`${leadProfile?.firstName || ''} ${leadProfile?.lastName || ''}`.trim() || leadMember?.email || '');
+        const projectLeadPhotoURL = leadProfile?.photoURL || leadMember?.photoURL || null;
+
         acc[itemId] = {
           id: itemId,
           type: item.type,
@@ -488,12 +500,14 @@ function getSafeWorkScopes(wsData: any): any[] {
           siteName: isSite ? item.name : undefined,
           clientName: item.clientName,
           projectMembers: membersToShow,
+          projectLeadName: projectLeadName || undefined,
+          projectLeadPhotoURL,
           timeAtSite: timeAtSite || '',
           note: note || '',
         };
       }
       return acc;
-    }, {} as Record<string, { id: string; type: 'project' | 'site'; projectName: string; siteName?: string; clientName: string; projectMembers: ProjectMember[]; timeAtSite?: string, note?: string }>);
+    }, {} as Record<string, { id: string; type: 'project' | 'site'; projectName: string; siteName?: string; clientName: string; projectMembers: ProjectMember[]; projectLeadName?: string; projectLeadPhotoURL?: string | null; timeAtSite?: string, note?: string }>);
   }, [schedulableProjectItems, allUsers, filterUnassigned, scheduleForDate, offDayUids, includeAllRoles]);
 
   const scheduledTasksByClient = useMemo(() => {
@@ -553,16 +567,16 @@ function getSafeWorkScopes(wsData: any): any[] {
             userId: string; 
             userName: string; 
             photoURL: string | null; 
-            activities: { type: string, title: string, timeAtSite?: string, note?: string }[] 
+            activities: { type: string, title: string, timeAtSite?: string, note?: string, leadName?: string, leadPhotoURL?: string | null }[] 
         }> = {};
 
-        const addUserActivity = (userId: string, userName: string | null, type: string, title: string, timeAtSite?: string, note?: string) => {
+        const addUserActivity = (userId: string, userName: string | null, type: string, title: string, timeAtSite?: string, note?: string, leadName?: string, leadPhotoURL?: string | null) => {
             if (!userName) return;
             const userProfile = allUsers.find(u => u.uid === userId);
             if (!isEligibleStaff(userProfile, includeAllRoles)) return; 
             if (!members[userId]) members[userId] = { userId, userName, photoURL: userProfile?.photoURL || null, activities: [] };
             if (!members[userId].activities.some(a => a.title === title && a.timeAtSite === timeAtSite && a.note === note)) {
-                members[userId].activities.push({ type, title, timeAtSite, note });
+                members[userId].activities.push({ type, title, timeAtSite, note, leadName, leadPhotoURL });
             }
         };
 
@@ -579,7 +593,7 @@ function getSafeWorkScopes(wsData: any): any[] {
         scheduledInspectionsForDate.forEach(i => i.inspectors?.forEach(ins => addUserActivity(ins.uid, ins.displayName, 'Inspection', `${i.siteName}: ${i.title}`, i.timeAtSite, i.note)));
         Object.values(scheduledTasksByProject).forEach((d: any) => {
             const title = d.type === 'site' ? `${d.projectName} (${d.siteName})` : d.projectName;
-            d.projectMembers.forEach((m: any) => addUserActivity(m.uid, m.displayName || '', 'Project Work', title, d.timeAtSite, d.note));
+            d.projectMembers.forEach((m: any) => addUserActivity(m.uid, m.displayName || '', 'Project Work', title, d.timeAtSite, d.note, d.projectLeadName, d.projectLeadPhotoURL));
         });
         scheduledOfficeDuty.members.forEach((m) =>
             addUserActivity(m.uid, m.displayName, 'Office Duty', 'Duty at Office', scheduledOfficeDuty.timeAtSite, scheduledOfficeDuty.note)

@@ -1,5 +1,6 @@
 'use client';
 
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/firebase';
 import { Button } from '@/components/ui/button';
@@ -109,22 +110,34 @@ export default function ServerPortPage() {
   }
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6 pb-12">
-      <Button variant="ghost" asChild className="mb-2">
-        <Link href="/settings">
-          <ArrowLeft className="mr-2 h-4 w-4" /> Back to Settings
-        </Link>
-      </Button>
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+      <PageHeroBanner
+        title="Server Port & Network"
+        subtitle="Configure the HTTP port number and local network access used by the CREST web server."
+        badge={`Port ${currentPort}`}
+        icon={<Server className="h-5 w-5" />}
+        actions={
+          <Button
+            variant="outline"
+            asChild
+            className="rounded-xl h-9 px-3.5 text-xs font-bold bg-white/10 text-white border-white/20 hover:bg-white/20 hover:text-white"
+          >
+            <Link href="/settings">
+              <ArrowLeft className="mr-1.5 h-3.5 w-3.5" /> Back to Settings
+            </Link>
+          </Button>
+        }
+      />
 
-      <Card className="border-primary/20">
-        <CardHeader>
+      <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+        <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
           <div className="flex items-center gap-3">
-            <div className="h-10 w-10 bg-primary/10 rounded flex items-center justify-center text-primary">
-              <Server className="h-5 w-5" />
+            <div className="h-9 w-9 bg-emerald-50 rounded-xl flex items-center justify-center text-[#2e5b3e]">
+              <Network className="h-4.5 w-4.5" />
             </div>
             <div>
-              <CardTitle className="font-headline text-2xl">Server Port & Network Configuration</CardTitle>
-              <CardDescription>
+              <CardTitle className="text-base font-bold text-[#2e5b3e]">Server Port &amp; Network Configuration</CardTitle>
+              <CardDescription className="text-xs text-gray-500">
                 Configure the HTTP port number used by the CREST web server.
               </CardDescription>
             </div>

@@ -1,5 +1,6 @@
 'use client';
 
+import { PageHeroBanner, MatrixKpiCard, MatrixKpiGrid } from '@/components/layout/page-hero-banner';
 import { useParams, useRouter } from 'next/navigation';
 import { useProjects } from '@/context/projects-context';
 import { notFound } from 'next/navigation';
@@ -119,16 +120,33 @@ export default function ProjectReportDetailPage() {
   }, 0);
 
   return (
-    <div className="max-w-5xl mx-auto pb-20">
-      <div className="flex justify-between items-center mb-6 print:hidden">
-        <Button variant="ghost" onClick={() => router.back()}>
-            <ArrowLeft className="mr-2 h-4 w-4" /> 
-            Back
-        </Button>
-        <Button onClick={() => window.print()} className="gap-2">
-          <Printer className="mr-2 h-4 w-4" /> Print Technical Audit
-        </Button>
-      </div>
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5 print:p-0 print:max-w-none">
+      <PageHeroBanner
+        title={project.name}
+        subtitle={`${project.clientName} • Ref: PRJ-${project.id.slice(-6).toUpperCase()}`}
+        badge={`${completionPercentage.toFixed(0)}% Complete`}
+        icon={<FolderKanban className="h-5 w-5" />}
+        actions={
+          <>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => router.back()}
+              className="bg-white/10 hover:bg-white/20 text-white border-white/20 rounded-xl h-9 text-xs font-bold gap-1.5"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => window.print()}
+              className="bg-white text-[#1d442d] hover:bg-emerald-50 rounded-xl h-9 text-xs font-bold gap-1.5 shadow-xs"
+            >
+              <Printer className="h-3.5 w-3.5" /> Print Technical Audit
+            </Button>
+          </>
+        }
+      />
 
       <style type="text/css" media="print">
         {`
@@ -143,10 +161,10 @@ export default function ProjectReportDetailPage() {
         `}
       </style>
       
-      <div className="space-y-8">
-        {/* Branding Header */}
-        <Card className="print:shadow-none print:border-none overflow-hidden">
-          <CardHeader className="bg-primary/5 border-b py-8">
+      <div className="space-y-5">
+        {/* Branding Header (Print & Context) */}
+        <Card className="hidden print:block rounded-xl border border-gray-100 shadow-none overflow-hidden bg-white">
+          <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-6 px-5">
             <div className="flex justify-between items-start">
                 <div className="flex items-center gap-6">
                     {companyProfile?.logoUrl && (
@@ -170,57 +188,96 @@ export default function ProjectReportDetailPage() {
           </CardHeader>
         </Card>
 
+        {/* Executive Summary Cards */}
+        <section>
+            <MatrixKpiGrid>
+                <MatrixKpiCard
+                    label="Total Tasks"
+                    value={allTasks.length}
+                    icon={<ClipboardCheck className="h-4.5 w-4.5" />}
+                    valueClassName="text-[#2e5b3e]"
+                />
+                <MatrixKpiCard
+                    label="Completed Qty"
+                    value={`${totalQuantityDone} / ${totalQuantity}`}
+                    icon={<UserCheck className="h-4.5 w-4.5" />}
+                    valueClassName="text-emerald-700"
+                    iconBgClassName="bg-emerald-50 text-emerald-600"
+                />
+                <MatrixKpiCard
+                    label="Hours Logged"
+                    value={totalHoursLogged.toFixed(2)}
+                    icon={<Clock className="h-4.5 w-4.5" />}
+                    valueClassName="text-blue-700"
+                    iconBgClassName="bg-blue-50 text-blue-600"
+                />
+                <MatrixKpiCard
+                    label="Avg Est. Hours"
+                    value={totalHoursRequired.toFixed(2)}
+                    icon={<History className="h-4.5 w-4.5" />}
+                    valueClassName="text-amber-700"
+                    iconBgClassName="bg-amber-50 text-amber-600"
+                />
+            </MatrixKpiGrid>
+        </section>
+
         {/* Project Context */}
         <section>
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <Card className="lg:col-span-2">
-                    <CardHeader className="pb-3 border-b bg-muted/20">
-                        <CardTitle className="text-sm font-black uppercase tracking-widest flex items-center gap-2">
-                            <FolderKanban className="h-4 w-4 text-primary" /> Core Information
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+                <Card className="lg:col-span-2 rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                    <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+                        <CardTitle className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                            <div className="p-1.5 rounded-lg bg-emerald-50 text-[#52ab76]">
+                                <FolderKanban className="h-4 w-4" />
+                            </div>
+                            Core Information
                         </CardTitle>
                     </CardHeader>
-                    <CardContent className="pt-6">
-                        <div className="grid grid-cols-2 gap-y-6 gap-x-12">
+                    <CardContent className="p-5">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-5 gap-x-10">
                             <div>
-                                <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-tighter">Project Identity</Label>
-                                <p className="text-lg font-bold leading-tight mt-1">{project.name}</p>
-                                <Badge variant="secondary" className="mt-1.5 font-bold uppercase text-[9px] h-5">{project.category}</Badge>
+                                <Label className="text-[11px] font-bold uppercase text-gray-500 tracking-wider">Project Identity</Label>
+                                <p className="text-base font-bold leading-tight mt-1 text-gray-900">{project.name}</p>
+                                <Badge variant="outline" className="mt-1.5 font-bold uppercase text-[10px] h-5 bg-emerald-50 text-[#2e5b3e] border-emerald-200">{project.category}</Badge>
                             </div>
                             <div>
-                                <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-tighter">Client Organization</Label>
-                                <p className="text-base font-bold text-primary mt-1">{project.clientName}</p>
-                                <p className="text-[10px] text-muted-foreground uppercase font-black tracking-widest mt-0.5">ID: {project.clientId.slice(0,8).toUpperCase()}</p>
+                                <Label className="text-[11px] font-bold uppercase text-gray-500 tracking-wider">Client Organization</Label>
+                                <p className="text-base font-bold text-[#2e5b3e] mt-1">{project.clientName}</p>
+                                <p className="text-[10px] text-gray-500 uppercase font-bold tracking-wider mt-0.5">ID: {project.clientId.slice(0,8).toUpperCase()}</p>
                             </div>
-                            <div className="col-span-2">
-                                <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-tighter">Engagement Scope</Label>
-                                <p className="text-sm mt-1 leading-relaxed italic text-foreground/80">"{project.description}"</p>
+                            <div className="sm:col-span-2">
+                                <Label className="text-[11px] font-bold uppercase text-gray-500 tracking-wider">Engagement Scope</Label>
+                                <p className="text-xs sm:text-sm mt-1 leading-relaxed italic text-gray-700">"{project.description}"</p>
                             </div>
                         </div>
                     </CardContent>
                 </Card>
 
-                <Card>
-                    <CardHeader className="pb-3 border-b bg-muted/20">
-                        <CardTitle className="text-sm font-black uppercase tracking-widest flex items-center gap-2">
-                            <History className="h-4 w-4 text-primary" /> Lifecycle Stats
+                <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                    <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+                        <CardTitle className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                            <div className="p-1.5 rounded-lg bg-emerald-50 text-[#52ab76]">
+                                <History className="h-4 w-4" />
+                            </div>
+                            Lifecycle Stats
                         </CardTitle>
                     </CardHeader>
-                    <CardContent className="pt-6 space-y-5">
+                    <CardContent className="p-5 space-y-4">
                          <div className="flex justify-between items-center">
-                            <span className="text-xs font-bold text-muted-foreground">Start Date</span>
-                            <span className="text-xs font-black">{formatSafeDate(project.startDate, 'PPP')}</span>
+                            <span className="text-xs font-semibold text-gray-500">Start Date</span>
+                            <span className="text-xs font-bold text-gray-900">{formatSafeDate(project.startDate, 'PPP')}</span>
                         </div>
                         <div className="flex justify-between items-center">
-                            <span className="text-xs font-bold text-muted-foreground">Audit Date</span>
-                            <span className="text-xs font-black">{format(new Date(), 'PPP')}</span>
+                            <span className="text-xs font-semibold text-gray-500">Audit Date</span>
+                            <span className="text-xs font-bold text-gray-900">{format(new Date(), 'PPP')}</span>
                         </div>
                         <Separator />
                         <div className="space-y-2">
                             <div className="flex justify-between items-end">
-                                <span className="text-[10px] font-black uppercase tracking-widest text-primary">Consolidated Progress</span>
-                                <span className="text-lg font-black leading-none">{completionPercentage.toFixed(0)}%</span>
+                                <span className="text-[11px] font-bold uppercase tracking-wider text-[#2e5b3e]">Consolidated Progress</span>
+                                <span className="text-lg font-extrabold leading-none text-[#2e5b3e]">{completionPercentage.toFixed(0)}%</span>
                             </div>
-                            <Progress value={completionPercentage} className="h-1.5" />
+                            <Progress value={completionPercentage} className="h-2" />
                         </div>
                     </CardContent>
                 </Card>
@@ -229,79 +286,59 @@ export default function ProjectReportDetailPage() {
 
         {/* Technical Personnel Section */}
         <section>
-            <div className="flex items-center gap-2 mb-3 border-b border-primary/20 pb-1">
-                <Users className="h-5 w-5 text-primary" />
-                <h3 className="text-sm font-black uppercase tracking-widest text-primary">Verified Technical Deployment Team</h3>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                {staffMembers.map((staff) => (
-                    <Card key={staff.uid} className="bg-muted/5 border shadow-none">
-                        <CardContent className="p-4 flex items-center gap-4">
-                            <Avatar className="h-12 w-12 border shadow-sm">
-                                <AvatarImage src={staff.photoURL || undefined} className="object-cover" />
-                                <AvatarFallback className="font-bold bg-primary/10 text-primary">{staff.displayName?.charAt(0) || '?'}</AvatarFallback>
-                            </Avatar>
-                            <div className="flex-1 min-w-0">
-                                <p className="font-bold text-sm truncate">{staff.displayName}</p>
-                                <p className="text-[10px] text-muted-foreground uppercase font-black tracking-tight">{staff.jobTitle || 'Technician'}</p>
-                                <Badge variant="outline" className={cn(
-                                    "mt-1 text-[8px] h-4 uppercase font-black px-1 border-none bg-primary/10 text-primary"
-                                )}>
-                                    Field Staff
-                                </Badge>
+            <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+                    <CardTitle className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                        <div className="p-1.5 rounded-lg bg-emerald-50 text-[#52ab76]">
+                            <Users className="h-4 w-4" />
+                        </div>
+                        Verified Technical Deployment Team
+                    </CardTitle>
+                </CardHeader>
+                <CardContent className="p-4 sm:p-5">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+                        {staffMembers.map((staff) => (
+                            <div key={staff.uid} className="rounded-xl border border-gray-100 bg-[#fafcfb] p-3.5 flex items-center gap-3">
+                                <Avatar className="h-11 w-11 border shadow-xs">
+                                    <AvatarImage src={staff.photoURL || undefined} className="object-cover" />
+                                    <AvatarFallback className="font-bold bg-emerald-100 text-[#2e5b3e]">{staff.displayName?.charAt(0) || '?'}</AvatarFallback>
+                                </Avatar>
+                                <div className="flex-1 min-w-0">
+                                    <p className="font-bold text-xs sm:text-sm truncate text-gray-900">{staff.displayName}</p>
+                                    <p className="text-[10px] text-gray-500 uppercase font-bold tracking-tight">{staff.jobTitle || 'Technician'}</p>
+                                    <Badge variant="outline" className="mt-1 text-[9px] h-4 uppercase font-bold px-1.5 bg-emerald-50 text-[#2e5b3e] border-emerald-200">
+                                        Field Staff
+                                    </Badge>
+                                </div>
                             </div>
-                        </CardContent>
-                    </Card>
-                ))}
-                {staffMembers.length === 0 && (
-                    <div className="col-span-full p-8 text-center border border-dashed rounded-lg text-muted-foreground italic text-sm">
-                        No technical staff members have recorded work in the daily logs for this project yet.
+                        ))}
+                        {staffMembers.length === 0 && (
+                            <div className="col-span-full p-6 text-center text-gray-500 italic text-xs">
+                                No technical staff members have recorded work in the daily logs for this project yet.
+                            </div>
+                        )}
                     </div>
-                )}
-            </div>
-        </section>
-
-        {/* Executive Summary Cards */}
-        <section>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                {[
-                    { label: 'Total Tasks', value: allTasks.length, icon: <ClipboardCheck className="text-primary" /> },
-                    { label: 'Completed Qty', value: `${totalQuantityDone} / ${totalQuantity}`, icon: <UserCheck className="text-green-600" /> },
-                    { label: 'Hours Logged', value: totalHoursLogged.toFixed(2), icon: <Clock className="text-blue-600" /> },
-                    { label: 'Avg Est. Hours', value: totalHoursRequired.toFixed(2), icon: <History className="text-orange-600" /> },
-                ].map((stat, i) => (
-                    <Card key={i} className="bg-muted/5 shadow-none border">
-                        <CardContent className="p-4 flex items-center gap-4">
-                            <div className="h-10 w-10 rounded-lg bg-background border flex items-center justify-center">
-                                {stat.icon}
-                            </div>
-                            <div>
-                                <p className="text-[9px] font-black uppercase text-muted-foreground tracking-widest">{stat.label}</p>
-                                <p className="text-xl font-black mt-0.5">{stat.value}</p>
-                            </div>
-                        </CardContent>
-                    </Card>
-                ))}
-            </div>
+                </CardContent>
+            </Card>
         </section>
 
         {/* Task Breakdown Section */}
-        <section className="space-y-6">
-            <div className="flex items-center gap-2 mb-3 border-b border-primary/20 pb-1">
-                <History className="h-5 w-5 text-primary" />
-                <h3 className="text-sm font-black uppercase tracking-widest text-primary">Technical deliverable status</h3>
+        <section className="space-y-4">
+            <div className="flex items-center gap-2">
+                <ClipboardCheck className="h-4 w-4 text-[#2e5b3e]" />
+                <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#2e5b3e]">Technical Deliverable Status</h3>
             </div>
             {project.allowMultipleSites ? (
                 project.projectSites?.map(site => (
-                    <div key={site.id} className="space-y-4 break-inside-avoid">
-                        <div className="flex items-center gap-3">
-                            <h4 className="font-black text-base uppercase tracking-tight text-foreground/80">{site.name}</h4>
-                            <Badge variant="outline" className="text-[9px] font-bold uppercase px-1.5 h-5 bg-background shadow-sm">Site Partition</Badge>
+                    <div key={site.id} className="space-y-3 break-inside-avoid">
+                        <div className="flex items-center gap-2.5">
+                            <h4 className="font-bold text-sm uppercase tracking-tight text-gray-900">{site.name}</h4>
+                            <Badge variant="outline" className="text-[10px] font-bold uppercase px-2 h-5 bg-emerald-50 text-[#2e5b3e] border-emerald-200">Site Partition</Badge>
                         </div>
                         {site.workScopes?.map(scope => (
-                            <Card key={scope.id} className="shadow-none border overflow-hidden">
-                                <CardHeader className="py-2 px-4 bg-muted/20 border-b">
-                                    <CardTitle className="text-xs font-black uppercase tracking-widest">{scope.name}</CardTitle>
+                            <Card key={scope.id} className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                                <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+                                    <CardTitle className="text-xs font-bold uppercase tracking-wider text-gray-900">{scope.name}</CardTitle>
                                 </CardHeader>
                                 <CardContent className="p-0">
                                     {renderTaskTable(scope.tasks)}
@@ -312,9 +349,9 @@ export default function ProjectReportDetailPage() {
                 ))
             ) : (
                 project.workScopes?.map(scope => (
-                    <Card key={scope.id} className="shadow-none border overflow-hidden break-inside-avoid">
-                        <CardHeader className="py-3 px-6 bg-muted/20 border-b">
-                            <CardTitle className="text-sm font-black uppercase tracking-widest">{scope.name}</CardTitle>
+                    <Card key={scope.id} className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white break-inside-avoid">
+                        <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+                            <CardTitle className="text-xs sm:text-sm font-bold uppercase tracking-wider text-gray-900">{scope.name}</CardTitle>
                         </CardHeader>
                         <CardContent className="p-0">
                             {renderTaskTable(scope.tasks)}
@@ -326,58 +363,66 @@ export default function ProjectReportDetailPage() {
 
         {/* Chronological Service Log */}
         <section className="break-inside-avoid">
-            <div className="flex items-center gap-2 mb-3 border-b border-primary/20 pb-1">
-                <History className="h-5 w-5 text-primary" />
-                <h3 className="text-sm font-black uppercase tracking-widest text-primary">Chronological Service Audit Log</h3>
-            </div>
-            {serviceHistory.length > 0 ? (
-                <div className="rounded-md border overflow-hidden">
-                    <Table>
-                        <TableHeader className="bg-muted/50">
-                            <TableRow>
-                                <TableHead className="w-[120px]">Service Date</TableHead>
-                                <TableHead className="w-[100px]">Site Context</TableHead>
-                                <TableHead className="w-[100px]">Hours</TableHead>
-                                <TableHead>Deployed Staff</TableHead>
-                                <TableHead>Activity Details</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {serviceHistory.map((log) => (
-                                <TableRow key={log.id} className="hover:bg-muted/10">
-                                    <TableCell className="font-bold text-xs">{format(new Date(log.date), 'MMM dd, yyyy')}</TableCell>
-                                    <TableCell className="text-[10px] font-black uppercase text-primary">{(log as any).siteName || 'Main Site'}</TableCell>
-                                    <TableCell className="font-black text-sm">{log.hours.toFixed(2)}</TableCell>
-                                    <TableCell>
-                                        <div className="flex flex-wrap gap-1">
-                                            {parseSafeArray(log.users).map((u: any, idx: number) => (
-                                                <Badge key={u?.uid || u?.id || idx} variant="outline" className="text-[8px] font-bold h-4 px-1">{u?.displayName || u?.name || 'User'}</Badge>
-                                            ))}
-                                        </div>
-                                    </TableCell>
-                                    <TableCell className="text-[10px] italic text-muted-foreground leading-tight">
-                                        {parseSafeArray(log.loggedTasks).map((lt: any, i: number) => {
-                                            const task = allTasks.find(t => t.id === lt.taskId);
-                                            return (
-                                                <div key={i} className="py-0.5">
-                                                    • {task?.name || 'Unknown Task'} ({lt.quantityDone} units)
+            <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+                    <CardTitle className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                        <div className="p-1.5 rounded-lg bg-emerald-50 text-[#52ab76]">
+                            <History className="h-4 w-4" />
+                        </div>
+                        Chronological Service Audit Log
+                    </CardTitle>
+                </CardHeader>
+                <CardContent className="p-0">
+                    {serviceHistory.length > 0 ? (
+                        <div className="overflow-x-auto">
+                            <Table>
+                                <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
+                                    <TableRow className="hover:bg-transparent border-none">
+                                        <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 pl-4 w-[120px]">Service Date</TableHead>
+                                        <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 w-[120px]">Site Context</TableHead>
+                                        <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 w-[90px]">Hours</TableHead>
+                                        <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Deployed Staff</TableHead>
+                                        <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 pr-5">Activity Details</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {serviceHistory.map((log) => (
+                                        <TableRow key={log.id} className="border-b border-gray-100/80 hover:bg-[#f8fbf9] transition-colors">
+                                            <TableCell className="py-3 pl-4 font-bold text-xs">{format(new Date(log.date), 'MMM dd, yyyy')}</TableCell>
+                                            <TableCell className="py-3 text-[10px] font-bold uppercase text-[#2e5b3e]">{(log as any).siteName || 'Main Site'}</TableCell>
+                                            <TableCell className="py-3 font-extrabold text-xs sm:text-sm">{log.hours.toFixed(2)}</TableCell>
+                                            <TableCell className="py-3">
+                                                <div className="flex flex-wrap gap-1">
+                                                    {parseSafeArray(log.users).map((u: any, idx: number) => (
+                                                        <Badge key={u?.uid || u?.id || idx} variant="outline" className="text-[9px] font-bold h-5 px-1.5">{u?.displayName || u?.name || 'User'}</Badge>
+                                                    ))}
                                                 </div>
-                                            );
-                                        })}
-                                    </TableCell>
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                </div>
-            ) : (
-                <div className="p-8 text-center bg-muted/5 rounded-lg border border-dashed text-xs text-muted-foreground">No service sessions recorded for this project yet.</div>
-            )}
+                                            </TableCell>
+                                            <TableCell className="py-3 pr-5 text-xs italic text-gray-500 leading-tight">
+                                                {parseSafeArray(log.loggedTasks).map((lt: any, i: number) => {
+                                                    const task = allTasks.find(t => t.id === lt.taskId);
+                                                    return (
+                                                        <div key={i} className="py-0.5">
+                                                            • {task?.name || 'Unknown Task'} ({lt.quantityDone} units)
+                                                        </div>
+                                                    );
+                                                })}
+                                            </TableCell>
+                                        </TableRow>
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        </div>
+                    ) : (
+                        <div className="p-8 text-center text-xs text-gray-500">No service sessions recorded for this project yet.</div>
+                    )}
+                </CardContent>
+            </Card>
         </section>
 
         {/* Acknowledgement Footer */}
         <div className="page-break" />
-        <section className="pt-12 mt-12 border-t-2 border-slate-100 relative">
+        <section className="hidden print:block pt-12 mt-12 border-t-2 border-slate-100 relative">
             <div className="grid grid-cols-2 gap-24 px-4">
                 <div className="space-y-16">
                     <div className="border-b border-slate-300 pb-2">
@@ -412,14 +457,15 @@ export default function ProjectReportDetailPage() {
 
   function renderTaskTable(tasks: any[]) {
       return (
-          <Table>
-                <TableHeader className="bg-muted/10">
-                    <TableRow className="h-10 hover:bg-transparent">
-                        <TableHead className="text-[8px] font-black uppercase px-6">Deliverable Task</TableHead>
-                        <TableHead className="text-[8px] font-black uppercase text-center">Status</TableHead>
-                        <TableHead className="text-[8px] font-black uppercase">Qty Metrics</TableHead>
-                        <TableHead className="text-[8px] font-black uppercase text-center">Efficiency (Hrs)</TableHead>
-                        <TableHead className="text-[8px] font-black uppercase text-right px-6 w-[180px]">Completion Progress</TableHead>
+          <div className="overflow-x-auto">
+            <Table>
+                <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
+                    <TableRow className="hover:bg-transparent border-none">
+                        <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 pl-4">Deliverable Task</TableHead>
+                        <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 text-center">Status</TableHead>
+                        <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Qty Metrics</TableHead>
+                        <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 text-center">Efficiency (Hrs)</TableHead>
+                        <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 text-right pr-5 w-[180px]">Completion Progress</TableHead>
                     </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -428,41 +474,42 @@ export default function ProjectReportDetailPage() {
                         const progress = (task.quantity ?? 0) > 0 ? ((task.quantityDone ?? 0) / task.quantity!) * 100 : (task.status === 'Done' ? 100 : 0);
 
                         return (
-                        <TableRow key={task.id} className="h-12 hover:bg-muted/5">
-                            <TableCell className="font-bold text-sm px-6">{task.name}</TableCell>
-                            <TableCell className="text-center">
-                                <Badge variant="outline" className={cn("h-5 text-[8px] font-black uppercase border-dashed", statusStyles[task.status])}>
+                        <TableRow key={task.id} className="border-b border-gray-100/80 hover:bg-[#f8fbf9] transition-colors">
+                            <TableCell className="py-3 pl-4 font-bold text-xs sm:text-sm text-gray-900">{task.name}</TableCell>
+                            <TableCell className="py-3 text-center">
+                                <Badge variant="outline" className={cn("h-5 text-[9px] font-bold uppercase", statusStyles[task.status])}>
                                     {task.status}
                                 </Badge>
                             </TableCell>
-                            <TableCell className="text-[11px] font-medium whitespace-nowrap">
-                                <span className="font-black text-primary">{task.quantityDone || 0}</span>
-                                <span className="mx-1 opacity-40">/</span>
-                                <span className="opacity-60">{task.quantity || 'N/A'}</span>
+                            <TableCell className="py-3 text-xs font-medium whitespace-nowrap">
+                                <span className="font-bold text-[#2e5b3e]">{task.quantityDone || 0}</span>
+                                <span className="mx-1 text-gray-400">/</span>
+                                <span className="text-gray-500">{task.quantity || 'N/A'}</span>
                             </TableCell>
-                            <TableCell className="text-center">
+                            <TableCell className="py-3 text-center">
                                 <div className="flex flex-col items-center">
                                     <span className="text-xs font-bold">{(task.loggedHours || 0).toFixed(2)}</span>
-                                    <span className="text-[7pt] text-muted-foreground font-black uppercase tracking-tighter">of {hoursRequired.toFixed(1)} est.</span>
+                                    <span className="text-[10px] text-gray-500 font-semibold">of {hoursRequired.toFixed(1)} est.</span>
                                 </div>
                             </TableCell>
-                            <TableCell className="text-right px-6">
+                            <TableCell className="py-3 pr-5 text-right">
                                 <div className="flex items-center gap-3">
                                     <div className="flex-1">
-                                        <Progress value={progress} className="h-1" />
+                                        <Progress value={progress} className="h-1.5" />
                                     </div>
-                                    <span className="text-[10px] font-black w-8 text-right text-primary">{progress.toFixed(0)}%</span>
+                                    <span className="text-[11px] font-bold w-8 text-right text-[#2e5b3e]">{progress.toFixed(0)}%</span>
                                 </div>
                             </TableCell>
                         </TableRow>
                         )
                     }) : (
                         <TableRow>
-                            <TableCell colSpan={5} className="text-center h-20 text-muted-foreground italic text-xs">No technical deliverables defined.</TableCell>
+                            <TableCell colSpan={5} className="text-center py-8 text-gray-500 italic text-xs">No technical deliverables defined.</TableCell>
                         </TableRow>
                     )}
                 </TableBody>
             </Table>
+          </div>
       );
   }
 }

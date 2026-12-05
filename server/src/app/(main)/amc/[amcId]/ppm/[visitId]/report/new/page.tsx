@@ -2,6 +2,7 @@
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -20,7 +21,7 @@ import { collection, doc, writeBatch } from 'firebase/firestore';
 import { useParams, useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, ClipboardList, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { AMC, InspectionItemStatus } from '@/lib/types';
@@ -283,118 +284,138 @@ export default function NewPpmReportPage() {
   const isActuallyLoading = isAmcLoading || isAuthLoading || canIssue === null;
 
   if (isActuallyLoading) {
-    return <Skeleton className="h-screen w-full" />;
+    return (
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <Skeleton className="h-24 w-full rounded-2xl" />
+        <Skeleton className="h-96 w-full rounded-xl" />
+      </div>
+    );
   }
 
   return (
-    <>
-      <Button variant="ghost" onClick={() => router.back()} className="mb-6">
-          <ArrowLeft />
-          Back
-      </Button>
-      <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle className="font-headline text-2xl">New PPM Report</CardTitle>
-              <CardDescription>
-                For AMC: {amc?.name} | Visit Date: {visit?.scheduledDate}
-                <br />
-                Site Type: <span className="font-semibold">{amc?.amcType === 'ADMCC' ? 'CCTV' : (amc?.siteType || 'CCTV')}</span>
-              </CardDescription>
-            </CardHeader>
-          </Card>
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+      <PageHeroBanner
+        title="New PPM Report"
+        subtitle={`AMC: ${amc?.name || 'N/A'} • Visit Date: ${visit?.scheduledDate || 'N/A'}`}
+        badge={amc?.amcType === 'ADMCC' ? 'CCTV' : (amc?.siteType || 'CCTV')}
+        icon={<ClipboardList className="h-5 w-5" />}
+        actions={
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => router.back()}
+            className="rounded-xl h-9 px-3.5 text-xs font-bold bg-white/10 hover:bg-white/20 text-white hover:text-white border-white/20"
+          >
+            <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+            Back
+          </Button>
+        }
+      />
 
+      <Form {...form}>
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
           {sortedCategories.map((category) => (
-            <div key={category} className="space-y-4">
-              <h3 className="text-xl font-headline font-bold pl-1 uppercase tracking-widest text-primary border-b pb-1">{category}</h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {groupedItems[category].map((field) => (
-                  <Card key={field.id} className="bg-muted/5 border shadow-sm group">
-                    <CardContent className="p-4 flex flex-col gap-3">
-                      <div className="flex items-center justify-between gap-4">
-                        <div className="min-w-0 flex-1">
-                            <p className="text-sm font-bold truncate text-foreground/90">{field.item}</p>
-                            <p className="text-[10px] text-muted-foreground uppercase font-medium mt-0.5">Status Check</p>
+            <Card key={category} className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+              <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-5 sm:px-6">
+                <CardTitle className="text-sm font-bold uppercase tracking-wider text-[#2e5b3e] flex items-center gap-2">
+                  <ClipboardList className="h-4 w-4 text-[#52ab76]" />
+                  {category}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-5 sm:p-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {groupedItems[category].map((field) => (
+                    <Card key={field.id} className="bg-gray-50/40 border border-gray-100 shadow-2xs rounded-xl group">
+                      <CardContent className="p-4 flex flex-col gap-3">
+                        <div className="flex items-center justify-between gap-4">
+                          <div className="min-w-0 flex-1">
+                              <p className="text-xs sm:text-sm font-bold truncate text-gray-900">{field.item}</p>
+                              <p className="text-[10px] text-gray-400 uppercase font-semibold tracking-wider mt-0.5">Status Check</p>
+                          </div>
+                          <div className="w-32 flex-shrink-0">
+                            <FormField
+                              control={form.control}
+                              name={`items.${field.originalIndex}.status`}
+                              render={({ field: selectField }) => (
+                                <Select onValueChange={selectField.onChange} value={selectField.value}>
+                                  <FormControl>
+                                    <SelectTrigger className="h-8 text-xs font-bold bg-white rounded-lg border-gray-200">
+                                      <SelectValue />
+                                    </SelectTrigger>
+                                  </FormControl>
+                                  <SelectContent>
+                                    {statuses.map(s => <SelectItem key={s} value={s} className="text-xs">{s}</SelectItem>)}
+                                  </SelectContent>
+                                </Select>
+                              )}
+                            />
+                          </div>
                         </div>
-                        <div className="w-32 flex-shrink-0">
-                          <FormField
-                            control={form.control}
-                            name={`items.${field.originalIndex}.status`}
-                            render={({ field: selectField }) => (
-                              <Select onValueChange={selectField.onChange} value={selectField.value}>
-                                <FormControl>
-                                  <SelectTrigger className="h-8 text-xs font-bold bg-background">
-                                    <SelectValue />
-                                  </SelectTrigger>
-                                </FormControl>
-                                <SelectContent>
-                                  {statuses.map(s => <SelectItem key={s} value={s} className="text-xs">{s}</SelectItem>)}
-                                </SelectContent>
-                              </Select>
-                            )}
-                          />
-                        </div>
-                      </div>
-                      <FormField
-                        control={form.control}
-                        name={`items.${field.originalIndex}.comment`}
-                        render={({ field: inputField }) => (
-                          <Input 
-                            {...inputField} 
-                            placeholder="Observations / Action Taken..." 
-                            className="text-xs h-8 bg-background border-dashed focus-visible:border-solid" 
-                          />
-                        )}
-                      />
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
-            </div>
+                        <FormField
+                          control={form.control}
+                          name={`items.${field.originalIndex}.comment`}
+                          render={({ field: inputField }) => (
+                            <Input 
+                              {...inputField} 
+                              placeholder="Observations / Action Taken..." 
+                              className="text-xs h-8 bg-white border-dashed border-gray-200 focus-visible:border-solid rounded-lg" 
+                            />
+                          )}
+                        />
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
           ))}
           
-           <Card>
-                <CardHeader>
-                    <CardTitle>Acknowledgement & Summary</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-6">
-                    <FormField
-                        control={form.control}
-                        name="clientRepresentativeName"
-                        render={({ field }) => (
-                        <FormItem>
-                            <FormLabel>Client Representative Name</FormLabel>
-                            <FormControl>
-                                <Input placeholder="Name of person acknowledging the service" {...field} />
-                            </FormControl>
-                            <FormMessage />
-                        </FormItem>
-                        )}
-                    />
-                    <FormField
-                        control={form.control}
-                        name="summary"
-                        render={({ field }) => (
-                        <FormItem>
-                            <FormLabel>Overall Summary & Recommendations (Optional)</FormLabel>
-                            <FormControl>
-                                <Textarea {...field} rows={5} placeholder="Provide a summary of the visit and any recommendations..." />
-                            </FormControl>
-                            <FormMessage />
-                        </FormItem>
-                        )}
-                    />
-                </CardContent>
-                <CardFooter className="justify-end">
-                    <Button type="submit" disabled={form.formState.isSubmitting}>
-                        {form.formState.isSubmitting ? 'Saving...' : 'Save Report'}
-                    </Button>
-                </CardFooter>
-            </Card>
+          <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-5 sm:px-6">
+              <CardTitle className="text-base font-bold text-gray-900">Acknowledgement &amp; Summary</CardTitle>
+              <CardDescription className="text-xs text-gray-500">Client representative sign-off and visit recommendations.</CardDescription>
+            </CardHeader>
+            <CardContent className="p-5 sm:p-6 space-y-5">
+              <FormField
+                control={form.control}
+                name="clientRepresentativeName"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-xs font-semibold text-gray-700">Client Representative Name</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Name of person acknowledging the service" {...field} className="h-9 text-xs rounded-lg border-gray-200" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="summary"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-xs font-semibold text-gray-700">Overall Summary &amp; Recommendations (Optional)</FormLabel>
+                    <FormControl>
+                      <Textarea {...field} rows={5} placeholder="Provide a summary of the visit and any recommendations..." className="text-xs rounded-lg border-gray-200" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </CardContent>
+            <CardFooter className="bg-[#fafcfb] border-t border-gray-100 py-3.5 px-5 sm:px-6 justify-end gap-3">
+              <Button type="button" variant="outline" size="sm" onClick={() => router.back()} className="h-9 text-xs font-semibold rounded-lg border-gray-200">
+                Cancel
+              </Button>
+              <Button type="submit" disabled={form.formState.isSubmitting} className="h-9 px-5 text-xs font-bold rounded-lg bg-[#52ab76] hover:bg-[#439663] text-white shadow-xs">
+                {form.formState.isSubmitting && <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />}
+                {form.formState.isSubmitting ? 'Saving...' : 'Save Report'}
+              </Button>
+            </CardFooter>
+          </Card>
 
         </form>
       </Form>
-    </>
+    </div>
   );
 }

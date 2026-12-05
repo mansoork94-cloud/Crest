@@ -553,6 +553,32 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun updateSiteDeviceCredentials(
+        siteId: String,
+        subcollection: String,
+        deviceId: String,
+        username: String,
+        password: String
+    ) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isActionBusy = true, errorMessage = null) }
+            api.updateSiteDeviceCredentials(siteId, subcollection, deviceId, username, password)
+                .onSuccess {
+                    val siteDetails = api.getSiteDetails().getOrElse { _uiState.value.siteDetails }
+                    _uiState.update {
+                        it.copy(
+                            isActionBusy = false,
+                            siteDetails = siteDetails,
+                            statusMessage = "Credentials updated"
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(isActionBusy = false, errorMessage = err.message) }
+                }
+        }
+    }
+
     fun updateTroubleshooting(
         id: String,
         status: String,

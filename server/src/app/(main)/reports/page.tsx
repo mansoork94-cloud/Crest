@@ -1,6 +1,6 @@
 'use client';
 
-import { PageHeroBanner } from '@/components/layout/page-hero-banner';
+import { PageHeroBanner, MatrixKpiCard, MatrixKpiGrid } from '@/components/layout/page-hero-banner';
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -418,7 +418,7 @@ export default function ReportsPage() {
   );
 
   return (
-    <div className="space-y-5 p-3 sm:p-5 max-w-[1400px] mx-auto pb-12 print:p-0 print:max-w-none">
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5 print:p-0 print:max-w-none">
       {/* Print-Only CREST Company Header */}
       <ReportPrintHeader
         title="Executive Operations Report"
@@ -431,6 +431,7 @@ export default function ReportsPage() {
       <PageHeroBanner
         title="Executive Reports & Analytics"
         subtitle="Live company-wide KPIs across Projects, Field Operations, AMC, Attendance, Tools & Sales."
+        badge={bounds.label}
         icon={<BarChart3 className="h-5 w-5" />}
         actions={
           <Button
@@ -445,7 +446,7 @@ export default function ReportsPage() {
       />
 
       {/* Date Range Filter Bar */}
-      <Card className="rounded-xl border border-gray-100 shadow-2xs bg-white print:hidden">
+      <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white print:hidden">
         <CardContent className="p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500 mr-1 flex items-center gap-1">
@@ -500,145 +501,107 @@ export default function ReportsPage() {
 
       {/* Executive KPI Strip */}
       {isProjectsLoading ? (
-        <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+        <MatrixKpiGrid className="lg:grid-cols-3">
           {[1, 2, 3, 4, 5, 6].map((i) => (
-            <Skeleton key={i} className="h-24 w-full rounded-xl" />
+            <Skeleton key={i} className="h-20 w-full rounded-xl" />
           ))}
-        </div>
+        </MatrixKpiGrid>
       ) : (
-        <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+        <MatrixKpiGrid className="lg:grid-cols-3">
           {canSeeOps && (
             <>
-              <Card className="border-gray-100 shadow-xs">
-                <CardContent className="p-4">
-                  <div className="flex items-center justify-between">
-                    <p className="text-[11px] font-bold uppercase text-gray-500">Projects Progress</p>
-                    <FolderKanban className="h-4 w-4 text-[#2e5b3e]" />
-                  </div>
-                  <p className="text-2xl font-extrabold text-gray-900 mt-1">{metrics.projectCompletionPct}%</p>
-                  <p className="text-[11px] text-gray-500">
-                    {metrics.projectsCount} projects • {metrics.doneProjectTasks}/{metrics.totalProjectTasks} deliverables done
-                  </p>
-                </CardContent>
-              </Card>
-
-              <Card className="border-gray-100 shadow-xs">
-                <CardContent className="p-4">
-                  <div className="flex items-center justify-between">
-                    <p className="text-[11px] font-bold uppercase text-gray-500">Field Operations</p>
-                    <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                  </div>
-                  <p className="text-2xl font-extrabold text-emerald-700 mt-1">{metrics.fieldPct}%</p>
-                  <p className="text-[11px] text-gray-500">
-                    {metrics.fieldDone}/{metrics.fieldTotal} completed (Tickets, Tasks, Visits, Insp.)
-                  </p>
-                </CardContent>
-              </Card>
-
-              <Card className="border-gray-100 shadow-xs">
-                <CardContent className="p-4">
-                  <div className="flex items-center justify-between">
-                    <p className="text-[11px] font-bold uppercase text-gray-500">AMC &amp; PPM Visits</p>
-                    <Wrench className="h-4 w-4 text-blue-600" />
-                  </div>
-                  <p className="text-2xl font-extrabold text-blue-700 mt-1">
-                    {metrics.ppmDone}/{metrics.ppmTotal}
-                  </p>
-                  <p className="text-[11px] text-gray-500">
-                    {metrics.amcCount} active AMCs • {metrics.ppmPct}% PPM completion
-                  </p>
-                </CardContent>
-              </Card>
-
-              <Card className="border-gray-100 shadow-xs">
-                <CardContent className="p-4">
-                  <div className="flex items-center justify-between">
-                    <p className="text-[11px] font-bold uppercase text-gray-500">Attendance &amp; Hours</p>
-                    <Clock className="h-4 w-4 text-amber-600" />
-                  </div>
-                  <p className="text-2xl font-extrabold text-gray-900 mt-1">{metrics.totalLoggedHours} hrs</p>
-                  <p className="text-[11px] text-gray-500">
-                    {metrics.attCount} check-ins recorded in period
-                  </p>
-                </CardContent>
-              </Card>
-
-              <Card className="border-gray-100 shadow-xs">
-                <CardContent className="p-4">
-                  <div className="flex items-center justify-between">
-                    <p className="text-[11px] font-bold uppercase text-gray-500">Tools &amp; Assets</p>
-                    <Package className="h-4 w-4 text-indigo-600" />
-                  </div>
-                  <p className="text-2xl font-extrabold text-indigo-700 mt-1">{metrics.toolsTotal}</p>
-                  <p className="text-[11px] text-gray-500">
-                    {metrics.toolsOnProjects} on projects • {metrics.toolsInCustody} in staff custody • {metrics.toolsInStore} in store
-                  </p>
-                </CardContent>
-              </Card>
+              <MatrixKpiCard
+                label={`Projects (${metrics.doneProjectTasks}/${metrics.totalProjectTasks} Tasks)`}
+                value={`${metrics.projectCompletionPct}%`}
+                icon={<FolderKanban className="h-4.5 w-4.5" />}
+                valueClassName="text-[#2e5b3e]"
+              />
+              <MatrixKpiCard
+                label={`Field Ops (${metrics.fieldDone}/${metrics.fieldTotal})`}
+                value={`${metrics.fieldPct}%`}
+                icon={<CheckCircle2 className="h-4.5 w-4.5" />}
+                valueClassName="text-emerald-700"
+                iconBgClassName="bg-emerald-50 text-emerald-600"
+              />
+              <MatrixKpiCard
+                label={`AMC PPM (${metrics.amcCount} AMCs • ${metrics.ppmPct}%)`}
+                value={`${metrics.ppmDone}/${metrics.ppmTotal}`}
+                icon={<Wrench className="h-4.5 w-4.5" />}
+                valueClassName="text-blue-700"
+                iconBgClassName="bg-blue-50 text-blue-600"
+              />
+              <MatrixKpiCard
+                label={`Attendance (${metrics.attCount} Check-Ins)`}
+                value={`${metrics.totalLoggedHours} hrs`}
+                icon={<Clock className="h-4.5 w-4.5" />}
+                iconBgClassName="bg-amber-50 text-amber-600"
+              />
+              <MatrixKpiCard
+                label={`Tools (${metrics.toolsOnProjects} Proj • ${metrics.toolsInCustody} Staff)`}
+                value={metrics.toolsTotal}
+                icon={<Package className="h-4.5 w-4.5" />}
+                valueClassName="text-indigo-700"
+                iconBgClassName="bg-indigo-50 text-indigo-600"
+              />
             </>
           )}
 
           {canSeeSales && (
-            <Card className="border-gray-100 shadow-xs">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <p className="text-[11px] font-bold uppercase text-gray-500">Sales &amp; Clients</p>
-                  <TrendingUp className="h-4 w-4 text-purple-600" />
-                </div>
-                <p className="text-2xl font-extrabold text-purple-700 mt-1">{metrics.enqCount}</p>
-                <p className="text-[11px] text-gray-500">
-                  Enquiries • {metrics.fuCount} follow-ups • {metrics.clientsCount} clients
-                </p>
-              </CardContent>
-            </Card>
+            <MatrixKpiCard
+              label={`Sales (${metrics.fuCount} Follow-ups • ${metrics.clientsCount} Clients)`}
+              value={metrics.enqCount}
+              icon={<TrendingUp className="h-4.5 w-4.5" />}
+              valueClassName="text-purple-700"
+              iconBgClassName="bg-purple-50 text-purple-600"
+            />
           )}
-        </div>
+        </MatrixKpiGrid>
       )}
 
       {/* Executive Analytical Tabs (Operations Roles) */}
       {canSeeOps && !isSalesOnly && (
-        <Card className="rounded-xl border border-gray-100 shadow-sm bg-white overflow-hidden">
+        <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
           <Tabs defaultValue="executive" className="w-full">
-            <div className="px-4 pt-3 border-b border-gray-100 flex items-center justify-between gap-2 print:hidden">
-              <TabsList className="bg-emerald-50/70 p-1 rounded-xl h-auto flex flex-wrap gap-1">
+            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5 print:hidden">
+              <TabsList className="bg-gray-100/70 p-1 rounded-xl h-9.5 border border-gray-200/50 w-full sm:w-auto overflow-x-auto justify-start">
                 <TabsTrigger
                   value="executive"
-                  className="rounded-lg text-xs font-bold data-[state=active]:bg-[#2e5b3e] data-[state=active]:text-white px-3.5 py-1.5"
+                  className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 gap-1.5 transition-all"
                 >
                   Executive Matrix
                 </TabsTrigger>
                 <TabsTrigger
                   value="field"
-                  className="rounded-lg text-xs font-bold data-[state=active]:bg-[#2e5b3e] data-[state=active]:text-white px-3.5 py-1.5"
+                  className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 gap-1.5 transition-all"
                 >
                   Field Operations
                 </TabsTrigger>
                 <TabsTrigger
                   value="staff"
-                  className="rounded-lg text-xs font-bold data-[state=active]:bg-[#2e5b3e] data-[state=active]:text-white px-3.5 py-1.5"
+                  className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 gap-1.5 transition-all"
                 >
                   Attendance &amp; Staff Hours
                 </TabsTrigger>
                 <TabsTrigger
                   value="tools"
-                  className="rounded-lg text-xs font-bold data-[state=active]:bg-[#2e5b3e] data-[state=active]:text-white px-3.5 py-1.5"
+                  className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 gap-1.5 transition-all"
                 >
                   Tools &amp; Assets
                 </TabsTrigger>
               </TabsList>
-            </div>
+            </CardHeader>
 
             {/* TAB 1: EXECUTIVE MATRIX */}
             <TabsContent value="executive" className="m-0">
               <Table>
-                <TableHeader className="bg-[#edf6f0]">
-                  <TableRow className="hover:bg-transparent">
-                    <TableHead className="text-[11px] font-bold uppercase text-[#2e5b3e] pl-4">Module</TableHead>
-                    <TableHead className="text-[11px] font-bold uppercase text-[#2e5b3e] text-right">Total</TableHead>
-                    <TableHead className="text-[11px] font-bold uppercase text-[#2e5b3e] text-right">Completed</TableHead>
-                    <TableHead className="text-[11px] font-bold uppercase text-[#2e5b3e] text-right">Open / Pending</TableHead>
-                    <TableHead className="text-[11px] font-bold uppercase text-[#2e5b3e] w-48">Completion Rate</TableHead>
-                    <TableHead className="text-[11px] font-bold uppercase text-[#2e5b3e] text-right pr-4 print:hidden">View</TableHead>
+                <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
+                  <TableRow className="hover:bg-transparent border-none">
+                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 pl-4">Module</TableHead>
+                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 text-right">Total</TableHead>
+                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 text-right">Completed</TableHead>
+                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 text-right">Open / Pending</TableHead>
+                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 w-48">Completion Rate</TableHead>
+                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 text-right pr-4 print:hidden">View</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -765,14 +728,14 @@ export default function ReportsPage() {
             {/* TAB 3: ATTENDANCE & STAFF HOURS */}
             <TabsContent value="staff" className="m-0">
               <Table>
-                <TableHeader className="bg-[#edf6f0]">
-                  <TableRow className="hover:bg-transparent">
-                    <TableHead className="text-[11px] font-bold uppercase text-[#2e5b3e] pl-4">Staff Member</TableHead>
-                    <TableHead className="text-[11px] font-bold uppercase text-[#2e5b3e]">Role</TableHead>
-                    <TableHead className="text-[11px] font-bold uppercase text-[#2e5b3e] text-right">Check-Ins</TableHead>
-                    <TableHead className="text-[11px] font-bold uppercase text-[#2e5b3e] text-right">Project Hours</TableHead>
-                    <TableHead className="text-[11px] font-bold uppercase text-[#2e5b3e] text-right">Tools Held</TableHead>
-                    <TableHead className="text-[11px] font-bold uppercase text-[#2e5b3e] text-right pr-4 print:hidden">Detail</TableHead>
+                <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
+                  <TableRow className="hover:bg-transparent border-none">
+                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 pl-4">Staff Member</TableHead>
+                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Role</TableHead>
+                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 text-right">Check-Ins</TableHead>
+                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 text-right">Project Hours</TableHead>
+                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 text-right">Tools Held</TableHead>
+                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 text-right pr-4 print:hidden">Detail</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -838,7 +801,7 @@ export default function ReportsPage() {
         <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
           {drilldownReports.map((report) => (
             <Link href={report.href} key={report.title} className="block group">
-              <Card className="h-full border-gray-100 hover:border-[#52ab76] hover:shadow-md transition-all bg-white">
+              <Card className="h-full rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white hover:border-[#52ab76] hover:shadow-md transition-all">
                 <CardHeader className="p-4 flex flex-row items-start gap-3.5 space-y-0">
                   <div className="p-2.5 rounded-xl bg-emerald-50 text-[#2e5b3e] group-hover:bg-[#2e5b3e] group-hover:text-white transition-colors shrink-0">
                     <report.icon className="h-5 w-5" />

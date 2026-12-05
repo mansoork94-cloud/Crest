@@ -1298,6 +1298,16 @@ function CrestAppRoot() {
                 setIsBusy(false);
               }
             }}
+            onUpdateSiteDeviceCredentials={async (siteId, subcollection, deviceId, username, password) => {
+              setIsBusy(true);
+              try {
+                await crestApi.updateSiteDeviceCredentials(siteId, subcollection, deviceId, username, password);
+                await loadAllData(user, true);
+                showToast('Credentials updated');
+              } finally {
+                setIsBusy(false);
+              }
+            }}
           />
         )}
       </View>

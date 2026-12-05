@@ -66,7 +66,7 @@ export default function SiteVisitPage() {
   const [selectedSiteVisitIds, setSelectedSiteVisitIds] = useState<string[]>([]);
   const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
-  const [activeTab, setActiveTab] = useState('all');
+  const [activeTab, setActiveTab] = useState('planned');
 
   type SortableKey = keyof SiteVisit;
   const [sortConfig, setSortConfig] = useState<{ key: SortableKey; direction: 'ascending' | 'descending' } | null>({

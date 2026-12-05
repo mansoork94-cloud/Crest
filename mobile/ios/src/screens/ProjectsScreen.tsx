@@ -2,6 +2,7 @@ import React, { useMemo, useState, useEffect } from 'react';
 import {
   View,
   Text,
+  Image,
   ScrollView,
   TextInput,
   TouchableOpacity,
@@ -112,16 +113,29 @@ export function ProjectsScreen({
     }
   };
 
+  const [statusFilter, setStatusFilter] = useState<'Active' | 'Completed' | 'All'>('Active');
+
+  const activeCount = useMemo(() => projects.filter((p) => p.progressPercent < 100).length, [projects]);
+  const doneCount = useMemo(() => projects.filter((p) => p.progressPercent >= 100).length, [projects]);
+
   const filtered = useMemo(() => {
-    if (!search.trim()) return projects;
-    const q = search.toLowerCase();
-    return projects.filter(
-      (p) =>
+    const q = search.trim().toLowerCase();
+    return projects.filter((p) => {
+      const matchesStatus =
+        statusFilter === 'Active'
+          ? p.progressPercent < 100
+          : statusFilter === 'Completed'
+            ? p.progressPercent >= 100
+            : true;
+      if (!matchesStatus) return false;
+      if (!q) return true;
+      return (
         p.name.toLowerCase().includes(q) ||
         p.clientName.toLowerCase().includes(q) ||
         p.category.toLowerCase().includes(q)
-    );
-  }, [projects, search]);
+      );
+    });
+  }, [projects, search, statusFilter]);
 
   if (selectedProject) {
     return (
@@ -158,6 +172,44 @@ export function ProjectsScreen({
                 <Text style={styles.projClient}>
                   {selectedProject.clientName || 'No Client'}
                 </Text>
+                {selectedProject.leadName ? (() => {
+                  const resolvedPhoto =
+                    selectedProject.leadPhotoUrl ||
+                    staffUsers.find(
+                      (u) =>
+                        u.displayName?.toLowerCase() === selectedProject.leadName?.toLowerCase() ||
+                        u.email?.toLowerCase() === selectedProject.leadName?.toLowerCase()
+                    )?.photoURL ||
+                    null;
+                  return (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
+                    {resolvedPhoto ? (
+                      <Image
+                        source={{ uri: resolvedPhoto }}
+                        style={{ width: 48, height: 48, borderRadius: 24, borderWidth: 2, borderColor: Colors.green }}
+                      />
+                    ) : (
+                      <View
+                        style={{
+                          width: 48,
+                          height: 48,
+                          borderRadius: 24,
+                          backgroundColor: Colors.mintBg,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <Text style={{ fontSize: 16, fontWeight: '800', color: Colors.forest }}>
+                          {selectedProject.leadName[0]?.toUpperCase() || 'L'}
+                        </Text>
+                      </View>
+                    )}
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: Colors.forest }} numberOfLines={1}>
+                      Project Lead: {selectedProject.leadName}
+                    </Text>
+                  </View>
+                  );
+                })() : null}
               </View>
               <View style={styles.catPill}>
                 <Text style={styles.catPillText}>{selectedProject.category}</Text>
@@ -301,16 +353,44 @@ export function ProjectsScreen({
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.kpiRow}>
           <KpiMiniCard label="Total" value={String(projects.length)} style={{ flex: 1 }} />
-          <KpiMiniCard
-            label="Active"
-            value={String(projects.filter((p) => p.progressPercent < 100).length)}
-            style={{ flex: 1 }}
-          />
-          <KpiMiniCard
-            label="Done"
-            value={String(projects.filter((p) => p.progressPercent >= 100).length)}
-            style={{ flex: 1 }}
-          />
+          <KpiMiniCard label="Active" value={String(activeCount)} style={{ flex: 1 }} />
+          <KpiMiniCard label="Done" value={String(doneCount)} style={{ flex: 1 }} />
+        </View>
+
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          {(
+            [
+              ['Active', activeCount],
+              ['Completed', doneCount],
+              ['All', projects.length],
+            ] as const
+          ).map(([label, count]) => {
+            const active = statusFilter === label;
+            return (
+              <TouchableOpacity
+                key={label}
+                onPress={() => setStatusFilter(label)}
+                style={{
+                  paddingHorizontal: 12,
+                  paddingVertical: 6,
+                  borderRadius: 10,
+                  borderWidth: 1,
+                  borderColor: active ? Colors.green : '#E5E7EB',
+                  backgroundColor: active ? Colors.mintBg : '#FFFFFF',
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 11,
+                    fontWeight: '700',
+                    color: active ? Colors.forest : Colors.textMuted,
+                  }}
+                >
+                  {label} ({count})
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
         </View>
 
         <View style={styles.searchWrap}>
@@ -348,6 +428,44 @@ export function ProjectsScreen({
                     <Text style={styles.projClient}>
                       {project.clientName || 'No Client'}
                     </Text>
+                    {project.leadName ? (() => {
+                      const resolvedPhoto =
+                        project.leadPhotoUrl ||
+                        staffUsers.find(
+                          (u) =>
+                            u.displayName?.toLowerCase() === project.leadName?.toLowerCase() ||
+                            u.email?.toLowerCase() === project.leadName?.toLowerCase()
+                        )?.photoURL ||
+                        null;
+                      return (
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
+                        {resolvedPhoto ? (
+                          <Image
+                            source={{ uri: resolvedPhoto }}
+                            style={{ width: 42, height: 42, borderRadius: 21, borderWidth: 2, borderColor: Colors.green }}
+                          />
+                        ) : (
+                          <View
+                            style={{
+                              width: 42,
+                              height: 42,
+                              borderRadius: 21,
+                              backgroundColor: Colors.mintBg,
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}
+                          >
+                            <Text style={{ fontSize: 14, fontWeight: '800', color: Colors.forest }}>
+                              {project.leadName[0]?.toUpperCase() || 'L'}
+                            </Text>
+                          </View>
+                        )}
+                        <Text style={{ fontSize: 11, fontWeight: '700', color: Colors.forest }} numberOfLines={1}>
+                          Lead: {project.leadName}
+                        </Text>
+                      </View>
+                      );
+                    })() : null}
                   </View>
                   <View style={styles.catPill}>
                     <Text style={styles.catPillText}>{project.category}</Text>

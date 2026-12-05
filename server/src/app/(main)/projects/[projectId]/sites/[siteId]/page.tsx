@@ -4,7 +4,9 @@ import { useProjects } from '@/context/projects-context';
 import { useParams, useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { ArrowLeft, Edit, FolderKanban, LayoutGrid, Clock, PlusCircle, Trash2, Loader2, Info, Lock } from 'lucide-react';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { PageHeroBanner, MatrixKpiCard, MatrixKpiGrid } from '@/components/layout/page-hero-banner';
+import { ArrowLeft, Edit, FolderKanban, LayoutGrid, Clock, PlusCircle, Trash2, Loader2, Lock, CheckCircle2, Activity, ListTodo } from 'lucide-react';
 import Link from 'next/link';
 import { useAuth } from '@/firebase';
 import WorkScopeList from '@/components/work-scopes/work-scope-list';
@@ -99,8 +101,44 @@ export default function ProjectSiteDashboardPage() {
     }
   };
 
-  if (isLoading) return <Skeleton className="h-screen w-full" />;
-  if (!project || !site) return <div className="p-12 text-center">Site not found.</div>;
+  if (isLoading) {
+    return (
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <Skeleton className="h-24 w-full rounded-2xl" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {[1, 2, 3, 4].map((i) => (
+            <Skeleton key={i} className="h-20 rounded-xl" />
+          ))}
+        </div>
+        <Skeleton className="h-80 w-full rounded-xl" />
+      </div>
+    );
+  }
+  if (!project || !site) {
+    return (
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <PageHeroBanner
+          title="Site Not Found"
+          subtitle="The requested project site could not be located."
+          icon={<LayoutGrid className="h-5 w-5" />}
+          actions={
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => router.push(`/projects/${projectId}`)}
+              className="rounded-xl px-3.5 h-9 text-xs font-bold bg-white/15 hover:bg-white/25 text-white border border-white/20 shadow-xs gap-1.5"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back to Project
+            </Button>
+          }
+        />
+        <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+          <CardContent className="p-6 text-sm text-gray-600 text-center">Site not found.</CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   const siteAsProject = {
     ...project,
@@ -112,121 +150,195 @@ export default function ProjectSiteDashboardPage() {
     groupWorkLogs: site.groupWorkLogs || [],
   };
 
+  const siteScopes = site.workScopes || [];
+  const allSiteTasks = siteScopes.flatMap(ws => (ws && Array.isArray(ws.tasks)) ? ws.tasks : []);
+  const doneTasksCount = allSiteTasks.filter(t => t?.status === 'Done').length;
+  const siteTotalQty = allSiteTasks.reduce((acc, t) => acc + (t?.quantity || 0), 0);
+  const siteDoneQty = allSiteTasks.reduce((acc, t) => acc + (t?.quantityDone || 0), 0);
+  const siteProgress = siteTotalQty > 0
+    ? Math.min(100, Math.round((siteDoneQty / siteTotalQty) * 100))
+    : (allSiteTasks.length > 0 && doneTasksCount === allSiteTasks.length ? 100 : 0);
+  const totalHoursLogged = (site.groupWorkLogs || []).reduce((acc, log) => acc + (Number(log.hours) || 0), 0);
+
   return (
-    <div className="flex flex-col h-full">
-      <header className="bg-card border-b p-4 sm:p-6">
-        <div className="max-w-7xl mx-auto">
-          <div className="flex items-center gap-2 mb-4">
-              <Button variant="ghost" size="sm" onClick={() => router.push(`/projects/${project.id}`)}>
-                  <ArrowLeft className="mr-2 h-4 w-4" /> Back to {project.name}
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+      <PageHeroBanner
+        title={site.name}
+        subtitle={site.description || `Operational site under ${project.name}`}
+        badge={project.name}
+        icon={<LayoutGrid className="h-5 w-5" />}
+        actions={
+          <>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => router.push(`/projects/${project.id}`)}
+              className="rounded-xl px-3.5 h-9 text-xs font-bold bg-white/15 hover:bg-white/25 text-white border border-white/20 shadow-xs gap-1.5"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back to {project.name}
+            </Button>
+            {canManage && (
+              <>
+                <Button
+                  asChild
+                  size="sm"
+                  className="rounded-xl px-3.5 h-9 text-xs font-bold bg-white/15 hover:bg-white/25 text-white border border-white/20 shadow-xs gap-1.5"
+                >
+                  <Link href={`/projects/${projectId}/sites/${siteId}/edit`}>
+                    <Edit className="h-3.5 w-3.5" />
+                    Edit Site Meta
+                  </Link>
+                </Button>
+                <AlertDialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
+                  <AlertDialogTrigger asChild>
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="rounded-xl px-3.5 h-9 text-xs font-bold bg-rose-500/90 hover:bg-rose-600 text-white border border-rose-400/40 shadow-xs gap-1.5"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Delete Site
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>{hasHistory ? 'Deletion Restricted' : 'Permanently Delete Site?'}</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        {hasHistory ? (
+                          <div className="space-y-4">
+                            <div className="flex items-start gap-2 p-3 bg-destructive/5 rounded-lg border border-destructive/10 text-destructive text-sm font-medium">
+                              <Lock className="h-4 w-4 mt-0.5" />
+                              <p>This site contains <strong>Site Activity History</strong> (Daily Logs) and cannot be deleted.</p>
+                            </div>
+                            <p>To preserve audit integrity and accurate project accounting, sites with work history must remain part of the project record.</p>
+                          </div>
+                        ) : (
+                          <>
+                            This will remove &quot;{site.name}&quot; from the project. This action cannot be undone.
+                          </>
+                        )}
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+                      {!hasHistory && (
+                        <AlertDialogAction
+                          onClick={(e) => { e.preventDefault(); handleDeleteSite(); }}
+                          className={cn(buttonVariants({ variant: 'destructive' }), 'font-bold')}
+                          disabled={isDeleting}
+                        >
+                          {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                          Delete Site
+                        </AlertDialogAction>
+                      )}
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+              </>
+            )}
+            {canLogWork && (
+              <Button
+                asChild
+                size="sm"
+                className="rounded-xl px-4 h-9 text-xs font-bold bg-white text-[#1d442d] hover:bg-emerald-50 shadow-xs gap-1.5"
+              >
+                <Link href={`/projects/${projectId}/sites/${siteId}/group-tasks`}>
+                  <PlusCircle className="h-3.5 w-3.5" />
+                  Daily Task Entry
+                </Link>
               </Button>
+            )}
+          </>
+        }
+      />
+
+      <MatrixKpiGrid>
+        <MatrixKpiCard
+          label="Site Progress"
+          value={`${siteProgress}%`}
+          valueClassName="text-[#2e5b3e]"
+          icon={<Activity className="h-4.5 w-4.5" />}
+        />
+        <MatrixKpiCard
+          label="Work Scopes"
+          value={siteScopes.length}
+          iconBgClassName="bg-indigo-50 text-indigo-600"
+          valueClassName="text-indigo-700"
+          icon={<FolderKanban className="h-4.5 w-4.5" />}
+        />
+        <MatrixKpiCard
+          label="Tasks Completed"
+          value={`${doneTasksCount} / ${allSiteTasks.length}`}
+          iconBgClassName="bg-emerald-50 text-[#52ab76]"
+          icon={<CheckCircle2 className="h-4.5 w-4.5" />}
+        />
+        <MatrixKpiCard
+          label="Hours Logged"
+          value={`${totalHoursLogged.toFixed(1)} hrs`}
+          iconBgClassName="bg-amber-50 text-amber-600"
+          valueClassName="text-amber-700"
+          icon={<Clock className="h-4.5 w-4.5" />}
+        />
+      </MatrixKpiGrid>
+
+      <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+        <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="p-2 rounded-xl bg-[#edf6f0] text-[#2e5b3e]">
+                <ListTodo className="h-4 w-4" />
+              </div>
+              <div>
+                <CardTitle className="text-base font-bold text-gray-900">Site Deliverables</CardTitle>
+                <CardDescription className="text-xs text-gray-500">
+                  Manage work scopes and task completion targets for {site.name}.
+                </CardDescription>
+              </div>
+            </div>
+            {canManage && (
+              <Button asChild size="sm" className="rounded-xl h-8 px-3.5 text-xs font-bold bg-[#52ab76] hover:bg-[#439663] text-white shadow-2xs gap-1.5">
+                <Link href={`/projects/${projectId}/sites/${siteId}/work-scopes/new`}>
+                  <PlusCircle className="h-3.5 w-3.5" />
+                  Add Work Scope
+                </Link>
+              </Button>
+            )}
           </div>
-          
-          <div className="flex flex-col sm:flex-row gap-4 justify-between items-start">
+        </CardHeader>
+        <CardContent className="p-4 sm:p-5">
+          <WorkScopeList
+            project={siteAsProject as any}
+            onDeleteWorkScopes={handleDeleteWorkScopes}
+            canManage={canManage}
+          />
+        </CardContent>
+      </Card>
+
+      <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+        <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+          <div className="flex items-center gap-2.5">
+            <div className="p-2 rounded-xl bg-amber-50 text-amber-600">
+              <Clock className="h-4 w-4" />
+            </div>
             <div>
-              <h1 className="text-3xl font-headline font-bold text-foreground flex items-center gap-3">
-                  <LayoutGrid className="text-primary h-7 w-7" /> {site.name}
-              </h1>
-              <p className="mt-1 text-muted-foreground max-w-2xl">{site.description}</p>
-            </div>
-            <div className="flex items-center gap-3 flex-shrink-0">
-               {canManage && (
-                 <>
-                   <Button asChild variant="outline" size="sm">
-                     <Link href={`/projects/${projectId}/sites/${siteId}/edit`}>
-                       <Edit className="mr-2 h-4 w-4" /> Edit Site Meta
-                     </Link>
-                   </Button>
-                   <AlertDialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
-                      <AlertDialogTrigger asChild>
-                        <Button variant="outline" size="sm" className="text-destructive hover:bg-destructive/10 border-destructive/20">
-                          <Trash2 className="mr-2 h-4 w-4" /> Delete Site
-                        </Button>
-                      </AlertDialogTrigger>
-                      <AlertDialogContent>
-                        <AlertDialogHeader>
-                          <AlertDialogTitle>{hasHistory ? 'Deletion Restricted' : 'Permanently Delete Site?'}</AlertDialogTitle>
-                          <AlertDialogDescription>
-                            {hasHistory ? (
-                                <div className="space-y-4">
-                                    <div className="flex items-start gap-2 p-3 bg-destructive/5 rounded-lg border border-destructive/10 text-destructive text-sm font-medium">
-                                        <Lock className="h-4 w-4 mt-0.5" />
-                                        <p>This site contains <strong>Site Activity History</strong> (Daily Logs) and cannot be deleted.</p>
-                                    </div>
-                                    <p>To preserve audit integrity and accurate project accounting, sites with work history must remain part of the project record.</p>
-                                </div>
-                            ) : (
-                                <>
-                                    This will remove "{site.name}" from the project. This action cannot be undone.
-                                </>
-                            )}
-                          </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                          <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
-                          {!hasHistory && (
-                            <AlertDialogAction 
-                                onClick={(e) => { e.preventDefault(); handleDeleteSite(); }} 
-                                className={cn(buttonVariants({ variant: 'destructive' }), "font-bold")}
-                                disabled={isDeleting}
-                            >
-                                {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                                Delete Site
-                            </AlertDialogAction>
-                          )}
-                        </AlertDialogFooter>
-                      </AlertDialogContent>
-                    </AlertDialog>
-                 </>
-               )}
-               {canLogWork && (
-                  <Button asChild>
-                      <Link href={`/projects/${projectId}/sites/${siteId}/group-tasks`}>
-                          Daily Task Entry
-                      </Link>
-                  </Button>
-               )}
+              <CardTitle className="text-base font-bold text-gray-900">Site Activity History</CardTitle>
+              <CardDescription className="text-xs text-gray-500">
+                Chronological log of daily team sessions and task outputs.
+              </CardDescription>
             </div>
           </div>
-        </div>
-      </header>
+        </CardHeader>
+        <CardContent className="p-4 sm:p-5">
+          <GroupTaskHistory
+            project={siteAsProject as any}
+            onUpdate={handleUpdateSiteAsProject}
+          />
+        </CardContent>
+      </Card>
 
-      <div className="flex-1 overflow-auto p-4 sm:p-6 bg-muted/5">
-        <div className="max-w-7xl mx-auto space-y-8">
-            <section className="space-y-4">
-                <div className="flex justify-between items-center">
-                    <h2 className="text-2xl font-headline font-bold flex items-center gap-2">
-                        <FolderKanban className="text-primary h-6 w-6" /> Site Deliverables
-                    </h2>
-                    {canManage && (
-                        <Button asChild size="sm" variant="outline">
-                            <Link href={`/projects/${projectId}/sites/${siteId}/work-scopes/new`}>
-                                <PlusCircle className="mr-2 h-4 w-4" /> Add Work Scope
-                            </Link>
-                        </Button>
-                    )}
-                </div>
-                <WorkScopeList 
-                    project={siteAsProject as any}
-                    onDeleteWorkScopes={handleDeleteWorkScopes}
-                    canManage={canManage}
-                />
-            </section>
-
-            <section className="space-y-4">
-                <div className="flex items-center gap-2 mb-4">
-                    <Clock className="h-6 w-6 text-primary" />
-                    <h2 className="text-2xl font-headline font-bold">Site Activity History</h2>
-                </div>
-                <GroupTaskHistory 
-                    project={siteAsProject as any} 
-                    onUpdate={handleUpdateSiteAsProject}
-                />
-            </section>
-
-            <ProjectStats project={siteAsProject as any} />
-        </div>
-      </div>
+      <ProjectStats project={siteAsProject as any} />
     </div>
   );
 }

@@ -28,6 +28,7 @@ import {
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, Loader2, Wrench } from 'lucide-react';
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
 
 const editToolSchema = z.object({
   assetType: z.string().min(1, 'Asset name is required.'),
@@ -209,39 +210,69 @@ export default function EditGeneralToolPage() {
 
   if (isLoading) {
     return (
-      <div className="max-w-4xl mx-auto p-4 space-y-4">
-        <Skeleton className="h-8 w-24" />
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <Skeleton className="h-24 w-full rounded-2xl" />
         <Skeleton className="h-96 w-full rounded-xl" />
       </div>
     );
   }
 
   if (!tool) {
-    return <div className="p-8 text-center text-sm text-gray-500">Tool / Asset not found.</div>;
+    return (
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <PageHeroBanner
+          title="Tool / Asset Not Found"
+          subtitle="The requested tool or asset could not be located."
+          icon={<Wrench className="h-5 w-5" />}
+          actions={
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => router.back()}
+              className="rounded-xl h-9 px-3.5 text-xs font-bold bg-white/10 hover:bg-white/20 text-white hover:text-white border-white/20"
+            >
+              <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+              Back
+            </Button>
+          }
+        />
+        <Card className="rounded-xl border border-gray-100 shadow-sm bg-white p-8 text-center text-sm text-gray-500">
+          Tool / Asset not found.
+        </Card>
+      </div>
+    );
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-5 p-3 sm:p-5 pb-12">
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={() => router.back()}
-        className="text-gray-600 hover:text-[#52ab76] font-semibold gap-1.5 hover:bg-emerald-50 rounded-lg h-8 px-2.5"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        Back
-      </Button>
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+      <PageHeroBanner
+        title={tool.assetType || (canManage ? 'Edit Tool / Asset' : 'Tool / Asset Details')}
+        subtitle="Manage specifications, project deployment, staff custody, and condition."
+        badge={tool.status || 'Available'}
+        icon={<Wrench className="h-5 w-5" />}
+        actions={
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => router.back()}
+            className="rounded-xl h-9 px-3.5 text-xs font-bold bg-white/10 hover:bg-white/20 text-white hover:text-white border-white/20"
+          >
+            <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+            Back
+          </Button>
+        }
+      />
 
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)}>
           <Card className="rounded-xl border border-gray-100 shadow-sm bg-white overflow-hidden">
-            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-4 px-5 sm:px-6">
+            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-5 sm:px-6">
               <div className="flex items-center gap-2.5">
                 <div className="p-1.5 rounded-lg bg-emerald-50 text-[#52ab76]">
-                  <Wrench className="h-5 w-5" />
+                  <Wrench className="h-4 w-4" />
                 </div>
                 <div>
-                  <CardTitle className="text-lg font-bold text-gray-900">
+                  <CardTitle className="text-base font-bold text-gray-900">
                     {canManage ? 'Edit Tool / Asset' : 'Tool / Asset Details'}
                   </CardTitle>
                   <CardDescription className="text-xs text-gray-500">

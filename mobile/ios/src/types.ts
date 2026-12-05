@@ -218,6 +218,8 @@ export interface ProjectItem {
   workScopes: ProjectWorkScope[];
   groupWorkLogs: GroupWorkLogItem[];
   progressPercent: number;
+  leadName?: string | null;
+  leadPhotoUrl?: string | null;
 }
 
 export interface SiteVisitItem {

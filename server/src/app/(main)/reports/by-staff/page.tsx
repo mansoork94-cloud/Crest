@@ -1,10 +1,12 @@
 'use client';
 
+import { PageHeroBanner, MatrixKpiCard, MatrixKpiGrid } from '@/components/layout/page-hero-banner';
 import { useState, useMemo, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { ArrowLeft, ArrowUp, ArrowDown, Printer, FileText, ChevronLeft, Eye, FilterX, Trophy, Search } from 'lucide-react';
+import { ArrowLeft, ArrowUp, ArrowDown, Printer, FileText, ChevronLeft, Eye, FilterX, Trophy, Search, Users, Clock, Activity, CheckCircle2 } from 'lucide-react';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useFirestore, useCollection, useDoc, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
 import type { UserProfile, Project, Appointment, Ticket, SiteVisit, TimeAttendance, Troubleshooting, Meeting, GeneralTask, Inspection, CompanyProfile, AMC, PointWeights, PPMReport } from '@/lib/types';
@@ -130,7 +132,7 @@ export default function ReportByStaffPage() {
     
     const getSortIndicator = (key: string) => {
         if (!sortConfig || sortConfig.key !== key) return null;
-        return sortConfig.direction === 'ascending' ? <ArrowUp className="ml-2 h-4 w-4" /> : <ArrowDown className="ml-2 h-4 w-4" />;
+        return sortConfig.direction === 'ascending' ? <ArrowUp className="ml-1 h-3 w-3 text-[#2e5b3e]" /> : <ArrowDown className="ml-1 h-3 w-3 text-[#2e5b3e]" />;
     };
 
     const sortData = (data: any[]) => {
@@ -326,32 +328,32 @@ export default function ReportByStaffPage() {
     }, [mounted, allAttendances, isLoading, dateRange, selectedStaffId, staffUsers]);
 
     const renderTable = () => {
-        const colSpan = (isAdmin && isPointsEnabled) ? 11 : 10;
+        const colSpan = (isAdmin && isPointsEnabled) ? 5 : 4;
         switch(reportType) {
             case 'attendance':
                 return (
                     <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead><Button variant="ghost" className="p-0 font-bold" onClick={() => requestSort('userName')}>Staff Name {getSortIndicator('userName')}</Button></TableHead>
-                                <TableHead><Button variant="ghost" className="p-0 font-bold" onClick={() => requestSort('date')}>Date {getSortIndicator('date')}</Button></TableHead>
-                                <TableHead><Button variant="ghost" className="p-0 font-bold" onClick={() => requestSort('checkInTime')}>Check-in {getSortIndicator('checkInTime')}</Button></TableHead>
-                                <TableHead><Button variant="ghost" className="p-0 font-bold" onClick={() => requestSort('checkOutTime')}>Check-out {getSortIndicator('checkOutTime')}</Button></TableHead>
-                                <TableHead><Button variant="ghost" className="p-0 font-bold" onClick={() => requestSort('duration')}>Duration {getSortIndicator('duration')}</Button></TableHead>
+                        <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
+                            <TableRow className="hover:bg-transparent border-none">
+                                <TableHead className="py-2.5 pl-4 h-9"><Button variant="ghost" size="sm" className="-ml-2 hover:bg-emerald-100/50 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-7 px-2" onClick={() => requestSort('userName')}>Staff Name {getSortIndicator('userName')}</Button></TableHead>
+                                <TableHead className="py-2.5 h-9"><Button variant="ghost" size="sm" className="-ml-2 hover:bg-emerald-100/50 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-7 px-2" onClick={() => requestSort('date')}>Date {getSortIndicator('date')}</Button></TableHead>
+                                <TableHead className="py-2.5 h-9"><Button variant="ghost" size="sm" className="-ml-2 hover:bg-emerald-100/50 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-7 px-2" onClick={() => requestSort('checkInTime')}>Check-in {getSortIndicator('checkInTime')}</Button></TableHead>
+                                <TableHead className="py-2.5 h-9"><Button variant="ghost" size="sm" className="-ml-2 hover:bg-emerald-100/50 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-7 px-2" onClick={() => requestSort('checkOutTime')}>Check-out {getSortIndicator('checkOutTime')}</Button></TableHead>
+                                <TableHead className="py-2.5 pr-5 h-9"><Button variant="ghost" size="sm" className="-ml-2 hover:bg-emerald-100/50 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-7 px-2" onClick={() => requestSort('duration')}>Duration {getSortIndicator('duration')}</Button></TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
                             {sortData(attendanceReportData).length > 0 ? sortData(attendanceReportData).map((att: any) => (
-                                <TableRow key={att.id}>
-                                    <TableCell>{att.userName}</TableCell>
-                                    <TableCell>{format(new Date(att.date), 'PPP')}</TableCell>
-                                    <TableCell>{format(new Date(att.checkInTime), 'p')}</TableCell>
-                                    <TableCell>{att.checkOutTime ? format(new Date(att.checkOutTime), 'p') : 'Still checked in'}</TableCell>
-                                    <TableCell>{att.duration}</TableCell>
+                                <TableRow key={att.id} className="border-b border-gray-100/80 hover:bg-[#f8fbf9] transition-colors">
+                                    <TableCell className="py-3 pl-4 font-bold text-xs sm:text-sm text-gray-900">{att.userName}</TableCell>
+                                    <TableCell className="py-3 text-xs text-gray-600">{format(new Date(att.date), 'PPP')}</TableCell>
+                                    <TableCell className="py-3 text-xs font-medium">{format(new Date(att.checkInTime), 'p')}</TableCell>
+                                    <TableCell className="py-3 text-xs font-medium">{att.checkOutTime ? format(new Date(att.checkOutTime), 'p') : 'Still checked in'}</TableCell>
+                                    <TableCell className="py-3 pr-5 text-xs font-bold text-[#2e5b3e]">{att.duration}</TableCell>
                                 </TableRow>
                             )) : (
                                 <TableRow>
-                                    <TableCell colSpan={5} className="text-center h-24">No attendance records found for this period.</TableCell>
+                                    <TableCell colSpan={5} className="text-center py-10 text-xs text-gray-500">No attendance records found for this period.</TableCell>
                                 </TableRow>
                             )}
                         </TableBody>
@@ -361,35 +363,35 @@ export default function ReportByStaffPage() {
             default:
                 return (
                     <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead><Button variant="ghost" className="p-0 font-bold" onClick={() => requestSort('staffName')}>Staff Name {getSortIndicator('staffName')}</Button></TableHead>
-                                {isAdmin && isPointsEnabled && <TableHead className="text-center"><Button variant="ghost" className="p-0 font-bold" onClick={() => requestSort('points')}>Points {getSortIndicator('points')}</Button></TableHead>}
-                                <TableHead className="text-center"><Button variant="ghost" className="p-0 font-bold" onClick={() => requestSort('hoursLogged')}>Range Hours {getSortIndicator('hoursLogged')}</Button></TableHead>
-                                <TableHead className="text-center"><Button variant="ghost" className="p-0 font-bold" onClick={() => requestSort('totalAppUpdates')}>Range Updates {getSortIndicator('totalAppUpdates')}</Button></TableHead>
-                                <TableHead className="text-right">Actions</TableHead>
+                        <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
+                            <TableRow className="hover:bg-transparent border-none">
+                                <TableHead className="py-2.5 pl-4 h-9"><Button variant="ghost" size="sm" className="-ml-2 hover:bg-emerald-100/50 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-7 px-2" onClick={() => requestSort('staffName')}>Staff Name {getSortIndicator('staffName')}</Button></TableHead>
+                                {isAdmin && isPointsEnabled && <TableHead className="py-2.5 text-center h-9"><Button variant="ghost" size="sm" className="hover:bg-emerald-100/50 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-7 px-2" onClick={() => requestSort('points')}>Points {getSortIndicator('points')}</Button></TableHead>}
+                                <TableHead className="py-2.5 text-center h-9"><Button variant="ghost" size="sm" className="hover:bg-emerald-100/50 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-7 px-2" onClick={() => requestSort('hoursLogged')}>Range Hours {getSortIndicator('hoursLogged')}</Button></TableHead>
+                                <TableHead className="py-2.5 text-center h-9"><Button variant="ghost" size="sm" className="hover:bg-emerald-100/50 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-7 px-2" onClick={() => requestSort('totalAppUpdates')}>Range Updates {getSortIndicator('totalAppUpdates')}</Button></TableHead>
+                                {!isPreviewMode && <TableHead className="py-2.5 pr-5 text-right text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Actions</TableHead>}
                             </TableRow>
                         </TableHeader>
                         <TableBody>
                             {sortData(staffReportData).length > 0 ? sortData(staffReportData).map((data: any) => (
-                                <TableRow key={data.staffId}>
-                                    <TableCell className="font-bold">
+                                <TableRow key={data.staffId} className="border-b border-gray-100/80 hover:bg-[#f8fbf9] transition-colors">
+                                    <TableCell className="py-3 pl-4 font-bold text-xs sm:text-sm text-gray-900">
                                         {data.staffName}
                                     </TableCell>
                                     {isAdmin && isPointsEnabled && (
-                                        <TableCell className="text-center">
-                                            <Badge variant="secondary" className="bg-primary/10 text-primary font-black px-2 py-0.5 border-primary/20">
+                                        <TableCell className="py-3 text-center">
+                                            <Badge variant="secondary" className="bg-emerald-50 text-[#2e5b3e] font-bold px-2.5 py-0.5 border border-emerald-200/80 rounded-full">
                                                 {data.points}
                                             </Badge>
                                         </TableCell>
                                     )}
-                                    <TableCell className="text-center">{data.hoursLogged > 0 ? data.hoursLogged.toFixed(2) : '-'}</TableCell>
-                                    <TableCell className="text-center font-bold text-primary">{data.totalAppUpdates > 0 ? data.totalAppUpdates : '-'}</TableCell>
+                                    <TableCell className="py-3 text-center text-xs font-semibold">{data.hoursLogged > 0 ? data.hoursLogged.toFixed(2) : '-'}</TableCell>
+                                    <TableCell className="py-3 text-center text-xs font-bold text-[#2e5b3e]">{data.totalAppUpdates > 0 ? data.totalAppUpdates : '-'}</TableCell>
                                     {!isPreviewMode && (
-                                        <TableCell className="text-right">
-                                            <Button variant="ghost" size="sm" asChild>
+                                        <TableCell className="py-3 pr-5 text-right">
+                                            <Button variant="ghost" size="sm" asChild className="h-7 text-xs font-bold text-[#2e5b3e] hover:bg-emerald-50">
                                                 <Link href={`/reports/by-staff/${data.staffId}?startDate=${startDate}&endDate=${endDate}`}>
-                                                    <Eye className="h-4 w-4 mr-2" />
+                                                    <Eye className="h-3.5 w-3.5 mr-1.5" />
                                                     View Audit
                                                 </Link>
                                             </Button>
@@ -398,7 +400,7 @@ export default function ReportByStaffPage() {
                                 </TableRow>
                             )) : (
                                 <TableRow>
-                                    <TableCell colSpan={colSpan} className="text-center h-24">No activity found for the selected criteria.</TableCell>
+                                    <TableCell colSpan={colSpan} className="text-center py-10 text-xs text-gray-500">No activity found for the selected criteria.</TableCell>
                                 </TableRow>
                             )}
                         </TableBody>
@@ -407,8 +409,23 @@ export default function ReportByStaffPage() {
         }
     };
 
+    const staffKpis = useMemo(() => ({
+        staffCount: staffReportData.length,
+        totalHours: staffReportData.reduce((sum, r) => sum + r.hoursLogged, 0),
+        totalUpdates: staffReportData.reduce((sum, r) => sum + r.totalAppUpdates, 0),
+        attendanceLogs: attendanceReportData.length,
+    }), [staffReportData, attendanceReportData]);
+
     if (!mounted || isLoading || (profile && !['admin', 'manager'].includes(profile.role))) {
-        return <Skeleton className="h-screen w-full" />;
+        return (
+            <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+                <Skeleton className="h-24 w-full rounded-2xl" />
+                <MatrixKpiGrid>
+                    {[1, 2, 3, 4].map(i => <Skeleton key={i} className="h-20 rounded-xl" />)}
+                </MatrixKpiGrid>
+                <Skeleton className="h-80 w-full rounded-xl" />
+            </div>
+        );
     }
 
     if (isPreviewMode) {
@@ -478,56 +495,111 @@ export default function ReportByStaffPage() {
     }
 
     return (
-        <div className="space-y-6">
-            <div className="flex justify-between items-center mb-6">
-                <Button variant="ghost" onClick={() => router.back()}>
-                    <ArrowLeft />
-                    Back
-                </Button>
-                <div className="flex items-center gap-2 flex-wrap">
-                    <Button
-                        type="button"
-                        variant={showAllStaff ? 'default' : 'outline'}
-                        onClick={() => {
-                            setShowAllStaff((prev) => !prev);
-                            setSelectedStaffId('');
-                        }}
-                        size="sm"
-                    >
-                        {showAllStaff ? 'Showing All Staff' : 'Show All Staff'}
-                    </Button>
-                    <Button variant="outline" onClick={handleClearFilters} size="sm">
-                        <FilterX className="h-4 w-4 mr-2" />
-                        Clear All
-                    </Button>
-                    <Button onClick={() => setIsPreviewMode(true)} className="gap-2">
-                        <FileText className="h-4 w-4" />
-                        Generate Report
-                    </Button>
-                </div>
-            </div>
+        <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5 print:p-0 print:max-w-none">
+            <PageHeroBanner
+                title="Staff Performance Audit"
+                subtitle="Select parameters to generate a detailed staff involvement report based on the point system and configured calculation dates."
+                badge={`${staffUsers.length} Staff`}
+                icon={<Trophy className="h-5 w-5" />}
+                actions={
+                    <>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => router.back()}
+                            className="bg-white/10 hover:bg-white/20 text-white border-white/20 rounded-xl h-9 text-xs font-bold gap-1.5"
+                        >
+                            <ArrowLeft className="h-3.5 w-3.5" />
+                            Back
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                                setShowAllStaff((prev) => !prev);
+                                setSelectedStaffId('');
+                            }}
+                            className={showAllStaff
+                                ? "bg-emerald-200/30 hover:bg-emerald-200/40 text-white border-white/40 rounded-xl h-9 text-xs font-bold"
+                                : "bg-white/10 hover:bg-white/20 text-white border-white/20 rounded-xl h-9 text-xs font-bold"
+                            }
+                        >
+                            {showAllStaff ? 'Showing All Staff' : 'Show All Staff'}
+                        </Button>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={handleClearFilters}
+                            className="bg-white/10 hover:bg-white/20 text-white border-white/20 rounded-xl h-9 text-xs font-bold gap-1.5"
+                        >
+                            <FilterX className="h-3.5 w-3.5" />
+                            Clear All
+                        </Button>
+                        <Button
+                            size="sm"
+                            onClick={() => setIsPreviewMode(true)}
+                            className="bg-white text-[#1d442d] hover:bg-emerald-50 rounded-xl h-9 text-xs font-bold gap-1.5 shadow-xs"
+                        >
+                            <FileText className="h-3.5 w-3.5" />
+                            Generate Report
+                        </Button>
+                    </>
+                }
+            />
 
-            <Card>
-                <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                        <Trophy className="h-5 w-5 text-primary" /> Staff Performance Audit
+            <MatrixKpiGrid>
+                <MatrixKpiCard
+                    label="Tracked Staff"
+                    value={staffKpis.staffCount}
+                    icon={<Users className="h-4.5 w-4.5" />}
+                    valueClassName="text-[#2e5b3e]"
+                />
+                <MatrixKpiCard
+                    label="Logged Hours"
+                    value={`${staffKpis.totalHours.toFixed(1)} hrs`}
+                    icon={<Clock className="h-4.5 w-4.5" />}
+                    valueClassName="text-blue-700"
+                    iconBgClassName="bg-blue-50 text-blue-600"
+                />
+                <MatrixKpiCard
+                    label="App Updates"
+                    value={staffKpis.totalUpdates}
+                    icon={<Activity className="h-4.5 w-4.5" />}
+                    valueClassName="text-emerald-700"
+                    iconBgClassName="bg-emerald-50 text-emerald-600"
+                />
+                <MatrixKpiCard
+                    label="Attendance Logs"
+                    value={staffKpis.attendanceLogs}
+                    icon={<CheckCircle2 className="h-4.5 w-4.5" />}
+                    iconBgClassName="bg-amber-50 text-amber-600"
+                />
+            </MatrixKpiGrid>
+
+            <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+                    <CardTitle className="text-base font-bold text-gray-900 flex items-center gap-2">
+                        <div className="p-1.5 rounded-lg bg-emerald-50 text-[#52ab76]">
+                            <Trophy className="h-4.5 w-4.5" />
+                        </div>
+                        Audit Filters &amp; Scope
                     </CardTitle>
-                    <CardDescription>Select parameters to generate a detailed staff involvement report based on the point system and configured calculation dates.</CardDescription>
                 </CardHeader>
-                <CardContent className="space-y-6">
+                <CardContent className="p-4 sm:p-5 space-y-4">
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
-                        <div className="grid gap-2">
-                            <Label htmlFor="start-date">Range Start</Label>
-                            <Input id="start-date" type="date" value={startDate} onChange={e => setStartDate(e.target.value)} />
+                        <div className="grid gap-1.5">
+                            <Label htmlFor="start-date" className="text-[11px] font-bold uppercase tracking-wider text-gray-500">Range Start</Label>
+                            <Input id="start-date" type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="h-9 rounded-lg text-xs" />
                         </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor="end-date">Range End</Label>
-                            <Input id="end-date" type="date" value={endDate} onChange={e => setEndDate(e.target.value)} />
+                        <div className="grid gap-1.5">
+                            <Label htmlFor="end-date" className="text-[11px] font-bold uppercase tracking-wider text-gray-500">Range End</Label>
+                            <Input id="end-date" type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="h-9 rounded-lg text-xs" />
                         </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor="staff-select">Staff Member</Label>
+                        <div className="grid gap-1.5">
+                            <Label htmlFor="staff-select" className="text-[11px] font-bold uppercase tracking-wider text-gray-500">Staff Member</Label>
                             <Select value={selectedStaffId} onValueChange={(value) => setSelectedStaffId(value === 'all' ? '' : value)}>
-                                <SelectTrigger id="staff-select">
+                                <SelectTrigger id="staff-select" className="h-9 rounded-lg text-xs">
                                     <SelectValue placeholder="All Staff" />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -538,10 +610,10 @@ export default function ReportByStaffPage() {
                                 </SelectContent>
                             </Select>
                         </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor="report-type">Report Context</Label>
+                        <div className="grid gap-1.5">
+                            <Label htmlFor="report-type" className="text-[11px] font-bold uppercase tracking-wider text-gray-500">Report Context</Label>
                             <Select value={reportType} onValueChange={setReportType}>
-                                <SelectTrigger id="report-type">
+                                <SelectTrigger id="report-type" className="h-9 rounded-lg text-xs">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -551,36 +623,50 @@ export default function ReportByStaffPage() {
                             </Select>
                         </div>
                     </div>
-
-                    <Separator />
-
-                    <div className="flex flex-col md:flex-row gap-4 items-center">
-                        <div className="relative flex-1 w-full">
-                            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                            <Input 
-                                placeholder="Search staff members by name..." 
-                                value={searchTerm} 
-                                onChange={(e) => setSearchTerm(e.target.value)} 
-                                className="pl-8"
-                            />
-                        </div>
-                    </div>
                 </CardContent>
             </Card>
 
-            <Card>
-                <CardHeader>
-                    <div className="flex justify-between items-center">
-                        <div>
-                            <CardTitle className="capitalize">{reportType.replace('-', ' ')} Matrix</CardTitle>
+            <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                            <Tabs value={reportType} onValueChange={setReportType}>
+                                <TabsList className="bg-gray-100/70 p-1 rounded-xl h-9.5 border border-gray-200/50 w-full sm:w-auto overflow-x-auto justify-start">
+                                    <TabsTrigger value="summary" className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 gap-1.5 transition-all">
+                                        <Trophy className="h-3.5 w-3.5" />
+                                        Workload Summary
+                                        <Badge variant="secondary" className="h-4.5 px-1.5 text-[10px] font-extrabold rounded-full bg-emerald-50 text-[#2e5b3e]">
+                                            {staffReportData.length}
+                                        </Badge>
+                                    </TabsTrigger>
+                                    <TabsTrigger value="attendance" className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 gap-1.5 transition-all">
+                                        <Clock className="h-3.5 w-3.5" />
+                                        Attendance Logs
+                                        <Badge variant="secondary" className="h-4.5 px-1.5 text-[10px] font-extrabold rounded-full bg-blue-50 text-blue-700">
+                                            {attendanceReportData.length}
+                                        </Badge>
+                                    </TabsTrigger>
+                                </TabsList>
+                            </Tabs>
                             {reportType === 'summary' && isAdmin && isPointsEnabled && (
-                                <CardDescription className="text-[10px] font-bold uppercase tracking-widest text-primary mt-1">Weighted by Involvement Points {weights?.calculationStartDate ? `starting from ${format(new Date(weights.calculationStartDate), 'PP')}` : '(Lifetime)'}</CardDescription>
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-[#2e5b3e]">
+                                    Weighted by Points {weights?.calculationStartDate ? `from ${format(new Date(weights.calculationStartDate), 'PP')}` : '(Lifetime)'}
+                                </span>
                             )}
+                        </div>
+                        <div className="relative w-full sm:w-64">
+                            <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-gray-400" />
+                            <Input
+                                placeholder="Search staff members by name..."
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                                className="pl-9 h-9 rounded-lg text-xs bg-white border-gray-200 focus-visible:ring-emerald-500"
+                            />
                         </div>
                     </div>
                 </CardHeader>
-                <CardContent>
-                    <div className="rounded-md border">
+                <CardContent className="p-0">
+                    <div className="overflow-x-auto">
                         {renderTable()}
                     </div>
                 </CardContent>

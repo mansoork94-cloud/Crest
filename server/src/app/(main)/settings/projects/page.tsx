@@ -1,8 +1,9 @@
 'use client';
 
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { PlusCircle, ArrowRight, MoreHorizontal, Trash2, ArrowLeft, Loader2 } from 'lucide-react';
+import { PlusCircle, ArrowRight, MoreHorizontal, Trash2, ArrowLeft, Loader2, FolderKanban } from 'lucide-react';
 import { useProjects } from '@/context/projects-context';
 import Link from 'next/link';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
@@ -39,21 +40,15 @@ export default function ManageProjectsPage() {
 
   if (isLoading) {
     return (
-      <div>
-        <div className="mb-6">
-            <Skeleton className="h-10 w-40" />
-        </div>
-        <div className="flex justify-between items-center mb-6">
-          <Skeleton className="h-9 w-48" />
-          <Skeleton className="h-10 w-36" />
-        </div>
-        <Card>
-          <CardHeader>
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <Skeleton className="h-24 w-full rounded-2xl" />
+        <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+          <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
             <CardTitle>
                 <Skeleton className="h-7 w-36" />
             </CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="p-4 sm:p-5">
             <div className="space-y-2">
               <Skeleton className="h-10 w-full" />
               <Skeleton className="h-10 w-full" />
@@ -66,62 +61,71 @@ export default function ManageProjectsPage() {
   }
 
   return (
-    <div>
-      <div className="mb-6">
-        <Button variant="ghost" asChild>
-            <Link href="/settings">
-                <ArrowLeft />
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+      <PageHeroBanner
+        title="Manage Projects"
+        subtitle="Master overview to create, inspect, and clean up projects across the organization."
+        badge={`${projects.length} Total`}
+        icon={<FolderKanban className="h-5 w-5" />}
+        actions={
+          <>
+            <Button
+              variant="outline"
+              asChild
+              className="rounded-xl h-9 px-3.5 text-xs font-bold bg-white/10 text-white border-white/20 hover:bg-white/20 hover:text-white"
+            >
+              <Link href="/settings">
+                <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
                 Back to Settings
-            </Link>
-        </Button>
-      </div>
-      <div className="flex justify-between items-center mb-6">
-        <h1 className="text-3xl font-headline font-bold">Manage Projects</h1>
-        {profile?.role === 'admin' && (
-          <Button asChild>
-            <Link href="/projects/new">
-              <PlusCircle />
-              Create Project
-            </Link>
-          </Button>
-        )}
-      </div>
+              </Link>
+            </Button>
+            {profile?.role === 'admin' && (
+              <Button asChild className="rounded-xl h-9 px-4 text-xs font-bold bg-white text-[#1d442d] hover:bg-emerald-50 shadow-xs">
+                <Link href="/projects/new">
+                  <PlusCircle className="mr-1.5 h-3.5 w-3.5" />
+                  Create Project
+                </Link>
+              </Button>
+            )}
+          </>
+        }
+      />
 
-      <Card>
-        <CardHeader>
-            <CardTitle>All Projects</CardTitle>
-            <CardDescription>Create, edit, and delete projects from this panel.</CardDescription>
+      <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+        <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+            <CardTitle className="text-base font-bold text-[#2e5b3e]">All Projects</CardTitle>
+            <CardDescription className="text-xs text-gray-500">Create, edit, and delete projects from this panel.</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="p-0 overflow-x-auto">
             <Table>
-                <TableHeader>
-                    <TableRow>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Category</TableHead>
-                    <TableHead>Client</TableHead>
-                    <TableHead>Description</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
+                <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
+                    <TableRow className="hover:bg-transparent">
+                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 pl-5">Name</TableHead>
+                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Category</TableHead>
+                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Client</TableHead>
+                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Description</TableHead>
+                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 pr-5 text-right">Actions</TableHead>
                     </TableRow>
                 </TableHeader>
                 <TableBody>
                     {projects.map(project => (
-                        <TableRow key={project.id}>
-                            <TableCell className="font-medium">
-                                <Link href={`/projects/${project.id}`} className="hover:underline">
+                        <TableRow key={project.id} className="hover:bg-emerald-50/30">
+                            <TableCell className="pl-5 font-semibold text-xs sm:text-sm text-gray-900">
+                                <Link href={`/projects/${project.id}`} className="hover:text-[#2e5b3e] hover:underline">
                                     {project.name}
                                 </Link>
                             </TableCell>
-                            <TableCell>{project.category}</TableCell>
-                            <TableCell>{project.clientName || 'N/A'}</TableCell>
-                            <TableCell className="text-sm text-muted-foreground max-w-xs truncate">{project.description}</TableCell>
-                            <TableCell className="text-right">
+                            <TableCell className="text-xs text-gray-700">{project.category}</TableCell>
+                            <TableCell className="text-xs text-gray-700">{project.clientName || 'N/A'}</TableCell>
+                            <TableCell className="text-xs text-muted-foreground max-w-xs truncate">{project.description}</TableCell>
+                            <TableCell className="pr-5 text-right">
                                 <DropdownMenu>
                                     <DropdownMenuTrigger asChild>
-                                        <Button variant="ghost" size="icon">
-                                            <MoreHorizontal />
+                                        <Button variant="ghost" size="icon" className="h-8 w-8">
+                                            <MoreHorizontal className="h-4 w-4" />
                                         </Button>
                                     </DropdownMenuTrigger>
-                                    <DropdownMenuContent align="end">
+                                    <DropdownMenuContent align="end" className="rounded-xl">
                                         <DropdownMenuItem asChild>
                                             <Link href={`/projects/${project.id}`}>
                                                 <ArrowRight className="mr-2 h-4 w-4" />

@@ -40,6 +40,7 @@ import { Progress } from '@/components/ui/progress';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -168,141 +169,142 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
   const siteToDeleteHasHistory = siteToDelete ? (siteToDelete.groupWorkLogs || []).length > 0 : false;
 
   return (
-    <div className="flex flex-col min-h-full space-y-4 pb-8">
-      {/* Top Navigation & Header Banner */}
-      <div className="space-y-3">
-        <Button 
-          variant="outline" 
-          size="sm" 
-          onClick={() => router.push('/projects')} 
-          className="rounded-xl text-xs font-semibold gap-1.5 hover:bg-muted h-8"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Back to Projects
-        </Button>
-
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-card border border-border/80 rounded-2xl p-4 sm:p-5 shadow-sm">
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-xl sm:text-2xl font-headline font-bold tracking-tight text-foreground">{project.name}</h1>
-              {project.clientName && (
-                <Badge variant="secondary" className="gap-1 px-2.5 py-0.5 text-xs font-bold bg-primary/10 text-primary border-primary/20 rounded-full">
-                  <Building2 className="h-3.5 w-3.5" />
-                  {project.clientName}
-                </Badge>
-              )}
-              {(() => {
-                const rawMembers = Array.isArray(project.members) ? project.members : (typeof project.members === 'string' ? (() => { try { return JSON.parse(project.members); } catch { return []; } })() : []);
-                const leadMember = rawMembers.find((m: any) => m.role === 'lead');
-                if (!leadMember) return null;
-
-                const mUid = leadMember.uid || leadMember.id;
-                const userProfile = allUsers?.find(u => (u.uid || (u as any).id) === mUid || u.email === leadMember.email);
-                const photoURL = userProfile?.photoURL || leadMember.photoURL;
-                const displayName = leadMember.displayName || userProfile?.displayName || `${userProfile?.firstName || ''} ${userProfile?.lastName || ''}`.trim() || leadMember.email;
-
-                return (
-                  <div className="flex items-center gap-3.5 px-4 py-2 rounded-2xl border border-indigo-200/90 dark:border-indigo-800/90 bg-gradient-to-r from-indigo-50/90 via-indigo-50/40 to-background dark:from-indigo-950/50 dark:to-background shadow-sm hover:shadow-md transition-all group">
-                    <div className="relative shrink-0">
-                      <Avatar className="h-16 w-16 border-2 border-white dark:border-zinc-900 shrink-0 shadow-md ring-4 ring-indigo-500/20 group-hover:ring-indigo-500/40 transition-all">
-                        <AvatarImage src={photoURL || undefined} className="object-cover" />
-                        <AvatarFallback className="text-lg font-black bg-indigo-200 text-indigo-900">
-                          {displayName.charAt(0).toUpperCase()}
-                        </AvatarFallback>
-                      </Avatar>
-                      <span className="absolute bottom-0 right-0 h-4 w-4 rounded-full bg-emerald-500 border-2 border-white dark:border-zinc-900 shadow-xs" title="Active Project Lead" />
-                    </div>
-                    <div className="flex flex-col text-left justify-center min-w-0">
-                      <div className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-                        <UserCheck className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
-                        <span>Project Lead</span>
-                      </div>
-                      <span className="font-headline font-bold text-base text-foreground leading-snug truncate">{displayName}</span>
-                      <span className="text-[11px] text-muted-foreground font-medium truncate">{userProfile?.jobTitle || leadMember.email}</span>
-                    </div>
-                  </div>
-                );
-              })()}
-              {project.category && (
-                <Badge variant="outline" className="gap-1 px-2.5 py-0.5 text-xs font-semibold rounded-full border-border/60">
-                  <Layers className="h-3.5 w-3.5 text-muted-foreground" />
-                  {project.category}
-                </Badge>
-              )}
-              {project.poNumber && (
-                <Badge variant="outline" className="gap-1 px-2.5 py-0.5 text-xs font-bold rounded-full bg-emerald-50 text-[#2e5b3e] border border-emerald-200/80">
-                  <FileText className="h-3.5 w-3.5 text-[#52ab76]" />
-                  PO #: {project.poNumber}
-                </Badge>
-              )}
-            </div>
-
-            {project.description && (
-              <p className="text-xs text-muted-foreground max-w-3xl leading-relaxed">
-                {project.description}
-              </p>
-            )}
-
-            {project.updatedAt && (
-              <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground pt-0.5">
-                <Clock className="h-3 w-3 text-muted-foreground" />
-                <span>Last updated {formatDistanceToNow(new Date(project.updatedAt), { addSuffix: true })}</span>
-              </div>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2 flex-wrap shrink-0">
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+      <PageHeroBanner
+        title={project.name}
+        subtitle={
+          [
+            project.clientName,
+            project.category,
+            project.poNumber ? `PO #: ${project.poNumber}` : '',
+            project.description,
+          ]
+            .filter(Boolean)
+            .join(' • ') || 'Project execution overview, work scopes, and site progress.'
+        }
+        badge={`${completionPercentage}% Complete`}
+        icon={<FolderKanban className="h-5 w-5" />}
+        actions={
+          <>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => router.push('/projects')}
+              className="rounded-xl px-3.5 h-9 text-xs font-bold bg-white/10 hover:bg-white/20 text-white hover:text-white border-white/20 gap-1.5"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back to Projects
+            </Button>
             {canManageProject && (
-              <Button asChild variant="outline" size="sm" className="rounded-xl text-xs font-semibold h-9 px-3.5">
+              <Button
+                asChild
+                variant="outline"
+                size="sm"
+                className="rounded-xl px-3.5 h-9 text-xs font-bold bg-white/10 hover:bg-white/20 text-white hover:text-white border-white/20 gap-1.5"
+              >
                 <Link href={`/settings/projects/${project.id}/edit`}>
-                  <Edit className="mr-1.5 h-3.5 w-3.5" /> Edit Project
+                  <Edit className="h-3.5 w-3.5" /> Edit Project
                 </Link>
               </Button>
             )}
-            
-            <Button asChild variant="outline" size="sm" className="rounded-xl text-xs font-semibold h-9 px-3.5 gap-1.5">
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="rounded-xl px-3.5 h-9 text-xs font-bold bg-white/10 hover:bg-white/20 text-white hover:text-white border-white/20 gap-1.5"
+            >
               <Link href={`/projects/${project.id}/progress-report`}>
-                <Activity className="h-3.5 w-3.5 text-primary" />
+                <Activity className="h-3.5 w-3.5" />
                 Progress Report
               </Link>
             </Button>
-
             {completionPercentage >= 100 && (
-              <Button asChild variant="secondary" size="sm" className="rounded-xl text-xs font-semibold h-9 px-3.5 gap-1.5">
+              <Button
+                asChild
+                variant="outline"
+                size="sm"
+                className="rounded-xl px-3.5 h-9 text-xs font-bold bg-amber-400 hover:bg-amber-300 text-amber-950 border-amber-300 gap-1.5"
+              >
                 <Link href={`/projects/${project.id}/certificate`}>
                   <FileText className="h-3.5 w-3.5" />
                   Completion Report
                 </Link>
               </Button>
             )}
-
             {completionPercentage >= 100 && isSystemManager && (
-              <Button 
-                size="sm" 
-                onClick={() => setShowHandoverDialog(true)} 
+              <Button
+                size="sm"
+                onClick={() => setShowHandoverDialog(true)}
                 disabled={isHandoverAccepted}
-                className="rounded-xl text-xs font-semibold h-9 px-3.5"
+                className="rounded-xl px-3.5 h-9 text-xs font-bold bg-white text-[#1d442d] hover:bg-emerald-50"
               >
                 Hand Over Project
               </Button>
             )}
-            
             {!project.allowMultipleSites && canLogDailyTasks && (
-              <Button 
-                asChild 
-                size="sm" 
+              <Button
+                asChild
+                size="sm"
                 disabled={isHandoverAccepted}
-                className="rounded-xl text-xs font-semibold h-9 px-4 bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-500/20 transition-all hover:scale-[1.02] active:scale-[0.98]"
+                className="rounded-xl px-4 h-9 text-xs font-bold bg-white text-[#1d442d] hover:bg-emerald-50 shadow-xs"
               >
                 <Link href={`/projects/${project.id}/group-tasks`}>
-                  <Plus className="mr-1.5 h-4 w-4" />
+                  <Plus className="mr-1.5 h-3.5 w-3.5" />
                   Daily Task
                 </Link>
               </Button>
             )}
+          </>
+        }
+        secondaryActions={
+          <div className="flex flex-wrap items-center justify-between gap-2 w-full">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-emerald-100">
+              {(() => {
+                const rawMembers = Array.isArray(project.members)
+                  ? project.members
+                  : typeof project.members === 'string'
+                  ? (() => {
+                      try {
+                        return JSON.parse(project.members);
+                      } catch {
+                        return [];
+                      }
+                    })()
+                  : [];
+                const leadMember = rawMembers.find((m: any) => m.role === 'lead');
+                if (!leadMember) return null;
+                const mUid = leadMember.uid || leadMember.id;
+                const userProfile = allUsers?.find(
+                  (u) => (u.uid || (u as any).id) === mUid || u.email === leadMember.email
+                );
+                const displayName =
+                  leadMember.displayName ||
+                  userProfile?.displayName ||
+                  `${userProfile?.firstName || ''} ${userProfile?.lastName || ''}`.trim() ||
+                  leadMember.email;
+                const photoURL = userProfile?.photoURL || leadMember.photoURL;
+                return (
+                  <span className="inline-flex items-center gap-3 pl-1.5 pr-4 py-1.5 rounded-full bg-white/15 border border-white/20 font-semibold text-white">
+                    <Avatar className="h-14 w-14 border-2 border-white/60 shrink-0 shadow-sm">
+                      <AvatarImage src={photoURL || undefined} className="object-cover" />
+                      <AvatarFallback className="text-base font-bold bg-emerald-200 text-[#1d442d]">
+                        {displayName.charAt(0).toUpperCase()}
+                      </AvatarFallback>
+                    </Avatar>
+                    <span className="text-sm font-bold">Lead: {displayName}</span>
+                  </span>
+                );
+              })()}
+              {project.updatedAt && (
+                <span className="inline-flex items-center gap-1 text-[11px] text-emerald-100/80">
+                  <Clock className="h-3 w-3" />
+                  Updated {formatDistanceToNow(new Date(project.updatedAt), { addSuffix: true })}
+                </span>
+              )}
+            </div>
           </div>
-        </div>
-      </div>
+        }
+      />
 
       {/* Main Content Area */}
       <div className="space-y-6">

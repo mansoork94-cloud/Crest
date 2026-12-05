@@ -15,6 +15,7 @@ import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
 
 export default function TroubleshootingReportPage() {
   const params = useParams<{ troubleshootingId: string }>();
@@ -80,42 +81,77 @@ export default function TroubleshootingReportPage() {
   const isLoading = isSessionLoading || isCompanyLoading || isUsersLoading;
 
   if (isLoading) {
-    return <Skeleton className="h-screen w-full" />;
+    return (
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <Skeleton className="h-24 w-full rounded-2xl" />
+        <Skeleton className="h-96 w-full rounded-xl" />
+      </div>
+    );
   }
 
   if (!session) {
     return (
-        <div className="p-6">
-            <Button variant="ghost" onClick={() => router.back()} className="mb-6">
-                <ArrowLeft className="mr-2 h-4 w-4" />
-                Back
-            </Button>
-            <p>Session not found.</p>
+        <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+            <PageHeroBanner
+                title="Report Not Found"
+                subtitle="The requested troubleshooting session could not be located."
+                icon={<ShieldQuestion className="h-5 w-5" />}
+                actions={
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => router.back()}
+                        className="rounded-xl h-9 px-3.5 text-xs font-bold bg-white/10 hover:bg-white/20 text-white hover:text-white border-white/20"
+                    >
+                        <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+                        Back
+                    </Button>
+                }
+            />
+            <Card className="rounded-xl border border-gray-100 shadow-sm bg-white p-8 text-center text-xs text-gray-500">
+                <p>Session not found.</p>
+            </Card>
         </div>
     );
   }
 
   return (
-    <div className="max-w-4xl mx-auto pb-12">
-      <div className="flex justify-between items-center mb-4 print:hidden">
-        <Button variant="ghost" onClick={() => router.back()}>
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            Back
-        </Button>
-        <Button onClick={() => window.print()} className="gap-2">
-            <Printer className="mr-2 h-4 w-4" /> Print Report
-        </Button>
-      </div>
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5 print:p-0 print:pb-0 print:max-w-none print:space-y-2">
+      <PageHeroBanner
+        title="Troubleshooting Service Report"
+        subtitle={`${session.title} • ${session.clientName || 'General Site'}`}
+        badge={`REF: TS-${session.id.slice(-6).toUpperCase()}`}
+        icon={<ShieldQuestion className="h-5 w-5" />}
+        actions={
+          <>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => router.back()}
+              className="rounded-xl h-9 px-3.5 text-xs font-bold bg-white/10 hover:bg-white/20 text-white hover:text-white border-white/20"
+            >
+              <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+              Back
+            </Button>
+            <Button
+              onClick={() => window.print()}
+              className="rounded-xl px-4 h-9 text-xs font-bold bg-white text-[#1d442d] hover:bg-emerald-50 shadow-xs transition-all gap-1.5"
+            >
+              <Printer className="h-3.5 w-3.5" /> Print Report
+            </Button>
+          </>
+        }
+      />
 
       {/* Signatory Selection - Hidden on Print */}
-      <Card className="mb-6 print:hidden border-primary/20 bg-primary/5">
-        <CardHeader className="py-3 px-4">
-          <CardTitle className="text-sm font-bold flex items-center gap-2">
-            <UserCheck className="h-4 w-4 text-primary" />
+      <Card className="print:hidden rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+        <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3 px-4 sm:px-5">
+          <CardTitle className="text-xs font-bold uppercase tracking-wider text-[#2e5b3e] flex items-center gap-2">
+            <UserCheck className="h-4 w-4 text-[#52ab76]" />
             Technician Signature Selection
           </CardTitle>
         </CardHeader>
-        <CardContent className="px-4 pb-4">
+        <CardContent className="p-4 sm:px-5">
           <div className="flex flex-wrap gap-4">
             {allAvailableTechnicians.map(sig => (
               <div key={sig.uid} className="flex items-center space-x-2">

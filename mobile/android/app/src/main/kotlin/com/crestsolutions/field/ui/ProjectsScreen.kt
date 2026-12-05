@@ -47,6 +47,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.DropdownMenu
@@ -112,6 +113,7 @@ fun ProjectsScreen(
     projects: List<ProjectItem>,
     currentUser: UserSession,
     staffUsers: List<StaffUser>,
+    serverBaseUrl: String = "",
     isBusy: Boolean,
     focusedProjectId: String? = null,
     onFocusConsumed: () -> Unit = {},
@@ -147,16 +149,28 @@ fun ProjectsScreen(
         BackHandler { selectedProjectId = null }
         ProjectDetailView(
             project = selectedProject,
+            staffUsers = staffUsers,
+            serverBaseUrl = serverBaseUrl,
             onBack = { selectedProjectId = null },
             onLogDailyTask = { showLogDialogFor = selectedProject }
         )
     } else {
-        val filtered = remember(projects, search) {
-            if (search.isBlank()) projects
-            else projects.filter {
-                it.name.contains(search, ignoreCase = true) ||
+        var statusFilter by remember { mutableStateOf("Active") }
+        val activeCount = remember(projects) { projects.count { it.progressPercent < 100 } }
+        val doneCount = remember(projects) { projects.count { it.progressPercent >= 100 } }
+
+        val filtered = remember(projects, search, statusFilter) {
+            projects.filter {
+                val matchesStatus = when (statusFilter) {
+                    "Active" -> it.progressPercent < 100
+                    "Completed" -> it.progressPercent >= 100
+                    else -> true
+                }
+                val matchesSearch = search.isBlank() ||
+                    it.name.contains(search, ignoreCase = true) ||
                     it.clientName.contains(search, ignoreCase = true) ||
                     it.category.contains(search, ignoreCase = true)
+                matchesStatus && matchesSearch
             }
         }
 
@@ -181,14 +195,34 @@ fun ProjectsScreen(
                     )
                     KpiMiniCard(
                         label = "Active",
-                        value = projects.count { it.progressPercent < 100 }.toString(),
+                        value = activeCount.toString(),
                         modifier = Modifier.weight(1f)
                     )
                     KpiMiniCard(
                         label = "Done",
-                        value = projects.count { it.progressPercent >= 100 }.toString(),
+                        value = doneCount.toString(),
                         modifier = Modifier.weight(1f)
                     )
+                }
+            }
+
+            // Status Filter Chips (Default: Active)
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(
+                        "Active" to activeCount,
+                        "Completed" to doneCount,
+                        "All" to projects.size
+                    ).forEach { (label, count) ->
+                        FilterChip(
+                            selected = statusFilter == label,
+                            onClick = { statusFilter = label },
+                            label = { Text("$label ($count)", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) }
+                        )
+                    }
                 }
             }
 
@@ -268,6 +302,34 @@ fun ProjectsScreen(
                                             fontSize = 12.sp,
                                             color = Color.Gray
                                         )
+                                    }
+                                    if (!project.leadName.isNullOrBlank()) {
+                                        val resolvedLeadPhoto = project.leadPhotoUrl?.takeIf { it.isNotBlank() }
+                                            ?: staffUsers.firstOrNull {
+                                                it.displayName.equals(project.leadName, ignoreCase = true) ||
+                                                    it.email.equals(project.leadName, ignoreCase = true)
+                                            }?.photoURL
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            modifier = Modifier.padding(top = 4.dp)
+                                        ) {
+                                            UserAvatar(
+                                                photoUrl = resolvedLeadPhoto,
+                                                displayName = project.leadName,
+                                                serverBaseUrl = serverBaseUrl,
+                                                size = 42.dp,
+                                                borderWidth = 2.dp
+                                            )
+                                            Text(
+                                                text = "Lead: ${project.leadName}",
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = CrestForest,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                     }
                                 }
 
@@ -357,6 +419,8 @@ fun ProjectsScreen(
 @Composable
 private fun ProjectDetailView(
     project: ProjectItem,
+    staffUsers: List<StaffUser> = emptyList(),
+    serverBaseUrl: String = "",
     onBack: () -> Unit,
     onLogDailyTask: () -> Unit
 ) {
@@ -460,6 +524,34 @@ private fun ProjectDetailView(
                                 fontSize = 12.sp,
                                 color = Color(0xFF6B7280)
                             )
+                            if (!project.leadName.isNullOrBlank()) {
+                                val resolvedLeadPhoto = project.leadPhotoUrl?.takeIf { it.isNotBlank() }
+                                    ?: staffUsers.firstOrNull {
+                                        it.displayName.equals(project.leadName, ignoreCase = true) ||
+                                            it.email.equals(project.leadName, ignoreCase = true)
+                                    }?.photoURL
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier.padding(top = 4.dp)
+                                ) {
+                                    UserAvatar(
+                                        photoUrl = resolvedLeadPhoto,
+                                        displayName = project.leadName,
+                                        serverBaseUrl = serverBaseUrl,
+                                        size = 48.dp,
+                                        borderWidth = 2.dp
+                                    )
+                                    Text(
+                                        text = "Project Lead: ${project.leadName}",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = CrestForest,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
                         }
                         Box(
                             modifier = Modifier

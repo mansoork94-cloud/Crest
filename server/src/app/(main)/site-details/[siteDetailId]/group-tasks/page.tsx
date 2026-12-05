@@ -6,10 +6,11 @@ import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import type { SiteDetail, Project } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, ClipboardList } from 'lucide-react';
 import GroupTaskForm from '@/components/projects/group-task-form';
 import { useToast } from '@/hooks/use-toast';
 import { useMemo, Suspense } from 'react';
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
 
 function SiteDailyTasksContent() {
   const params = useParams<{ siteDetailId: string }>();
@@ -54,20 +55,42 @@ function SiteDailyTasksContent() {
     router.push(`/site-details/${siteDetailId}?tab=work-scopes`);
   };
 
-  if (isLoading) return <Skeleton className="h-screen w-full" />;
-  if (!siteDetail || !adaptedSiteAsProject) return <div>Site not found.</div>;
+  if (isLoading) {
+    return (
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <Skeleton className="h-24 w-full rounded-2xl" />
+        <Skeleton className="h-96 w-full rounded-xl" />
+      </div>
+    );
+  }
+  if (!siteDetail || !adaptedSiteAsProject) {
+    return <div className="p-6 text-center text-xs text-gray-500">Site not found.</div>;
+  }
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6">
-        <Button variant="ghost" onClick={() => router.back()} className="mb-2">
-            <ArrowLeft className="mr-2 h-4 w-4" /> Back to {siteDetail.name}
-        </Button>
-        <GroupTaskForm 
-            project={adaptedSiteAsProject} 
-            initialDate={initialDate || undefined}
-            isEmbedded={true}
-            onSave={handleUpdateSite}
-        />
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+      <PageHeroBanner
+        title={`${siteDetail.name} — Daily Group Tasks`}
+        subtitle={`Log and manage daily site work logs for ${siteDetail.clientName}.`}
+        badge={initialDate || 'Daily Log'}
+        icon={<ClipboardList className="h-5 w-5" />}
+        actions={
+          <Button
+            variant="outline"
+            onClick={() => router.back()}
+            className="bg-white/10 hover:bg-white/20 text-white border-white/20 rounded-xl h-9 px-3.5 text-xs font-bold gap-1.5"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Back to {siteDetail.name}
+          </Button>
+        }
+      />
+      <GroupTaskForm 
+          project={adaptedSiteAsProject} 
+          initialDate={initialDate || undefined}
+          isEmbedded={true}
+          onSave={handleUpdateSite}
+      />
     </div>
   );
 }

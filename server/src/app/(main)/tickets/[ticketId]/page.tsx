@@ -8,7 +8,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { ArrowLeft, Send, Edit, Phone } from 'lucide-react';
+import { ArrowLeft, Send, Edit, Phone, LifeBuoy, CheckCircle2, AlertCircle, Users, MessageSquare } from 'lucide-react';
+import { PageHeroBanner, MatrixKpiCard, MatrixKpiGrid } from '@/components/layout/page-hero-banner';
 import { format, formatDistanceToNow } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -188,15 +189,21 @@ export default function TicketDetailsPage() {
 
     if (isLoading) {
         return (
-            <div>
-                <Skeleton className="h-8 w-36 mb-6" />
+            <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+                <Skeleton className="h-24 w-full rounded-2xl" />
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <Skeleton className="h-20 rounded-xl" />
+                    <Skeleton className="h-20 rounded-xl" />
+                    <Skeleton className="h-20 rounded-xl" />
+                    <Skeleton className="h-20 rounded-xl" />
+                </div>
                 <div className="grid md:grid-cols-3 gap-6">
                     <div className="md:col-span-2 space-y-6">
-                         <Skeleton className="h-64 w-full" />
-                         <Skeleton className="h-48 w-full" />
+                         <Skeleton className="h-64 w-full rounded-xl" />
+                         <Skeleton className="h-48 w-full rounded-xl" />
                     </div>
                     <div className="space-y-6">
-                        <Skeleton className="h-96 w-full" />
+                        <Skeleton className="h-96 w-full rounded-xl" />
                     </div>
                 </div>
             </div>
@@ -204,49 +211,142 @@ export default function TicketDetailsPage() {
     }
     
     if (!ticket) {
-        return <div>Ticket not found.</div>;
+        return (
+            <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+                <PageHeroBanner
+                    title="Ticket Not Found"
+                    subtitle="The requested support ticket could not be located."
+                    icon={<LifeBuoy className="h-5 w-5" />}
+                    actions={
+                        <Button
+                            asChild
+                            variant="outline"
+                            size="sm"
+                            className="rounded-xl h-9 px-3.5 text-xs font-bold bg-white/10 hover:bg-white/20 text-white hover:text-white border-white/20"
+                        >
+                            <Link href="/tickets">
+                                <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+                                Back to Tickets
+                            </Link>
+                        </Button>
+                    }
+                />
+                <Card className="rounded-xl border border-gray-100 shadow-sm bg-white p-12 text-center text-xs text-gray-500">
+                    Ticket not found.
+                </Card>
+            </div>
+        );
     }
 
     if (profile?.role === 'client' && profile?.clientId !== ticket.clientId) {
-        return <div>You do not have permission to view this ticket.</div>
+        return (
+            <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+                <PageHeroBanner
+                    title="Access Restricted"
+                    subtitle="You do not have permission to view this ticket."
+                    icon={<LifeBuoy className="h-5 w-5" />}
+                    actions={
+                        <Button
+                            asChild
+                            variant="outline"
+                            size="sm"
+                            className="rounded-xl h-9 px-3.5 text-xs font-bold bg-white/10 hover:bg-white/20 text-white hover:text-white border-white/20"
+                        >
+                            <Link href="/tickets">
+                                <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+                                Back to Tickets
+                            </Link>
+                        </Button>
+                    }
+                />
+                <Card className="rounded-xl border border-gray-100 shadow-sm bg-white p-12 text-center text-xs text-gray-500">
+                    You do not have permission to view this ticket.
+                </Card>
+            </div>
+        );
     }
 
+    const assignedCount = Array.isArray(ticket.assignedTo) ? ticket.assignedTo.length : 0;
+
     return (
-        <div>
-            <Button variant="ghost" asChild className="mb-6">
-                <Link href="/tickets">
-                    <ArrowLeft />
-                    Back to Tickets
-                </Link>
-            </Button>
-            <div className="grid md:grid-cols-3 gap-8">
-                <div className="md:col-span-2 space-y-6">
-                    <Card>
-                        <CardHeader>
-                            <div className="flex justify-between items-start">
+        <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+            <PageHeroBanner
+                title={ticket.title}
+                subtitle={`Submitted by ${ticket.submittedByName} • ${formatDistanceToNow(new Date(ticket.createdAt), { addSuffix: true })}`}
+                badge={ticket.status}
+                icon={<LifeBuoy className="h-5 w-5" />}
+                actions={
+                    <Button
+                        asChild
+                        variant="outline"
+                        size="sm"
+                        className="rounded-xl h-9 px-3.5 text-xs font-bold bg-white/10 hover:bg-white/20 text-white hover:text-white border-white/20"
+                    >
+                        <Link href="/tickets">
+                            <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+                            Back to Tickets
+                        </Link>
+                    </Button>
+                }
+            />
+
+            <MatrixKpiGrid>
+                <MatrixKpiCard
+                    label="Status"
+                    value={ticket.status}
+                    icon={<CheckCircle2 className="h-4.5 w-4.5" />}
+                    valueClassName="text-[#2e5b3e]"
+                />
+                <MatrixKpiCard
+                    label="Priority"
+                    value={ticket.priority}
+                    icon={<AlertCircle className="h-4.5 w-4.5" />}
+                    iconBgClassName="bg-amber-50 text-amber-600"
+                />
+                <MatrixKpiCard
+                    label="Assigned Staff"
+                    value={assignedCount}
+                    icon={<Users className="h-4.5 w-4.5" />}
+                    iconBgClassName="bg-blue-50 text-blue-600"
+                />
+                <MatrixKpiCard
+                    label="Comments"
+                    value={comments?.length || 0}
+                    icon={<MessageSquare className="h-4.5 w-4.5" />}
+                    iconBgClassName="bg-indigo-50 text-indigo-600"
+                />
+            </MatrixKpiGrid>
+
+            <div className="grid md:grid-cols-3 gap-6">
+                <div className="md:col-span-2 space-y-5">
+                    <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                        <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-5 sm:px-6">
+                            <div className="flex justify-between items-start gap-3">
                                 <div>
-                                    <Badge className={statusColors[ticket.status]}>{ticket.status}</Badge>
-                                    <CardTitle className="font-headline text-2xl mt-2">{ticket.title}</CardTitle>
-                                    <CardDescription>
+                                    <CardTitle className="text-base font-bold text-gray-900">Issue Description</CardTitle>
+                                    <CardDescription className="text-xs text-gray-500 mt-0.5">
                                         Submitted by {ticket.submittedByName} about {formatDistanceToNow(new Date(ticket.createdAt), { addSuffix: true })}
                                     </CardDescription>
                                 </div>
+                                <Badge className={statusColors[ticket.status]}>{ticket.status}</Badge>
                             </div>
                         </CardHeader>
-                        <CardContent>
-                            <p className="whitespace-pre-wrap">{ticket.description}</p>
+                        <CardContent className="p-5 sm:p-6">
+                            <p className="whitespace-pre-wrap text-sm text-gray-800 leading-relaxed">{ticket.description}</p>
                         </CardContent>
                         {isClientSubmitter && ticket.status === 'Resolved' && (
-                            <CardFooter className="flex justify-end gap-2">
-                                <Button variant="outline" onClick={handleClientReopen}>Re-open Ticket</Button>
-                                <Button onClick={handleClientConfirmClose}>Confirm and Close</Button>
+                            <CardFooter className="bg-[#fafcfb] border-t border-gray-100 py-3.5 px-5 sm:px-6 flex justify-end gap-2">
+                                <Button variant="outline" size="sm" onClick={handleClientReopen} className="rounded-lg text-xs">Re-open Ticket</Button>
+                                <Button size="sm" onClick={handleClientConfirmClose} className="rounded-lg text-xs bg-[#52ab76] hover:bg-[#439663] text-white">Confirm and Close</Button>
                             </CardFooter>
                         )}
                     </Card>
 
-                     <Card>
-                        <CardHeader><CardTitle>Conversation</CardTitle></CardHeader>
-                        <CardContent className="space-y-6">
+                     <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                        <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-5 sm:px-6">
+                            <CardTitle className="text-base font-bold text-gray-900">Conversation</CardTitle>
+                        </CardHeader>
+                        <CardContent className="p-5 sm:p-6 space-y-6">
                             {comments && comments.map(comment => (
                                 <div key={comment.id} className="flex gap-3">
                                     <Avatar>
@@ -283,10 +383,10 @@ export default function TicketDetailsPage() {
                     </Card>
                 </div>
 
-                <div className="space-y-6">
-                     <Card>
-                        <CardHeader><CardTitle>Details</CardTitle></CardHeader>
-                        <CardContent className="space-y-4 text-sm">
+                <div className="space-y-5">
+                     <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                        <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-5"><CardTitle className="text-xs font-bold uppercase tracking-wider text-[#2e5b3e]">Details</CardTitle></CardHeader>
+                        <CardContent className="p-5 space-y-4 text-sm">
                              <div><span className="font-semibold">Client Name: </span>{client?.name || 'N/A'}</div>
                              <div><span className="font-semibold">Project: </span>{ticket.projectName || 'N/A'}</div>
                              <div><span className="font-semibold">Created: </span>{format(new Date(ticket.createdAt), 'MMM dd, yyyy p')}</div>
@@ -305,9 +405,9 @@ export default function TicketDetailsPage() {
                         </CardContent>
                     </Card>
                      {canManageTicket && (
-                         <Card>
-                            <CardHeader><CardTitle>Manage Ticket</CardTitle></CardHeader>
-                            <CardContent className="space-y-4">
+                         <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-5"><CardTitle className="text-xs font-bold uppercase tracking-wider text-[#2e5b3e]">Manage Ticket</CardTitle></CardHeader>
+                            <CardContent className="p-5 space-y-4">
                                 <div className="grid gap-2">
                                     <Label>Scheduled Date</Label>
                                     <Input 
@@ -355,9 +455,9 @@ export default function TicketDetailsPage() {
                          </Card>
                      )}
                       {Array.isArray(ticket.assignedTo) && ticket.assignedTo.length > 0 && (
-                          <Card>
-                            <CardHeader><CardTitle>Assigned To</CardTitle></CardHeader>
-                            <CardContent className="space-y-4">
+                          <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-5"><CardTitle className="text-xs font-bold uppercase tracking-wider text-[#2e5b3e]">Assigned To</CardTitle></CardHeader>
+                            <CardContent className="p-5 space-y-4">
                                 {ticket.assignedTo.map((assignee: any) => {
                                     const uUid = typeof assignee === 'string' ? assignee : assignee?.uid;
                                     const dName = typeof assignee === 'string' ? assignee : (assignee?.displayName || assignee?.email);

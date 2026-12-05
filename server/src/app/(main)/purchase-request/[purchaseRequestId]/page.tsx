@@ -29,6 +29,7 @@ import { Label } from '@/components/ui/label';
 import { useMemo, useState } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Textarea } from '@/components/ui/textarea';
+import { PageHeroBanner, MatrixKpiCard, MatrixKpiGrid } from '@/components/layout/page-hero-banner';
 
 const statusBadgeStyles: Record<PurchaseRequestStatus, string> = {
   Pending: 'bg-amber-50 text-amber-700 border-amber-200/80 dark:bg-amber-950/40 dark:text-amber-400 dark:border-amber-800/60',
@@ -103,22 +104,22 @@ export default function PurchaseRequestDetailsPage() {
 
   if (isLoading) {
     return (
-      <div className="max-w-7xl mx-auto space-y-6 pb-12 p-3 sm:p-5">
-        <div className="flex items-center gap-3">
-          <Skeleton className="h-10 w-10 rounded-xl" />
-          <div className="space-y-1">
-            <Skeleton className="h-7 w-60 rounded-xl" />
-            <Skeleton className="h-4 w-40 rounded-xl" />
-          </div>
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <Skeleton className="h-24 w-full rounded-2xl" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <Skeleton className="h-20 rounded-xl" />
+          <Skeleton className="h-20 rounded-xl" />
+          <Skeleton className="h-20 rounded-xl" />
+          <Skeleton className="h-20 rounded-xl" />
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 space-y-6">
-            <Skeleton className="h-64 w-full rounded-2xl" />
-            <Skeleton className="h-80 w-full rounded-2xl" />
+            <Skeleton className="h-64 w-full rounded-xl" />
+            <Skeleton className="h-80 w-full rounded-xl" />
           </div>
           <div className="space-y-6">
-            <Skeleton className="h-60 w-full rounded-2xl" />
-            <Skeleton className="h-40 w-full rounded-2xl" />
+            <Skeleton className="h-60 w-full rounded-xl" />
+            <Skeleton className="h-40 w-full rounded-xl" />
           </div>
         </div>
       </div>
@@ -127,105 +128,161 @@ export default function PurchaseRequestDetailsPage() {
   
   if (!request) {
     return (
-      <div className="max-w-4xl mx-auto py-16 text-center space-y-4">
-        <div className="p-3 rounded-2xl bg-muted inline-block text-muted-foreground">
-          <ShieldAlert className="h-8 w-8" />
-        </div>
-        <h2 className="text-xl font-bold">Purchase Request Not Found</h2>
-        <p className="text-xs text-muted-foreground">The requested record does not exist or has been deleted.</p>
-        <Button asChild variant="outline" className="rounded-xl">
-          <Link href="/purchase-request">Back to Purchase Requests</Link>
-        </Button>
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <PageHeroBanner
+          title="Purchase Request Not Found"
+          subtitle="The requested record does not exist or has been deleted."
+          icon={<ShieldAlert className="h-5 w-5" />}
+          actions={
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="rounded-xl h-9 px-3.5 text-xs font-bold bg-white/10 hover:bg-white/20 text-white hover:text-white border-white/20"
+            >
+              <Link href="/purchase-request">
+                <ArrowLeft className="mr-1.5 h-3.5 w-3.5" /> Back to Purchase Requests
+              </Link>
+            </Button>
+          }
+        />
+        <Card className="rounded-xl border border-gray-100 shadow-sm bg-white p-12 text-center space-y-3">
+          <div className="p-3 rounded-2xl bg-muted inline-block text-muted-foreground">
+            <ShieldAlert className="h-8 w-8" />
+          </div>
+          <h2 className="text-lg font-bold">Purchase Request Not Found</h2>
+          <p className="text-xs text-muted-foreground">The requested record does not exist or has been deleted.</p>
+        </Card>
       </div>
     );
   }
 
   if (!canManageRequest && profile?.uid !== request.requestedByUid) {
     return (
-      <div className="max-w-4xl mx-auto py-16 text-center space-y-4">
-        <div className="p-3 rounded-2xl bg-destructive/10 inline-block text-destructive">
-          <ShieldAlert className="h-8 w-8" />
-        </div>
-        <h2 className="text-xl font-bold">Access Restricted</h2>
-        <p className="text-xs text-muted-foreground">You do not have permission to view this purchase request.</p>
-        <Button asChild variant="outline" className="rounded-xl">
-          <Link href="/purchase-request">Back to Purchase Requests</Link>
-        </Button>
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <PageHeroBanner
+          title="Access Restricted"
+          subtitle="You do not have permission to view this purchase request."
+          icon={<ShieldAlert className="h-5 w-5" />}
+          actions={
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="rounded-xl h-9 px-3.5 text-xs font-bold bg-white/10 hover:bg-white/20 text-white hover:text-white border-white/20"
+            >
+              <Link href="/purchase-request">
+                <ArrowLeft className="mr-1.5 h-3.5 w-3.5" /> Back to Purchase Requests
+              </Link>
+            </Button>
+          }
+        />
+        <Card className="rounded-xl border border-gray-100 shadow-sm bg-white p-12 text-center space-y-3">
+          <div className="p-3 rounded-2xl bg-destructive/10 inline-block text-destructive">
+            <ShieldAlert className="h-8 w-8" />
+          </div>
+          <h2 className="text-lg font-bold">Access Restricted</h2>
+          <p className="text-xs text-muted-foreground">You do not have permission to view this purchase request.</p>
+        </Card>
       </div>
     );
   }
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6 pb-12 p-3 sm:p-5">
-      {/* Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <Button 
-            variant="outline" 
-            size="icon" 
-            onClick={() => router.back()} 
-            className="h-10 w-10 rounded-xl hover:bg-muted transition-colors shrink-0"
-          >
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
-          <div>
-            <div className="flex items-center gap-2.5">
-              <h1 className="text-xl sm:text-2xl font-headline font-bold tracking-tight text-foreground">
-                {request.title}
-              </h1>
-              <Badge variant="outline" className={`rounded-full px-2.5 py-0.5 text-xs font-bold border ${statusBadgeStyles[request.status]}`}>
-                {request.status}
-              </Badge>
-            </div>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Submitted by <span className="font-semibold text-foreground">{request.requestedByName}</span> • {formatDistanceToNow(new Date(request.createdAt), { addSuffix: true })}
-            </p>
-          </div>
-        </div>
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+      <PageHeroBanner
+        title={request.title}
+        subtitle={`Submitted by ${request.requestedByName} • ${formatDistanceToNow(new Date(request.createdAt), { addSuffix: true })}`}
+        badge={request.status}
+        icon={<ShoppingBag className="h-5 w-5" />}
+        actions={
+          <>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => router.back()}
+              className="rounded-xl h-9 px-3.5 text-xs font-bold bg-white/10 hover:bg-white/20 text-white hover:text-white border-white/20"
+            >
+              <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+              Back
+            </Button>
+            {canEditRequest && (
+              <Button asChild className="rounded-xl px-4 h-9 text-xs font-bold bg-white text-[#1d442d] hover:bg-emerald-50 shadow-xs transition-all">
+                <Link href={`/purchase-request/${purchaseRequestId}/edit`}>
+                  <Edit3 className="mr-1.5 h-3.5 w-3.5" /> Edit Request
+                </Link>
+              </Button>
+            )}
+          </>
+        }
+      />
 
-        {canEditRequest && (
-          <Button asChild variant="outline" className="rounded-xl h-9 text-xs font-semibold">
-            <Link href={`/purchase-request/${purchaseRequestId}/edit`}>
-              <Edit3 className="mr-1.5 h-3.5 w-3.5 text-muted-foreground" /> Edit Request
-            </Link>
-          </Button>
-        )}
-      </div>
+      <MatrixKpiGrid>
+        <MatrixKpiCard
+          label="Request Status"
+          value={request.status}
+          icon={<CheckCircle2 className="h-4.5 w-4.5" />}
+          valueClassName="text-[#2e5b3e]"
+        />
+        <MatrixKpiCard
+          label="Project Scope"
+          value={request.projectName || 'General'}
+          icon={<Building2 className="h-4.5 w-4.5" />}
+          iconBgClassName="bg-blue-50 text-blue-600"
+        />
+        <MatrixKpiCard
+          label="Requester"
+          value={request.requestedByName || 'Staff'}
+          icon={<User className="h-4.5 w-4.5" />}
+          iconBgClassName="bg-indigo-50 text-indigo-600"
+        />
+        <MatrixKpiCard
+          label="Activity Notes"
+          value={comments?.length || 0}
+          icon={<MessageSquare className="h-4.5 w-4.5" />}
+          iconBgClassName="bg-amber-50 text-amber-600"
+        />
+      </MatrixKpiGrid>
 
       {/* Main Content Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left Column: Details & Discussion */}
-        <div className="lg:col-span-2 space-y-6">
+        <div className="lg:col-span-2 space-y-5">
           {/* Requisition Description Card */}
-          <Card className="rounded-2xl border-border/80 shadow-sm overflow-hidden bg-card">
-            <CardHeader className="bg-muted/30 border-b border-border/60 py-4 px-6">
-              <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-xl bg-primary/10 text-primary">
-                  <ShoppingBag className="h-4 w-4" />
+          <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-5 sm:px-6">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="p-1.5 rounded-lg bg-emerald-50 text-[#52ab76]">
+                    <ShoppingBag className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <CardTitle className="text-base font-bold text-gray-900">Description &amp; Requirements</CardTitle>
+                    <CardDescription className="text-xs text-gray-500">Specifications and justification submitted for procurement.</CardDescription>
+                  </div>
                 </div>
-                <div>
-                  <CardTitle className="text-base font-semibold">Description & Requirements</CardTitle>
-                  <CardDescription className="text-xs">Specifications and justification submitted for procurement.</CardDescription>
-                </div>
+                <Badge variant="outline" className={`rounded-full px-2.5 py-0.5 text-xs font-bold border ${statusBadgeStyles[request.status]}`}>
+                  {request.status}
+                </Badge>
               </div>
             </CardHeader>
-            <CardContent className="p-6">
-              <div className="p-4 rounded-xl bg-muted/20 border border-border/60 text-xs sm:text-sm leading-relaxed whitespace-pre-wrap text-foreground/90">
+            <CardContent className="p-5 sm:p-6">
+              <div className="p-4 rounded-xl bg-gray-50/70 border border-gray-100 text-xs sm:text-sm leading-relaxed whitespace-pre-wrap text-gray-800">
                 {request.description}
               </div>
             </CardContent>
           </Card>
 
           {/* Conversation / Comments Card */}
-          <Card className="rounded-2xl border-border/80 shadow-sm overflow-hidden bg-card">
-            <CardHeader className="bg-muted/30 border-b border-border/60 py-4 px-6">
+          <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-5 sm:px-6">
               <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-xl bg-[#52ab76]/10 text-[#52ab76]">
+                <div className="p-1.5 rounded-lg bg-emerald-50 text-[#52ab76]">
                   <MessageSquare className="h-4 w-4" />
                 </div>
                 <div>
-                  <CardTitle className="text-base font-semibold">Activity & Communication</CardTitle>
-                  <CardDescription className="text-xs">Audit notes, quotes, supplier details, and procurement thread.</CardDescription>
+                  <CardTitle className="text-base font-bold text-gray-900">Activity &amp; Communication</CardTitle>
+                  <CardDescription className="text-xs text-gray-500">Audit notes, quotes, supplier details, and procurement thread.</CardDescription>
                 </div>
               </div>
             </CardHeader>
@@ -291,12 +348,12 @@ export default function PurchaseRequestDetailsPage() {
         </div>
 
         {/* Right Column: Metadata & Management */}
-        <div className="space-y-6">
+        <div className="space-y-5">
           {/* Status Management Card (For Managers/Admins) */}
           {canManageRequest && (
-            <Card className="rounded-2xl border-border/80 shadow-sm overflow-hidden bg-card">
-              <CardHeader className="bg-muted/30 border-b border-border/60 py-3.5 px-5">
-                <CardTitle className="text-xs uppercase tracking-wider font-bold text-muted-foreground">
+            <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+              <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-5">
+                <CardTitle className="text-xs uppercase tracking-wider font-bold text-[#2e5b3e]">
                   Approval Workflow
                 </CardTitle>
               </CardHeader>
@@ -327,9 +384,9 @@ export default function PurchaseRequestDetailsPage() {
           )}
 
           {/* Details Overview Card */}
-          <Card className="rounded-2xl border-border/80 shadow-sm overflow-hidden bg-card">
-            <CardHeader className="bg-muted/30 border-b border-border/60 py-3.5 px-5">
-              <CardTitle className="text-xs uppercase tracking-wider font-bold text-muted-foreground">
+          <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-5">
+              <CardTitle className="text-xs uppercase tracking-wider font-bold text-[#2e5b3e]">
                 Requisition Metadata
               </CardTitle>
             </CardHeader>

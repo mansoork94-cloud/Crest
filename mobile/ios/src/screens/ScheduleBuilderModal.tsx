@@ -181,7 +181,10 @@ export function ScheduleBuilderModal({
         categoryKey: 'projects',
         id: p.id,
         title: p.name,
-        subtitle: p.clientName || 'Project',
+        subtitle:
+          [p.clientName, p.leadName ? `Lead: ${p.leadName}` : '']
+            .filter(Boolean)
+            .join(' • ') || 'Project',
       })),
     [projects]
   );

@@ -17,8 +17,10 @@ import {
 } from '@/components/ui/form';
 import { useProjects } from '@/context/projects-context';
 import { useRouter, useParams } from 'next/navigation';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { ArrowLeft, Loader2, LayoutGrid } from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
+import { Skeleton } from '@/components/ui/skeleton';
+import { ArrowLeft, Loader2, LayoutGrid, Edit } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
@@ -85,64 +87,127 @@ export default function EditProjectSitePage() {
     });
   };
 
-  if (isLoading) return <div className="p-12 text-center"><Loader2 className="animate-spin mx-auto h-8 w-8" /></div>;
-  if (!project || !site) return <div>Site not found.</div>;
+  if (isLoading) {
+    return (
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <Skeleton className="h-24 w-full rounded-2xl" />
+        <Skeleton className="h-80 w-full rounded-xl" />
+      </div>
+    );
+  }
+  if (!project || !site) {
+    return (
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <PageHeroBanner
+          title="Edit Project Site"
+          subtitle="Site not found."
+          icon={<Edit className="h-5 w-5" />}
+          actions={
+            <Button
+              asChild
+              variant="ghost"
+              className="rounded-xl px-3.5 h-9 text-xs font-bold bg-white/15 hover:bg-white/25 text-white border border-white/20 shadow-xs gap-1.5"
+            >
+              <Link href={`/projects/${projectId}`}>
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Back to Project
+              </Link>
+            </Button>
+          }
+        />
+        <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+          <CardContent className="p-6 text-sm text-gray-600">Site not found.</CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
-        <Button variant="ghost" asChild className="mb-2">
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+      <PageHeroBanner
+        title="Edit Project Site"
+        subtitle={`Update the operational metadata for ${site.name} (${project.name}).`}
+        badge={site.name}
+        icon={<Edit className="h-5 w-5" />}
+        actions={
+          <Button
+            asChild
+            variant="ghost"
+            className="rounded-xl px-3.5 h-9 text-xs font-bold bg-white/15 hover:bg-white/25 text-white border border-white/20 shadow-xs gap-1.5"
+          >
             <Link href={`/projects/${projectId}/sites/${siteId}`}>
-                <ArrowLeft className="mr-2 h-4 w-4" /> Back to Site
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back to Site
             </Link>
-        </Button>
+          </Button>
+        }
+      />
 
-        <Card>
-            <CardHeader>
-                <div className="flex items-center gap-3">
-                    <div className="h-10 w-10 bg-primary/10 rounded flex items-center justify-center text-primary">
-                        <LayoutGrid className="h-6 w-6" />
-                    </div>
-                    <div>
-                        <CardTitle className="font-headline text-2xl">Edit Project Site</CardTitle>
-                        <CardDescription>Update the meta information for this operational site.</CardDescription>
-                    </div>
-                </div>
-            </CardHeader>
-            <CardContent>
-                <Form {...form}>
-                    <form onSubmit={form.handleSubmit(onSubmit, onError)} className="space-y-6 pt-4">
-                        <FormField
-                            control={form.control}
-                            name="name"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Site / Phase Name</FormLabel>
-                                <FormControl><Input placeholder="e.g. Building A - Electrical" {...field} /></FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                        <FormField
-                            control={form.control}
-                            name="description"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Description</FormLabel>
-                                <FormControl><Textarea placeholder="What work is covered in this specific site?" {...field} value={field.value ?? ''} rows={4} /></FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                        <div className="flex justify-end pt-4">
-                            <Button type="submit" size="lg" disabled={form.formState.isSubmitting}>
-                                {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                                Save Changes
-                            </Button>
-                        </div>
-                    </form>
-                </Form>
+      <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+        <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+          <div className="flex items-center gap-2.5">
+            <div className="p-2 rounded-xl bg-[#edf6f0] text-[#2e5b3e]">
+              <LayoutGrid className="h-4 w-4" />
+            </div>
+            <div>
+              <CardTitle className="text-base font-bold text-gray-900">Site Details</CardTitle>
+              <CardDescription className="text-xs text-gray-500">
+                Update the name and scope description for this site.
+              </CardDescription>
+            </div>
+          </div>
+        </CardHeader>
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit, onError)}>
+            <CardContent className="p-4 sm:p-6 space-y-5">
+              <FormField
+                control={form.control}
+                name="name"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-xs font-semibold text-gray-700">Site / Phase Name</FormLabel>
+                    <FormControl>
+                      <Input placeholder="e.g. Building A - Electrical" className="rounded-xl h-10" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="description"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-xs font-semibold text-gray-700">Description</FormLabel>
+                    <FormControl>
+                      <Textarea placeholder="What work is covered in this specific site?" className="rounded-xl min-h-[110px]" {...field} value={field.value ?? ''} rows={4} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
             </CardContent>
-        </Card>
+            <CardFooter className="bg-[#fafcfb] border-t border-gray-100 py-3.5 px-4 sm:px-5 flex items-center justify-between">
+              <Button
+                asChild
+                type="button"
+                variant="ghost"
+                className="rounded-xl text-xs font-semibold text-gray-600 hover:text-gray-900"
+              >
+                <Link href={`/projects/${projectId}/sites/${siteId}`}>Cancel</Link>
+              </Button>
+              <Button
+                type="submit"
+                disabled={form.formState.isSubmitting}
+                className="rounded-xl px-6 h-10 text-xs font-bold bg-[#52ab76] hover:bg-[#439663] text-white shadow-sm"
+              >
+                {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Save Changes
+              </Button>
+            </CardFooter>
+          </form>
+        </Form>
+      </Card>
     </div>
   );
 }

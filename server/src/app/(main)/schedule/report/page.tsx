@@ -31,6 +31,7 @@ import { format } from 'date-fns';
 import { cn, formatTime12h } from '@/lib/utils';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
 
 function getCategoryStyle(type: string): { bg: string; text: string; border: string } {
   const lower = type.toLowerCase();
@@ -347,15 +348,28 @@ function ScheduleReportContent() {
 
   if (!date) {
     return (
-      <Card className="max-w-xl mx-auto mt-10">
-        <CardContent className="p-8 text-center space-y-3">
-          <CalendarDays className="h-10 w-10 text-muted-foreground mx-auto" />
-          <p className="font-semibold text-gray-800">No schedule date selected.</p>
-          <Button variant="outline" onClick={() => router.back()}>
-            Go Back
-          </Button>
-        </CardContent>
-      </Card>
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <PageHeroBanner
+          title="Daily Operations Dispatch Sheet"
+          subtitle="Select a schedule date to view or print the daily dispatch sheet."
+          icon={<Printer className="h-5 w-5" />}
+          actions={
+            <Button type="button" variant="outline" onClick={() => router.back()} className="rounded-xl px-3.5 h-9 text-xs font-bold bg-white/10 hover:bg-white/20 text-white border-white/20">
+              <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+              Back
+            </Button>
+          }
+        />
+        <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white max-w-xl mx-auto">
+          <CardContent className="p-8 text-center space-y-3">
+            <CalendarDays className="h-10 w-10 text-muted-foreground mx-auto" />
+            <p className="font-semibold text-gray-800">No schedule date selected.</p>
+            <Button variant="outline" onClick={() => router.back()}>
+              Go Back
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
     );
   }
 
@@ -373,7 +387,7 @@ function ScheduleReportContent() {
     Boolean(scheduleForDate?.offDayNote);
 
   return (
-    <div className="pb-12 print:pb-0">
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5 print:max-w-none print:p-0 print:pb-0 print:space-y-0">
       <style type="text/css" media="print">
         {`
           @page {
@@ -419,37 +433,55 @@ function ScheduleReportContent() {
       </style>
 
       {/* Screen-only Action Toolbar */}
-      <div className="max-w-[210mm] mx-auto mb-5 flex flex-wrap items-center justify-between gap-3 print:hidden">
-        <div className="flex items-center gap-3">
-          <Button variant="outline" size="sm" onClick={() => router.back()} className="rounded-xl h-9">
-            <ArrowLeft className="mr-1.5 h-4 w-4" />
-            Back
-          </Button>
-          <Tabs value={viewMode} onValueChange={(v: any) => setViewMode(v)}>
-            <TabsList className="rounded-xl h-9 bg-slate-100 p-1">
-              <TabsTrigger value="members" className="rounded-lg text-xs font-bold px-3">
-                Staff Dispatch Sheet
-              </TabsTrigger>
-              <TabsTrigger value="category" className="rounded-lg text-xs font-bold px-3">
-                By Category
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={handleExportJSON} className="rounded-xl h-9 gap-1.5 text-xs font-semibold">
-            <FileJson className="h-3.5 w-3.5" />
-            Export JSON
-          </Button>
-          <Button
-            size="sm"
-            onClick={handlePrint}
-            className="rounded-xl h-9 px-4 gap-1.5 text-xs font-bold bg-[#2e5b3e] hover:bg-[#234730] shadow-xs"
-          >
-            <Printer className="h-4 w-4" />
-            Print / Save PDF
-          </Button>
-        </div>
+      <PageHeroBanner
+        title="Daily Operations Dispatch Sheet"
+        subtitle={reportDateLong}
+        badge={`SCH-${date}`}
+        icon={<Printer className="h-5 w-5" />}
+        className="max-w-[210mm] mx-auto print:hidden"
+        actions={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => router.back()}
+              className="rounded-xl px-3.5 h-9 text-xs font-bold bg-white/10 hover:bg-white/20 text-white border-white/20"
+            >
+              <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+              Back
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleExportJSON}
+              className="rounded-xl px-3.5 h-9 text-xs font-bold bg-white/10 hover:bg-white/20 text-white border-white/20 gap-1.5"
+            >
+              <FileJson className="h-3.5 w-3.5" />
+              Export JSON
+            </Button>
+            <Button
+              type="button"
+              onClick={handlePrint}
+              className="rounded-xl px-4 h-9 text-xs font-bold bg-white text-[#1d442d] hover:bg-emerald-50 shadow-xs transition-all gap-1.5"
+            >
+              <Printer className="h-3.5 w-3.5" />
+              Print / Save PDF
+            </Button>
+          </>
+        }
+      />
+
+      <div className="max-w-[210mm] mx-auto flex items-center justify-between print:hidden">
+        <Tabs value={viewMode} onValueChange={(v: any) => setViewMode(v)}>
+          <TabsList className="bg-gray-100/70 p-1 rounded-xl border border-gray-200/50 h-9.5">
+            <TabsTrigger value="members" className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 transition-all">
+              Staff Dispatch Sheet
+            </TabsTrigger>
+            <TabsTrigger value="category" className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 transition-all">
+              By Category
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
       </div>
 
       {/* Professional A4 Print Document Sheet */}
@@ -659,7 +691,20 @@ function ScheduleReportContent() {
                                   </span>
                                 </td>
                                 <td className="py-2 px-2">
-                                  <p className="font-bold text-slate-900 leading-snug">{act.title}</p>
+                                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+                                    <p className="font-bold text-slate-900 leading-snug">{act.title}</p>
+                                    {(act as any).leadName && (
+                                      <span className="inline-flex items-center gap-1.5 text-[11px] print:text-[8pt] text-[#2e5b3e] font-semibold">
+                                        <Avatar className="h-5 w-5 border border-emerald-300 shrink-0">
+                                          <AvatarImage src={(act as any).leadPhotoURL || undefined} className="object-cover" />
+                                          <AvatarFallback className="text-[9px] font-bold bg-emerald-100 text-[#2e5b3e]">
+                                            {String((act as any).leadName).charAt(0).toUpperCase()}
+                                          </AvatarFallback>
+                                        </Avatar>
+                                        <span>Lead: {(act as any).leadName}</span>
+                                      </span>
+                                    )}
+                                  </div>
                                   {act.note && (
                                     <p className="text-[11px] print:text-[8pt] text-rose-700 italic mt-0.5 leading-snug">
                                       Note: {act.note}

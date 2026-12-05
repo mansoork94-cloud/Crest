@@ -25,6 +25,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import { Form, FormControl, FormField, FormItem, FormMessage } from '@/components/ui/form';
 import { apiAddDoc } from '@/lib/api-mutations';
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
+import { Layers } from 'lucide-react';
 
 // Drag and Drop Imports
 import {
@@ -492,53 +494,55 @@ function getSafeWorkScopes(wsData: any): any[] {
   }
 
   return (
-    <div className="flex flex-col h-full">
-      <header className="bg-card border-b p-4 sm:p-6">
-        <div className="max-w-7xl mx-auto">
-            <Button variant="ghost" onClick={() => router.back()} className="mb-4">
-                <ArrowLeft className="mr-2 h-4 w-4" />
-                Back
-            </Button>
-            <div className="flex flex-col sm:flex-row gap-4 justify-between items-start">
-                <div>
-                    <h1 className="text-3xl font-headline text-2xl font-bold text-foreground">{workScope.name}</h1>
-                    <p className="mt-1 text-muted-foreground max-w-2xl">{workScope.description}</p>
-                </div>
-            </div>
-        </div>
-      </header>
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+      <PageHeroBanner
+        title={workScope.name}
+        subtitle={workScope.description || `Manage tasks, targets, and execution order for ${project.name}.`}
+        badge={`${fields.length} Tasks`}
+        icon={<Layers className="h-5 w-5" />}
+        actions={
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => router.back()}
+            className="rounded-xl px-3.5 h-9 text-xs font-bold bg-white/10 hover:bg-white/20 text-white hover:text-white border-white/20 gap-1.5"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Back
+          </Button>
+        }
+      />
 
-      <div className="flex-1 overflow-auto p-4 sm:p-6 bg-background/50">
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)}>
-            <div className="max-w-7xl mx-auto">
-                <div className="mb-6">
-                    <div className="flex justify-between items-center mb-4">
-                        <h2 className="text-2xl font-headline font-bold">Tasks</h2>
-                        <CardDescription>
-                            {canEditStructure ? "Drag and drop tasks to reorder them." : "Staff members can only add new tasks."}
-                        </CardDescription>
-                    </div>
-                    <Card>
-                      <CardContent className="p-0">
-                         <div className="rounded-md border overflow-hidden">
-                            <DndContext 
-                                sensors={sensors}
-                                collisionDetection={closestCenter}
-                                onDragEnd={handleDragEnd}
-                            >
-                                <Table>
-                                    <TableHeader>
-                                        <TableRow>
-                                            <TableHead className="w-[40px]"></TableHead>
-                                            <TableHead>Task Name</TableHead>
-                                            <TableHead>Priority</TableHead>
-                                            <TableHead>Due Date</TableHead>
-                                            <TableHead>Minutes/Qty</TableHead>
-                                            <TableHead>Quantity (Target / Done)</TableHead>
-                                            <TableHead className="w-[50px]"></TableHead>
-                                        </TableRow>
-                                    </TableHeader>
+      <Form {...form}>
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+          <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <CardTitle className="text-base font-bold text-gray-900">Tasks</CardTitle>
+                <CardDescription className="text-xs">
+                  {canEditStructure ? 'Drag and drop tasks to reorder them.' : 'Staff members can only add new tasks.'}
+                </CardDescription>
+              </div>
+            </CardHeader>
+            <CardContent className="p-0">
+              <div className="overflow-x-auto">
+                <DndContext
+                  sensors={sensors}
+                  collisionDetection={closestCenter}
+                  onDragEnd={handleDragEnd}
+                >
+                  <Table>
+                    <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
+                      <TableRow className="hover:bg-transparent border-none">
+                        <TableHead className="w-[40px] h-9"></TableHead>
+                        <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Task Name</TableHead>
+                        <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Priority</TableHead>
+                        <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Due Date</TableHead>
+                        <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Minutes/Qty</TableHead>
+                        <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Quantity (Target / Done)</TableHead>
+                        <TableHead className="w-[50px] h-9"></TableHead>
+                      </TableRow>
+                    </TableHeader>
                                     <TableBody>
                                         <SortableContext 
                                             items={fields.map(f => f.id)}
@@ -630,21 +634,18 @@ function getSafeWorkScopes(wsData: any): any[] {
                                 </Dialog>
                             </div>
                         )}
-                      </CardContent>
-                    </Card>
-                     {canAddTask && (
-                      <div className="flex justify-end mt-6">
-                        <Button type="submit" disabled={form.formState.isSubmitting || isSubmitting} className="w-full sm:w-auto rounded-xl h-11 px-8 font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-500/20">
+                    </CardContent>
+                  </Card>
+                    {canAddTask && (
+                      <div className="flex justify-end">
+                        <Button type="submit" disabled={form.formState.isSubmitting || isSubmitting} className="w-full sm:w-auto rounded-xl h-11 px-8 font-semibold bg-[#52ab76] hover:bg-[#439663] text-white shadow-sm">
                             {(form.formState.isSubmitting || isSubmitting) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                             {(form.formState.isSubmitting || isSubmitting) ? 'Saving Changes...' : 'Save Changes'}
                         </Button>
                       </div>
                     )}
-                </div>
-            </div>
           </form>
         </Form>
-      </div>
     </div>
   );
 }

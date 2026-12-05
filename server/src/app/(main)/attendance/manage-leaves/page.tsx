@@ -12,7 +12,9 @@ import { Badge } from "@/components/ui/badge";
 import { useRouter } from 'next/navigation';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Trash2 } from 'lucide-react';
+import { Trash2, CalendarDays, ArrowLeft, Clock, CheckCircle2, XCircle } from 'lucide-react';
+import Link from 'next/link';
+import { PageHeroBanner, MatrixKpiCard, MatrixKpiGrid } from '@/components/layout/page-hero-banner';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -105,44 +107,108 @@ export default function ManageLeavesPage() {
 
 
     if (isLoading || !canManage) {
-        return <Skeleton className="h-screen w-full" />;
+        return (
+            <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+                <Skeleton className="h-28 w-full rounded-2xl" />
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    {[1, 2, 3, 4].map(i => <Skeleton key={i} className="h-20 rounded-xl" />)}
+                </div>
+                <Skeleton className="h-80 w-full rounded-xl" />
+            </div>
+        );
     }
 
+    const pendingCount = sortedLeaveRequests.filter(r => r.status === 'Pending').length;
+    const approvedCount = sortedLeaveRequests.filter(r => r.status === 'Approved').length;
+    const rejectedCount = sortedLeaveRequests.filter(r => r.status === 'Rejected').length;
+
     return (
-        <div>
-            <h1 className="text-3xl font-headline font-bold mb-6">Manage Leave Requests</h1>
+        <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+            <PageHeroBanner
+                title="Manage Leave Requests"
+                subtitle="Review, approve, or reject leave requests from team members."
+                badge={`${sortedLeaveRequests.length} Total`}
+                icon={<CalendarDays className="h-5 w-5" />}
+                actions={
+                    <Button asChild variant="outline" className="rounded-xl px-3.5 h-9 text-xs font-bold bg-white/10 hover:bg-white/20 text-white border-white/20">
+                        <Link href="/attendance">
+                            <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+                            Back to Attendance
+                        </Link>
+                    </Button>
+                }
+            />
+
+            <MatrixKpiGrid>
+                <MatrixKpiCard
+                    label="Total Requests"
+                    value={sortedLeaveRequests.length}
+                    icon={<CalendarDays className="h-4.5 w-4.5" />}
+                />
+                <MatrixKpiCard
+                    label="Pending"
+                    value={pendingCount}
+                    valueClassName="text-amber-700"
+                    iconBgClassName="bg-amber-50 text-amber-600"
+                    icon={<Clock className="h-4.5 w-4.5" />}
+                />
+                <MatrixKpiCard
+                    label="Approved"
+                    value={approvedCount}
+                    valueClassName="text-[#2e5b3e]"
+                    iconBgClassName="bg-[#edf6f0] text-[#2e5b3e]"
+                    icon={<CheckCircle2 className="h-4.5 w-4.5" />}
+                />
+                <MatrixKpiCard
+                    label="Rejected"
+                    value={rejectedCount}
+                    valueClassName="text-rose-700"
+                    iconBgClassName="bg-rose-50 text-rose-600"
+                    icon={<XCircle className="h-4.5 w-4.5" />}
+                />
+            </MatrixKpiGrid>
+
              {canManage && numSelected > 0 && (
-                <div className="flex items-center justify-between mb-4 bg-muted p-2 rounded-md border">
-                    <span className="text-sm font-medium pl-2">{numSelected} request{numSelected > 1 ? 's' : ''} selected</span>
-                    <Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)}>
-                        <Trash2 className="mr-2 h-4 w-4" />
+                <div className="flex items-center justify-between bg-emerald-50/80 border border-emerald-200/80 px-4 py-2.5 rounded-xl shadow-2xs">
+                    <div className="flex items-center gap-2">
+                        <Badge className="bg-[#52ab76] text-white font-bold rounded-md px-2 py-0.5 text-xs">
+                            {numSelected} Selected
+                        </Badge>
+                        <span className="text-xs font-semibold text-[#2e5b3e]">
+                            request{numSelected > 1 ? 's' : ''} selected
+                        </span>
+                    </div>
+                    <Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)} className="h-8 text-xs font-bold rounded-lg px-3 gap-1.5 shadow-2xs">
+                        <Trash2 className="h-3.5 w-3.5" />
                         Delete Selected
                     </Button>
                 </div>
             )}
-            <Card>
-                <CardHeader>
-                    <CardTitle>All Leave Requests</CardTitle>
-                    <CardDescription>Review and approve or reject leave requests from users.</CardDescription>
+            <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+                    <CardTitle className="text-base font-bold text-gray-900">All Leave Requests</CardTitle>
+                    <CardDescription className="text-xs text-gray-500">Review and approve or reject leave requests from users.</CardDescription>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="p-0">
+                    <div className="overflow-x-auto">
                     <Table>
-                        <TableHeader>
-                            <TableRow>
+                        <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
+                            <TableRow className="hover:bg-transparent border-none">
                                 {canManage && (
-                                    <TableHead className="w-[50px] px-4">
+                                    <TableHead className="w-[50px] px-4 h-9">
                                         <Checkbox
                                             checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
                                             onCheckedChange={handleSelectAll}
                                             aria-label="Select all requests"
+                                            className="border-gray-300 data-[state=checked]:bg-[#52ab76] data-[state=checked]:border-[#52ab76]"
                                         />
                                     </TableHead>
                                 )}
-                                <TableHead>User</TableHead>
-                                <TableHead>Leave Dates</TableHead>
-                                <TableHead>Reason</TableHead>
-                                <TableHead>Requested On</TableHead>
-                                <TableHead>Status</TableHead>
+                                <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">User</TableHead>
+                                <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Leave Dates</TableHead>
+                                <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Reason</TableHead>
+                                <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Requested On</TableHead>
+                                <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Status</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -178,6 +244,7 @@ export default function ManageLeavesPage() {
                             )}
                         </TableBody>
                     </Table>
+                    </div>
                 </CardContent>
             </Card>
             <AlertDialog open={showBatchDeleteConfirm} onOpenChange={setShowBatchDeleteConfirm}>

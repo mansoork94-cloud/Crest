@@ -34,6 +34,20 @@ function getDatabaseUrl(): string | undefined {
       return `file:${targetDbPath.replace(/\\/g, '/')}`;
     }
   }
+  if (envUrl.startsWith('mysql://') || envUrl.startsWith('mysqls://')) {
+    try {
+      const parsed = new URL(envUrl);
+      if (!parsed.searchParams.has('connection_limit')) {
+        parsed.searchParams.set('connection_limit', '2');
+      }
+      if (!parsed.searchParams.has('pool_timeout')) {
+        parsed.searchParams.set('pool_timeout', '15');
+      }
+      return parsed.toString();
+    } catch {
+      return envUrl;
+    }
+  }
   return envUrl;
 }
 

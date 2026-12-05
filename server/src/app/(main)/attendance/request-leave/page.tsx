@@ -20,7 +20,8 @@ import { collection } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Loader2 } from 'lucide-react';
+import { ArrowLeft, Loader2, CalendarPlus } from 'lucide-react';
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { useEffect } from 'react';
@@ -90,19 +91,31 @@ export default function RequestLeavePage() {
   }
 
   if (isAuthLoading || profile?.role === 'client') {
-    return <Skeleton className="h-96 w-full" />;
+    return (
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <Skeleton className="h-28 w-full rounded-2xl" />
+        <Skeleton className="h-96 w-full rounded-xl" />
+      </div>
+    );
   }
 
   return (
-    <>
-      <Button variant="ghost" onClick={() => router.back()} className="mb-6">
-          <ArrowLeft />
-          Back
-      </Button>
-      <Card>
-          <CardHeader>
-              <CardTitle className="font-headline text-2xl">Request Leave</CardTitle>
-              <CardDescription>
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+      <PageHeroBanner
+        title="Request Leave"
+        subtitle="Fill out the form below to submit a time-off request for approval."
+        icon={<CalendarPlus className="h-5 w-5" />}
+        actions={
+          <Button type="button" variant="outline" onClick={() => router.back()} className="rounded-xl px-3.5 h-9 text-xs font-bold bg-white/10 hover:bg-white/20 text-white border-white/20">
+            <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+            Back
+          </Button>
+        }
+      />
+      <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+          <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+              <CardTitle className="text-base font-bold text-gray-900">Leave Application</CardTitle>
+              <CardDescription className="text-xs text-gray-500">
                   Fill out the form to request time off.
               </CardDescription>
           </CardHeader>
@@ -160,6 +173,6 @@ export default function RequestLeavePage() {
               </Form>
           </CardContent>
       </Card>
-    </>
+    </div>
   );
 }

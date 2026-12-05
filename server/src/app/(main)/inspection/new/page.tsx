@@ -19,17 +19,18 @@ import { collection } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Check, ChevronsUpDown, Trash2, UserPlus, Loader2, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Check, ChevronsUpDown, Trash2, UserPlus, Loader2, ShieldCheck, Users } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import type { UserProfile, InspectionStatus, AMCType, AMC, InspectionRole, Client, InspectionResult } from '@/lib/types';
 import { useMemo, useState, useEffect } from 'react';
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 
 const inspectionSchema = z.object({
@@ -257,81 +258,81 @@ export default function NewInspectionPage() {
 
   if (isLoading || (profile && !['admin', 'manager', 'office-staff'].includes(profile.role) && profile.role !== 'project staff')) {
     return (
-      <div className="max-w-4xl mx-auto p-3 sm:p-5 space-y-5">
-        <Button variant="ghost" size="sm" onClick={() => router.back()} className="text-gray-600 hover:text-[#52ab76] font-semibold gap-1.5 hover:bg-emerald-50 rounded-lg h-8 px-2.5 transition-colors mb-2">
-            <ArrowLeft className="h-4 w-4" />
-            Back
-        </Button>
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <Skeleton className="h-24 w-full rounded-2xl" />
         <Skeleton className="h-96 w-full rounded-xl" />
       </div>
     );
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-5 p-3 sm:p-5 pb-12">
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={() => router.back()}
-        className="text-gray-600 hover:text-[#52ab76] font-semibold gap-1.5 hover:bg-emerald-50 rounded-lg h-8 px-2.5 transition-colors mb-2"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        Back
-      </Button>
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+      <PageHeroBanner
+        title="New Inspection"
+        subtitle="Create a new site inspection record, assign inspectors, and link ADMCC contracts."
+        badge={inspectionType || 'Inspection'}
+        icon={<ShieldCheck className="h-5 w-5" />}
+        actions={
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => router.back()}
+            className="rounded-xl h-9 px-3.5 text-xs font-bold bg-white/10 hover:bg-white/20 text-white hover:text-white border-white/20"
+          >
+            <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+            Back
+          </Button>
+        }
+      />
 
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)}>
-          <Card className="rounded-xl border border-gray-100 shadow-sm bg-white overflow-hidden">
-            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-4 px-5 sm:px-6">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="p-1.5 rounded-lg bg-emerald-50 text-[#52ab76]">
-                    <ShieldCheck className="h-5 w-5" />
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            {/* Left: Compact Configuration Card */}
+            <Card className="lg:col-span-8 rounded-xl border border-gray-100 shadow-sm bg-white overflow-hidden">
+              <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3 px-4 sm:px-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-2.5">
+                    <div className="p-1.5 rounded-lg bg-emerald-50 text-[#52ab76]">
+                      <ShieldCheck className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <CardTitle className="text-sm font-bold text-gray-900">Inspection Configuration</CardTitle>
+                      <CardDescription className="text-xs text-gray-500">Fill out the details to create a new site inspection record.</CardDescription>
+                    </div>
                   </div>
-                  <div>
-                    <CardTitle className="text-lg font-bold text-gray-900">New Inspection</CardTitle>
-                    <CardDescription className="text-xs text-gray-500">Fill out the details to create a new site inspection record.</CardDescription>
-                  </div>
+
+                  <FormField
+                    control={form.control}
+                    name="inspectionType"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormControl>
+                          <RadioGroup
+                            onValueChange={field.onChange}
+                            value={field.value}
+                            className="flex items-center space-x-3 bg-white px-2.5 py-1.5 rounded-lg border border-gray-200/80"
+                          >
+                            {inspectionTypes.map((type) => (
+                              <FormItem key={type} className="flex items-center space-x-1.5 space-y-0 cursor-pointer">
+                                <FormControl>
+                                  <RadioGroupItem value={type} className="text-[#52ab76]" />
+                                </FormControl>
+                                <FormLabel className="text-xs font-semibold text-gray-700 cursor-pointer">
+                                  {type}
+                                </FormLabel>
+                              </FormItem>
+                            ))}
+                          </RadioGroup>
+                        </FormControl>
+                      </FormItem>
+                    )}
+                  />
                 </div>
+              </CardHeader>
 
-                <FormField
-                  control={form.control}
-                  name="inspectionType"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormControl>
-                        <RadioGroup
-                          onValueChange={field.onChange}
-                          value={field.value}
-                          className="flex items-center space-x-3 bg-white p-1.5 rounded-lg border border-gray-200/80"
-                        >
-                          {inspectionTypes.map((type) => (
-                            <FormItem key={type} className="flex items-center space-x-1.5 space-y-0 cursor-pointer">
-                              <FormControl>
-                                <RadioGroupItem value={type} className="text-[#52ab76]" />
-                              </FormControl>
-                              <FormLabel className="text-xs font-semibold text-gray-700 cursor-pointer">
-                                {type}
-                              </FormLabel>
-                            </FormItem>
-                          ))}
-                        </RadioGroup>
-                      </FormControl>
-                    </FormItem>
-                  )}
-                />
-              </div>
-            </CardHeader>
-
-            <CardContent className="p-5 sm:p-6 space-y-6">
-              {/* Section 1: General Information */}
-              <div>
-                <h3 className="text-xs font-bold uppercase tracking-wider text-[#2e5b3e] flex items-center gap-2 border-b border-gray-100 pb-2 mb-4">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100 text-[10px] text-[#2e5b3e] font-bold">1</span>
-                  General Information
-                </h3>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <CardContent className="p-4 sm:p-5 space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <FormField
                     control={form.control}
                     name="clientId"
@@ -347,7 +348,7 @@ export default function NewInspectionPage() {
                                 className={cn("h-9 text-xs rounded-lg border-gray-200 bg-white w-full justify-between hover:bg-gray-50 focus:ring-emerald-500", !field.value && "text-gray-400")}
                                 disabled={inspectionType === 'ADMCC'}
                               >
-                                {field.value ? clients?.find(c => c.id === field.value)?.name : "Select a client"}
+                                <span className="truncate">{field.value ? clients?.find(c => c.id === field.value)?.name : "Select a client"}</span>
                                 <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 opacity-50" />
                               </Button>
                             </FormControl>
@@ -385,7 +386,7 @@ export default function NewInspectionPage() {
                             <PopoverTrigger asChild>
                               <FormControl>
                                 <Button variant="outline" role="combobox" className={cn("h-9 text-xs rounded-lg border-gray-200 bg-white w-full justify-between hover:bg-gray-50 focus:ring-emerald-500", !field.value && "text-gray-400")}>
-                                  {field.value ? amcs?.find(amc => amc.id === form.getValues('siteId'))?.name : "Select an ADMCC contract"}
+                                  <span className="truncate">{field.value ? amcs?.find(amc => amc.id === form.getValues('siteId'))?.name : "Select an ADMCC contract"}</span>
                                   <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 opacity-50" />
                                 </Button>
                               </FormControl>
@@ -416,46 +417,9 @@ export default function NewInspectionPage() {
                       </FormItem>
                     )}
                   />
+                </div>
 
-                  {inspectionType === 'ADMCC' && (
-                    <FormField
-                      control={form.control}
-                      name="mccId"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel className="text-xs font-semibold text-gray-700">Entity No</FormLabel>
-                          <Popover open={openMccIdPopover} onOpenChange={setOpenMccIdPopover}>
-                            <PopoverTrigger asChild>
-                              <FormControl>
-                                <Button variant="outline" role="combobox" className={cn("h-9 text-xs rounded-lg border-gray-200 bg-white w-full justify-between hover:bg-gray-50 focus:ring-emerald-500", !field.value && "text-gray-400")}>
-                                  {field.value || "Select Entity No"}
-                                  <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 opacity-50" />
-                                </Button>
-                              </FormControl>
-                            </PopoverTrigger>
-                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                              <Command>
-                                <CommandInput placeholder="Search Entity No..." className="h-8 text-xs" />
-                                <CommandList>
-                                  <CommandEmpty className="text-xs py-2 text-center text-gray-500">No Entity No found.</CommandEmpty>
-                                  <CommandGroup>
-                                    {mccIdOptions.map(id => (
-                                      <CommandItem key={id} value={id} onSelect={() => { form.setValue("mccId", id === field.value ? "" : id); setOpenMccIdPopover(false); }} className="text-xs">
-                                        <Check className={cn("mr-2 h-3.5 w-3.5 text-[#52ab76]", id === field.value ? "opacity-100" : "opacity-0")} />
-                                        {id}
-                                      </CommandItem>
-                                    ))}
-                                  </CommandGroup>
-                                </CommandList>
-                              </Command>
-                            </PopoverContent>
-                          </Popover>
-                          <FormMessage className="text-[11px]" />
-                        </FormItem>
-                      )}
-                    />
-                  )}
-
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
                   <FormField
                     control={form.control}
                     name="date"
@@ -530,6 +494,47 @@ export default function NewInspectionPage() {
                     />
                   )}
 
+                  {inspectionType === 'ADMCC' && (
+                    <FormField
+                      control={form.control}
+                      name="mccId"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-xs font-semibold text-gray-700">Entity No</FormLabel>
+                          <Popover open={openMccIdPopover} onOpenChange={setOpenMccIdPopover}>
+                            <PopoverTrigger asChild>
+                              <FormControl>
+                                <Button variant="outline" role="combobox" className={cn("h-9 text-xs rounded-lg border-gray-200 bg-white w-full justify-between hover:bg-gray-50 focus:ring-emerald-500", !field.value && "text-gray-400")}>
+                                  <span className="truncate">{field.value || "Select Entity No"}</span>
+                                  <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 opacity-50" />
+                                </Button>
+                              </FormControl>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                              <Command>
+                                <CommandInput placeholder="Search Entity No..." className="h-8 text-xs" />
+                                <CommandList>
+                                  <CommandEmpty className="text-xs py-2 text-center text-gray-500">No Entity No found.</CommandEmpty>
+                                  <CommandGroup>
+                                    {mccIdOptions.map(id => (
+                                      <CommandItem key={id} value={id} onSelect={() => { form.setValue("mccId", id === field.value ? "" : id); setOpenMccIdPopover(false); }} className="text-xs">
+                                        <Check className={cn("mr-2 h-3.5 w-3.5 text-[#52ab76]", id === field.value ? "opacity-100" : "opacity-0")} />
+                                        {id}
+                                      </CommandItem>
+                                    ))}
+                                  </CommandGroup>
+                                </CommandList>
+                              </Command>
+                            </PopoverContent>
+                          </Popover>
+                          <FormMessage className="text-[11px]" />
+                        </FormItem>
+                      )}
+                    />
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <FormField
                     control={form.control}
                     name="admccInspectorName"
@@ -558,14 +563,6 @@ export default function NewInspectionPage() {
                     )}
                   />
                 </div>
-              </div>
-
-              {/* Section 2: Summary */}
-              <div>
-                <h3 className="text-xs font-bold uppercase tracking-wider text-[#2e5b3e] flex items-center gap-2 border-b border-gray-100 pb-2 mb-4">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100 text-[10px] text-[#2e5b3e] font-bold">2</span>
-                  Inspection Summary
-                </h3>
 
                 <FormField
                   control={form.control}
@@ -574,27 +571,59 @@ export default function NewInspectionPage() {
                     <FormItem>
                       <FormLabel className="text-xs font-semibold text-gray-700">Overall Summary &amp; Recommendations</FormLabel>
                       <FormControl>
-                        <Textarea placeholder="Provide a summary of the visit, observations, and recommendations..." {...field} className="text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500 bg-white placeholder:text-gray-400 min-h-[120px] resize-y" />
+                        <Textarea rows={3} placeholder="Provide a summary of the visit, observations, and recommendations..." {...field} className="text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500 bg-white placeholder:text-gray-400 resize-y" />
                       </FormControl>
                       <FormMessage className="text-[11px]" />
                     </FormItem>
                   )}
                 />
-              </div>
 
-              {/* Section 3: Team Assignment */}
-              {isManagerOrAdmin && (
-                <div>
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#2e5b3e] flex items-center gap-2 border-b border-gray-100 pb-2 mb-4">
-                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100 text-[10px] text-[#2e5b3e] font-bold">3</span>
-                    Assign Inspectors
-                  </h3>
+                {/* Form Actions */}
+                <div className="flex items-center justify-end gap-2.5 border-t border-gray-100 pt-4">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => router.back()}
+                    className="h-9 px-4 text-xs font-medium rounded-lg border-gray-200 hover:bg-gray-50 text-gray-700 transition-all"
+                  >
+                    Cancel
+                  </Button>
 
-                  <div className="flex items-center gap-2 mb-4 p-3 rounded-lg border border-gray-100 bg-[#fafcfb]">
+                  <Button
+                    type="submit"
+                    size="sm"
+                    disabled={form.formState.isSubmitting}
+                    className="h-9 px-5 text-xs font-bold rounded-lg bg-[#52ab76] hover:bg-[#439663] text-white shadow-xs transition-all flex items-center gap-2"
+                  >
+                    {form.formState.isSubmitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    Create Inspection
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Right: Compact Assign Inspectors Card */}
+            <Card className="lg:col-span-4 rounded-xl border border-gray-100 shadow-sm bg-white overflow-hidden">
+              <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3 px-4 flex flex-row items-center justify-between space-y-0">
+                <div className="flex items-center gap-2">
+                  <div className="p-1.5 rounded-lg bg-emerald-50 text-[#52ab76]">
+                    <Users className="h-4 w-4" />
+                  </div>
+                  <CardTitle className="text-sm font-bold text-gray-900">Assign Inspectors</CardTitle>
+                </div>
+                <Badge variant="secondary" className="bg-emerald-50 text-[#2e5b3e] border border-emerald-200/60 text-[11px] font-bold px-2 py-0.5">
+                  {memberFields.length}
+                </Badge>
+              </CardHeader>
+
+              <CardContent className="p-4 space-y-3.5">
+                {isManagerOrAdmin && (
+                  <div className="space-y-2 p-2.5 rounded-lg border border-gray-100 bg-[#fafcfb]">
                     <Popover open={openUserPopover} onOpenChange={setOpenUserPopover}>
                       <PopoverTrigger asChild>
-                        <Button variant="outline" className={cn("flex-1 h-9 text-xs rounded-lg border-gray-200 bg-white justify-between hover:bg-gray-50 focus:ring-emerald-500", !newMemberId && "text-gray-400")} disabled={isUsersLoading}>
-                          {newMemberId ? allUsers?.find(u => u.uid === newMemberId)?.displayName : "Select inspector to add..."}
+                        <Button variant="outline" className={cn("w-full h-8 text-xs rounded-lg border-gray-200 bg-white justify-between hover:bg-gray-50 focus:ring-emerald-500", !newMemberId && "text-gray-400")} disabled={isUsersLoading}>
+                          <span className="truncate">{newMemberId ? allUsers?.find(u => u.uid === newMemberId)?.displayName : "Select inspector to add..."}</span>
                           <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 opacity-50" />
                         </Button>
                       </PopoverTrigger>
@@ -616,52 +645,51 @@ export default function NewInspectionPage() {
                       </PopoverContent>
                     </Popover>
 
-                    <Select value={newMemberRole} onValueChange={(v: any) => setNewMemberRole(v)}>
-                      <SelectTrigger className="w-[120px] h-9 text-xs rounded-lg border-gray-200 bg-white capitalize">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {inspectionRoles.map(role => (
-                          <SelectItem key={role} value={role} className="text-xs capitalize">{role}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <div className="flex items-center gap-2">
+                      <Select value={newMemberRole} onValueChange={(v: any) => setNewMemberRole(v)}>
+                        <SelectTrigger className="flex-1 h-8 text-xs rounded-lg border-gray-200 bg-white capitalize">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {inspectionRoles.map(role => (
+                            <SelectItem key={role} value={role} className="text-xs capitalize">{role}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
 
-                    <Button type="button" onClick={handleAddMember} disabled={!newMemberId} className="h-9 px-4 text-xs font-bold rounded-lg bg-[#52ab76] hover:bg-[#439663] text-white transition-colors gap-1.5 shrink-0">
-                      <UserPlus className="h-3.5 w-3.5" /> Add Inspector
-                    </Button>
+                      <Button type="button" onClick={handleAddMember} disabled={!newMemberId} className="h-8 px-3 text-xs font-bold rounded-lg bg-[#52ab76] hover:bg-[#439663] text-white transition-colors gap-1 shrink-0">
+                        <UserPlus className="h-3.5 w-3.5" /> Add
+                      </Button>
+                    </div>
                   </div>
+                )}
 
-                  <div className="rounded-lg border border-gray-200/80 overflow-hidden bg-white">
-                    <Table>
-                      <TableHeader className="bg-gray-50/80">
-                        <TableRow className="border-b border-gray-200/80 hover:bg-transparent">
-                          <TableHead className="text-[11px] font-semibold text-gray-600 uppercase tracking-wider h-8">User</TableHead>
-                          <TableHead className="text-[11px] font-semibold text-gray-600 uppercase tracking-wider h-8">Role</TableHead>
-                          <TableHead className="text-[11px] font-semibold text-gray-600 uppercase tracking-wider h-8 text-right">Actions</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {memberFields.length === 0 ? (
-                          <TableRow>
-                            <TableCell colSpan={3} className="text-center py-4 text-xs text-gray-400">
-                              No inspectors assigned yet.
-                            </TableCell>
-                          </TableRow>
-                        ) : (
-                          memberFields.map((member, index) => (
-                            <TableRow key={member.id} className="border-b border-gray-100 last:border-0 hover:bg-gray-50/50">
-                              <TableCell className="py-2">
-                                <div className="flex items-center gap-2">
-                                  <Avatar className="h-7 w-7 text-[10px] bg-emerald-100 text-[#2e5b3e]">
-                                    <AvatarFallback>{member.displayName?.charAt(0)}</AvatarFallback>
-                                  </Avatar>
-                                  <span className="font-medium text-xs text-gray-800">{member.displayName}</span>
-                                </div>
-                              </TableCell>
-                              <TableCell className="py-2">
+                {form.formState.errors.members?.message && (
+                  <p className="text-[11px] font-medium text-destructive">{form.formState.errors.members.message}</p>
+                )}
+
+                <div className="space-y-2">
+                  {memberFields.length === 0 ? (
+                    <div className="text-center py-6 px-3 rounded-lg border border-dashed border-gray-200 text-xs text-gray-400">
+                      No inspectors assigned yet.
+                    </div>
+                  ) : (
+                    memberFields.map((member, index) => {
+                      const userProfile = allUsers?.find(u => u.uid === member.uid);
+                      return (
+                        <div key={member.id} className="flex items-center justify-between gap-2 p-2 rounded-lg border border-gray-100 bg-white hover:bg-gray-50/60 transition-colors">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <Avatar className="h-7 w-7 text-[10px] bg-emerald-100 text-[#2e5b3e] shrink-0">
+                              <AvatarImage src={userProfile?.photoURL || undefined} alt={member.displayName} />
+                              <AvatarFallback>{member.displayName?.charAt(0)?.toUpperCase()}</AvatarFallback>
+                            </Avatar>
+                            <span className="font-medium text-xs text-gray-800 truncate">{member.displayName}</span>
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            {isManagerOrAdmin ? (
+                              <>
                                 <Select value={member.role} onValueChange={(v: any) => updateMember(index, { ...member, role: v })}>
-                                  <SelectTrigger className="w-[110px] h-7 text-xs rounded-md border-gray-200 bg-white capitalize">
+                                  <SelectTrigger className="w-[86px] h-7 text-[11px] rounded-md border-gray-200 bg-white capitalize px-2">
                                     <SelectValue />
                                   </SelectTrigger>
                                   <SelectContent>
@@ -670,45 +698,31 @@ export default function NewInspectionPage() {
                                     ))}
                                   </SelectContent>
                                 </Select>
-                              </TableCell>
-                              <TableCell className="py-2 text-right">
-                                <Button type="button" variant="ghost" size="icon" onClick={() => removeMember(index)} disabled={member.uid === profile?.uid} className="h-7 w-7 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-md">
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => removeMember(index)}
+                                  disabled={member.uid === profile?.uid}
+                                  className="h-7 w-7 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-md shrink-0"
+                                >
                                   <Trash2 className="h-3.5 w-3.5" />
                                 </Button>
-                              </TableCell>
-                            </TableRow>
-                          ))
-                        )}
-                      </TableBody>
-                    </Table>
-                  </div>
+                              </>
+                            ) : (
+                              <Badge variant="outline" className="text-[10px] capitalize font-semibold border-gray-200 text-gray-600">
+                                {member.role}
+                              </Badge>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
                 </div>
-              )}
-
-              {/* Form Actions */}
-              <div className="flex items-center justify-end gap-3 border-t border-gray-100 pt-5 mt-6">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => router.back()}
-                  className="h-9 px-4 text-xs font-medium rounded-lg border-gray-200 hover:bg-gray-50 text-gray-700 transition-all"
-                >
-                  Cancel
-                </Button>
-
-                <Button
-                  type="submit"
-                  size="sm"
-                  disabled={form.formState.isSubmitting}
-                  className="h-9 px-5 text-xs font-bold rounded-lg bg-[#52ab76] hover:bg-[#439663] text-white shadow-xs transition-all flex items-center gap-2"
-                >
-                  {form.formState.isSubmitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                  Create Inspection
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
+              </CardContent>
+            </Card>
+          </div>
         </form>
       </Form>
     </div>

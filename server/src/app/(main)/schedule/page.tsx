@@ -84,6 +84,7 @@ import { Label } from '@/components/ui/label';
 import { cn, formatTime12h } from '@/lib/utils';
 import { apiDeleteDoc, apiSetDoc } from '@/lib/api-mutations';
 import { useScheduleReportData } from '@/hooks/use-schedule-report-data';
+import { PageHeroBanner, MatrixKpiCard, MatrixKpiGrid } from '@/components/layout/page-hero-banner';
 
 function safeParseDate(dateStr: string): Date {
   const [y, m, d] = dateStr.split('-').map(Number);
@@ -665,100 +666,93 @@ export default function SchedulePage() {
   return (
     <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
       {/* Executive Header */}
-      <div className="bg-gradient-to-r from-[#1c3d28] via-[#265035] to-[#2e6342] text-white p-5 rounded-2xl shadow-sm space-y-4">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Daily Schedule &amp; Dispatch</h1>
-              <Badge className="bg-white/15 hover:bg-white/20 text-white border-white/20 text-xs font-semibold">
-                {schedules?.length || 0} Saved Plans
-              </Badge>
-            </div>
-            <p className="text-xs sm:text-sm text-emerald-100/90 mt-1">
-              Plan daily field assignments, manage leaves &amp; holidays, and send instant mobile push alerts to staff.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0 flex-wrap">
-            {canEditSchedules && (
-              <>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => handleNotifyAllUsers(selectedDate)}
-                  disabled={notifyingDate === selectedDate}
-                  className="bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold h-9 px-3.5 text-xs rounded-xl shadow-xs"
-                >
-                  {notifyingDate === selectedDate ? (
-                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <BellRing className="mr-1.5 h-3.5 w-3.5" />
-                  )}
-                  Push Notify ({selectedDate})
-                </Button>
-                <Button
-                  asChild
-                  size="sm"
-                  className="bg-white text-[#1c3d28] hover:bg-emerald-50 h-9 px-4 text-xs font-bold rounded-xl shadow-xs"
-                >
-                  <Link href={`/schedule/new?date=${selectedDate}`}>
-                    <PlusCircle className="mr-1.5 h-3.5 w-3.5" />
-                    {scheduleForDate ? 'Edit Day Plan' : 'Create Day Plan'}
-                  </Link>
-                </Button>
-              </>
-            )}
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-white/15">
-          {canEditSchedules && (
+      <PageHeroBanner
+        title="Daily Schedule & Dispatch"
+        subtitle="Plan daily field assignments, manage leaves & holidays, and send instant mobile push alerts to staff."
+        badge={`${schedules?.length || 0} Saved Plans`}
+        icon={<CalendarDays className="h-5 w-5" />}
+        actions={
+          canEditSchedules ? (
             <>
               <Button
-                variant="outline"
+                variant="secondary"
                 size="sm"
-                onClick={() => openGiveLeave({ startDate: selectedDate })}
-                className="bg-white/10 hover:bg-white/20 text-white border-white/20 h-8 px-3 text-xs font-semibold rounded-lg"
+                onClick={() => handleNotifyAllUsers(selectedDate)}
+                disabled={notifyingDate === selectedDate}
+                className="bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold h-9 px-3.5 text-xs rounded-xl shadow-xs"
               >
-                <CalendarPlus className="mr-1.5 h-3.5 w-3.5" />
-                Give Leave
+                {notifyingDate === selectedDate ? (
+                  <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <BellRing className="mr-1.5 h-3.5 w-3.5" />
+                )}
+                Push Notify ({selectedDate})
               </Button>
               <Button
-                variant="outline"
+                asChild
                 size="sm"
-                onClick={() => {
-                  setEditingHoliday(null);
-                  setShowAddHolidayDialog(true);
-                }}
-                className="bg-white/10 hover:bg-white/20 text-white border-white/20 h-8 px-3 text-xs font-semibold rounded-lg"
+                className="rounded-xl px-4 h-9 text-xs font-bold bg-white text-[#1d442d] hover:bg-emerald-50 shadow-xs transition-all"
               >
-                <CalendarHeart className="mr-1.5 h-3.5 w-3.5" />
-                Public Holiday
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setShowLeaveSwapDialog(true)}
-                className="bg-white/10 hover:bg-white/20 text-white border-white/20 h-8 px-3 text-xs font-semibold rounded-lg"
-              >
-                <ArrowRightLeft className="mr-1.5 h-3.5 w-3.5" />
-                Leave Swap
+                <Link href={`/schedule/new?date=${selectedDate}`}>
+                  <PlusCircle className="mr-1.5 h-3.5 w-3.5" />
+                  {scheduleForDate ? 'Edit Day Plan' : 'Create Day Plan'}
+                </Link>
               </Button>
             </>
-          )}
-          <Button
-            asChild
-            variant="outline"
-            size="sm"
-            className="bg-white/10 hover:bg-white/20 text-white border-white/20 h-8 px-3 text-xs font-semibold rounded-lg sm:ml-auto"
-          >
-            <Link href={`/schedule/report?date=${selectedDate}`}>
-              <Printer className="mr-1.5 h-3.5 w-3.5" />
-              Print Sheet
-            </Link>
-          </Button>
-        </div>
-      </div>
+          ) : undefined
+        }
+        secondaryActions={
+          <>
+            <div className="flex flex-wrap items-center gap-2">
+              {canEditSchedules && (
+                <>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => openGiveLeave({ startDate: selectedDate })}
+                    className="rounded-xl px-3.5 h-8 text-xs font-bold bg-white/10 hover:bg-white/20 text-white border-white/20"
+                  >
+                    <CalendarPlus className="mr-1.5 h-3.5 w-3.5" />
+                    Give Leave
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setEditingHoliday(null);
+                      setShowAddHolidayDialog(true);
+                    }}
+                    className="rounded-xl px-3.5 h-8 text-xs font-bold bg-white/10 hover:bg-white/20 text-white border-white/20"
+                  >
+                    <CalendarHeart className="mr-1.5 h-3.5 w-3.5" />
+                    Public Holiday
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setShowLeaveSwapDialog(true)}
+                    className="rounded-xl px-3.5 h-8 text-xs font-bold bg-white/10 hover:bg-white/20 text-white border-white/20"
+                  >
+                    <ArrowRightLeft className="mr-1.5 h-3.5 w-3.5" />
+                    Leave Swap
+                  </Button>
+                </>
+              )}
+            </div>
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="rounded-xl px-3.5 h-8 text-xs font-bold bg-white/10 hover:bg-white/20 text-white border-white/20"
+            >
+              <Link href={`/schedule/report?date=${selectedDate}`}>
+                <Printer className="mr-1.5 h-3.5 w-3.5" />
+                Print Sheet
+              </Link>
+            </Button>
+          </>
+        }
+      />
 
       {/* Date Switcher Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white border border-gray-100 rounded-xl p-3 shadow-2xs">
@@ -828,74 +822,54 @@ export default function SchedulePage() {
       </div>
 
       {/* 4 Live KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Card className="rounded-xl border border-gray-100 shadow-2xs bg-white">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div>
-              <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Assigned Staff</p>
-              <p className="text-2xl font-bold text-gray-900 mt-0.5">
-                {assignedMembers.length}
-                <span className="text-xs font-medium text-gray-400 ml-1">/ {activeFieldUsers.length}</span>
-              </p>
-            </div>
-            <div className="p-2.5 rounded-xl bg-emerald-50 text-[#2e5b3e]">
-              <Users className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
+      <MatrixKpiGrid className="grid-cols-2 lg:grid-cols-4">
+        <MatrixKpiCard
+          label="Assigned Staff"
+          value={`${assignedMembers.length} / ${activeFieldUsers.length}`}
+          iconBgClassName="bg-emerald-50 text-[#2e5b3e]"
+          icon={<Users className="h-4.5 w-4.5" />}
+        />
 
-        <Card className="rounded-xl border border-gray-100 shadow-2xs bg-white">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div>
-              <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Active Jobs</p>
-              <p className="text-2xl font-bold text-[#2e5b3e] mt-0.5">{totalAssignmentsToday}</p>
-            </div>
-            <div className="p-2.5 rounded-xl bg-blue-50 text-blue-600">
-              <FolderKanban className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
+        <MatrixKpiCard
+          label="Active Jobs"
+          value={totalAssignmentsToday}
+          valueClassName="text-[#2e5b3e]"
+          iconBgClassName="bg-blue-50 text-blue-600"
+          icon={<FolderKanban className="h-4.5 w-4.5" />}
+        />
 
-        <Card className="rounded-xl border border-gray-100 shadow-2xs bg-white">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div>
-              <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Off / Leave / Swap</p>
-              <p className="text-2xl font-bold text-amber-700 mt-0.5">{offAndLeaveMembers.length}</p>
-            </div>
-            <div className="p-2.5 rounded-xl bg-amber-50 text-amber-600">
-              <Moon className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
+        <MatrixKpiCard
+          label="Off / Leave / Swap"
+          value={offAndLeaveMembers.length}
+          valueClassName="text-amber-700"
+          iconBgClassName="bg-amber-50 text-amber-600"
+          icon={<Moon className="h-4.5 w-4.5" />}
+        />
 
-        <Card className="rounded-xl border border-gray-100 shadow-2xs bg-white">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div>
-              <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">This Month Plans</p>
-              <p className="text-2xl font-bold text-indigo-700 mt-0.5">{thisMonthCount}</p>
-            </div>
-            <div className="p-2.5 rounded-xl bg-indigo-50 text-indigo-600">
-              <CalendarDays className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+        <MatrixKpiCard
+          label="This Month Plans"
+          value={thisMonthCount}
+          valueClassName="text-indigo-700"
+          iconBgClassName="bg-indigo-50 text-indigo-600"
+          icon={<CalendarDays className="h-4.5 w-4.5" />}
+        />
+      </MatrixKpiGrid>
 
       {/* Main Workspace Tabs */}
       <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)} className="space-y-4">
         <div className="space-y-3">
           {/* Navigation Tabs Row */}
           <div className="overflow-x-auto pb-0.5">
-            <TabsList className="bg-white border border-gray-200 p-1 rounded-xl h-auto inline-flex min-w-max gap-1 shadow-2xs">
-              <TabsTrigger value="board" className="rounded-lg text-xs font-bold px-3.5 py-2 data-[state=active]:bg-[#2e5b3e] data-[state=active]:text-white">
-                <LayoutGrid className="h-3.5 w-3.5 mr-1.5" />
+            <TabsList className="bg-gray-100/70 p-1 rounded-xl border border-gray-200/50 h-auto inline-flex min-w-max gap-1">
+              <TabsTrigger value="board" className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 py-2 gap-1.5 transition-all">
+                <LayoutGrid className="h-3.5 w-3.5" />
                 Live Dispatch Board
               </TabsTrigger>
-              <TabsTrigger value="archive" className="rounded-lg text-xs font-bold px-3.5 py-2 data-[state=active]:bg-[#2e5b3e] data-[state=active]:text-white">
-                <List className="h-3.5 w-3.5 mr-1.5" />
+              <TabsTrigger value="archive" className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 py-2 gap-1.5 transition-all">
+                <List className="h-3.5 w-3.5" />
                 Saved Archive ({schedules?.length || 0})
               </TabsTrigger>
-              <TabsTrigger value="leaves" className="rounded-lg text-xs font-bold px-3.5 py-2 data-[state=active]:bg-[#2e5b3e] data-[state=active]:text-white gap-1.5">
+              <TabsTrigger value="leaves" className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 py-2 gap-1.5 transition-all">
                 <History className="h-3.5 w-3.5" />
                 Leave &amp; Lieu
                 {lieuPendingCount > 0 && (
@@ -904,7 +878,7 @@ export default function SchedulePage() {
                   </span>
                 )}
               </TabsTrigger>
-              <TabsTrigger value="holidays" className="rounded-lg text-xs font-bold px-3.5 py-2 data-[state=active]:bg-[#2e5b3e] data-[state=active]:text-white gap-1.5">
+              <TabsTrigger value="holidays" className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 py-2 gap-1.5 transition-all">
                 <CalendarHeart className="h-3.5 w-3.5" />
                 Holidays &amp; Work
               </TabsTrigger>
@@ -1030,9 +1004,9 @@ export default function SchedulePage() {
                   {assignedMembers.map((member) => (
                     <Card
                       key={member.userId}
-                      className="rounded-xl border border-gray-100 shadow-2xs hover:border-emerald-200 transition-colors bg-white"
+                      className="rounded-xl border border-gray-100 shadow-sm overflow-hidden hover:border-emerald-200 transition-colors bg-white"
                     >
-                      <CardHeader className="p-3.5 pb-2 border-b border-gray-50 flex flex-row items-center justify-between space-y-0">
+                      <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5 flex flex-row items-center justify-between space-y-0">
                         <div className="flex items-center gap-2.5 min-w-0">
                           <Avatar className="h-8 w-8 border border-emerald-100">
                             <AvatarImage src={member.photoURL || undefined} />
@@ -1169,8 +1143,8 @@ export default function SchedulePage() {
                 </Card>
               ) : (
                 categoryGroups.map((group) => (
-                  <Card key={group.key} className="rounded-xl border border-gray-100 shadow-2xs bg-white">
-                    <CardHeader className="p-3.5 pb-2 border-b border-gray-50 flex flex-row items-center justify-between space-y-0">
+                  <Card key={group.key} className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                    <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5 flex flex-row items-center justify-between space-y-0">
                       <CardTitle className="text-sm font-bold text-gray-900 flex items-center gap-2">
                         {group.icon}
                         {group.label}
@@ -1324,7 +1298,7 @@ export default function SchedulePage() {
             </div>
           )}
 
-          <Card className="rounded-xl border border-gray-100 shadow-xs overflow-hidden bg-white">
+          <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
             <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
@@ -1346,23 +1320,24 @@ export default function SchedulePage() {
             </CardHeader>
             <CardContent className="p-0">
               <Table>
-                <TableHeader>
-                  <TableRow className="bg-gray-50/60">
+                <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
+                  <TableRow className="hover:bg-transparent border-none">
                     {canEditSchedules && (
-                      <TableHead className="w-10 px-4">
+                      <TableHead className="w-10 px-4 h-9">
                         <Checkbox
                           checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
                           onCheckedChange={(checked) =>
                             setSelectedScheduleIds(checked === true ? sortedSchedules.map((s) => s.id) : [])
                           }
+                          className="border-gray-300 data-[state=checked]:bg-[#52ab76] data-[state=checked]:border-[#52ab76]"
                         />
                       </TableHead>
                     )}
-                    <TableHead>
+                    <TableHead className="h-9">
                       <button
                         type="button"
                         onClick={() => requestSort('date')}
-                        className="flex items-center font-bold text-xs text-gray-700"
+                        className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider"
                       >
                         Schedule Date
                         {sortConfig.key === 'date' &&
@@ -1373,9 +1348,9 @@ export default function SchedulePage() {
                           ))}
                       </button>
                     </TableHead>
-                    <TableHead className="text-xs font-bold text-gray-700">Off / Swaps</TableHead>
-                    <TableHead className="text-xs font-bold text-gray-700">Planned By</TableHead>
-                    <TableHead className="text-right text-xs font-bold text-gray-700 pr-5">Actions</TableHead>
+                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Off / Swaps</TableHead>
+                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Planned By</TableHead>
+                    <TableHead className="text-right text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 pr-5">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>

@@ -1,5 +1,6 @@
 'use client';
 
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Suspense, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
@@ -68,16 +69,31 @@ function ReportContent() {
     const siteInfo = reportData.siteInfo;
 
     return (
-        <>
-            <div className="flex justify-between items-center mb-6 print:hidden">
-                <Button variant="outline" onClick={() => router.back()} className="rounded-xl h-10 px-4 text-xs font-semibold gap-2 border-border/80 hover:bg-muted">
-                    <ArrowLeft className="h-4 w-4" />
-                    Back to Calculator
-                </Button>
-                <Button onClick={() => window.print()} className="rounded-xl h-10 px-4 text-xs font-semibold gap-2 bg-[#52ab76] hover:bg-[#439663] text-white shadow-xs">
-                    <Printer className="h-4 w-4" /> Print Technical Audit
-                </Button>
-            </div>
+        <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5 print:p-0 print:m-0 print:max-w-none print:space-y-0">
+            <PageHeroBanner
+                title="CCTV Technical Audit Report"
+                subtitle={siteInfo?.name ? `Prepared for ${siteInfo.name}` : 'Calibrated surveillance storage, bitrate, and NVR engineering specification.'}
+                badge={`${reportData.nvrs.length} NVR Unit${reportData.nvrs.length > 1 ? 's' : ''}`}
+                icon={<HardDrive className="h-5 w-5" />}
+                actions={
+                    <>
+                        <Button
+                            variant="outline"
+                            onClick={() => router.back()}
+                            className="rounded-xl h-9 px-3.5 text-xs font-bold gap-1.5 bg-white/10 text-white border-white/20 hover:bg-white/20 hover:text-white"
+                        >
+                            <ArrowLeft className="h-3.5 w-3.5" />
+                            Back to Calculator
+                        </Button>
+                        <Button
+                            onClick={() => window.print()}
+                            className="rounded-xl h-9 px-4 text-xs font-bold gap-1.5 bg-white text-[#1d442d] hover:bg-emerald-50 shadow-xs"
+                        >
+                            <Printer className="h-3.5 w-3.5" /> Print Technical Audit
+                        </Button>
+                    </>
+                }
+            />
             <div className="bg-background text-foreground max-w-4xl mx-auto print:p-0">
                 <style type="text/css" media="print">
                 {`
@@ -90,8 +106,8 @@ function ReportContent() {
                 `}
                 </style>
 
-                 <Card className="rounded-2xl border-border/80 shadow-sm print:shadow-none print:border-none mb-6 overflow-hidden">
-                    <CardHeader className="p-6 print:p-2 border-b">
+                 <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white print:shadow-none print:border-none mb-6">
+                    <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5 p-6 print:p-2 print:bg-transparent">
                         <div className="flex justify-between items-start">
                             <div className="flex items-center gap-4">
                                 {companyProfile?.logoUrl && (
@@ -205,7 +221,7 @@ function ReportContent() {
                     Calibrated Professional Technical Audit Log | Base 1000 Standard
                 </div>
             </div>
-        </>
+        </div>
     );
 }
 

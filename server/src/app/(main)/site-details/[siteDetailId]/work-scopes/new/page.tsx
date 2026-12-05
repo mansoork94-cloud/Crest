@@ -21,7 +21,7 @@ import { collection, doc, addDoc } from 'firebase/firestore';
 import { useRouter, useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, Loader2, Trash2 } from 'lucide-react';
+import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, Loader2, Trash2, Layers } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { SiteDetail, WorkScope, TaskPriority, TaskStatus, TaskTemplate, WorkScopeTemplate } from '@/lib/types';
@@ -32,6 +32,7 @@ import { cn } from '@/lib/utils';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
 
 const priorities: TaskPriority[] = ['Low', 'Medium', 'High'];
 
@@ -103,22 +104,42 @@ export default function NewSiteWorkScopePage() {
     router.push(`/site-details/${siteDetailId}?tab=work-scopes`);
   }
 
-  if (isSiteLoading) return <Skeleton className="h-screen w-full" />;
+  if (isSiteLoading) {
+    return (
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <Skeleton className="h-24 w-full rounded-2xl" />
+        <Skeleton className="h-64 w-full rounded-xl" />
+      </div>
+    );
+  }
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6 pb-12">
-        <Button variant="ghost" onClick={() => router.back()}>
-            <ArrowLeft className="mr-2 h-4 w-4" /> Back
-        </Button>
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <PageHeroBanner
+            title="New Site Work Scope"
+            subtitle={`Define deliverables and scope tasks for ${siteDetail?.name || 'this site'}.`}
+            badge={`${fields.length} Task${fields.length === 1 ? '' : 's'}`}
+            icon={<Layers className="h-5 w-5" />}
+            actions={
+                <Button
+                    variant="outline"
+                    onClick={() => router.back()}
+                    className="bg-white/10 hover:bg-white/20 text-white border-white/20 rounded-xl h-9 px-3.5 text-xs font-bold gap-1.5"
+                >
+                    <ArrowLeft className="h-3.5 w-3.5" />
+                    Back
+                </Button>
+            }
+        />
 
         <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-                <Card>
-                    <CardHeader>
-                        <CardTitle className="font-headline text-2xl">New Site Work Scope</CardTitle>
-                        <CardDescription>Define deliverables for {siteDetail?.name}.</CardDescription>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+                <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                    <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+                        <CardTitle className="text-base font-bold text-gray-900">Scope Details</CardTitle>
+                        <CardDescription className="text-xs text-gray-500">Define deliverables for {siteDetail?.name}.</CardDescription>
                     </CardHeader>
-                    <CardContent className="space-y-6 pt-4">
+                    <CardContent className="space-y-5 p-5 sm:p-6">
                         <FormField
                             control={form.control}
                             name="name"
@@ -180,62 +201,65 @@ export default function NewSiteWorkScopePage() {
                     </CardContent>
                 </Card>
 
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Scope Tasks</CardTitle>
+                <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                    <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5 flex flex-row items-center justify-between">
+                        <div>
+                            <CardTitle className="text-base font-bold text-gray-900">Scope Tasks</CardTitle>
+                            <CardDescription className="text-xs text-gray-500">Add and configure task deliverables for this work scope.</CardDescription>
+                        </div>
+                        <Button type="button" variant="outline" size="sm" className="h-8 text-xs font-semibold border-gray-200 hover:bg-emerald-50 hover:text-[#52ab76] rounded-lg" onClick={() => append({ name: '', priority: 'Medium', dueDate: '', minutesPerQty: 0, quantity: 1 })}>
+                            <PlusCircle className="mr-1.5 h-3.5 w-3.5 text-[#52ab76]" /> Add Task
+                        </Button>
                     </CardHeader>
-                    <CardContent>
-                        <div className="rounded-md border overflow-hidden">
+                    <CardContent className="p-4 sm:p-5">
+                        <div className="rounded-xl border border-gray-100 overflow-hidden">
                             <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Task Name</TableHead>
-                                        <TableHead>Priority</TableHead>
-                                        <TableHead>Due Date</TableHead>
-                                        <TableHead>Mins/Qty</TableHead>
-                                        <TableHead>Qty</TableHead>
-                                        <TableHead className="w-[50px]"></TableHead>
+                                <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
+                                    <TableRow className="hover:bg-transparent border-none">
+                                        <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Task Name</TableHead>
+                                        <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Priority</TableHead>
+                                        <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Due Date</TableHead>
+                                        <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Mins/Qty</TableHead>
+                                        <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Qty</TableHead>
+                                        <TableHead className="w-[50px] text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9"></TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
                                     {fields.map((field, index) => (
-                                        <TableRow key={field.id}>
+                                        <TableRow key={field.id} className="hover:bg-[#f8fbf9] transition-colors border-b border-gray-100/80">
                                             <TableCell>
-                                                <FormField control={form.control} name={`tasks.${index}.name`} render={({ field }) => (<FormItem><FormControl><Input {...field} /></FormControl></FormItem>)} />
+                                                <FormField control={form.control} name={`tasks.${index}.name`} render={({ field }) => (<FormItem><FormControl><Input {...field} className="h-9 text-xs rounded-lg border-gray-200 bg-white" /></FormControl></FormItem>)} />
                                             </TableCell>
                                             <TableCell>
                                                 <FormField control={form.control} name={`tasks.${index}.priority`} render={({ field }) => (
                                                     <Select onValueChange={field.onChange} value={field.value}>
-                                                        <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
-                                                        <SelectContent>{priorities.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}</SelectContent>
+                                                        <FormControl><SelectTrigger className="h-9 text-xs rounded-lg border-gray-200 bg-white"><SelectValue /></SelectTrigger></FormControl>
+                                                        <SelectContent className="text-xs rounded-xl">{priorities.map(p => <SelectItem key={p} value={p} className="text-xs">{p}</SelectItem>)}</SelectContent>
                                                     </Select>
                                                 )} />
                                             </TableCell>
                                             <TableCell>
-                                                <FormField control={form.control} name={`tasks.${index}.dueDate`} render={({ field }) => (<FormItem><FormControl><Input type="date" {...field} /></FormControl></FormItem>)} />
+                                                <FormField control={form.control} name={`tasks.${index}.dueDate`} render={({ field }) => (<FormItem><FormControl><Input type="date" {...field} className="h-9 text-xs rounded-lg border-gray-200 bg-white" /></FormControl></FormItem>)} />
                                             </TableCell>
                                             <TableCell>
-                                                <FormField control={form.control} name={`tasks.${index}.minutesPerQty`} render={({ field }) => (<FormItem><FormControl><Input type="number" {...field} className="w-20" /></FormControl></FormItem>)} />
+                                                <FormField control={form.control} name={`tasks.${index}.minutesPerQty`} render={({ field }) => (<FormItem><FormControl><Input type="number" {...field} className="w-20 h-9 text-xs rounded-lg border-gray-200 bg-white" /></FormControl></FormItem>)} />
                                             </TableCell>
                                             <TableCell>
-                                                <FormField control={form.control} name={`tasks.${index}.quantity`} render={({ field }) => (<FormItem><FormControl><Input type="number" {...field} className="w-20" /></FormControl></FormItem>)} />
+                                                <FormField control={form.control} name={`tasks.${index}.quantity`} render={({ field }) => (<FormItem><FormControl><Input type="number" {...field} className="w-20 h-9 text-xs rounded-lg border-gray-200 bg-white" /></FormControl></FormItem>)} />
                                             </TableCell>
                                             <TableCell>
-                                                <Button variant="ghost" size="icon" type="button" onClick={() => remove(index)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                                                <Button variant="ghost" size="icon" type="button" onClick={() => remove(index)} className="h-8 w-8 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg"><Trash2 className="h-4 w-4" /></Button>
                                             </TableCell>
                                         </TableRow>
                                     ))}
                                 </TableBody>
                             </Table>
                         </div>
-                        <Button type="button" variant="outline" className="mt-4" onClick={() => append({ name: '', priority: 'Medium', dueDate: '', minutesPerQty: 0, quantity: 1 })}>
-                            <PlusCircle className="mr-2 h-4 w-4" /> Add Task
-                        </Button>
                     </CardContent>
                 </Card>
 
-                <div className="flex justify-end pt-4">
-                    <Button type="submit" disabled={form.formState.isSubmitting}>
+                <div className="flex justify-end pt-2">
+                    <Button type="submit" disabled={form.formState.isSubmitting} className="bg-[#52ab76] hover:bg-[#439663] text-white rounded-lg h-9 px-6 text-xs font-bold shadow-xs transition-colors">
                         {form.formState.isSubmitting ? <Loader2 className="animate-spin h-4 w-4 mr-2" /> : 'Create Work Scope'}
                     </Button>
                 </div>

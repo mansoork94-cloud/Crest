@@ -1,16 +1,17 @@
-
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import type { Troubleshooting, TroubleshootingMember, UserProfile, TroubleshootingRole } from '@/lib/types';
 import { useAuth } from '@/firebase/auth/auth-provider';
-import { useCollection, useValue, useFirestore, useMemoFirebase, updateDocumentNonBlocking } from '@/firebase';
-import { collection, doc } from 'firebase/firestore';
+import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { apiUpdateDoc } from '@/lib/api-mutations';
+import { collection } from 'firebase/firestore';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Trash2, UserPlus, Check, ChevronsUpDown, MoreHorizontal, UserCheck, ShieldCheck, Eye } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Trash2, UserPlus, Check, ChevronsUpDown, Users } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import {
   AlertDialog,
@@ -22,18 +23,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
-import { Badge } from '@/components/ui/badge';
 
 interface TroubleshootingMembersProps {
   troubleshooting: Troubleshooting;
@@ -41,53 +33,77 @@ interface TroubleshootingMembersProps {
 
 const troubleshootingRoles: TroubleshootingRole[] = ['owner', 'editor', 'viewer'];
 
-const roleMeta: Record<TroubleshootingRole, { label: string; icon: React.ReactNode; color: string }> = {
-  owner: { label: 'Technician Lead', icon: <UserCheck className="h-3 w-3" />, color: 'bg-primary/10 text-primary border-primary/20' },
-  editor: { label: 'Field Tech', icon: <ShieldCheck className="h-3 w-3" />, color: 'bg-blue-50 text-blue-700 border-blue-200' },
-  viewer: { label: 'Support Assistant', icon: <Eye className="h-3 w-3" />, color: 'bg-muted text-muted-foreground' },
-};
-
 export default function TroubleshootingMembers({ troubleshooting }: TroubleshootingMembersProps) {
   const firestore = useFirestore();
   const { profile: currentUser } = useAuth();
   const { toast } = useToast();
 
-  const [members, setMembers] = useState<TroubleshootingMember[]>(Array.isArray(troubleshooting.members) ? troubleshooting.members : []);
+  const normalizeMembers = (raw: any): TroubleshootingMember[] => {
+    if (!Array.isArray(raw)) return [];
+    const seen = new Set<string>();
+    const out: TroubleshootingMember[] = [];
+    for (const m of raw) {
+      const uid = String(m?.uid || m?.userId || m?.id || '').trim();
+      if (!uid || seen.has(uid)) continue;
+      seen.add(uid);
+      out.push({
+        uid,
+        displayName: m?.displayName || 'No Name',
+        role: (m?.role || 'viewer') as TroubleshootingRole,
+      });
+    }
+    return out;
+  };
+
+  const [members, setMembers] = useState<TroubleshootingMember[]>(() => normalizeMembers(troubleshooting.members));
   const [newMemberId, setNewMemberId] = useState('');
   const [newMemberRole, setNewMemberRole] = useState<TroubleshootingRole>('viewer');
   const [memberToRemove, setMemberToRemove] = useState<TroubleshootingMember | null>(null);
   const [openUserPopover, setOpenUserPopover] = useState(false);
 
   useEffect(() => {
-    setMembers(Array.isArray(troubleshooting.members) ? troubleshooting.members : []);
+    setMembers(normalizeMembers(troubleshooting.members));
   }, [troubleshooting.members]);
 
   const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
   const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
 
-  const currentUserRole = members.find(m => m.uid === currentUser?.uid)?.role;
+  const currentUserRole = members.find((m) => m.uid === currentUser?.uid)?.role;
   const canManageMembers = currentUserRole === 'owner' || currentUser?.role === 'admin' || currentUser?.role === 'manager';
 
-  const potentialNewMembers = allUsers?.filter(user => 
-    user.status === 'active' &&
-    user.role === 'project staff' && 
-    !members.some(member => member.uid === user.uid)
-  ) || [];
+  const potentialNewMembers =
+    allUsers?.filter(
+      (user) =>
+        user.status === 'active' &&
+        user.role === 'project staff' &&
+        !members.some((member) => member.uid === user.uid)
+    ) || [];
 
-  const updateTroubleshootingMembers = (updatedMembers: TroubleshootingMember[]) => {
-      if (!firestore) return;
-      const troubleshootingRef = doc(firestore, 'troubleshooting', troubleshooting.id);
-      const memberUids = updatedMembers.map(m => m.uid);
-      updateDocumentNonBlocking(troubleshootingRef, { members: updatedMembers, memberUids });
-      setMembers(updatedMembers);
-  }
-
-  const handleAddMember = () => {
-    if (!newMemberId) {
-        toast({ variant: 'destructive', title: 'Please select a user to add.' });
-        return;
+  const updateTroubleshootingMembers = async (updatedMembers: TroubleshootingMember[], successMsg?: string) => {
+    const prevMembers = members;
+    setMembers(updatedMembers);
+    try {
+      const memberUids = updatedMembers.map((m) => m.uid);
+      await apiUpdateDoc(`troubleshooting/${troubleshooting.id}`, { members: updatedMembers, memberUids });
+      if (successMsg) {
+        toast({ title: 'Members Updated', description: successMsg });
+      }
+    } catch (err: any) {
+      setMembers(prevMembers);
+      toast({
+        variant: 'destructive',
+        title: 'Update Failed',
+        description: err?.message || 'Could not update assigned members.',
+      });
     }
-    const userToAdd = allUsers?.find(u => u.uid === newMemberId);
+  };
+
+  const handleAddMember = async () => {
+    if (!newMemberId) {
+      toast({ variant: 'destructive', title: 'Please select a user to add.' });
+      return;
+    }
+    const userToAdd = allUsers?.find((u) => u.uid === newMemberId);
     if (!userToAdd) return;
 
     const newMember: TroubleshootingMember = {
@@ -95,25 +111,26 @@ export default function TroubleshootingMembers({ troubleshooting }: Troubleshoot
       displayName: userToAdd.displayName || userToAdd.email,
       role: newMemberRole,
     };
-    
+
     const updatedMembers = [...members, newMember];
-    updateTroubleshootingMembers(updatedMembers);
     setNewMemberId('');
-    setNewMemberRole('viewer');
-    toast({ title: "Personnel Assigned" });
+    setNewMemberRole('editor');
+    await updateTroubleshootingMembers(updatedMembers, `Added ${newMember.displayName} to session.`);
   };
 
-  const handleRemoveMember = () => {
-    if (!memberToRemove) return;
-    
-    if (memberToRemove.uid === currentUser?.uid) {
-        toast({ variant: 'destructive', title: "You can't remove yourself."});
-        setMemberToRemove(null);
-        return;
+  const handleRemoveMember = async (target?: TroubleshootingMember | null) => {
+    const toRemove = target || memberToRemove;
+    if (!toRemove) return;
+
+    const isAdminOrManager = currentUser?.role === 'admin' || currentUser?.role === 'manager';
+    if (!isAdminOrManager && toRemove.uid === currentUser?.uid) {
+      toast({ variant: 'destructive', title: "You can't remove yourself." });
+      setMemberToRemove(null);
+      return;
     }
 
-    const owners = members.filter(m => m.role === 'owner');
-    if (memberToRemove.role === 'owner' && owners.length <= 1) {
+    const owners = members.filter((m) => m.role === 'owner');
+    if (toRemove.role === 'owner' && owners.length <= 1 && !isAdminOrManager) {
       toast({
         variant: 'destructive',
         title: 'Action not allowed',
@@ -123,135 +140,210 @@ export default function TroubleshootingMembers({ troubleshooting }: Troubleshoot
       return;
     }
 
-    const updatedMembers = members.filter(m => m.uid !== memberToRemove.uid);
-    updateTroubleshootingMembers(updatedMembers);
+    const updatedMembers = members.filter((m) => m.uid !== toRemove.uid);
     setMemberToRemove(null);
+    await updateTroubleshootingMembers(updatedMembers, `Removed ${toRemove.displayName} from session.`);
   };
-  
-  const handleRoleChange = (uid: string, role: TroubleshootingRole) => {
-    const member = members.find(m => m.uid === uid);
+
+  const handleRoleChange = async (uid: string, role: TroubleshootingRole) => {
+    const member = members.find((m) => m.uid === uid);
     if (member?.role === 'owner' && role !== 'owner') {
-        const owners = members.filter(m => m.role === 'owner');
-        if (owners.length <= 1) {
-            toast({
-                variant: 'destructive',
-                title: 'Action not allowed',
-                description: 'A session must have at least one owner.',
-            });
-            return;
-        }
+      const owners = members.filter((m) => m.role === 'owner');
+      if (owners.length <= 1 && currentUser?.role !== 'admin' && currentUser?.role !== 'manager') {
+        toast({
+          variant: 'destructive',
+          title: 'Action not allowed',
+          description: 'A session must have at least one owner.',
+        });
+        return;
+      }
     }
-    const updatedMembers = members.map(m => (m.uid === uid ? { ...m, role } : m));
-    updateTroubleshootingMembers(updatedMembers);
+
+    const updatedMembers = members.map((m) => (m.uid === uid ? { ...m, role } : m));
+    await updateTroubleshootingMembers(updatedMembers);
   };
 
   return (
     <>
-      <Card>
-        <CardHeader className="pb-3 border-b bg-muted/5">
-          <CardTitle className="text-sm font-black uppercase tracking-widest">Primary Technical Team</CardTitle>
+      <Card className="rounded-xl border border-gray-100 shadow-sm bg-white overflow-hidden">
+        <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3 px-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="p-1.5 rounded-lg bg-emerald-50 text-[#52ab76] shrink-0">
+                <Users className="h-4 w-4" />
+              </div>
+              <div className="min-w-0">
+                <CardTitle className="text-sm font-bold text-gray-900">Assign Members</CardTitle>
+                <CardDescription className="text-[11px] text-gray-500">
+                  Manage team access for this session.
+                </CardDescription>
+              </div>
+            </div>
+            <Badge variant="secondary" className="h-5 px-2 text-[10px] font-bold rounded-full bg-emerald-50 text-[#2e5b3e]">
+              {members.length}
+            </Badge>
+          </div>
         </CardHeader>
-        <CardContent className="pt-6 space-y-6">
+
+        <CardContent className="p-4 space-y-3">
           {canManageMembers && (
-            <div className="flex gap-2">
+            <div className="space-y-2 p-2.5 rounded-xl bg-gray-50/80 border border-gray-100">
               <Popover open={openUserPopover} onOpenChange={setOpenUserPopover}>
                 <PopoverTrigger asChild>
-                    <Button
-                        variant="outline"
-                        role="combobox"
-                        className={cn("flex-1 justify-between text-xs", !newMemberId && "text-muted-foreground")}
-                        disabled={isUsersLoading}
-                    >
-                        {newMemberId ? allUsers?.find(u => u.uid === newMemberId)?.displayName : "Assign technician..."}
-                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                    </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    role="combobox"
+                    className={cn(
+                      'w-full justify-between h-8 px-2.5 text-xs rounded-lg bg-white border-gray-200 font-normal',
+                      !newMemberId && 'text-gray-400'
+                    )}
+                    disabled={isUsersLoading}
+                  >
+                    <span className="truncate">
+                      {newMemberId
+                        ? allUsers?.find((user) => user.uid === newMemberId)?.displayName ||
+                          allUsers?.find((user) => user.uid === newMemberId)?.email
+                        : 'Select staff to add...'}
+                    </span>
+                    <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 opacity-50" />
+                  </Button>
                 </PopoverTrigger>
-                <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
-                    <Command>
-                        <CommandInput placeholder="Search personnel..." />
-                        <CommandList>
-                            <CommandEmpty>No results found.</CommandEmpty>
-                            <CommandGroup>
-                                {potentialNewMembers.map(user => (
-                                    <CommandItem key={user.uid} onSelect={() => { setNewMemberId(user.uid); setOpenUserPopover(false); }}>
-                                        <Check className={cn("mr-2 h-4 w-4", newMemberId === user.uid ? "opacity-100" : "opacity-0")} />
-                                        {user.displayName || user.email}
-                                    </CommandItem>
-                                ))}
-                            </CommandGroup>
-                        </CommandList>
-                    </Command>
+                <PopoverContent className="w-[--radix-popover-trigger-width] p-0 rounded-xl">
+                  <Command>
+                    <CommandInput placeholder="Search staff..." className="h-8 text-xs" />
+                    <CommandList>
+                      <CommandEmpty className="py-2 text-center text-xs text-gray-500">No user found.</CommandEmpty>
+                      <CommandGroup>
+                        {potentialNewMembers.map((user) => (
+                          <CommandItem
+                            key={user.uid}
+                            value={user.displayName || user.email || ''}
+                            className="text-xs rounded-lg cursor-pointer"
+                            onSelect={() => {
+                              setNewMemberId(user.uid);
+                              setOpenUserPopover(false);
+                            }}
+                          >
+                            <Check
+                              className={cn(
+                                'mr-2 h-3.5 w-3.5 text-[#52ab76]',
+                                newMemberId === user.uid ? 'opacity-100' : 'opacity-0'
+                              )}
+                            />
+                            {user.displayName || user.email}
+                          </CommandItem>
+                        ))}
+                      </CommandGroup>
+                    </CommandList>
+                  </Command>
                 </PopoverContent>
               </Popover>
-              <Button onClick={handleAddMember} disabled={!newMemberId} size="sm"><UserPlus className="h-4 w-4" /></Button>
+
+              <div className="flex items-center gap-2">
+                <Select value={newMemberRole} onValueChange={(value: TroubleshootingRole) => setNewMemberRole(value)}>
+                  <SelectTrigger className="h-8 text-xs rounded-lg bg-white border-gray-200 flex-1 capitalize">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {troubleshootingRoles.map((role) => (
+                      <SelectItem key={role} value={role} className="text-xs capitalize">
+                        {role}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={handleAddMember}
+                  disabled={!newMemberId}
+                  className="h-8 px-3 text-xs font-bold rounded-lg bg-[#52ab76] hover:bg-[#439663] text-white shrink-0"
+                >
+                  <UserPlus className="h-3.5 w-3.5 mr-1" /> Add
+                </Button>
+              </div>
             </div>
           )}
 
-          <div className="space-y-2">
-              {members.map(member => {
-                  const role = roleMeta[member.role] || roleMeta.viewer;
-                  const isUser = allUsers?.find(u => u.uid === member.uid);
-                  return (
-                      <div key={member.uid} className="flex items-center gap-3 p-2 rounded-lg hover:bg-muted/50 group transition-colors">
-                          <Avatar className="h-8 w-8">
-                              <AvatarImage src={isUser?.photoURL || undefined} />
-                              <AvatarFallback className="text-[10px]">{member.displayName?.charAt(0)}</AvatarFallback>
-                          </Avatar>
-                          <div className="flex-1 min-w-0">
-                              <p className="text-sm font-bold truncate">{member.displayName}</p>
-                              <Badge variant="outline" className={cn("text-[8px] h-3.5 px-1.5 uppercase font-black border-none", role.color)}>
-                                  {role.label}
-                              </Badge>
-                          </div>
-                          {canManageMembers && member.uid !== currentUser?.uid && (
-                              <DropdownMenu>
-                                  <DropdownMenuTrigger asChild>
-                                      <Button variant="ghost" size="icon" className="h-7 w-7 opacity-0 group-hover:opacity-100"><MoreHorizontal className="h-4 w-4" /></Button>
-                                  </DropdownMenuTrigger>
-                                  <DropdownMenuContent align="end">
-                                      {troubleshootingRoles.map(r => (
-                                          <DropdownMenuItem key={r} onClick={() => handleRoleChange(member.uid, r)} className="capitalize text-xs gap-2">
-                                              {r === member.role && <Check className="h-3 w-3 text-primary" />} {r}
-                                          </DropdownMenuItem>
-                                      ))}
-                                      <DropdownMenuSeparator />
-                                      <DropdownMenuItem
-                                        onSelect={() => {
-                                          setTimeout(() => setMemberToRemove(member), 0);
-                                        }}
-                                        className="text-destructive text-xs gap-2"
-                                      >
-                                          <Trash2 className="h-3 w-3" /> Remove Member
-                                      </DropdownMenuItem>
-                                  </DropdownMenuContent>
-                              </DropdownMenu>
-                          )}
-                      </div>
-                  );
+          {members.length === 0 ? (
+            <p className="text-xs text-center text-gray-400 py-4">No members assigned yet.</p>
+          ) : (
+            <div className="divide-y divide-gray-100 rounded-xl border border-gray-100 overflow-hidden">
+              {members.map((member, idx) => {
+                const userProfile = allUsers?.find((u) => u.uid === member.uid);
+                return (
+                  <div
+                    key={member.uid || `member-${idx}`}
+                    className="flex items-center justify-between gap-2 px-3 py-2 bg-white hover:bg-gray-50/60 transition-colors"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                      <Avatar className="h-7 w-7 border border-emerald-100 shrink-0">
+                        <AvatarImage src={userProfile?.photoURL || undefined} className="object-cover" />
+                        <AvatarFallback className="text-[11px] font-bold bg-emerald-50 text-[#2e5b3e]">
+                          {member.displayName?.charAt(0)?.toUpperCase() || '?'}
+                        </AvatarFallback>
+                      </Avatar>
+                      <span className="text-xs font-semibold text-gray-800 truncate">
+                        {member.displayName || 'No Name'}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <Select
+                        value={member.role}
+                        onValueChange={(value: TroubleshootingRole) => handleRoleChange(member.uid, value)}
+                        disabled={!canManageMembers}
+                      >
+                        <SelectTrigger className="h-7 w-[88px] px-2 text-[11px] rounded-md border-gray-200 capitalize">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {troubleshootingRoles.map((role) => (
+                            <SelectItem key={role} value={role} className="text-xs capitalize">
+                              {role}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+
+                      {canManageMembers && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => setMemberToRemove(member)}
+                          className="h-7 w-7 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-md"
+                          title={`Remove ${member.displayName}`}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                );
               })}
-          </div>
+            </div>
+          )}
         </CardContent>
       </Card>
-      
-      <AlertDialog
-        open={!!memberToRemove}
-        onOpenChange={(open) => {
-          if (!open) {
-            setMemberToRemove(null);
-            if (typeof document !== 'undefined') {
-              document.body.style.pointerEvents = '';
-            }
-          }
-        }}
-      >
+
+      <AlertDialog open={!!memberToRemove} onOpenChange={(open) => { if (!open) setMemberToRemove(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Remove Personnel?</AlertDialogTitle>
-            <AlertDialogDescription>Remove "{memberToRemove?.displayName}" from this session assignment?</AlertDialogDescription>
+            <AlertDialogTitle>Remove Member?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will remove &quot;{memberToRemove?.displayName}&quot; from this session.
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleRemoveMember} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Confirm</AlertDialogAction>
+            <AlertDialogAction
+              onClick={() => handleRemoveMember(memberToRemove)}
+              className="bg-rose-600 hover:bg-rose-700 text-white"
+            >
+              Remove
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

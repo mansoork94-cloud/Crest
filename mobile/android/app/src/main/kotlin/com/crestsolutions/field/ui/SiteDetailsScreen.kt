@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apartment
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Phone
@@ -36,6 +37,8 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -45,6 +48,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -77,7 +81,8 @@ private fun copyToClipboard(context: Context, label: String, value: String) {
 fun SiteDetailsScreen(
     siteDetails: List<SiteDetailItem>,
     isBusy: Boolean,
-    onUpdateSiteDetail: (siteId: String, verificationStatus: String, operationalStatus: String, notes: String) -> Unit
+    onUpdateSiteDetail: (siteId: String, verificationStatus: String, operationalStatus: String, notes: String) -> Unit,
+    onUpdateDeviceCredentials: (siteId: String, subcollection: String, deviceId: String, username: String, password: String) -> Unit
 ) {
     val context = LocalContext.current
     var search by remember { mutableStateOf("") }
@@ -285,8 +290,11 @@ fun SiteDetailsScreen(
 
     selectedSite?.let { site ->
         var detailTab by remember(site.id) { mutableIntStateOf(0) } // 0=Overview, 1=NVRs, 2=Cameras, 3=Devices, 4=Status
-        var showPasswords by remember(site.id) { mutableStateOf(false) }
+        var showPasswords by remember(site.id) { mutableStateOf(true) }
         var camSearch by remember(site.id) { mutableStateOf("") }
+        var editingCredKey by remember(site.id) { mutableStateOf<String?>(null) }
+        var editUsername by remember(site.id) { mutableStateOf("") }
+        var editPassword by remember(site.id) { mutableStateOf("") }
         var verificationStatus by remember(site.id) { mutableStateOf(site.verificationStatus) }
         var operationalStatus by remember(site.id) { mutableStateOf(site.operationalStatus) }
         var notes by remember(site.id) { mutableStateOf(site.notes) }
@@ -435,17 +443,30 @@ fun SiteDetailsScreen(
                                     .padding(12.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
+                                val nvrCredKey = "nvrs:${nvr.id}"
                                 Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Icon(Icons.Default.Router, contentDescription = null, tint = CrestForest, modifier = Modifier.size(16.dp))
-                                    Text(
-                                        text = nvr.nvrNumber.ifBlank { "NVR" },
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = Color(0xFF111827)
-                                    )
+                                    Row(
+                                        modifier = Modifier.weight(1f),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(Icons.Default.Router, contentDescription = null, tint = CrestForest, modifier = Modifier.size(16.dp))
+                                        Text(
+                                            text = nvr.nvrNumber.ifBlank { "NVR" },
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = Color(0xFF111827)
+                                        )
+                                    }
+                                    EditCredChip {
+                                        editingCredKey = nvrCredKey
+                                        editUsername = nvr.username
+                                        editPassword = nvr.password
+                                    }
                                 }
                                 val specs = listOfNotNull(
                                     nvr.brand.takeIf { it.isNotBlank() },
@@ -463,7 +484,20 @@ fun SiteDetailsScreen(
                                 if (nvr.ipAddress.isNotBlank()) {
                                     SiteCopyRow(context, "IP Address", nvr.ipAddress, monospace = true)
                                 }
-                                if (nvr.username.isNotBlank() || nvr.password.isNotBlank()) {
+                                if (editingCredKey == nvrCredKey) {
+                                    CredentialsEditorBox(
+                                        username = editUsername,
+                                        password = editPassword,
+                                        isBusy = isBusy,
+                                        onUsernameChange = { editUsername = it },
+                                        onPasswordChange = { editPassword = it },
+                                        onCancel = { editingCredKey = null },
+                                        onSave = {
+                                            onUpdateDeviceCredentials(site.id, "nvrs", nvr.id, editUsername.trim(), editPassword)
+                                            editingCredKey = null
+                                        }
+                                    )
+                                } else if (nvr.username.isNotBlank() || nvr.password.isNotBlank()) {
                                     CredentialsBox(
                                         context = context,
                                         username = nvr.username,
@@ -510,12 +544,25 @@ fun SiteDetailsScreen(
                                     .padding(10.dp),
                                 verticalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
+                                val camCredKey = "cameras:${cam.id}"
                                 Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Icon(Icons.Default.Videocam, contentDescription = null, tint = CrestForest, modifier = Modifier.size(15.dp))
-                                    Text(cam.name.ifBlank { "Camera" }, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF111827))
+                                    Row(
+                                        modifier = Modifier.weight(1f),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(Icons.Default.Videocam, contentDescription = null, tint = CrestForest, modifier = Modifier.size(15.dp))
+                                        Text(cam.name.ifBlank { "Camera" }, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF111827))
+                                    }
+                                    EditCredChip {
+                                        editingCredKey = camCredKey
+                                        editUsername = cam.username
+                                        editPassword = cam.password
+                                    }
                                 }
                                 val meta = listOfNotNull(
                                     cam.brand.takeIf { it.isNotBlank() },
@@ -540,7 +587,20 @@ fun SiteDetailsScreen(
                                 if (cam.ipAddress.isNotBlank()) {
                                     SiteCopyRow(context, "IP Address", cam.ipAddress, monospace = true)
                                 }
-                                if (cam.username.isNotBlank() || cam.password.isNotBlank()) {
+                                if (editingCredKey == camCredKey) {
+                                    CredentialsEditorBox(
+                                        username = editUsername,
+                                        password = editPassword,
+                                        isBusy = isBusy,
+                                        onUsernameChange = { editUsername = it },
+                                        onPasswordChange = { editPassword = it },
+                                        onCancel = { editingCredKey = null },
+                                        onSave = {
+                                            onUpdateDeviceCredentials(site.id, "cameras", cam.id, editUsername.trim(), editPassword)
+                                            editingCredKey = null
+                                        }
+                                    )
+                                } else if (cam.username.isNotBlank() || cam.password.isNotBlank()) {
                                     CredentialsBox(
                                         context = context,
                                         username = cam.username,
@@ -569,7 +629,25 @@ fun SiteDetailsScreen(
                                     .padding(10.dp),
                                 verticalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
-                                Text(dev.name.ifBlank { "Device" }, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF111827))
+                                val devCredKey = "otherDevices:${dev.id}"
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        dev.name.ifBlank { "Device" },
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF111827),
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    EditCredChip {
+                                        editingCredKey = devCredKey
+                                        editUsername = dev.username
+                                        editPassword = dev.password
+                                    }
+                                }
                                 val meta = listOfNotNull(
                                     dev.deviceType.takeIf { it.isNotBlank() },
                                     dev.brand.takeIf { it.isNotBlank() },
@@ -584,7 +662,20 @@ fun SiteDetailsScreen(
                                 if (dev.ipAddress.isNotBlank()) {
                                     SiteCopyRow(context, "IP Address", dev.ipAddress, monospace = true)
                                 }
-                                if (dev.username.isNotBlank() || dev.password.isNotBlank()) {
+                                if (editingCredKey == devCredKey) {
+                                    CredentialsEditorBox(
+                                        username = editUsername,
+                                        password = editPassword,
+                                        isBusy = isBusy,
+                                        onUsernameChange = { editUsername = it },
+                                        onPasswordChange = { editPassword = it },
+                                        onCancel = { editingCredKey = null },
+                                        onSave = {
+                                            onUpdateDeviceCredentials(site.id, "otherDevices", dev.id, editUsername.trim(), editPassword)
+                                            editingCredKey = null
+                                        }
+                                    )
+                                } else if (dev.username.isNotBlank() || dev.password.isNotBlank()) {
                                     CredentialsBox(
                                         context = context,
                                         username = dev.username,
@@ -662,6 +753,77 @@ private fun PasswordToggleBar(showPasswords: Boolean, onToggle: () -> Unit) {
             tint = CrestForest,
             modifier = Modifier.size(16.dp)
         )
+    }
+}
+
+@Composable
+private fun EditCredChip(onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(Color(0xFFECFDF5))
+            .border(1.dp, Color(0xFFA7F3D0), RoundedCornerShape(8.dp))
+            .clickable { onClick() }
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Icon(Icons.Default.Edit, contentDescription = "Edit Login", tint = CrestForest, modifier = Modifier.size(12.dp))
+        Text("Edit", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = CrestForest)
+    }
+}
+
+@Composable
+private fun CredentialsEditorBox(
+    username: String,
+    password: String,
+    isBusy: Boolean,
+    onUsernameChange: (String) -> Unit,
+    onPasswordChange: (String) -> Unit,
+    onCancel: () -> Unit,
+    onSave: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(Color.White)
+            .border(1.dp, Color(0xFF86EFAC), RoundedCornerShape(10.dp))
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text("Edit Username & Password", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = CrestForest)
+        OutlinedTextField(
+            value = username,
+            onValueChange = onUsernameChange,
+            label = { Text("Username", fontSize = 12.sp) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = password,
+            onValueChange = onPasswordChange,
+            label = { Text("Password", fontSize = 12.sp) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TextButton(onClick = onCancel, enabled = !isBusy) {
+                Text("Cancel", fontSize = 12.sp, color = Color(0xFF64748B))
+            }
+            Button(
+                onClick = onSave,
+                enabled = !isBusy,
+                colors = ButtonDefaults.buttonColors(containerColor = CrestGreen, contentColor = Color.White),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Text(if (isBusy) "Saving..." else "Save", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
+        }
     }
 }
 

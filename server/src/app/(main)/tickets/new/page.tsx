@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -21,7 +22,7 @@ import { collection } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Loader2, ShieldAlert } from 'lucide-react';
+import { ArrowLeft, Loader2, ShieldAlert, LifeBuoy } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { Client, TicketPriority } from '@/lib/types';
@@ -125,15 +126,10 @@ export default function NewTicketPage() {
 
   if (isLoading) {
     return (
-      <div className="space-y-6">
-        <Button variant="ghost" asChild className="mb-6">
-            <Link href="/tickets">
-                <ArrowLeft />
-                Back to Tickets
-            </Link>
-        </Button>
-        <Card>
-          <CardHeader>
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <Skeleton className="h-24 w-full rounded-2xl" />
+        <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+          <CardHeader className="bg-[#fafcfb] border-b border-gray-100">
             <Skeleton className="h-7 w-48" />
             <Skeleton className="h-4 w-64 mt-2" />
           </CardHeader>
@@ -149,43 +145,78 @@ export default function NewTicketPage() {
   
   if (profile?.role !== 'client') {
     return (
-      <div className="max-w-xl mx-auto py-16 text-center space-y-4">
-        <div className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 inline-block">
-          <ShieldAlert className="h-8 w-8" />
-        </div>
-        <div className="space-y-1">
-          <h2 className="text-xl font-bold font-headline tracking-tight text-foreground">
-            Client Access Only
-          </h2>
-          <p className="text-xs sm:text-sm text-muted-foreground max-w-md mx-auto">
-            Only client organizations are authorized to submit support tickets. Internal staff can review and manage existing tickets from the Support Matrix.
-          </p>
-        </div>
-        <Button asChild variant="outline" className="rounded-xl mt-2">
-          <Link href="/tickets">
-            <ArrowLeft className="mr-1.5 h-3.5 w-3.5" /> Back to Support Desk
-          </Link>
-        </Button>
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <PageHeroBanner
+          title="Client Access Only"
+          subtitle="Only client organizations are authorized to submit support tickets."
+          badge="Restricted"
+          icon={<ShieldAlert className="h-5 w-5" />}
+          actions={
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="rounded-xl h-9 px-3.5 text-xs font-bold bg-white/10 hover:bg-white/20 text-white hover:text-white border-white/20"
+            >
+              <Link href="/tickets">
+                <ArrowLeft className="mr-1.5 h-3.5 w-3.5" /> Back to Support Desk
+              </Link>
+            </Button>
+          }
+        />
+        <Card className="rounded-xl border border-gray-100 shadow-sm bg-white p-12 text-center space-y-3">
+          <div className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 inline-block">
+            <ShieldAlert className="h-8 w-8" />
+          </div>
+          <div className="space-y-1">
+            <h2 className="text-lg font-bold tracking-tight text-gray-900">
+              Client Access Only
+            </h2>
+            <p className="text-xs sm:text-sm text-gray-500 max-w-md mx-auto">
+              Only client organizations are authorized to submit support tickets. Internal staff can review and manage existing tickets from the Support Matrix.
+            </p>
+          </div>
+        </Card>
       </div>
     );
   }
 
   return (
-    <>
-        <Button variant="ghost" asChild className="mb-6">
-            <Link href="/tickets">
-                <ArrowLeft />
-                Back to Tickets
-            </Link>
-        </Button>
-        <Card>
-            <CardHeader>
-                <CardTitle className="font-headline text-2xl">Create New Support Ticket</CardTitle>
-                <CardDescription>
-                    Please describe your issue in detail.
-                </CardDescription>
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <PageHeroBanner
+            title="Create New Support Ticket"
+            subtitle="Please describe your issue in detail so our technical team can assist you."
+            badge="New Ticket"
+            icon={<LifeBuoy className="h-5 w-5" />}
+            actions={
+                <Button
+                    asChild
+                    variant="outline"
+                    size="sm"
+                    className="rounded-xl h-9 px-3.5 text-xs font-bold bg-white/10 hover:bg-white/20 text-white hover:text-white border-white/20"
+                >
+                    <Link href="/tickets">
+                        <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+                        Back to Tickets
+                    </Link>
+                </Button>
+            }
+        />
+        <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-5 sm:px-6">
+                <div className="flex items-center gap-2.5">
+                    <div className="p-1.5 rounded-lg bg-emerald-50 text-[#52ab76]">
+                        <LifeBuoy className="h-4 w-4" />
+                    </div>
+                    <div>
+                        <CardTitle className="text-base font-bold text-gray-900">Ticket Details</CardTitle>
+                        <CardDescription className="text-xs text-gray-500">
+                            Please describe your issue in detail.
+                        </CardDescription>
+                    </div>
+                </div>
             </CardHeader>
-            <CardContent>
+            <CardContent className="p-5 sm:p-6">
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -272,9 +303,12 @@ export default function NewTicketPage() {
                             />
                         </div>
 
-                        <div className="flex justify-end pt-4">
-                            <Button type="submit" disabled={form.formState.isSubmitting}>
-                                {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        <div className="flex justify-end gap-3 pt-4 border-t border-gray-100">
+                            <Button type="button" variant="outline" size="sm" onClick={() => router.back()} className="h-9 rounded-lg text-xs font-semibold border-gray-200">
+                                Cancel
+                            </Button>
+                            <Button type="submit" disabled={form.formState.isSubmitting} className="h-9 px-5 text-xs font-bold rounded-lg bg-[#52ab76] hover:bg-[#439663] text-white shadow-xs">
+                                {form.formState.isSubmitting && <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />}
                                 {form.formState.isSubmitting ? 'Saving Progress...' : 'Submit Ticket'}
                             </Button>
                         </div>
@@ -282,6 +316,6 @@ export default function NewTicketPage() {
                 </Form>
             </CardContent>
         </Card>
-    </>
+    </div>
   );
 }

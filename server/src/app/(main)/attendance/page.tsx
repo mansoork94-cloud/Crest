@@ -78,6 +78,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn, formatTime12h } from '@/lib/utils';
+import { PageHeroBanner, MatrixKpiCard, MatrixKpiGrid } from '@/components/layout/page-hero-banner';
 
 const REQUEST_TYPES: AttendanceRequestType[] = [
   'Leave',
@@ -883,60 +884,58 @@ function AttendancePageInner() {
   return (
     <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
       {/* Executive Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-gradient-to-r from-[#1c3d28] via-[#265035] to-[#2e6342] text-white p-5 rounded-2xl shadow-sm">
-        <div>
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Attendance & Staff Requests</h1>
-            {isPrivileged && pendingRequestsCount > 0 && (
-              <Badge className="bg-amber-400 text-slate-950 font-bold text-xs">
-                {pendingRequestsCount} Pending Approval
-              </Badge>
-            )}
-          </div>
-          <p className="text-xs sm:text-sm text-emerald-100/90 mt-1">
-            {isPrivileged
-              ? 'Monitor live shifts, approve leave & attendance corrections, and send instant push alerts.'
-              : 'Clock in/out with GPS, track your hours, and submit leave or attendance requests to Admin.'}
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2 flex-wrap">
-          <Button
-            size="sm"
-            onClick={() => {
-              setReqType('Leave');
-              setReqStartDate(todayStr);
-              setReqEndDate(todayStr);
-              setShowNewRequestModal(true);
-            }}
-            className="bg-white text-[#1c3d28] hover:bg-emerald-50 h-9 text-xs font-bold rounded-xl"
-          >
-            <CalendarPlus className="mr-1.5 h-3.5 w-3.5" />
-            Submit Request to Admin
-          </Button>
-          {isPrivileged && (
+      <PageHeroBanner
+        title="Attendance & Staff Requests"
+        subtitle={
+          isPrivileged
+            ? 'Monitor live shifts, approve leave & attendance corrections, and send instant push alerts.'
+            : 'Clock in/out with GPS, track your hours, and submit leave or attendance requests to Admin.'
+        }
+        badge={
+          isPrivileged && pendingRequestsCount > 0
+            ? `${pendingRequestsCount} Pending Approval`
+            : undefined
+        }
+        icon={<Clock className="h-5 w-5" />}
+        actions={
+          <>
             <Button
               size="sm"
-              variant="outline"
               onClick={() => {
-                setManualAttId(null);
-                setManualDate(todayStr);
-                setManualTimeIn('09:00');
-                setManualTimeOut('');
-                setShowManualModal(true);
+                setReqType('Leave');
+                setReqStartDate(todayStr);
+                setReqEndDate(todayStr);
+                setShowNewRequestModal(true);
               }}
-              className="bg-white/10 hover:bg-white/20 text-white border-white/25 h-9 text-xs font-semibold rounded-xl"
+              className="rounded-xl px-4 h-9 text-xs font-bold bg-white text-[#1d442d] hover:bg-emerald-50 shadow-xs transition-all"
             >
-              <PlusCircle className="mr-1.5 h-3.5 w-3.5" />
-              Manual Punch
+              <CalendarPlus className="mr-1.5 h-3.5 w-3.5" />
+              Submit Request to Admin
             </Button>
-          )}
-        </div>
-      </div>
+            {isPrivileged && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setManualAttId(null);
+                  setManualDate(todayStr);
+                  setManualTimeIn('09:00');
+                  setManualTimeOut('');
+                  setShowManualModal(true);
+                }}
+                className="rounded-xl px-3.5 h-9 text-xs font-bold bg-white/10 hover:bg-white/20 text-white border-white/20"
+              >
+                <PlusCircle className="mr-1.5 h-3.5 w-3.5" />
+                Manual Punch
+              </Button>
+            )}
+          </>
+        }
+      />
 
       {/* Live Personal Check-In Hero Card (for check-in eligible users) */}
       {canDoAttendance && (
-        <Card className="rounded-2xl border border-emerald-100 bg-white shadow-xs overflow-hidden">
+        <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
           <CardContent className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="flex items-center gap-4">
               <div
@@ -1024,93 +1023,88 @@ function AttendancePageInner() {
 
       {/* Admin KPI Strip */}
       {isPrivileged && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <Card className="rounded-xl border border-gray-100 bg-white shadow-2xs">
-            <CardContent className="p-4 flex items-center justify-between">
-              <div>
-                <p className="text-[11px] font-semibold uppercase text-gray-500">On Shift Now</p>
-                <p className="text-2xl font-bold text-emerald-700 mt-0.5">{onShiftTodayCount}</p>
-              </div>
-              <div className="p-2.5 rounded-xl bg-emerald-50 text-emerald-600">
-                <Users className="h-5 w-5" />
-              </div>
-            </CardContent>
-          </Card>
+        <MatrixKpiGrid className="grid-cols-2 lg:grid-cols-4">
+          <MatrixKpiCard
+            label="On Shift Now"
+            value={onShiftTodayCount}
+            valueClassName="text-emerald-700"
+            iconBgClassName="bg-emerald-50 text-emerald-600"
+            icon={<Users className="h-4.5 w-4.5" />}
+          />
 
-          <Card className="rounded-xl border border-gray-100 bg-white shadow-2xs">
-            <CardContent className="p-4 flex items-center justify-between">
-              <div>
-                <p className="text-[11px] font-semibold uppercase text-gray-500">Completed Today</p>
-                <p className="text-2xl font-bold text-blue-700 mt-0.5">{completedTodayCount}</p>
-              </div>
-              <div className="p-2.5 rounded-xl bg-blue-50 text-blue-600">
-                <CheckCircle2 className="h-5 w-5" />
-              </div>
-            </CardContent>
-          </Card>
+          <MatrixKpiCard
+            label="Completed Today"
+            value={completedTodayCount}
+            valueClassName="text-blue-700"
+            iconBgClassName="bg-blue-50 text-blue-600"
+            icon={<CheckCircle2 className="h-4.5 w-4.5" />}
+          />
 
-          <Card
-            className="rounded-xl border border-amber-200/80 bg-amber-50/30 shadow-2xs cursor-pointer hover:border-amber-400 transition-colors"
+          <div
+            role="button"
+            tabIndex={0}
             onClick={() => setActiveTab('requests')}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                setActiveTab('requests');
+              }
+            }}
+            className="cursor-pointer"
           >
-            <CardContent className="p-4 flex items-center justify-between">
-              <div>
-                <p className="text-[11px] font-semibold uppercase text-amber-800">Pending Requests</p>
-                <p className="text-2xl font-bold text-amber-700 mt-0.5">{pendingRequestsCount}</p>
-              </div>
-              <div className="p-2.5 rounded-xl bg-amber-100 text-amber-700">
-                <Inbox className="h-5 w-5" />
-              </div>
-            </CardContent>
-          </Card>
+            <MatrixKpiCard
+              label="Pending Requests"
+              value={pendingRequestsCount}
+              valueClassName="text-amber-700"
+              iconBgClassName="bg-amber-100 text-amber-700"
+              cardClassName="border-amber-200/80 bg-amber-50/30 hover:border-amber-400"
+              icon={<Inbox className="h-4.5 w-4.5" />}
+            />
+          </div>
 
-          <Card className="rounded-xl border border-gray-100 bg-white shadow-2xs">
-            <CardContent className="p-4 flex items-center justify-between">
-              <div>
-                <p className="text-[11px] font-semibold uppercase text-gray-500">Not Checked In</p>
-                <p className="text-2xl font-bold text-rose-700 mt-0.5">{notCheckedInStaff.length}</p>
-              </div>
-              <div className="p-2.5 rounded-xl bg-rose-50 text-rose-600">
-                <AlertCircle className="h-5 w-5" />
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+          <MatrixKpiCard
+            label="Not Checked In"
+            value={notCheckedInStaff.length}
+            valueClassName="text-rose-700"
+            iconBgClassName="bg-rose-50 text-rose-600"
+            icon={<AlertCircle className="h-4.5 w-4.5" />}
+          />
+        </MatrixKpiGrid>
       )}
 
       {/* Main Role-Aware Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-        <TabsList className="bg-white border border-gray-200 p-1 rounded-xl h-auto flex flex-wrap justify-start gap-1">
+        <TabsList className="bg-gray-100/70 p-1 rounded-xl border border-gray-200/50 h-auto flex flex-wrap justify-start gap-1">
           {isPrivileged && (
-            <TabsTrigger value="live" className="rounded-lg text-xs font-bold px-3.5 py-2 data-[state=active]:bg-[#2e5b3e] data-[state=active]:text-white">
-              <Clock className="h-3.5 w-3.5 mr-1.5" />
+            <TabsTrigger value="live" className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 py-2 gap-1.5 transition-all">
+              <Clock className="h-3.5 w-3.5" />
               Live Today ({todayPunches.length})
             </TabsTrigger>
           )}
-          <TabsTrigger value="requests" className="rounded-lg text-xs font-bold px-3.5 py-2 data-[state=active]:bg-[#2e5b3e] data-[state=active]:text-white">
-            <Inbox className="h-3.5 w-3.5 mr-1.5" />
+          <TabsTrigger value="requests" className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 py-2 gap-1.5 transition-all">
+            <Inbox className="h-3.5 w-3.5" />
             {isPrivileged ? 'Staff Requests' : 'My Requests'}
             {pendingRequestsCount > 0 && (
-              <Badge className="ml-1.5 bg-amber-400 text-slate-950 text-[10px] px-1.5 py-0">
+              <Badge className="ml-1 bg-amber-400 text-slate-950 text-[10px] px-1.5 py-0">
                 {pendingRequestsCount}
               </Badge>
             )}
           </TabsTrigger>
           {isPrivileged && (
             <>
-              <TabsTrigger value="report" className="rounded-lg text-xs font-bold px-3.5 py-2 data-[state=active]:bg-[#2e5b3e] data-[state=active]:text-white">
-                <BarChart3 className="h-3.5 w-3.5 mr-1.5" />
+              <TabsTrigger value="report" className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 py-2 gap-1.5 transition-all">
+                <BarChart3 className="h-3.5 w-3.5" />
                 Matrix Report
               </TabsTrigger>
-              <TabsTrigger value="history" className="rounded-lg text-xs font-bold px-3.5 py-2 data-[state=active]:bg-[#2e5b3e] data-[state=active]:text-white">
-                <History className="h-3.5 w-3.5 mr-1.5" />
+              <TabsTrigger value="history" className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 py-2 gap-1.5 transition-all">
+                <History className="h-3.5 w-3.5" />
                 All Logs
               </TabsTrigger>
             </>
           )}
           {canDoAttendance && (
-            <TabsTrigger value="my-logs" className="rounded-lg text-xs font-bold px-3.5 py-2 data-[state=active]:bg-[#2e5b3e] data-[state=active]:text-white">
-              <FileText className="h-3.5 w-3.5 mr-1.5" />
+            <TabsTrigger value="my-logs" className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 py-2 gap-1.5 transition-all">
+              <FileText className="h-3.5 w-3.5" />
               My Attendance
             </TabsTrigger>
           )}
@@ -1120,8 +1114,8 @@ function AttendancePageInner() {
         {isPrivileged && (
           <TabsContent value="live" className="space-y-4">
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-              <Card className="lg:col-span-2 rounded-xl border border-gray-100 bg-white shadow-xs overflow-hidden">
-                <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <Card className="lg:col-span-2 rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
                     <CardTitle className="text-sm font-bold">Today&apos;s Live Check-Ins ({todayStr})</CardTitle>
                     <CardDescription className="text-xs">Real-time staff attendance & GPS locations.</CardDescription>
@@ -1138,13 +1132,13 @@ function AttendancePageInner() {
                 </CardHeader>
                 <CardContent className="p-0">
                   <Table>
-                    <TableHeader>
-                      <TableRow className="bg-gray-50/60">
-                        <TableHead className="text-xs font-bold">Staff</TableHead>
-                        <TableHead className="text-xs font-bold">Check In</TableHead>
-                        <TableHead className="text-xs font-bold">Check Out</TableHead>
-                        <TableHead className="text-xs font-bold">Duration</TableHead>
-                        <TableHead className="text-right text-xs font-bold pr-4">Action</TableHead>
+                    <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
+                      <TableRow className="hover:bg-transparent border-none">
+                        <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Staff</TableHead>
+                        <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Check In</TableHead>
+                        <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Check Out</TableHead>
+                        <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Duration</TableHead>
+                        <TableHead className="text-right text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 pr-4">Action</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -1231,8 +1225,8 @@ function AttendancePageInner() {
               </Card>
 
               {/* Not Checked In Yet Panel with Push Reminder */}
-              <Card className="rounded-xl border border-rose-100 bg-white shadow-xs overflow-hidden">
-                <CardHeader className="bg-rose-50/50 border-b border-rose-100 py-3.5 px-4 flex flex-row items-center justify-between space-y-0">
+              <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5 flex flex-row items-center justify-between space-y-0">
                   <div>
                     <CardTitle className="text-sm font-bold text-rose-900">
                       Not Checked In ({notCheckedInStaff.length})
@@ -1320,7 +1314,7 @@ function AttendancePageInner() {
 
         {/* TAB: STAFF REQUESTS (Unified for Admin Approvals + Staff Self-Service) */}
         <TabsContent value="requests" className="space-y-4">
-          <Card className="rounded-xl border border-gray-100 bg-white shadow-xs overflow-hidden">
+          <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
             <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                 <div>
@@ -1385,14 +1379,14 @@ function AttendancePageInner() {
                 </div>
               ) : (
                 <Table>
-                  <TableHeader>
-                    <TableRow className="bg-gray-50/60">
-                      {isPrivileged && <TableHead className="text-xs font-bold">Staff</TableHead>}
-                      <TableHead className="text-xs font-bold">Type</TableHead>
-                      <TableHead className="text-xs font-bold">Date / Time Details</TableHead>
-                      <TableHead className="text-xs font-bold">Reason & Notes</TableHead>
-                      <TableHead className="text-xs font-bold">Status</TableHead>
-                      <TableHead className="text-right text-xs font-bold pr-5">Actions</TableHead>
+                  <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
+                    <TableRow className="hover:bg-transparent border-none">
+                      {isPrivileged && <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Staff</TableHead>}
+                      <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Type</TableHead>
+                      <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Date / Time Details</TableHead>
+                      <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Reason & Notes</TableHead>
+                      <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Status</TableHead>
+                      <TableHead className="text-right text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 pr-5">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -1500,8 +1494,8 @@ function AttendancePageInner() {
         {/* TAB: MATRIX REPORT (Admin/Manager/Office-Staff) */}
         {isPrivileged && (
           <TabsContent value="report" className="space-y-4">
-            <Card className="rounded-xl border border-gray-100 bg-white shadow-xs">
-              <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+              <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                 <div>
                   <CardTitle className="text-base font-bold">Attendance Matrix & Hours Report</CardTitle>
                   <CardDescription className="text-xs">
@@ -1555,14 +1549,14 @@ function AttendancePageInner() {
               </CardHeader>
               <CardContent className="p-0">
                 <Table>
-                  <TableHeader>
-                    <TableRow className="bg-gray-50/60">
-                      <TableHead className="w-8"></TableHead>
-                      <TableHead className="text-xs font-bold">Staff Member</TableHead>
-                      <TableHead className="text-xs font-bold text-center">Present</TableHead>
-                      <TableHead className="text-xs font-bold text-center">Absent</TableHead>
-                      <TableHead className="text-xs font-bold text-center">Off / Swap / Lieu</TableHead>
-                      <TableHead className="text-xs font-bold text-right pr-5">Total Hours</TableHead>
+                  <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
+                    <TableRow className="hover:bg-transparent border-none">
+                      <TableHead className="w-8 h-9"></TableHead>
+                      <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Staff Member</TableHead>
+                      <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 text-center">Present</TableHead>
+                      <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 text-center">Absent</TableHead>
+                      <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 text-center">Off / Swap / Lieu</TableHead>
+                      <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 text-right pr-5">Total Hours</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -1660,8 +1654,8 @@ function AttendancePageInner() {
         {/* TAB: ALL LOGS HISTORY (Admin/Manager/Office-Staff) */}
         {isPrivileged && (
           <TabsContent value="history" className="space-y-4">
-            <Card className="rounded-xl border border-gray-100 bg-white shadow-xs overflow-hidden">
-              <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+              <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <CardTitle className="text-base font-bold">Raw Attendance Logs</CardTitle>
                   <CardDescription className="text-xs">Showing {historyLogs.length} logs in selected date range.</CardDescription>
@@ -1696,14 +1690,14 @@ function AttendancePageInner() {
               </CardHeader>
               <CardContent className="p-0">
                 <Table>
-                  <TableHeader>
-                    <TableRow className="bg-gray-50/60">
-                      <TableHead className="text-xs font-bold">Date</TableHead>
-                      <TableHead className="text-xs font-bold">Staff</TableHead>
-                      <TableHead className="text-xs font-bold">Check In</TableHead>
-                      <TableHead className="text-xs font-bold">Check Out</TableHead>
-                      <TableHead className="text-xs font-bold">Duration</TableHead>
-                      <TableHead className="text-right text-xs font-bold pr-4">Edit</TableHead>
+                  <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
+                    <TableRow className="hover:bg-transparent border-none">
+                      <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Date</TableHead>
+                      <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Staff</TableHead>
+                      <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Check In</TableHead>
+                      <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Check Out</TableHead>
+                      <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Duration</TableHead>
+                      <TableHead className="text-right text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 pr-4">Edit</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -1747,8 +1741,8 @@ function AttendancePageInner() {
         {/* TAB: MY ATTENDANCE LOGS */}
         {canDoAttendance && (
           <TabsContent value="my-logs">
-            <Card className="rounded-xl border border-gray-100 bg-white shadow-xs overflow-hidden">
-              <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 flex flex-row items-center justify-between space-y-0">
+            <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+              <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5 flex flex-row items-center justify-between space-y-0">
                 <div>
                   <CardTitle className="text-base font-bold">My Attendance History</CardTitle>
                   <CardDescription className="text-xs">
@@ -1758,13 +1752,13 @@ function AttendancePageInner() {
               </CardHeader>
               <CardContent className="p-0">
                 <Table>
-                  <TableHeader>
-                    <TableRow className="bg-gray-50/60">
-                      <TableHead className="text-xs font-bold">Date</TableHead>
-                      <TableHead className="text-xs font-bold">Check In</TableHead>
-                      <TableHead className="text-xs font-bold">Check Out</TableHead>
-                      <TableHead className="text-xs font-bold">Duration</TableHead>
-                      <TableHead className="text-right text-xs font-bold pr-4">Request Correction</TableHead>
+                  <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
+                    <TableRow className="hover:bg-transparent border-none">
+                      <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Date</TableHead>
+                      <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Check In</TableHead>
+                      <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Check Out</TableHead>
+                      <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Duration</TableHead>
+                      <TableHead className="text-right text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 pr-4">Request Correction</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>

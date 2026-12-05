@@ -1,5 +1,6 @@
 'use client';
 
+import { PageHeroBanner, MatrixKpiCard, MatrixKpiGrid } from '@/components/layout/page-hero-banner';
 import { useMemo, useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -113,7 +114,7 @@ export default function AmcReportsPage() {
 
     const getSortIndicator = (key: SortableKey) => {
       if (!sortConfig || sortConfig.key !== key) return null;
-      return sortConfig.direction === 'ascending' ? <ArrowUp className="ml-1 h-3 w-3 text-[#52ab76]" /> : <ArrowDown className="ml-1 h-3 w-3 text-[#52ab76]" />;
+      return sortConfig.direction === 'ascending' ? <ArrowUp className="ml-1 h-3 w-3 text-[#2e5b3e]" /> : <ArrowDown className="ml-1 h-3 w-3 text-[#2e5b3e]" />;
     }
 
     const handleBatchDelete = async () => {
@@ -159,13 +160,17 @@ export default function AmcReportsPage() {
     const numSelected = selectedReportIds.length;
     const allSelected = enrichedReports && enrichedReports.length > 0 && numSelected === enrichedReports.length;
     const isIndeterminate = numSelected > 0 && numSelected < (enrichedReports?.length || 0);
+    const activeAmcCount = useMemo(() => (amcs || []).filter(a => a.status === 'active').length, [amcs]);
 
     if (isLoading || (profile && !['admin', 'manager'].includes(profile.role))) {
         return (
-            <div className="space-y-5 p-3 sm:p-5 max-w-7xl mx-auto">
-                <Skeleton className="h-8 w-48 rounded-lg" />
-                <Card className="rounded-xl border border-gray-100">
-                    <CardHeader className="py-4">
+            <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+                <Skeleton className="h-24 w-full rounded-2xl" />
+                <MatrixKpiGrid>
+                    {[1, 2, 3, 4].map(i => <Skeleton key={i} className="h-20 rounded-xl" />)}
+                </MatrixKpiGrid>
+                <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                    <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
                         <Skeleton className="h-7 w-48 rounded-md" />
                         <Skeleton className="h-4 w-64 mt-2 rounded-md" />
                     </CardHeader>
@@ -180,31 +185,56 @@ export default function AmcReportsPage() {
     
     return (
         <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
-            {/* Top Navigation Bar */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                    <Button 
-                        variant="ghost" 
-                        size="sm" 
-                        asChild 
-                        className="text-gray-600 hover:text-[#52ab76] font-semibold gap-1.5 hover:bg-emerald-50 rounded-lg h-8 px-2.5 transition-colors mb-2"
+            {/* Hero Banner */}
+            <PageHeroBanner
+                title="AMC Maintenance Reports"
+                subtitle="View, export, and manage completed PPM visit service reports across all AMC contracts."
+                badge={`${reports?.length || 0} Total`}
+                icon={<Wrench className="h-5 w-5" />}
+                actions={
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        asChild
+                        className="bg-white/10 hover:bg-white/20 text-white border-white/20 rounded-xl h-9 text-xs font-bold gap-1.5"
                     >
                         <Link href="/reports">
-                            <ArrowLeft className="h-4 w-4" />
-                            Back to All Reports
+                            <ArrowLeft className="h-3.5 w-3.5" />
+                            Back to Reports
                         </Link>
                     </Button>
-                    <div className="flex items-center gap-2">
-                        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900">AMC Maintenance Reports</h1>
-                        <Badge variant="outline" className="rounded-full px-2.5 py-0.5 text-xs font-bold bg-emerald-50 text-[#2e5b3e] border border-emerald-200/80">
-                            {reports?.length || 0} Total
-                        </Badge>
-                    </div>
-                    <p className="text-xs text-gray-500 mt-0.5">
-                        View, export, and manage completed PPM visit service reports across all AMC contracts.
-                    </p>
-                </div>
-            </div>
+                }
+            />
+
+            {/* KPI Summary Cards */}
+            <MatrixKpiGrid>
+                <MatrixKpiCard
+                    label="Total PPM Reports"
+                    value={reports?.length || 0}
+                    icon={<FileText className="h-4.5 w-4.5" />}
+                    valueClassName="text-[#2e5b3e]"
+                />
+                <MatrixKpiCard
+                    label="Active AMCs"
+                    value={activeAmcCount}
+                    icon={<ShieldCheck className="h-4.5 w-4.5" />}
+                    valueClassName="text-emerald-700"
+                    iconBgClassName="bg-emerald-50 text-emerald-600"
+                />
+                <MatrixKpiCard
+                    label="Total Contracts"
+                    value={amcs?.length || 0}
+                    icon={<Building2 className="h-4.5 w-4.5" />}
+                    valueClassName="text-blue-700"
+                    iconBgClassName="bg-blue-50 text-blue-600"
+                />
+                <MatrixKpiCard
+                    label="Matching Results"
+                    value={enrichedReports.length}
+                    icon={<Calendar className="h-4.5 w-4.5" />}
+                    iconBgClassName="bg-amber-50 text-amber-600"
+                />
+            </MatrixKpiGrid>
 
             {/* Batch Action Toolbar */}
             {canManage && numSelected > 0 && (
@@ -253,8 +283,8 @@ export default function AmcReportsPage() {
                 </CardHeader>
                 <CardContent className="p-0">
                    <div className="overflow-x-auto">
-                       <Table>
-                            <TableHeader className="bg-[#edf6f0] border-b border-emerald-100/80">
+                        <Table>
+                            <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
                                 <TableRow className="hover:bg-transparent border-none">
                                     {canManage && (
                                         <TableHead className="w-[44px] pl-4">

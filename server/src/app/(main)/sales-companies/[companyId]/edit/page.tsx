@@ -24,6 +24,7 @@ import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import { useEffect, useState, useMemo } from 'react';
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { SalesCompany } from '@/lib/types';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -159,24 +160,73 @@ export default function EditSalesCompanyPage() {
   };
 
   if (isLoading) {
-    return <div className="max-w-4xl mx-auto p-8"><Skeleton className="h-96 w-full" /></div>;
+    return (
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <Skeleton className="h-24 w-full rounded-2xl" />
+        <Skeleton className="h-96 w-full rounded-xl" />
+      </div>
+    );
   }
 
   if (!company) {
-    return <div className="p-12 text-center">Company record not found.</div>;
+    return (
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <PageHeroBanner
+          title="Company Not Found"
+          subtitle="Company record could not be located."
+          icon={<Building className="h-5 w-5" />}
+          actions={
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => router.back()}
+              className="rounded-xl h-9 px-3.5 text-xs font-bold bg-white/10 hover:bg-white/20 text-white hover:text-white border-white/20"
+            >
+              <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+              Back
+            </Button>
+          }
+        />
+        <Card className="rounded-xl border border-gray-100 shadow-sm bg-white p-8 text-center">
+          <p className="text-xs text-gray-500">Company record not found.</p>
+        </Card>
+      </div>
+    );
   }
 
   return (
-    <div className="max-w-4xl mx-auto">
-        <Button variant="ghost" onClick={() => router.back()} className="mb-6">
-            <ArrowLeft className="mr-2 h-4 w-4" /> Back
-        </Button>
-        <Card>
-            <CardHeader>
-                <CardTitle className="font-headline text-2xl">Edit Sales Company</CardTitle>
-                <CardDescription>Update organization details and discovery information.</CardDescription>
-            </CardHeader>
-            <CardContent>
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+      <PageHeroBanner
+        title={`Edit Sales Company: ${company.name}`}
+        subtitle="Update organization details, sector classification, and discovery information."
+        badge={company.sector || 'Sales'}
+        icon={<Building className="h-5 w-5" />}
+        actions={
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => router.back()}
+            className="rounded-xl h-9 px-3.5 text-xs font-bold bg-white/10 hover:bg-white/20 text-white hover:text-white border-white/20"
+          >
+            <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+            Back
+          </Button>
+        }
+      />
+
+      <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+        <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-5 sm:px-6">
+          <div className="flex items-center gap-2.5">
+            <div className="p-1.5 rounded-lg bg-emerald-50 text-[#52ab76]">
+              <Building className="h-4 w-4" />
+            </div>
+            <div>
+              <CardTitle className="text-base font-bold text-gray-900">Organization &amp; Stakeholder Profile</CardTitle>
+              <CardDescription className="text-xs text-gray-500">Update organization details and discovery information.</CardDescription>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="p-5 sm:p-6">
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-10 pt-4">
                         {/* SECTION 1: ORGANIZATION DETAILS */}
@@ -514,9 +564,12 @@ export default function EditSalesCompanyPage() {
                             </FormItem>
                             )}
                         />
-                        <div className="flex justify-end pt-4">
-                            <Button type="submit" size="lg" className="w-full md:w-auto" disabled={form.formState.isSubmitting}>
-                                {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        <div className="flex justify-end gap-3 pt-4 border-t border-gray-100">
+                            <Button type="button" variant="outline" size="sm" onClick={() => router.back()} className="h-9 rounded-lg text-xs font-semibold border-gray-200">
+                                Cancel
+                            </Button>
+                            <Button type="submit" disabled={form.formState.isSubmitting} className="h-9 px-5 text-xs font-bold rounded-lg bg-[#52ab76] hover:bg-[#439663] text-white shadow-xs">
+                                {form.formState.isSubmitting && <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />}
                                 Save Changes
                             </Button>
                         </div>

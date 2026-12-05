@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -227,42 +228,73 @@ export default function EditInspectionPage() {
 
   if (isLoading) {
     return (
-      <div className="max-w-4xl mx-auto p-3 sm:p-5 space-y-5">
-        <Button variant="ghost" size="sm" onClick={() => router.back()} className="text-gray-600 hover:text-[#52ab76] font-semibold gap-1.5 hover:bg-emerald-50 rounded-lg h-8 px-2.5 transition-colors mb-2">
-            <ArrowLeft className="h-4 w-4" />
-            Back
-        </Button>
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <Skeleton className="h-24 w-full rounded-2xl" />
         <Skeleton className="h-96 w-full rounded-xl" />
       </div>
     );
   }
   
-  if (!inspection) return <div className="p-8 text-center text-sm text-gray-500">Inspection not found.</div>;
+  if (!inspection) {
+    return (
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <PageHeroBanner
+          title="Inspection Not Found"
+          subtitle="The requested inspection record could not be located."
+          icon={<ShieldCheck className="h-5 w-5" />}
+          actions={
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => router.back()}
+              className="rounded-xl h-9 px-3.5 text-xs font-bold bg-white/10 hover:bg-white/20 text-white hover:text-white border-white/20"
+            >
+              <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+              Back
+            </Button>
+          }
+        />
+        <Card className="rounded-xl border border-gray-100 shadow-sm bg-white p-8 text-center text-sm text-gray-500">
+          Inspection not found.
+        </Card>
+      </div>
+    );
+  }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-5 p-3 sm:p-5 pb-12">
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={() => router.back()}
-        className="text-gray-600 hover:text-[#52ab76] font-semibold gap-1.5 hover:bg-emerald-50 rounded-lg h-8 px-2.5 transition-colors mb-2"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        Back
-      </Button>
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+      <PageHeroBanner
+        title={inspection.title || 'Edit Inspection'}
+        subtitle="Update inspection details, compliance outcome, and assigned inspectors."
+        badge={inspection.status}
+        icon={<ShieldCheck className="h-5 w-5" />}
+        actions={
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => router.back()}
+            className="rounded-xl h-9 px-3.5 text-xs font-bold bg-white/10 hover:bg-white/20 text-white hover:text-white border-white/20"
+          >
+            <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+            Back
+          </Button>
+        }
+      />
 
+      <div className={cn('grid grid-cols-1 gap-5 items-start', isManagerOrAdmin && 'lg:grid-cols-12')}>
+        <div className={cn(isManagerOrAdmin ? 'lg:col-span-8' : 'lg:col-span-12')}>
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)}>
           <Card className="rounded-xl border border-gray-100 shadow-sm bg-white overflow-hidden">
-            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-4 px-5 sm:px-6">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3 px-4 sm:px-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
                   <div className="p-1.5 rounded-lg bg-emerald-50 text-[#52ab76]">
-                    <ShieldCheck className="h-5 w-5" />
+                    <ShieldCheck className="h-4 w-4" />
                   </div>
                   <div>
-                    <CardTitle className="text-lg font-bold text-gray-900">Edit Inspection</CardTitle>
-                    <CardDescription className="text-xs text-gray-500">Update details for this inspection record.</CardDescription>
+                    <CardTitle className="text-sm font-bold text-gray-900">Edit Inspection</CardTitle>
+                    <CardDescription className="text-[11px] text-gray-500">Update details for this inspection record.</CardDescription>
                   </div>
                 </div>
 
@@ -296,15 +328,15 @@ export default function EditInspectionPage() {
               </div>
             </CardHeader>
 
-            <CardContent className="p-5 sm:p-6 space-y-6">
+            <CardContent className="p-4 sm:p-5 space-y-4">
               {/* Section 1: General Information */}
               <div>
-                <h3 className="text-xs font-bold uppercase tracking-wider text-[#2e5b3e] flex items-center gap-2 border-b border-gray-100 pb-2 mb-4">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100 text-[10px] text-[#2e5b3e] font-bold">1</span>
+                <h3 className="text-[11px] font-bold uppercase tracking-wider text-[#2e5b3e] flex items-center gap-2 border-b border-gray-100 pb-1.5 mb-3">
+                  <span className="flex h-4 w-4 items-center justify-center rounded-full bg-emerald-100 text-[10px] text-[#2e5b3e] font-bold">1</span>
                   General Information
                 </h3>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <FormField
                     control={form.control}
                     name="clientId"
@@ -428,7 +460,9 @@ export default function EditInspectionPage() {
                       )}
                     />
                   )}
+                </div>
 
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 mt-3">
                   <FormField
                     control={form.control}
                     name="date"
@@ -502,7 +536,9 @@ export default function EditInspectionPage() {
                       )}
                     />
                   )}
+                </div>
 
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
                   <FormField
                     control={form.control}
                     name="admccInspectorName"
@@ -535,8 +571,8 @@ export default function EditInspectionPage() {
 
               {/* Section 2: Summary */}
               <div>
-                <h3 className="text-xs font-bold uppercase tracking-wider text-[#2e5b3e] flex items-center gap-2 border-b border-gray-100 pb-2 mb-4">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100 text-[10px] text-[#2e5b3e] font-bold">2</span>
+                <h3 className="text-[11px] font-bold uppercase tracking-wider text-[#2e5b3e] flex items-center gap-2 border-b border-gray-100 pb-1.5 mb-3">
+                  <span className="flex h-4 w-4 items-center justify-center rounded-full bg-emerald-100 text-[10px] text-[#2e5b3e] font-bold">2</span>
                   Inspection Summary
                 </h3>
 
@@ -547,7 +583,7 @@ export default function EditInspectionPage() {
                     <FormItem>
                       <FormLabel className="text-xs font-semibold text-gray-700">Overall Summary &amp; Recommendations</FormLabel>
                       <FormControl>
-                        <Textarea placeholder="Provide a summary of the visit, observations, and recommendations..." {...field} value={field.value ?? ''} disabled={!canEdit} className="text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500 bg-white placeholder:text-gray-400 min-h-[120px] resize-y" />
+                        <Textarea placeholder="Provide a summary of the visit, observations, and recommendations..." {...field} value={field.value ?? ''} rows={3} disabled={!canEdit} className="text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500 bg-white placeholder:text-gray-400 resize-y" />
                       </FormControl>
                       <FormMessage className="text-[11px]" />
                     </FormItem>
@@ -555,20 +591,9 @@ export default function EditInspectionPage() {
                 />
               </div>
 
-              {/* Section 3: Team Assignment */}
-              {isManagerOrAdmin && (
-                <div>
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#2e5b3e] flex items-center gap-2 border-b border-gray-100 pb-2 mb-4">
-                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100 text-[10px] text-[#2e5b3e] font-bold">3</span>
-                    Assign Inspectors
-                  </h3>
-                  <InspectionMembers inspection={inspection} />
-                </div>
-              )}
-
               {/* Form Actions */}
               {canEdit && (
-                <div className="flex items-center justify-end gap-3 border-t border-gray-100 pt-5 mt-6">
+                <div className="flex items-center justify-end gap-3 border-t border-gray-100 pt-4">
                   <Button
                     type="button"
                     variant="outline"
@@ -594,6 +619,14 @@ export default function EditInspectionPage() {
           </Card>
         </form>
       </Form>
+        </div>
+
+        {isManagerOrAdmin && (
+          <div className="lg:col-span-4">
+            <InspectionMembers inspection={inspection} />
+          </div>
+        )}
+      </div>
     </div>
   );
 }

@@ -2,6 +2,7 @@
 'use client';
 
 import { useParams, useRouter } from 'next/navigation';
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
 import { useProjects } from '@/context/projects-context';
 import { notFound } from 'next/navigation';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -84,7 +85,12 @@ export default function ProjectProgressReportPage() {
   const isLoading = isProjectsLoading || isCompanyProfileLoading || isUsersLoading;
 
   if (isLoading) {
-    return <Skeleton className="h-screen w-full" />;
+    return (
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <Skeleton className="h-24 w-full rounded-2xl" />
+        <Skeleton className="h-96 w-full rounded-xl" />
+      </div>
+    );
   }
 
   if (!project) {
@@ -191,21 +197,47 @@ export default function ProjectProgressReportPage() {
   }
 
   return (
-    <div className="max-w-5xl mx-auto pb-4 print:pb-0">
-      <div className="flex justify-between items-center mb-4 print:hidden">
-        <Button variant="ghost" size="sm" onClick={() => router.back()}>
-            <ArrowLeft className="mr-2 h-4 w-4" /> 
-            Back
-        </Button>
-        <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={handleExportJSON} className="gap-2">
-                <FileJson className="h-4 w-4" /> Export JSON Audit
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5 print:p-0 print:pb-0 print:max-w-none print:space-y-0">
+      <PageHeroBanner
+        title="Progress Audit Log"
+        subtitle={`${project.name}${project.clientName ? ` • ${project.clientName}` : ''}`}
+        badge={`${completionPercentage.toFixed(0)}% Complete`}
+        icon={<ClipboardCheck className="h-5 w-5" />}
+        actions={
+          <>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => router.back()}
+              className="rounded-xl px-3.5 h-9 text-xs font-bold bg-white/15 hover:bg-white/25 text-white border border-white/20 shadow-xs gap-1.5"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back
             </Button>
-            <Button size="sm" onClick={() => window.print()} className="gap-2">
-              <Printer className="mr-2 h-4 w-4" /> Print Compressed Audit
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleExportJSON}
+              className="rounded-xl px-3.5 h-9 text-xs font-bold bg-white/15 hover:bg-white/25 text-white border border-white/20 shadow-xs gap-1.5"
+            >
+              <FileJson className="h-3.5 w-3.5" />
+              Export JSON Audit
             </Button>
-        </div>
-      </div>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => window.print()}
+              className="rounded-xl px-4 h-9 text-xs font-bold bg-white text-[#1d442d] hover:bg-emerald-50 shadow-xs gap-1.5"
+            >
+              <Printer className="h-3.5 w-3.5" />
+              Print Compressed Audit
+            </Button>
+          </>
+        }
+      />
+
+      <div className="max-w-5xl mx-auto pb-4 print:pb-0 print:max-w-none">
 
       <style type="text/css" media="print">
         {`
@@ -399,6 +431,7 @@ export default function ProjectProgressReportPage() {
                 <p className="text-[5.5pt] text-slate-500 uppercase tracking-[0.4em] font-black italic">High-Fidelity Technical Audit Log • Page 1 of 1</p>
             </div>
         </section>
+      </div>
       </div>
     </div>
   );

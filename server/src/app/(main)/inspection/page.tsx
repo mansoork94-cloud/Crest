@@ -64,7 +64,7 @@ export default function InspectionsPage() {
     const [selectedInspectionIds, setSelectedInspectionIds] = useState<string[]>([]);
     const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
-    const [activeTab, setActiveTab] = useState('all');
+    const [activeTab, setActiveTab] = useState('scheduled');
 
     type SortableKey = keyof Inspection;
     const [sortConfig, setSortConfig] = useState<{ key: SortableKey; direction: 'ascending' | 'descending' } | null>({

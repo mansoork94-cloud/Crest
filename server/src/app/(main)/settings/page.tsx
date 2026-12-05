@@ -303,8 +303,8 @@ export default function SettingsPage() {
 
   if (isAuthLoading || !isAllowed) {
     return (
-      <div className="max-w-[1300px] mx-auto p-4 space-y-4">
-        <Skeleton className="h-10 w-48" />
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <Skeleton className="h-24 w-full rounded-2xl" />
         <div className="grid gap-4 md:grid-cols-3">
           <Skeleton className="h-32 w-full rounded-xl" />
           <Skeleton className="h-32 w-full rounded-xl" />
@@ -315,7 +315,7 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="space-y-6 p-3 sm:p-5 max-w-[1300px] mx-auto pb-12">
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
       {/* Header & Search */}
       <PageHeroBanner
         title="System Settings"
@@ -350,13 +350,13 @@ export default function SettingsPage() {
               {section.items.map((item) => (
                 <Link key={item.id} href={item.href} className="block group">
                   <Card
-                    className={`h-full transition-all bg-white hover:shadow-md ${
+                    className={`rounded-xl border shadow-sm overflow-hidden bg-white h-full transition-all hover:shadow-md ${
                       item.highlight
                         ? 'border-emerald-200/90 hover:border-[#2e5b3e]'
                         : 'border-gray-100 hover:border-[#52ab76]'
                     }`}
                   >
-                    <CardHeader className="p-4 flex flex-row items-start gap-3.5 space-y-0">
+                    <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5 flex flex-row items-start gap-3.5 space-y-0">
                       <div
                         className={`p-2.5 rounded-xl shrink-0 transition-colors ${
                           item.highlight
@@ -398,7 +398,7 @@ export default function SettingsPage() {
         ))}
 
         {filteredSections.length === 0 && (
-          <Card className="border-gray-100">
+          <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
             <CardContent className="py-10 text-center text-xs text-gray-500">
               No settings match &quot;{search}&quot;.
             </CardContent>
@@ -407,8 +407,8 @@ export default function SettingsPage() {
       </div>
 
       {/* Live System Health & Maintenance Strip */}
-      <Card className="rounded-xl border border-gray-100 bg-[#fafcfb] shadow-2xs">
-        <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+        <CardContent className="p-4 sm:p-5 bg-[#fafcfb] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="p-2 rounded-lg bg-emerald-100/80 text-[#2e5b3e]">
               <ShieldCheck className="h-5 w-5" />

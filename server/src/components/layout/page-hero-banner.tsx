@@ -72,3 +72,59 @@ export function PageHeroBanner({
     </div>
   );
 }
+
+interface MatrixKpiCardProps {
+  label: string;
+  value: string | number;
+  icon?: React.ReactNode;
+  valueClassName?: string;
+  iconBgClassName?: string;
+  cardClassName?: string;
+}
+
+/**
+ * Unified KPI summary card matching the Troubleshooting Matrix stat strip.
+ */
+export function MatrixKpiCard({
+  label,
+  value,
+  icon,
+  valueClassName,
+  iconBgClassName,
+  cardClassName,
+}: MatrixKpiCardProps) {
+  return (
+    <div
+      className={cn(
+        'rounded-xl border border-gray-100 shadow-2xs hover:border-emerald-200 transition-colors bg-white p-3.5 flex items-center justify-between gap-3',
+        cardClassName
+      )}
+    >
+      <div className="space-y-0.5 min-w-0">
+        <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider truncate">
+          {label}
+        </p>
+        <p className={cn('text-xl font-bold text-gray-900 truncate', valueClassName)}>{value}</p>
+      </div>
+      {icon && (
+        <div className={cn('p-2.5 rounded-xl bg-[#edf6f0] text-[#2e5b3e] shrink-0', iconBgClassName)}>
+          {icon}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function MatrixKpiGrid({
+  children,
+  className,
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={cn('grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3', className)}>
+      {children}
+    </div>
+  );
+}

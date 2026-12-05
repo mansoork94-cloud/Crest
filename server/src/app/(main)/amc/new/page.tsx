@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -236,13 +237,10 @@ export default function NewAmcPage() {
 
   if (isLoading) {
     return (
-      <div className="space-y-5 p-3 sm:p-5 max-w-4xl mx-auto">
-        <Button variant="ghost" size="sm" onClick={() => router.back()} className="text-gray-500 hover:text-gray-900 font-semibold gap-1.5">
-          <ArrowLeft className="h-4 w-4" />
-          Back to AMCs
-        </Button>
-        <Card className="rounded-xl border border-gray-100">
-          <CardHeader className="py-4">
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <Skeleton className="h-24 w-full rounded-2xl" />
+        <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+          <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-4 px-5 sm:px-6">
             <Skeleton className="h-7 w-48 rounded-md" />
             <Skeleton className="h-4 w-64 mt-1.5 rounded-md" />
           </CardHeader>
@@ -262,33 +260,38 @@ export default function NewAmcPage() {
   }));
 
   return (
-    <div className="space-y-5 pb-12 max-w-4xl mx-auto p-3 sm:p-5">
-      {/* Top Navigation */}
-      <div>
-        <Button 
-          variant="ghost" 
-          size="sm" 
-          onClick={() => router.back()} 
-          className="text-gray-600 hover:text-[#52ab76] font-semibold gap-1.5 hover:bg-emerald-50 rounded-lg h-8 px-2.5 transition-colors mb-2"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back to AMCs
-        </Button>
-      </div>
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+      <PageHeroBanner
+        title="Create New AMC"
+        subtitle="Fill in contract specifications, compliance requirements, and PPM visit schedules."
+        badge="New Contract"
+        icon={<Wrench className="h-5 w-5" />}
+        actions={
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => router.back()}
+            className="rounded-xl h-9 px-3.5 text-xs font-bold bg-white/10 hover:bg-white/20 text-white hover:text-white border-white/20"
+          >
+            <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+            Back to AMCs
+          </Button>
+        }
+      />
 
       <Form {...form}>
         <Card className="rounded-xl border border-gray-100 shadow-sm bg-white overflow-hidden">
           <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-4 px-5 sm:px-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <CardTitle className="text-xl font-bold text-gray-900 tracking-tight flex items-center gap-2">
+                <CardTitle className="text-base font-bold text-gray-900 tracking-tight flex items-center gap-2">
                   <div className="p-1.5 rounded-lg bg-emerald-50 text-[#52ab76]">
-                    <Wrench className="h-4.5 w-4.5" />
+                    <Wrench className="h-4 w-4" />
                   </div>
-                  Create New AMC
+                  Contract Configuration
                 </CardTitle>
                 <CardDescription className="text-xs text-gray-500 mt-1">
-                  Fill in contract specifications, compliance requirements, and PPM visit schedules.
+                  Select contract type and enter client and schedule details.
                 </CardDescription>
               </div>
 

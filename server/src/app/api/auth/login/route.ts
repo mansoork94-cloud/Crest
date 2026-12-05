@@ -65,6 +65,22 @@ export async function POST(request: Request) {
     return response;
   } catch (error: any) {
     console.error('Login error:', error);
+    const msg = String(error?.message || error || '');
+    if (msg.includes('max_connections_per_hour') || msg.includes('1226')) {
+      return NextResponse.json(
+        {
+          error:
+            'Database connection limit reached (500 connections/hour on Hostinger MySQL). Wait a few minutes for the hourly limit to reset or reset/switch the MySQL user in Hostinger hPanel.',
+        },
+        { status: 503 }
+      );
+    }
+    if (msg.includes("Can't reach database server") || msg.includes('ECONNREFUSED')) {
+      return NextResponse.json(
+        { error: 'Unable to connect to the database server. Please try again shortly.' },
+        { status: 503 }
+      );
+    }
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }

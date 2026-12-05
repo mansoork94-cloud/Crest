@@ -1,5 +1,6 @@
 'use client';
 
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
 import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -274,8 +275,8 @@ export default function PointConfigurationPage() {
 
   if (isLoading) {
     return (
-      <div className="max-w-5xl mx-auto p-4 space-y-4">
-        <Skeleton className="h-9 w-40" />
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <Skeleton className="h-24 w-full rounded-2xl" />
         <Skeleton className="h-32 w-full rounded-xl" />
         <Skeleton className="h-64 w-full rounded-xl" />
       </div>
@@ -283,75 +284,50 @@ export default function PointConfigurationPage() {
   }
 
   return (
-    <div className="max-w-5xl mx-auto space-y-5 p-3 sm:p-5 pb-12">
-      {/* Top Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="space-y-1">
-          <Button
-            variant="ghost"
-            size="sm"
-            asChild
-            className="text-gray-600 hover:text-[#2e5b3e] hover:bg-emerald-50 h-8 px-2 -ml-2"
-          >
-            <Link href="/settings">
-              <ArrowLeft className="mr-1.5 h-4 w-4" />
-              Back to Settings
-            </Link>
-          </Button>
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-emerald-50 text-[#2e5b3e]">
-              <Zap className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-xl sm:text-2xl font-bold text-gray-900">Points Configuration</h1>
-                <Badge
-                  variant="outline"
-                  className={cn(
-                    'text-[10px] font-bold uppercase',
-                    formData.isEnabled
-                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                      : 'bg-gray-100 text-gray-600 border-gray-200'
-                  )}
-                >
-                  {formData.isEnabled ? 'Active' : 'Paused'}
-                </Badge>
-              </div>
-              <p className="text-xs text-gray-500">
-                Configure staff involvement point weights and scoring period across web &amp; mobile apps.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={resetToDefaults}
-            className="h-9 text-xs font-semibold gap-1.5"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            Reset Defaults
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            onClick={handleSave}
-            disabled={isSaving}
-            className="h-9 bg-[#2e5b3e] hover:bg-[#234730] text-xs font-semibold gap-1.5 px-4"
-          >
-            {isSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
-            Save Configuration
-          </Button>
-        </div>
-      </div>
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+      <PageHeroBanner
+        title="Points Configuration"
+        subtitle="Configure staff involvement point weights and scoring period across web & mobile apps."
+        badge={formData.isEnabled ? 'Active' : 'Paused'}
+        icon={<Zap className="h-5 w-5" />}
+        actions={
+          <>
+            <Button
+              variant="outline"
+              asChild
+              className="rounded-xl h-9 px-3.5 text-xs font-bold bg-white/10 text-white border-white/20 hover:bg-white/20 hover:text-white"
+            >
+              <Link href="/settings">
+                <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+                Back to Settings
+              </Link>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={resetToDefaults}
+              className="rounded-xl h-9 px-3.5 text-xs font-bold bg-white/10 text-white border-white/20 hover:bg-white/20 hover:text-white gap-1.5"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Reset Defaults
+            </Button>
+            <Button
+              type="button"
+              onClick={handleSave}
+              disabled={isSaving}
+              className="rounded-xl h-9 px-4 text-xs font-bold bg-white text-[#1d442d] hover:bg-emerald-50 shadow-xs gap-1.5"
+            >
+              {isSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+              Save Configuration
+            </Button>
+          </>
+        }
+      />
 
       {/* Section 1: Master Toggle & Calculation Period */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <Card className="rounded-xl border border-gray-100 shadow-xs bg-white">
-          <CardHeader className="p-4 pb-2">
+        <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+          <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
             <div className="flex items-center justify-between">
               <div>
                 <CardTitle className="text-sm font-bold text-gray-900">Points System Status</CardTitle>
@@ -365,7 +341,7 @@ export default function PointConfigurationPage() {
               />
             </div>
           </CardHeader>
-          <CardContent className="p-4 pt-2">
+          <CardContent className="p-4 sm:p-5">
             <div className="rounded-lg bg-[#fafcfb] border border-gray-100 p-3 text-xs text-gray-600">
               {formData.isEnabled
                 ? 'Active: Staff see their monthly & overall points on Dashboard and Mobile Home.'
@@ -374,8 +350,8 @@ export default function PointConfigurationPage() {
           </CardContent>
         </Card>
 
-        <Card className="rounded-xl border border-gray-100 shadow-xs bg-white">
-          <CardHeader className="p-4 pb-2">
+        <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+          <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
             <CardTitle className="text-sm font-bold text-gray-900 flex items-center gap-1.5">
               <Calendar className="h-4 w-4 text-[#2e5b3e]" />
               Overall Calculation Start Date
@@ -384,7 +360,7 @@ export default function PointConfigurationPage() {
               Count overall points only from this date onward (leave blank for lifetime totals).
             </CardDescription>
           </CardHeader>
-          <CardContent className="p-4 pt-2 space-y-2.5">
+          <CardContent className="p-4 sm:p-5 space-y-2.5">
             <Input
               type="date"
               value={formData.calculationStartDate ? formData.calculationStartDate.slice(0, 10) : ''}
@@ -428,8 +404,8 @@ export default function PointConfigurationPage() {
         )}
       >
         {RULE_GROUPS.map((group) => (
-          <Card key={group.title} className="rounded-xl border border-gray-100 shadow-xs bg-white overflow-hidden">
-            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-5">
+          <Card key={group.title} className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
               <CardTitle className="text-sm font-extrabold uppercase tracking-wider text-[#2e5b3e]">
                 {group.title}
               </CardTitle>
@@ -497,7 +473,7 @@ export default function PointConfigurationPage() {
         ))}
 
         {/* Live Balance Preview */}
-        <Card className="rounded-xl border border-emerald-200/80 bg-[#edf6f0]/70 shadow-2xs">
+        <Card className="rounded-xl border border-emerald-200/80 shadow-sm overflow-hidden bg-[#edf6f0]/70">
           <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-start gap-2.5">
               <Info className="h-4 w-4 text-[#2e5b3e] mt-0.5 shrink-0" />

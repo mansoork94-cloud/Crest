@@ -1,9 +1,11 @@
 'use client';
 
+import { PageHeroBanner, MatrixKpiCard, MatrixKpiGrid } from '@/components/layout/page-hero-banner';
 import { useState, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Search, PhoneCall, Mail, MessageSquare, Video, MapPin, FileText, TrendingUp, Printer, FilterX, ChevronLeft, CheckCircle2, Building, User, Info, Activity, Clock } from 'lucide-react';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useFirestore, useCollection, useMemoFirebase, useDoc } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
 import type { FollowUp, CompanyProfile, FollowUpStatus } from '@/lib/types';
@@ -265,47 +267,97 @@ export default function SalesReportPage() {
     }
 
     return (
-        <div className="space-y-6 pb-20">
-            <div className="flex justify-between items-center mb-6">
-                <div className="flex items-center gap-4">
-                    <Button variant="ghost" onClick={() => router.back()}>
-                        <ArrowLeft className="h-4 w-4" />
-                    </Button>
-                    <h1 className="text-3xl font-headline font-black text-primary tracking-tight">Sales Audit</h1>
-                </div>
-                <div className="flex items-center gap-2">
-                    <Button variant="outline" onClick={handleClearFilters} size="sm" className="h-9 px-4">
-                        <FilterX className="h-4 w-4 mr-2" />
-                        Reset Matrix
-                    </Button>
-                    <Button onClick={() => setIsPreviewMode(true)} className="gap-2 h-9 px-6 shadow-md">
-                        <Printer className="h-4 w-4" />
-                        Generate Document
-                    </Button>
-                </div>
-            </div>
+        <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+            <PageHeroBanner
+                title="Sales Audit"
+                subtitle="Enquiries, follow-ups, pipeline status, and sales conversion metrics."
+                badge={`${filteredList.length} Interactions`}
+                icon={<TrendingUp className="h-5 w-5" />}
+                actions={
+                    <>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => router.back()}
+                            className="bg-white/10 hover:bg-white/20 text-white border-white/20 rounded-xl h-9 text-xs font-bold gap-1.5"
+                        >
+                            <ArrowLeft className="h-3.5 w-3.5" />
+                            Back
+                        </Button>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={handleClearFilters}
+                            className="bg-white/10 hover:bg-white/20 text-white border-white/20 rounded-xl h-9 text-xs font-bold gap-1.5"
+                        >
+                            <FilterX className="h-3.5 w-3.5" />
+                            Reset Matrix
+                        </Button>
+                        <Button
+                            size="sm"
+                            onClick={() => setIsPreviewMode(true)}
+                            className="bg-white text-[#1d442d] hover:bg-emerald-50 rounded-xl h-9 text-xs font-bold gap-1.5 shadow-xs"
+                        >
+                            <Printer className="h-3.5 w-3.5" />
+                            Generate Document
+                        </Button>
+                    </>
+                }
+            />
 
-            <Card className="border-primary/10 shadow-sm">
-                <CardHeader className="bg-primary/5 py-4">
-                    <div className="flex items-center gap-2">
-                        <Activity className="h-4 w-4 text-primary" />
-                        <CardTitle className="text-sm font-black uppercase tracking-[0.2em] text-foreground/80">Audit Configuration</CardTitle>
-                    </div>
+            <MatrixKpiGrid>
+                <MatrixKpiCard
+                    label="Total Logs"
+                    value={reportData?.total || 0}
+                    icon={<FileText className="h-4.5 w-4.5" />}
+                    valueClassName="text-[#2e5b3e]"
+                />
+                <MatrixKpiCard
+                    label="Awarded"
+                    value={reportData?.awarded || 0}
+                    icon={<CheckCircle2 className="h-4.5 w-4.5" />}
+                    valueClassName="text-emerald-700"
+                    iconBgClassName="bg-emerald-50 text-emerald-600"
+                />
+                <MatrixKpiCard
+                    label="In Progress"
+                    value={reportData?.inProgress || 0}
+                    icon={<Clock className="h-4.5 w-4.5" />}
+                    valueClassName="text-blue-700"
+                    iconBgClassName="bg-blue-50 text-blue-600"
+                />
+                <MatrixKpiCard
+                    label="Success Rate"
+                    value={`${reportData?.conversionRate || 0}%`}
+                    icon={<TrendingUp className="h-4.5 w-4.5" />}
+                    valueClassName="text-purple-700"
+                    iconBgClassName="bg-purple-50 text-purple-600"
+                />
+            </MatrixKpiGrid>
+
+            <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+                    <CardTitle className="text-base font-bold text-gray-900 flex items-center gap-2">
+                        <div className="p-1.5 rounded-lg bg-emerald-50 text-[#52ab76]">
+                            <Activity className="h-4.5 w-4.5" />
+                        </div>
+                        Audit Configuration
+                    </CardTitle>
                 </CardHeader>
-                <CardContent className="pt-6">
+                <CardContent className="p-4 sm:p-5">
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4 items-end">
-                        <div className="grid gap-2">
-                            <Label htmlFor="start" className="text-[10px] uppercase font-black text-muted-foreground">From Date</Label>
-                            <Input id="start" type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="h-9 bg-background font-medium" />
+                        <div className="grid gap-1.5">
+                            <Label htmlFor="start" className="text-[11px] font-bold uppercase tracking-wider text-gray-500">From Date</Label>
+                            <Input id="start" type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="h-9 rounded-lg text-xs" />
                         </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor="end" className="text-[10px] uppercase font-black text-muted-foreground">To Date</Label>
-                            <Input id="end" type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="h-9 bg-background font-medium" />
+                        <div className="grid gap-1.5">
+                            <Label htmlFor="end" className="text-[11px] font-bold uppercase tracking-wider text-gray-500">To Date</Label>
+                            <Input id="end" type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="h-9 rounded-lg text-xs" />
                         </div>
-                        <div className="grid gap-2">
-                            <Label className="text-[10px] uppercase font-black text-muted-foreground">Company</Label>
+                        <div className="grid gap-1.5">
+                            <Label className="text-[11px] font-bold uppercase tracking-wider text-gray-500">Company</Label>
                             <Select value={companyFilter} onValueChange={(val) => { setCompanyFilter(val); setClientFilter('all'); }}>
-                                <SelectTrigger className="h-9">
+                                <SelectTrigger className="h-9 rounded-lg text-xs">
                                     <SelectValue placeholder="All Companies" />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -314,10 +366,10 @@ export default function SalesReportPage() {
                                 </SelectContent>
                             </Select>
                         </div>
-                        <div className="grid gap-2">
-                            <Label className="text-[10px] uppercase font-black text-muted-foreground">Client</Label>
+                        <div className="grid gap-1.5">
+                            <Label className="text-[11px] font-bold uppercase tracking-wider text-gray-500">Client</Label>
                             <Select value={clientFilter} onValueChange={setClientFilter}>
-                                <SelectTrigger className="h-9">
+                                <SelectTrigger className="h-9 rounded-lg text-xs">
                                     <SelectValue placeholder="All Clients" />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -326,10 +378,10 @@ export default function SalesReportPage() {
                                 </SelectContent>
                             </Select>
                         </div>
-                        <div className="grid gap-2">
-                            <Label className="text-[10px] uppercase font-black text-muted-foreground">Status</Label>
+                        <div className="grid gap-1.5">
+                            <Label className="text-[11px] font-bold uppercase tracking-wider text-gray-500">Status</Label>
                             <Select value={statusFilter} onValueChange={setStatusFilter}>
-                                <SelectTrigger className="h-9">
+                                <SelectTrigger className="h-9 rounded-lg text-xs">
                                     <SelectValue placeholder="All Statuses" />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -339,86 +391,79 @@ export default function SalesReportPage() {
                             </Select>
                         </div>
                         <div className="relative w-full">
-                            <Label className="text-[10px] uppercase font-black text-muted-foreground mb-2 block">Quick Filter</Label>
-                            <Search className="absolute left-2.5 top-8 h-4 w-4 text-muted-foreground" />
-                            <Input placeholder="Filter list..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} className="pl-8 h-9" />
+                            <Label className="text-[11px] font-bold uppercase tracking-wider text-gray-500 mb-1.5 block">Quick Filter</Label>
+                            <Search className="absolute left-3 top-8 h-3.5 w-3.5 text-gray-400" />
+                            <Input placeholder="Filter list..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} className="pl-9 h-9 rounded-lg text-xs" />
                         </div>
                     </div>
                 </CardContent>
             </Card>
 
-            <div className="grid gap-4 md:grid-cols-4">
-                {[
-                    { label: 'Total Logs', val: reportData?.total || 0, icon: <FileText className="h-3.5 w-3.5" />, color: 'bg-primary/5 text-primary' },
-                    { label: 'Awarded', val: reportData?.awarded || 0, icon: <CheckCircle2 className="h-3.5 w-3.5" />, color: 'bg-green-50 text-green-700' },
-                    { label: 'In Progress', val: reportData?.inProgress || 0, icon: <Clock className="h-3.5 w-3.5" />, color: 'bg-blue-50 text-blue-700' },
-                    { label: 'Success Rate', val: `${reportData?.conversionRate || 0}%`, icon: <TrendingUp className="h-3.5 w-3.5" />, color: 'bg-primary/10 text-primary border-primary/20' }
-                ].map((kpi, i) => (
-                    <Card key={i} className={cn("shadow-none border-none", kpi.color)}>
-                        <CardHeader className="p-4 pb-2">
-                            <CardDescription className="text-[9px] font-black uppercase tracking-widest flex items-center gap-1.5 opacity-70">
-                                {kpi.icon} {kpi.label}
-                            </CardDescription>
-                            <CardTitle className="text-2xl font-black">{kpi.val}</CardTitle>
-                        </CardHeader>
-                    </Card>
-                ))}
-            </div>
-
-            <Card className="shadow-lg border-primary/5">
-                <CardHeader className="border-b bg-muted/20">
-                    <div className="flex justify-between items-center">
-                        <div className="flex items-center gap-2">
-                            <div className="h-8 w-8 bg-primary rounded flex items-center justify-center text-primary-foreground">
-                                <Activity className="h-4 w-4" />
+            <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="flex items-center gap-2.5">
+                            <div className="p-1.5 rounded-lg bg-emerald-50 text-[#52ab76]">
+                                <Activity className="h-4.5 w-4.5" />
                             </div>
                             <div>
-                                <CardTitle className="text-lg font-black uppercase tracking-tight">Detailed Activity Audit</CardTitle>
-                                <CardDescription className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Showing {filteredList.length} unique interactions</CardDescription>
+                                <CardTitle className="text-base font-bold text-gray-900">Detailed Activity Audit</CardTitle>
+                                <CardDescription className="text-xs text-gray-500">Showing {filteredList.length} unique interactions</CardDescription>
                             </div>
                         </div>
-                        <Badge variant="outline" className="h-6 font-black uppercase tracking-tighter bg-background">Record Log V4.2</Badge>
+                        <Tabs value={statusFilter} onValueChange={setStatusFilter}>
+                            <TabsList className="bg-gray-100/70 p-1 rounded-xl h-9.5 border border-gray-200/50 w-full sm:w-auto overflow-x-auto justify-start">
+                                <TabsTrigger value="all" className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 transition-all">
+                                    All
+                                </TabsTrigger>
+                                {followUpStatuses.map(s => (
+                                    <TabsTrigger key={s} value={s} className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 transition-all">
+                                        {s}
+                                    </TabsTrigger>
+                                ))}
+                            </TabsList>
+                        </Tabs>
                     </div>
                 </CardHeader>
                 <CardContent className="p-0">
-                    <div className="rounded-md overflow-hidden">
+                    <div className="overflow-x-auto">
                         <Table>
-                            <TableHeader>
-                                <TableRow className="h-12">
-                                    <TableHead className="font-black uppercase text-[10px] px-6">Interaction Date</TableHead>
-                                    <TableHead className="font-black uppercase text-[10px]">Company Context</TableHead>
-                                    <TableHead className="font-black uppercase text-[10px]">Client / Lead</TableHead>
-                                    <TableHead className="font-black uppercase text-[10px]">Activity Note</TableHead>
-                                    <TableHead className="font-black uppercase text-[10px] text-center">Method</TableHead>
-                                    <TableHead className="font-black uppercase text-[10px] text-right px-6">Resolution Status</TableHead>
+                            <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
+                                <TableRow className="hover:bg-transparent border-none">
+                                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 pl-4">Interaction Date</TableHead>
+                                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Company Context</TableHead>
+                                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Client / Lead</TableHead>
+                                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Activity Note</TableHead>
+                                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 text-center">Method</TableHead>
+                                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 text-right pr-5">Resolution Status</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
                                 {filteredList.length > 0 ? (
                                     filteredList.map(f => (
-                                        <TableRow key={f.id} className="cursor-pointer hover:bg-primary/5 transition-colors h-14 group" onClick={() => router.push(`/follow-up/${f.id}/edit`)}>
-                                            <TableCell className="px-6 text-xs font-bold text-muted-foreground">{format(new Date(f.createdAt), 'MMM dd, yyyy')}</TableCell>
-                                            <TableCell>
-                                                <div className="flex items-center gap-2">
-                                                    <Building className="h-3.5 w-3.5 text-primary opacity-40" />
-                                                    <span className="font-black text-xs text-foreground/80">{f.companyName || 'N/A'}</span>
+                                        <TableRow key={f.id} className="border-b border-gray-100/80 cursor-pointer hover:bg-[#f8fbf9] transition-colors group" onClick={() => router.push(`/follow-up/${f.id}/edit`)}>
+                                            <TableCell className="py-3 pl-4 text-xs font-semibold text-gray-600">{format(new Date(f.createdAt), 'MMM dd, yyyy')}</TableCell>
+                                            <TableCell className="py-3">
+                                                <div className="flex items-center gap-1.5">
+                                                    <Building className="h-3.5 w-3.5 text-gray-400 shrink-0" />
+                                                    <span className="font-bold text-xs text-gray-900">{f.companyName || 'N/A'}</span>
                                                 </div>
                                             </TableCell>
-                                            <TableCell>
-                                                <div className="flex items-center gap-2">
-                                                    <User className="h-3.5 w-3.5 text-primary opacity-40" />
-                                                    <span className="font-bold text-xs">{f.leadName}</span>
+                                            <TableCell className="py-3">
+                                                <div className="flex items-center gap-1.5">
+                                                    <User className="h-3.5 w-3.5 text-[#52ab76] shrink-0" />
+                                                    <span className="font-semibold text-xs text-gray-800">{f.leadName}</span>
                                                 </div>
                                             </TableCell>
-                                            <TableCell className="text-xs italic text-muted-foreground max-w-[200px] truncate group-hover:text-primary transition-colors">{f.notes || '---'}</TableCell>
-                                            <TableCell className="text-center">
-                                                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-muted/50 text-[10px] font-black uppercase text-muted-foreground border">
+                                            <TableCell className="py-3 text-xs italic text-gray-500 max-w-[220px] truncate group-hover:text-[#2e5b3e] transition-colors">{f.notes || '---'}</TableCell>
+                                            <TableCell className="py-3 text-center">
+                                                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-gray-50 text-[10px] font-bold uppercase text-gray-700 border border-gray-200">
                                                     {typeIcons[f.type]}
                                                     {f.type}
                                                 </div>
                                             </TableCell>
-                                            <TableCell className="text-right px-6">
-                                                <Badge variant="outline" className={cn("h-6 px-3 text-[9px] font-black uppercase border-dashed shadow-sm", statusStyles[f.status])}>
+                                            <TableCell className="py-3 pr-5 text-right">
+                                                <Badge variant="outline" className={cn("h-5 px-2.5 text-[10px] font-bold uppercase rounded-full", statusStyles[f.status])}>
                                                     {f.status}
                                                 </Badge>
                                             </TableCell>
@@ -426,15 +471,11 @@ export default function SalesReportPage() {
                                     ))
                                 ) : (
                                     <TableRow>
-                                        <TableCell colSpan={6} className="text-center h-64 text-muted-foreground italic">
-                                            <div className="flex flex-col items-center gap-4">
-                                                <div className="h-16 w-16 bg-muted rounded-full flex items-center justify-center">
-                                                    <Search className="h-8 w-8 opacity-20" />
-                                                </div>
-                                                <div className="space-y-1">
-                                                    <p className="text-sm font-black uppercase tracking-widest">No activity detected</p>
-                                                    <p className="text-xs">Adjust your filters to scan a wider period or different accounts.</p>
-                                                </div>
+                                        <TableCell colSpan={6} className="text-center py-12 text-gray-500 italic">
+                                            <div className="flex flex-col items-center gap-2">
+                                                <Search className="h-6 w-6 text-gray-300" />
+                                                <p className="text-xs font-bold text-gray-700">No activity detected</p>
+                                                <p className="text-[11px] text-gray-400">Adjust your filters to scan a wider period or different accounts.</p>
                                             </div>
                                         </TableCell>
                                     </TableRow>
@@ -443,16 +484,12 @@ export default function SalesReportPage() {
                         </Table>
                     </div>
                 </CardContent>
-                <CardFooter className="bg-muted/5 py-3 px-6 border-t">
-                    <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest flex items-center gap-2">
-                        <Info className="h-3 w-3" /> Audit integrity verified for current session
+                <CardFooter className="bg-[#fafcfb] py-3 px-5 border-t border-gray-100">
+                    <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wider flex items-center gap-1.5">
+                        <Info className="h-3.5 w-3.5 text-[#52ab76]" /> Audit integrity verified for current session
                     </p>
                 </CardFooter>
             </Card>
-
-            <footer className="text-center py-10 opacity-30">
-                <p className="text-[10px] uppercase font-black tracking-[0.5em] text-muted-foreground">Crest CRM Analytics | High-Fidelity Data Auditor V5.0</p>
-            </footer>
         </div>
     );
 }

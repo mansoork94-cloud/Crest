@@ -1,6 +1,6 @@
 'use client';
 
-import { PageHeroBanner } from '@/components/layout/page-hero-banner';
+import { PageHeroBanner, MatrixKpiCard, MatrixKpiGrid } from '@/components/layout/page-hero-banner';
 
 import { useEffect, useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
@@ -573,22 +573,23 @@ export default function UsersPage() {
     const colSpan = 3 + visibleCols;
     return (
     <Table>
-      <TableHeader className="bg-muted/15">
-        <TableRow className="border-border/60 hover:bg-transparent">
-          <TableHead className="w-[44px] pl-6">
+      <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
+        <TableRow className="hover:bg-transparent border-none">
+          <TableHead className="w-[44px] pl-6 h-9">
             <Checkbox
               checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
               onCheckedChange={handleSelectAll}
               aria-label="Select all users"
+              className="border-gray-300 data-[state=checked]:bg-[#52ab76] data-[state=checked]:border-[#52ab76]"
             />
           </TableHead>
-          <TableHead className="py-3.5 font-bold text-xs">User Profile</TableHead>
-          {columnVisibility.phoneNumber && <TableHead className="py-3.5 hidden md:table-cell font-bold text-xs">Phone Number</TableHead>}
-          {columnVisibility.role && <TableHead className="py-3.5 hidden md:table-cell font-bold text-xs">Role</TableHead>}
-          {columnVisibility.dutyStatus && (activeTab !== 'client' && activeTab !== 'inactive') && <TableHead className="py-3.5 font-bold text-xs">Duty Status</TableHead>}
-          {columnVisibility.status && <TableHead className="py-3.5 font-bold text-xs">Account Status</TableHead>}
-          {columnVisibility.lastLogin && <TableHead className="py-3.5 hidden sm:table-cell font-bold text-xs">Last Login &amp; Device</TableHead>}
-          <TableHead className="py-3.5 pr-6 text-right font-bold text-xs">Actions</TableHead>
+          <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">User Profile</TableHead>
+          {columnVisibility.phoneNumber && <TableHead className="hidden md:table-cell text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Phone Number</TableHead>}
+          {columnVisibility.role && <TableHead className="hidden md:table-cell text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Role</TableHead>}
+          {columnVisibility.dutyStatus && (activeTab !== 'client' && activeTab !== 'inactive') && <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Duty Status</TableHead>}
+          {columnVisibility.status && <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Account Status</TableHead>}
+          {columnVisibility.lastLogin && <TableHead className="hidden sm:table-cell text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Last Login &amp; Device</TableHead>}
+          <TableHead className="pr-6 text-right text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Actions</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody className="divide-y divide-border/40">
@@ -801,7 +802,7 @@ export default function UsersPage() {
   }
 
   return (
-    <div className="space-y-6 pb-12">
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
       {/* Top Header Bar */}
       <PageHeroBanner
         title="User Management"
@@ -829,55 +830,38 @@ export default function UsersPage() {
       />
 
       {/* KPI Cards Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="rounded-2xl border-border/80 shadow-sm hover:border-primary/40 transition-colors">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div className="space-y-1">
-              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Company Staff</p>
-              <p className="text-2xl font-bold font-headline">{companyUsers.length}</p>
-            </div>
-            <div className="p-3 rounded-2xl bg-primary/10 text-primary">
-              <Briefcase className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
+      <MatrixKpiGrid>
+        <MatrixKpiCard
+          label="Company Staff"
+          value={companyUsers.length}
+          iconBgClassName="bg-[#edf6f0] text-[#2e5b3e]"
+          icon={<Briefcase className="h-4.5 w-4.5" />}
+        />
 
-        <Card className="rounded-2xl border-border/80 shadow-sm hover:border-amber-500/40 transition-colors">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div className="space-y-1">
-              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">On Vacation</p>
-              <p className="text-2xl font-bold font-headline text-amber-500">{vacationUsers.length}</p>
-            </div>
-            <div className="p-3 rounded-2xl bg-amber-500/10 text-amber-500">
-              <Plane className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
+        <MatrixKpiCard
+          label="On Vacation"
+          value={vacationUsers.length}
+          valueClassName="text-amber-700"
+          iconBgClassName="bg-amber-50 text-amber-600"
+          icon={<Plane className="h-4.5 w-4.5" />}
+        />
 
-        <Card className="rounded-2xl border-border/80 shadow-sm hover:border-purple-500/40 transition-colors">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div className="space-y-1">
-              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Client Users</p>
-              <p className="text-2xl font-bold font-headline text-purple-500">{clientUsers.length}</p>
-            </div>
-            <div className="p-3 rounded-2xl bg-purple-500/10 text-purple-500">
-              <Building2 className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
+        <MatrixKpiCard
+          label="Client Users"
+          value={clientUsers.length}
+          valueClassName="text-purple-700"
+          iconBgClassName="bg-purple-50 text-purple-600"
+          icon={<Building2 className="h-4.5 w-4.5" />}
+        />
 
-        <Card className="rounded-2xl border-border/80 shadow-sm hover:border-red-500/40 transition-colors">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div className="space-y-1">
-              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Inactive / Resigned</p>
-              <p className="text-2xl font-bold font-headline text-red-500">{inactiveUsers.length}</p>
-            </div>
-            <div className="p-3 rounded-2xl bg-red-500/10 text-red-500">
-              <UserX className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+        <MatrixKpiCard
+          label="Inactive / Resigned"
+          value={inactiveUsers.length}
+          valueClassName="text-rose-700"
+          iconBgClassName="bg-rose-50 text-rose-600"
+          icon={<UserX className="h-4.5 w-4.5" />}
+        />
+      </MatrixKpiGrid>
 
       {/* Batch Actions Header */}
       {numSelected > 0 && (
@@ -937,21 +921,21 @@ export default function UsersPage() {
       )}
 
       {/* Main Content Tabs & Table Container */}
-      <Card className="rounded-2xl border-border/80 shadow-sm overflow-hidden">
+      <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
         <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <CardHeader className="bg-muted/30 border-b border-border/60 py-4 px-6">
+          <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <TabsList className="bg-muted/60 p-1 rounded-xl h-10 border border-border/40">
-                <TabsTrigger value="company" className="rounded-lg text-xs font-semibold px-4">
+              <TabsList className="bg-gray-100/70 p-1 rounded-xl border border-gray-200/50 h-9.5 w-full sm:w-auto overflow-x-auto justify-start">
+                <TabsTrigger value="company" className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 gap-1.5 transition-all">
                   Company Staff ({companyUsers.length})
                 </TabsTrigger>
-                <TabsTrigger value="vacation" className="rounded-lg text-xs font-semibold px-4">
+                <TabsTrigger value="vacation" className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 gap-1.5 transition-all">
                   On Vacation ({vacationUsers.length})
                 </TabsTrigger>
-                <TabsTrigger value="client" className="rounded-lg text-xs font-semibold px-4">
+                <TabsTrigger value="client" className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 gap-1.5 transition-all">
                   Clients ({clientUsers.length})
                 </TabsTrigger>
-                <TabsTrigger value="inactive" className="rounded-lg text-xs font-semibold px-4">
+                <TabsTrigger value="inactive" className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 gap-1.5 transition-all">
                   Inactive ({inactiveUsers.length})
                 </TabsTrigger>
               </TabsList>

@@ -19,6 +19,7 @@ import { apiAddDoc } from '@/lib/api-mutations';
 import { useProjects } from '@/context/projects-context';
 import { useRouter, useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
 import { Skeleton } from '@/components/ui/skeleton';
 import { 
   ArrowLeft, 
@@ -436,37 +437,73 @@ function getSafeWorkScopes(wsData: any): any[] {
     }
   };
 
-  if (isLoading) return <div className="p-12 text-center"><Loader2 className="animate-spin h-8 w-8 mx-auto text-primary" /></div>;
-  if (!project) return <div className="p-12 text-center text-muted-foreground font-semibold">Project not found.</div>;
+  if (isLoading) {
+    return (
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <Skeleton className="h-24 w-full rounded-2xl" />
+        <Skeleton className="h-96 w-full rounded-xl" />
+      </div>
+    );
+  }
+  if (!project) {
+    return (
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <PageHeroBanner
+          title="Create New Work Scope"
+          subtitle="Project not found."
+          icon={<FolderKanban className="h-5 w-5" />}
+          actions={
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => router.back()}
+              className="rounded-xl px-3.5 h-9 text-xs font-bold bg-white/15 hover:bg-white/25 text-white border border-white/20 shadow-xs gap-1.5"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back
+            </Button>
+          }
+        />
+        <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+          <CardContent className="p-6 text-center text-muted-foreground text-sm">Project not found.</CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto pb-12">
-      {/* Header Bar */}
-      <div className="flex items-center gap-3">
-        <Button 
-          variant="outline" 
-          size="sm" 
-          onClick={() => router.back()} 
-          className="rounded-xl text-xs font-semibold gap-1.5 hover:bg-muted"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Back
-        </Button>
-      </div>
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+      <PageHeroBanner
+        title="Create New Work Scope"
+        subtitle={`Define a new scope of work and its initial tasks for ${project.name}.`}
+        badge={project.name}
+        icon={<FolderKanban className="h-5 w-5" />}
+        actions={
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => router.back()}
+            className="rounded-xl px-3.5 h-9 text-xs font-bold bg-white/15 hover:bg-white/25 text-white border border-white/20 shadow-xs gap-1.5"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Back
+          </Button>
+        }
+      />
 
       <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
           {/* Card 1: Work Scope Profile */}
-          <Card className="rounded-2xl border-border/80 shadow-sm overflow-hidden bg-card">
-            <CardHeader className="py-4 px-6 border-b border-border/60 bg-muted/30">
-              <div className="flex items-center gap-3">
-                <div className="p-2.5 rounded-xl bg-primary/10 text-primary">
-                  <FolderKanban className="h-5 w-5" />
+          <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-[#edf6f0] text-[#2e5b3e]">
+                  <FolderKanban className="h-4 w-4" />
                 </div>
                 <div>
-                  <CardTitle className="text-xl font-headline font-bold">Create New Work Scope</CardTitle>
-                  <CardDescription className="text-xs text-muted-foreground">
-                    Define a new scope of work and its initial tasks for project <strong className="text-foreground">{project.name}</strong>.
+                  <CardTitle className="text-base font-bold text-gray-900">Work Scope Profile</CardTitle>
+                  <CardDescription className="text-xs text-gray-500">
+                    Select a template or define a new scope for project <strong className="text-gray-900">{project.name}</strong>.
                   </CardDescription>
                 </div>
               </div>
@@ -599,44 +636,44 @@ function getSafeWorkScopes(wsData: any): any[] {
           </Card>
 
           {/* Card 2: Tasks Matrix Table */}
-          <Card className="rounded-2xl border-border/80 shadow-sm overflow-hidden bg-card">
-            <CardHeader className="py-4 px-6 border-b border-border/60 bg-muted/30">
+          <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="p-2.5 rounded-xl bg-emerald-500/10 text-emerald-500">
-                    <CheckSquare className="h-5 w-5" />
+                <div className="flex items-center gap-2.5">
+                  <div className="p-2 rounded-xl bg-[#edf6f0] text-[#2e5b3e]">
+                    <CheckSquare className="h-4 w-4" />
                   </div>
                   <div>
-                    <CardTitle className="text-base font-headline font-bold">Tasks</CardTitle>
-                    <CardDescription className="text-xs text-muted-foreground">
+                    <CardTitle className="text-base font-bold text-gray-900">Tasks</CardTitle>
+                    <CardDescription className="text-xs text-gray-500">
                       Drag and drop tasks using the handle to reorder execution priority.
                     </CardDescription>
                   </div>
                 </div>
 
-                <Badge variant="outline" className="rounded-full px-3 py-0.5 text-xs font-semibold bg-background">
+                <Badge variant="outline" className="rounded-full px-3 py-0.5 text-xs font-semibold bg-white border-gray-200 text-gray-700">
                   {fields.length} Task{fields.length !== 1 ? 's' : ''}
                 </Badge>
               </div>
             </CardHeader>
 
-            <CardContent className="p-6 space-y-4">
-              <div className="rounded-xl border border-border/60 overflow-hidden shadow-none bg-background">
+            <CardContent className="p-4 sm:p-5 space-y-4">
+              <div className="rounded-xl border border-gray-100 overflow-hidden shadow-none bg-white">
                 <DndContext 
                   sensors={sensors}
                   collisionDetection={closestCenter}
                   onDragEnd={handleDragEnd}
                 >
                   <Table>
-                    <TableHeader className="bg-emerald-500/5 border-b border-border/60">
-                      <TableRow className="hover:bg-transparent">
-                        <TableHead className="w-[40px] px-2"></TableHead>
-                        <TableHead className="py-3 text-xs font-bold text-foreground/90">Task Name</TableHead>
-                        <TableHead className="py-3 text-xs font-bold text-foreground/90">Priority</TableHead>
-                        <TableHead className="py-3 text-xs font-bold text-foreground/90">Due Date</TableHead>
-                        <TableHead className="py-3 text-xs font-bold text-foreground/90">Minutes/Qty</TableHead>
-                        <TableHead className="py-3 text-xs font-bold text-foreground/90">Quantity</TableHead>
-                        <TableHead className="w-[50px] pr-3"></TableHead>
+                    <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
+                      <TableRow className="hover:bg-transparent border-none">
+                        <TableHead className="w-[40px] px-2 h-9"></TableHead>
+                        <TableHead className="py-2.5 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Task Name</TableHead>
+                        <TableHead className="py-2.5 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Priority</TableHead>
+                        <TableHead className="py-2.5 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Due Date</TableHead>
+                        <TableHead className="py-2.5 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Minutes/Qty</TableHead>
+                        <TableHead className="py-2.5 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Quantity</TableHead>
+                        <TableHead className="w-[50px] pr-3 h-9"></TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody className="divide-y divide-border/40">

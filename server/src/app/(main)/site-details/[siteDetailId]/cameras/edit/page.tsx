@@ -17,7 +17,7 @@ import { useFirestore, useDoc, useMemoFirebase, useCollection, updateDocumentNon
 import { doc, collection, arrayUnion, addDoc, updateDoc } from 'firebase/firestore';
 import { useRouter, useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { ArrowLeft, Check, ChevronsUpDown, PlusCircle } from 'lucide-react';
+import { ArrowLeft, Check, ChevronsUpDown, PlusCircle, Video } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { Camera, SiteDetail, CameraBrand } from '@/lib/types';
@@ -36,6 +36,7 @@ import {
   DialogClose,
 } from '@/components/ui/dialog';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
 
 const cameraSchema = z.object({
   name: z.string().min(1, 'Name is required'),
@@ -232,7 +233,12 @@ export default function EditCameraPage() {
   async function onSubmit(values: z.infer<typeof cameraSchema>) {
     if (!siteDetailId || !cameraId) return;
     
-    if (existingCameras?.some(c => c.id !== cameraId && c.name.toLowerCase() === values.name.toLowerCase())) {
+    const normalizedName = values.name.trim().toLowerCase();
+    const originalName = (camera?.name || '').trim().toLowerCase();
+    if (
+      normalizedName !== originalName &&
+      existingCameras?.some(c => c.id !== cameraId && (c.name || '').trim().toLowerCase() === normalizedName)
+    ) {
       toast({
         variant: 'destructive',
         title: 'Duplicate Name',
@@ -241,7 +247,14 @@ export default function EditCameraPage() {
       return;
     }
 
-    if (existingCameras?.some(c => c.id !== cameraId && c.ipAddress === values.ipAddress)) {
+    const normalizedIp = values.ipAddress.trim();
+    const originalIp = (camera?.ipAddress || '').trim();
+    if (
+      normalizedIp &&
+      normalizedIp !== '0.0.0.0' &&
+      normalizedIp !== originalIp &&
+      existingCameras?.some(c => c.id !== cameraId && (c.ipAddress || '').trim() === normalizedIp)
+    ) {
       toast({
         variant: 'destructive',
         title: 'Duplicate IP Address',
@@ -300,30 +313,55 @@ export default function EditCameraPage() {
   const isLoading = isCameraLoading || isSiteDetailLoading || areBrandsLoading || areCamerasLoading;
 
   if (isLoading) {
-      return <Skeleton className="h-screen w-full" />
+      return (
+        <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+          <Skeleton className="h-24 w-full rounded-2xl" />
+          <Skeleton className="h-96 w-full rounded-xl" />
+        </div>
+      );
   }
 
   if (!camera) {
-      return <div>Camera not found</div>
+      return <div className="p-6 text-center text-xs text-gray-500">Camera not found</div>
   }
 
   return (
-    <>
-    <Form {...form}>
-        <Button variant="ghost" asChild className="mb-6">
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+      <PageHeroBanner
+        title={`Edit Camera: ${camera.name}`}
+        subtitle={`Update specifications and configuration for ${camera.name}${siteDetail?.name ? ` (${siteDetail.name})` : ''}.`}
+        badge={camera.ipAddress || 'Camera'}
+        icon={<Video className="h-5 w-5" />}
+        actions={
+          <Button
+            variant="outline"
+            asChild
+            className="bg-white/10 hover:bg-white/20 text-white border-white/20 rounded-xl h-9 px-3.5 text-xs font-bold gap-1.5"
+          >
             <Link href={`/site-details/${siteDetailId}`}>
-                <ArrowLeft />
-                Back to Site Detail
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back to Site Detail
             </Link>
-        </Button>
-        <Card>
-            <CardHeader>
-                <CardTitle className="font-headline text-2xl">Edit Camera</CardTitle>
-                <CardDescription>
-                    Update details for {camera.name}.
-                </CardDescription>
+          </Button>
+        }
+      />
+
+      <Form {...form}>
+        <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+                <div className="flex items-center gap-3">
+                    <div className="p-1.5 rounded-lg bg-emerald-50 text-[#52ab76]">
+                        <Video className="h-5 w-5" />
+                    </div>
+                    <div>
+                        <CardTitle className="text-base font-bold text-gray-900">Camera Specifications</CardTitle>
+                        <CardDescription className="text-xs text-gray-500">
+                            Update details for {camera.name}.
+                        </CardDescription>
+                    </div>
+                </div>
             </CardHeader>
-            <CardContent>
+            <CardContent className="p-5 sm:p-6">
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <FormField control={form.control} name="name" render={({ field }) => (
@@ -686,8 +724,8 @@ export default function EditCameraPage() {
                             <FormItem className="flex flex-col"><FormLabel>Password (Optional)</FormLabel><FormControl><Input type="text" {...field} /></FormControl><FormMessage /></FormItem>
                         )} />
                     </div>
-                    <div className="flex justify-end pt-4">
-                        <Button type="submit" disabled={form.formState.isSubmitting}>
+                    <div className="flex justify-end pt-4 border-t border-gray-100">
+                        <Button type="submit" disabled={form.formState.isSubmitting} className="bg-[#52ab76] hover:bg-[#439663] text-white rounded-lg h-9 px-6 text-xs font-bold shadow-xs transition-colors">
                             {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
                         </Button>
                     </div>
@@ -696,32 +734,32 @@ export default function EditCameraPage() {
         </Card>
     </Form>
     <Dialog open={showAddBrandDialog} onOpenChange={setShowAddBrandDialog}>
-        <DialogContent>
+        <DialogContent className="rounded-xl max-w-md">
             <DialogHeader>
-                <DialogTitle>Add New Brand</DialogTitle>
-                <DialogDescription>Enter the name of the new camera brand.</DialogDescription>
+                <DialogTitle className="text-base font-bold text-gray-900">Add New Brand</DialogTitle>
+                <DialogDescription className="text-xs text-gray-500">Enter the name of the new camera brand.</DialogDescription>
             </DialogHeader>
-            <Input value={newBrandName} onChange={(e) => setNewBrandName(e.target.value)} placeholder="Brand Name" />
+            <Input value={newBrandName} onChange={(e) => setNewBrandName(e.target.value)} placeholder="Brand Name" className="h-9 text-xs rounded-lg border-gray-200" />
             <DialogFooter>
-                <DialogClose asChild><Button variant="outline" type="button" onClick={() => setNewBrandName('')}>Cancel</Button></DialogClose>
-                <Button type="button" onClick={handleAddNewBrand}>Add Brand</Button>
+                <DialogClose asChild><Button variant="outline" type="button" onClick={() => setNewBrandName('')} className="h-8 text-xs font-semibold rounded-lg">Cancel</Button></DialogClose>
+                <Button type="button" onClick={handleAddNewBrand} className="h-8 text-xs font-bold rounded-lg bg-[#52ab76] hover:bg-[#439663] text-white">Add Brand</Button>
             </DialogFooter>
         </DialogContent>
     </Dialog>
 
     <Dialog open={showAddModelDialog} onOpenChange={setShowAddModelDialog}>
-        <DialogContent>
+        <DialogContent className="rounded-xl max-w-md">
             <DialogHeader>
-                <DialogTitle>Add New Model for {selectedBrandName}</DialogTitle>
-                <DialogDescription>Enter the new model number.</DialogDescription>
+                <DialogTitle className="text-base font-bold text-gray-900">Add New Model for {selectedBrandName}</DialogTitle>
+                <DialogDescription className="text-xs text-gray-500">Enter the new model number.</DialogDescription>
             </DialogHeader>
-            <Input value={newModelName} onChange={(e) => setNewModelName(e.target.value)} placeholder="Model Number" />
+            <Input value={newModelName} onChange={(e) => setNewModelName(e.target.value)} placeholder="Model Number" className="h-9 text-xs rounded-lg border-gray-200" />
             <DialogFooter>
-                <DialogClose asChild><Button variant="outline" type="button" onClick={() => setNewModelName('')}>Cancel</Button></DialogClose>
-                <Button type="button" onClick={handleAddNewModel}>Add Model</Button>
+                <DialogClose asChild><Button variant="outline" type="button" onClick={() => setNewModelName('')} className="h-8 text-xs font-semibold rounded-lg">Cancel</Button></DialogClose>
+                <Button type="button" onClick={handleAddNewModel} className="h-8 text-xs font-bold rounded-lg bg-[#52ab76] hover:bg-[#439663] text-white">Add Model</Button>
             </DialogFooter>
         </DialogContent>
     </Dialog>
-    </>
+    </div>
   );
 }

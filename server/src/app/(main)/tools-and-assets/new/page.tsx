@@ -28,6 +28,7 @@ import {
 } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ArrowLeft, Loader2, Plus, Trash2, Wrench } from 'lucide-react';
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
 
 const toolRowSchema = z.object({
   assetType: z.string().min(1, { message: 'Required' }),
@@ -226,29 +227,37 @@ export default function NewGeneralToolPage() {
   }
 
   return (
-    <div className="max-w-5xl mx-auto space-y-5 p-3 sm:p-5 pb-12">
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={() => router.back()}
-        className="text-gray-600 hover:text-[#52ab76] font-semibold gap-1.5 hover:bg-emerald-50 rounded-lg h-8 px-2.5"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        Back
-      </Button>
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+      <PageHeroBanner
+        title="Add Tools & Equipment"
+        subtitle="Deploy tools directly to a Project & Project Staff, assign Personal Custody, or stock into Main Store."
+        badge={`${fields.length} Row${fields.length !== 1 ? 's' : ''}`}
+        icon={<Wrench className="h-5 w-5" />}
+        actions={
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => router.back()}
+            className="rounded-xl h-9 px-3.5 text-xs font-bold bg-white/10 hover:bg-white/20 text-white hover:text-white border-white/20"
+          >
+            <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+            Back
+          </Button>
+        }
+      />
 
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)}>
           <Card className="rounded-xl border border-gray-100 shadow-sm bg-white overflow-hidden">
-            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-4 px-5 sm:px-6">
+            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-5 sm:px-6">
               <div className="flex items-center gap-2.5">
                 <div className="p-1.5 rounded-lg bg-emerald-50 text-[#52ab76]">
-                  <Wrench className="h-5 w-5" />
+                  <Wrench className="h-4 w-4" />
                 </div>
                 <div>
-                  <CardTitle className="text-lg font-bold text-gray-900">Add Tools &amp; Equipment</CardTitle>
+                  <CardTitle className="text-base font-bold text-gray-900">Equipment Allocation &amp; Inventory</CardTitle>
                   <CardDescription className="text-xs text-gray-500">
-                    Deploy tools directly to a Project &amp; Project Staff, assign Personal Custody, or stock into Main Store.
+                    Configure destination and add one or more equipment rows below.
                   </CardDescription>
                 </div>
               </div>
@@ -425,16 +434,16 @@ export default function NewGeneralToolPage() {
 
                 <div className="rounded-lg border border-gray-200/80 overflow-x-auto bg-white mb-3">
                   <Table>
-                    <TableHeader className="bg-gray-50/80">
-                      <TableRow className="hover:bg-transparent">
-                        <TableHead className="text-[11px] font-semibold uppercase h-8">Tool / Asset *</TableHead>
-                        <TableHead className="text-[11px] font-semibold uppercase h-8">Brand</TableHead>
-                        <TableHead className="text-[11px] font-semibold uppercase h-8">Model No</TableHead>
-                        <TableHead className="text-[11px] font-semibold uppercase h-8">Serial / Tag</TableHead>
-                        <TableHead className="text-[11px] font-semibold uppercase h-8 w-20">Qty</TableHead>
-                        <TableHead className="text-[11px] font-semibold uppercase h-8 w-32">Condition</TableHead>
-                        <TableHead className="text-[11px] font-semibold uppercase h-8">Notes</TableHead>
-                        <TableHead className="w-10"></TableHead>
+                    <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
+                      <TableRow className="hover:bg-transparent border-none">
+                        <TableHead className="py-2.5 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Tool / Asset *</TableHead>
+                        <TableHead className="py-2.5 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Brand</TableHead>
+                        <TableHead className="py-2.5 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Model No</TableHead>
+                        <TableHead className="py-2.5 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Serial / Tag</TableHead>
+                        <TableHead className="py-2.5 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 w-20">Qty</TableHead>
+                        <TableHead className="py-2.5 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 w-32">Condition</TableHead>
+                        <TableHead className="py-2.5 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Notes</TableHead>
+                        <TableHead className="w-10 h-9"></TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>

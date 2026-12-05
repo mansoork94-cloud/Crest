@@ -1,12 +1,13 @@
 
 'use client';
 
+import { PageHeroBanner, MatrixKpiCard, MatrixKpiGrid } from '@/components/layout/page-hero-banner';
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
 import { useMemo, Suspense } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { ArrowLeft, Printer, FolderKanban, Wrench, LifeBuoy, MapPin, ShieldQuestion, Calendar, CheckCircle2, Clock, Globe, ClipboardList, ClipboardCheck, FolderCheck, ShoppingCart, Info, Activity, Ban } from 'lucide-react';
+import { ArrowLeft, Printer, FolderKanban, Wrench, LifeBuoy, MapPin, ShieldQuestion, Calendar, CheckCircle2, Clock, Globe, ClipboardList, ClipboardCheck, FolderCheck, ShoppingCart, Info, Activity, Ban, Building2 } from 'lucide-react';
 import { useFirestore, useDoc, useMemoFirebase, useAuth, useCollection } from '@/firebase';
 import { collection, doc, query, where } from 'firebase/firestore';
 import type { Client, Project, AMC, Ticket, Troubleshooting, CompanyProfile, SiteDetail, SiteVisit, GeneralTask, Inspection, ProjectHandover, PurchaseRequest } from '@/lib/types';
@@ -167,7 +168,7 @@ function ClientTransactionAuditContent() {
     const reportRangeDisplay = (startDate && endDate) ? `${formatSafeDate(startDate, 'PPP')} to ${formatSafeDate(endDate, 'PPP')}` : 'Cumulative History';
 
     return (
-        <div className="max-w-6xl mx-auto pb-12">
+        <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5 print:p-0 print:max-w-none">
             <style type="text/css" media="print">
             {`
                 @page { size: portrait; margin: 12mm; }
@@ -184,16 +185,33 @@ function ClientTransactionAuditContent() {
             `}
             </style>
 
-            <div className="flex justify-between items-center mb-6 print:hidden">
-                <Button variant="ghost" onClick={() => router.back()}>
-                    <ArrowLeft className="mr-2 h-4 w-4" />
-                    Back to Report List
-                </Button>
-                <Button onClick={() => window.print()} className="gap-2">
-                    <Printer className="mr-2 h-4 w-4" />
-                    Print Technical Audit
-                </Button>
-            </div>
+            <PageHeroBanner
+                title={client.name}
+                subtitle={`${client.companyName ? `${client.companyName} • ` : ''}Audit Range: ${reportRangeDisplay}`}
+                badge={client.status || 'Open'}
+                icon={<Building2 className="h-5 w-5" />}
+                actions={
+                    <>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => router.back()}
+                            className="bg-white/10 hover:bg-white/20 text-white border-white/20 rounded-xl h-9 text-xs font-bold gap-1.5"
+                        >
+                            <ArrowLeft className="h-3.5 w-3.5" />
+                            Back to Report List
+                        </Button>
+                        <Button
+                            size="sm"
+                            onClick={() => window.print()}
+                            className="bg-white text-[#1d442d] hover:bg-emerald-50 rounded-xl h-9 text-xs font-bold gap-1.5 shadow-xs"
+                        >
+                            <Printer className="h-3.5 w-3.5" />
+                            Print Technical Audit
+                        </Button>
+                    </>
+                }
+            />
 
             {/* Print-Only Header Branding */}
             <div className="hidden print:flex justify-between items-start mb-8 border-b-2 pb-6 border-slate-100">
@@ -214,347 +232,436 @@ function ClientTransactionAuditContent() {
             </div>
 
             {/* Client Profile Context */}
-            <Card className="mb-6 overflow-hidden">
-                <CardHeader className="bg-muted/30 pb-6">
-                    <div className="flex justify-between items-start">
+            <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div>
-                            <div className="flex items-center gap-4">
-                                <CardTitle className="text-3xl font-black tracking-tight">{client.name}</CardTitle>
-                                <Badge variant={client.status === 'Open' ? 'default' : 'destructive'} className="h-7 px-3 uppercase font-black text-[10px] tracking-widest">
-                                    {client.status === 'Open' ? <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> : <Ban className="h-3.5 w-3.5 mr-1" />}
+                            <div className="flex items-center gap-3 flex-wrap">
+                                <CardTitle className="text-lg sm:text-xl font-extrabold tracking-tight text-gray-900">{client.name}</CardTitle>
+                                <Badge variant={client.status === 'Open' ? 'default' : 'destructive'} className="h-6 px-2.5 uppercase font-bold text-[10px] tracking-wider rounded-full">
+                                    {client.status === 'Open' ? <CheckCircle2 className="h-3 w-3 mr-1" /> : <Ban className="h-3 w-3 mr-1" />}
                                     {client.status || 'Open'}
                                 </Badge>
                             </div>
-                            <p className="text-sm font-bold text-primary uppercase tracking-widest mt-1">{client.companyName}</p>
-                            <div className="flex items-center gap-4 mt-3">
+                            {client.companyName && (
+                                <p className="text-xs font-bold text-[#2e5b3e] uppercase tracking-wider mt-1">{client.companyName}</p>
+                            )}
+                            <div className="flex items-center gap-4 mt-2 flex-wrap">
                                 {client.email && (
-                                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                                        <Globe className="h-3.5 w-3.5" /> {client.email}
+                                    <div className="flex items-center gap-1.5 text-xs text-gray-500">
+                                        <Globe className="h-3.5 w-3.5 text-[#52ab76]" /> {client.email}
                                     </div>
                                 )}
                                 {client.mobileNumber && (
-                                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                                        <MapPin className="h-3.5 w-3.5" /> {client.mobileNumber}
+                                    <div className="flex items-center gap-1.5 text-xs text-gray-500">
+                                        <MapPin className="h-3.5 w-3.5 text-[#52ab76]" /> {client.mobileNumber}
                                     </div>
                                 )}
                             </div>
                         </div>
-                        <div className="text-right">
-                            <Badge variant="outline" className="h-6 font-black uppercase text-[10px] bg-background">
+                        <div className="sm:text-right">
+                            <Badge variant="outline" className="h-6 font-bold uppercase text-[10px] bg-emerald-50 text-[#2e5b3e] border-emerald-200">
                                 Registered: {formatSafeDate(client.createdAt, 'MMM yyyy')}
                             </Badge>
-                            <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-tighter mt-2">Audit Range: {reportRangeDisplay}</p>
+                            <p className="text-[11px] font-semibold text-gray-500 mt-1.5">Audit Range: {reportRangeDisplay}</p>
                         </div>
                     </div>
                 </CardHeader>
             </Card>
 
-            <div className="space-y-12">
+            {/* KPI Summary Cards */}
+            <MatrixKpiGrid>
+                <MatrixKpiCard
+                    label="Projects"
+                    value={auditData?.projects.length || 0}
+                    icon={<FolderKanban className="h-4.5 w-4.5" />}
+                    valueClassName="text-[#2e5b3e]"
+                />
+                <MatrixKpiCard
+                    label="Active AMCs"
+                    value={auditData?.amcs.length || 0}
+                    icon={<Wrench className="h-4.5 w-4.5" />}
+                    valueClassName="text-blue-700"
+                    iconBgClassName="bg-blue-50 text-blue-600"
+                />
+                <MatrixKpiCard
+                    label="Incidents & Repairs"
+                    value={(auditData?.tickets.length || 0) + (auditData?.troubleshootings.length || 0)}
+                    icon={<LifeBuoy className="h-4.5 w-4.5" />}
+                    valueClassName="text-amber-700"
+                    iconBgClassName="bg-amber-50 text-amber-600"
+                />
+                <MatrixKpiCard
+                    label="Visits & Inspections"
+                    value={(auditData?.siteVisits.length || 0) + (auditData?.inspections.length || 0)}
+                    icon={<ClipboardCheck className="h-4.5 w-4.5" />}
+                    valueClassName="text-emerald-700"
+                    iconBgClassName="bg-emerald-50 text-emerald-600"
+                />
+            </MatrixKpiGrid>
+
+            <div className="space-y-5">
                 {/* 1. Sites Summary Section */}
                 <section>
-                    <div className="flex items-center gap-2 mb-3 border-b border-primary/20 pb-1">
-                        <MapPin className="h-5 w-5 text-primary" />
-                        <h3 className="text-sm font-black uppercase tracking-widest text-primary">Registered Site Inventory</h3>
-                    </div>
-                    {auditData?.sites && auditData.sites.length > 0 ? (
-                        <div className="rounded-md border overflow-hidden">
-                            <Table>
-                                <TableHeader className="bg-muted/50">
-                                    <TableRow>
-                                        <TableHead>Site Name</TableHead>
-                                        <TableHead>Location / Address</TableHead>
-                                        <TableHead>Type</TableHead>
-                                        <TableHead className="text-center">Cameras</TableHead>
-                                        <TableHead className="text-center">NVRs</TableHead>
-                                        <TableHead>Status</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {auditData.sites.map(s => (
-                                        <TableRow key={s.id}>
-                                            <TableCell className="font-bold text-sm">{s.name}</TableCell>
-                                            <TableCell className="text-xs text-muted-foreground">{s.address || '---'}</TableCell>
-                                            <TableCell className="text-[10px] font-black uppercase">{s.siteType || '---'}</TableCell>
-                                            <TableCell className="text-center font-bold">{s.totalCameras || 0}</TableCell>
-                                            <TableCell className="text-center font-bold">{s.totalNvrs || 0}</TableCell>
-                                            <TableCell>
-                                                <Badge variant={s.operationalStatus === 'Open' ? 'default' : 'destructive'} className="h-5 text-[8px] font-black uppercase">{s.operationalStatus || 'Open'}</Badge>
-                                            </TableCell>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
-                        </div>
-                    ) : (
-                        <div className="p-8 text-center bg-muted/5 rounded-lg border border-dashed text-xs text-muted-foreground">No site inventory found.</div>
-                    )}
+                    <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                        <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+                            <CardTitle className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                                <div className="p-1.5 rounded-lg bg-emerald-50 text-[#52ab76]">
+                                    <MapPin className="h-4 w-4" />
+                                </div>
+                                Registered Site Inventory
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent className="p-0">
+                            {auditData?.sites && auditData.sites.length > 0 ? (
+                                <div className="overflow-x-auto">
+                                    <Table>
+                                        <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
+                                            <TableRow className="hover:bg-transparent border-none">
+                                                <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 pl-4">Site Name</TableHead>
+                                                <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Location / Address</TableHead>
+                                                <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Type</TableHead>
+                                                <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 text-center">Cameras</TableHead>
+                                                <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 text-center">NVRs</TableHead>
+                                                <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 pr-5">Status</TableHead>
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                            {auditData.sites.map(s => (
+                                                <TableRow key={s.id} className="border-b border-gray-100/80 hover:bg-[#f8fbf9] transition-colors">
+                                                    <TableCell className="py-3 pl-4 font-bold text-xs sm:text-sm">{s.name}</TableCell>
+                                                    <TableCell className="py-3 text-xs text-gray-500">{s.address || '---'}</TableCell>
+                                                    <TableCell className="py-3 text-[10px] font-bold uppercase">{s.siteType || '---'}</TableCell>
+                                                    <TableCell className="py-3 text-center text-xs font-bold">{s.totalCameras || 0}</TableCell>
+                                                    <TableCell className="py-3 text-center text-xs font-bold">{s.totalNvrs || 0}</TableCell>
+                                                    <TableCell className="py-3 pr-5">
+                                                        <Badge variant={s.operationalStatus === 'Open' ? 'default' : 'destructive'} className="h-5 text-[9px] font-bold uppercase">{s.operationalStatus || 'Open'}</Badge>
+                                                    </TableCell>
+                                                </TableRow>
+                                            ))}
+                                        </TableBody>
+                                    </Table>
+                                </div>
+                            ) : (
+                                <div className="p-8 text-center text-xs text-gray-500">No site inventory found.</div>
+                            )}
+                        </CardContent>
+                    </Card>
                 </section>
 
                 {/* 2. Projects Section */}
                 <section>
-                    <div className="flex items-center gap-2 mb-3 border-b border-primary/20 pb-1">
-                        <FolderKanban className="h-5 w-5 text-primary" />
-                        <h3 className="text-sm font-black uppercase tracking-widest text-primary">Project Lifecycle Matrix</h3>
-                    </div>
-                    {auditData?.projects && auditData.projects.length > 0 ? (
-                        <div className="rounded-md border overflow-hidden">
-                            <Table>
-                                <TableHeader className="bg-muted/50">
-                                    <TableRow>
-                                        <TableHead>Project Name</TableHead>
-                                        <TableHead>Category</TableHead>
-                                        <TableHead>Start Date</TableHead>
-                                        <TableHead>Current Completion</TableHead>
-                                        <TableHead>Handover Status</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {auditData.projects.map(p => {
-                                        const scopes = p.allowMultipleSites 
-                                          ? (p.projectSites || []).flatMap(s => s.workScopes || [])
-                                          : p.workScopes || [];
-                                        const tasks = scopes.flatMap(ws => ws.tasks) || [];
-                                        const totalQty = tasks.reduce((acc, t) => acc + (t.quantity || 0), 0);
-                                        const doneQty = tasks.reduce((acc, t) => acc + (t.quantityDone || 0), 0);
-                                        const progress = totalQty > 0 ? Math.round((doneQty / totalQty) * 100) : (tasks.length > 0 && tasks.every(t => t.status === 'Done') ? 100 : 0);
-                                        const handover = handovers?.find(h => h.projectId === p.id);
-                                        
-                                        return (
-                                            <TableRow key={p.id}>
-                                                <TableCell className="font-bold text-sm">{p.name}</TableCell>
-                                                <TableCell className="text-xs uppercase font-medium">{p.category}</TableCell>
-                                                <TableCell className="text-xs">{formatSafeDate(p.startDate, 'PPP')}</TableCell>
-                                                <TableCell className="w-[180px]">
-                                                    <div className="flex items-center gap-2">
-                                                        <Progress value={progress} className="h-1.5 flex-1" />
-                                                        <span className="text-[9px] font-black">{progress}%</span>
-                                                    </div>
-                                                </TableCell>
-                                                <TableCell>
-                                                    {handover ? (
-                                                        <Badge className={cn(
-                                                            "h-5 text-[8px] font-black uppercase",
-                                                            handover.status === 'accepted' || handover.status === 'acknowledged' ? "bg-green-100 text-green-800" : "bg-yellow-100 text-yellow-800"
-                                                        )}>
-                                                            {handover.status}
-                                                        </Badge>
-                                                    ) : (
-                                                        <span className="text-[10px] text-muted-foreground italic">In Progress</span>
-                                                    )}
-                                                </TableCell>
+                    <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                        <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+                            <CardTitle className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                                <div className="p-1.5 rounded-lg bg-emerald-50 text-[#52ab76]">
+                                    <FolderKanban className="h-4 w-4" />
+                                </div>
+                                Project Lifecycle Matrix
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent className="p-0">
+                            {auditData?.projects && auditData.projects.length > 0 ? (
+                                <div className="overflow-x-auto">
+                                    <Table>
+                                        <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
+                                            <TableRow className="hover:bg-transparent border-none">
+                                                <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 pl-4">Project Name</TableHead>
+                                                <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Category</TableHead>
+                                                <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Start Date</TableHead>
+                                                <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Current Completion</TableHead>
+                                                <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 pr-5">Handover Status</TableHead>
                                             </TableRow>
-                                        );
-                                    })}
-                                </TableBody>
-                            </Table>
-                        </div>
-                    ) : (
-                        <div className="p-8 text-center bg-muted/5 rounded-lg border border-dashed text-xs text-muted-foreground">No project records found.</div>
-                    )}
+                                        </TableHeader>
+                                        <TableBody>
+                                            {auditData.projects.map(p => {
+                                                const scopes = p.allowMultipleSites 
+                                                  ? (p.projectSites || []).flatMap(s => s.workScopes || [])
+                                                  : p.workScopes || [];
+                                                const tasks = scopes.flatMap(ws => ws.tasks) || [];
+                                                const totalQty = tasks.reduce((acc, t) => acc + (t.quantity || 0), 0);
+                                                const doneQty = tasks.reduce((acc, t) => acc + (t.quantityDone || 0), 0);
+                                                const progress = totalQty > 0 ? Math.round((doneQty / totalQty) * 100) : (tasks.length > 0 && tasks.every(t => t.status === 'Done') ? 100 : 0);
+                                                const handover = handovers?.find(h => h.projectId === p.id);
+                                                
+                                                return (
+                                                    <TableRow key={p.id} className="border-b border-gray-100/80 hover:bg-[#f8fbf9] transition-colors">
+                                                        <TableCell className="py-3 pl-4 font-bold text-xs sm:text-sm">{p.name}</TableCell>
+                                                        <TableCell className="py-3 text-xs uppercase font-medium">{p.category}</TableCell>
+                                                        <TableCell className="py-3 text-xs text-gray-600">{formatSafeDate(p.startDate, 'PPP')}</TableCell>
+                                                        <TableCell className="py-3 w-[180px]">
+                                                            <div className="flex items-center gap-2">
+                                                                <Progress value={progress} className="h-1.5 flex-1" />
+                                                                <span className="text-[10px] font-bold">{progress}%</span>
+                                                            </div>
+                                                        </TableCell>
+                                                        <TableCell className="py-3 pr-5">
+                                                            {handover ? (
+                                                                <Badge className={cn(
+                                                                    "h-5 text-[9px] font-bold uppercase",
+                                                                    handover.status === 'accepted' || handover.status === 'acknowledged' ? "bg-green-100 text-green-800" : "bg-yellow-100 text-yellow-800"
+                                                                )}>
+                                                                    {handover.status}
+                                                                </Badge>
+                                                            ) : (
+                                                                <span className="text-[11px] text-gray-400 italic">In Progress</span>
+                                                            )}
+                                                        </TableCell>
+                                                    </TableRow>
+                                                );
+                                            })}
+                                        </TableBody>
+                                    </Table>
+                                </div>
+                            ) : (
+                                <div className="p-8 text-center text-xs text-gray-500">No project records found.</div>
+                            )}
+                        </CardContent>
+                    </Card>
                 </section>
 
                 {/* 3. AMCs Section */}
                 <section>
-                    <div className="flex items-center gap-2 mb-3 border-b border-primary/20 pb-1">
-                        <Wrench className="h-5 w-5 text-primary" />
-                        <h3 className="text-sm font-black uppercase tracking-widest text-primary">Annual Maintenance Contracts (AMC)</h3>
-                    </div>
-                    {auditData?.amcs && auditData.amcs.length > 0 ? (
-                        <div className="rounded-md border overflow-hidden">
-                            <Table>
-                                <TableHeader className="bg-muted/50">
-                                    <TableRow>
-                                        <TableHead>Contract Name</TableHead>
-                                        <TableHead>Type</TableHead>
-                                        <TableHead>Validity Period</TableHead>
-                                        <TableHead>PPM Level</TableHead>
-                                        <TableHead>Service Status</TableHead>
-                                        <TableHead>Account Status</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {auditData.amcs.map(a => {
-                                        const totalPpm = a.ppmVisits?.length || 0;
-                                        const donePpm = a.ppmVisits?.filter(v => v.status === 'Completed').length || 0;
-                                        return (
-                                            <TableRow key={a.id}>
-                                                <TableCell className="font-bold text-sm">{a.name}</TableCell>
-                                                <TableCell className="text-[10px] font-black uppercase">{a.amcType}</TableCell>
-                                                <TableCell className="text-xs whitespace-nowrap">{formatSafeDate(a.startDate, 'MMM yy')} - {formatSafeDate(a.endDate, 'MMM yy')}</TableCell>
-                                                <TableCell className="text-xs text-center">{a.ppmFrequency} Visits/Yr</TableCell>
-                                                <TableCell className="text-xs text-center font-bold">{donePpm} of {totalPpm} Verified</TableCell>
-                                                <TableCell>
-                                                    <Badge variant={a.status === 'active' ? 'default' : 'destructive'} className="h-5 text-[8px] font-black uppercase">{a.status}</Badge>
-                                                </TableCell>
+                    <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                        <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+                            <CardTitle className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                                <div className="p-1.5 rounded-lg bg-emerald-50 text-[#52ab76]">
+                                    <Wrench className="h-4 w-4" />
+                                </div>
+                                Annual Maintenance Contracts (AMC)
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent className="p-0">
+                            {auditData?.amcs && auditData.amcs.length > 0 ? (
+                                <div className="overflow-x-auto">
+                                    <Table>
+                                        <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
+                                            <TableRow className="hover:bg-transparent border-none">
+                                                <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 pl-4">Contract Name</TableHead>
+                                                <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Type</TableHead>
+                                                <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Validity Period</TableHead>
+                                                <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 text-center">PPM Level</TableHead>
+                                                <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 text-center">Service Status</TableHead>
+                                                <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 pr-5">Account Status</TableHead>
                                             </TableRow>
-                                        );
-                                    })}
-                                </TableBody>
-                            </Table>
-                        </div>
-                    ) : (
-                        <div className="p-8 text-center bg-muted/5 rounded-lg border border-dashed text-xs text-muted-foreground">No active maintenance contracts.</div>
-                    )}
+                                        </TableHeader>
+                                        <TableBody>
+                                            {auditData.amcs.map(a => {
+                                                const totalPpm = a.ppmVisits?.length || 0;
+                                                const donePpm = a.ppmVisits?.filter(v => v.status === 'Completed').length || 0;
+                                                return (
+                                                    <TableRow key={a.id} className="border-b border-gray-100/80 hover:bg-[#f8fbf9] transition-colors">
+                                                        <TableCell className="py-3 pl-4 font-bold text-xs sm:text-sm">{a.name}</TableCell>
+                                                        <TableCell className="py-3 text-[10px] font-bold uppercase">{a.amcType}</TableCell>
+                                                        <TableCell className="py-3 text-xs whitespace-nowrap text-gray-600">{formatSafeDate(a.startDate, 'MMM yy')} - {formatSafeDate(a.endDate, 'MMM yy')}</TableCell>
+                                                        <TableCell className="py-3 text-xs text-center">{a.ppmFrequency} Visits/Yr</TableCell>
+                                                        <TableCell className="py-3 text-xs text-center font-bold">{donePpm} of {totalPpm} Verified</TableCell>
+                                                        <TableCell className="py-3 pr-5">
+                                                            <Badge variant={a.status === 'active' ? 'default' : 'destructive'} className="h-5 text-[9px] font-bold uppercase">{a.status}</Badge>
+                                                        </TableCell>
+                                                    </TableRow>
+                                                );
+                                            })}
+                                        </TableBody>
+                                    </Table>
+                                </div>
+                            ) : (
+                                <div className="p-8 text-center text-xs text-gray-500">No active maintenance contracts.</div>
+                            )}
+                        </CardContent>
+                    </Card>
                 </section>
 
                 {/* 4. Incident Management Section */}
                 <section>
-                    <div className="flex items-center gap-2 mb-3 border-b border-primary/20 pb-1">
-                        <LifeBuoy className="h-5 w-5 text-primary" />
-                        <h3 className="text-sm font-black uppercase tracking-widest text-primary">Technical Incident & Resolution Log</h3>
-                    </div>
-                    {(auditData?.tickets && auditData.tickets.length > 0) || (auditData?.troubleshootings && auditData.troubleshootings.length > 0) ? (
-                        <div className="rounded-md border overflow-hidden">
-                            <Table>
-                                <TableHeader className="bg-muted/50">
-                                    <TableRow>
-                                        <TableHead>Report Date</TableHead>
-                                        <TableHead>Type</TableHead>
-                                        <TableHead>Incident Title</TableHead>
-                                        <TableHead>Severity / Level</TableHead>
-                                        <TableHead>Resolution Status</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {auditData.tickets.map(t => (
-                                        <TableRow key={t.id}>
-                                            <TableCell className="text-xs">{formatSafeDate(t.createdAt, 'MMM dd, yyyy')}</TableCell>
-                                            <TableCell className="text-[9px] font-black uppercase text-blue-600">Support Desk</TableCell>
-                                            <TableCell className="font-bold text-sm">{t.title}</TableCell>
-                                            <TableCell><Badge variant="outline" className="h-5 text-[8px] font-black uppercase">{t.priority}</Badge></TableCell>
-                                            <TableCell><Badge className={cn("h-5 text-[8px] font-black uppercase", statusStyles[t.status])}>{t.status}</Badge></TableCell>
-                                        </TableRow>
-                                    ))}
-                                    {auditData.troubleshootings.map(ts => (
-                                        <TableRow key={ts.id}>
-                                            <TableCell className="text-xs">{formatSafeDate(ts.date, 'MMM dd, yyyy')}</TableCell>
-                                            <TableCell className="text-[9px] font-black uppercase text-orange-600">Field Repair</TableCell>
-                                            <TableCell className="font-bold text-sm">{ts.title}</TableCell>
-                                            <TableCell><span className="text-[9px] font-bold text-muted-foreground uppercase">{ts.supportType} Support</span></TableCell>
-                                            <TableCell><Badge variant="outline" className={cn("h-5 text-[8px] font-black uppercase", statusStyles[ts.status])}>{ts.status}</Badge></TableCell>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
-                        </div>
-                    ) : (
-                        <div className="p-8 text-center bg-muted/5 rounded-lg border border-dashed text-xs text-muted-foreground">No technical incidents recorded in this period.</div>
-                    )}
+                    <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                        <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+                            <CardTitle className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                                <div className="p-1.5 rounded-lg bg-emerald-50 text-[#52ab76]">
+                                    <LifeBuoy className="h-4 w-4" />
+                                </div>
+                                Technical Incident &amp; Resolution Log
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent className="p-0">
+                            {(auditData?.tickets && auditData.tickets.length > 0) || (auditData?.troubleshootings && auditData.troubleshootings.length > 0) ? (
+                                <div className="overflow-x-auto">
+                                    <Table>
+                                        <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
+                                            <TableRow className="hover:bg-transparent border-none">
+                                                <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 pl-4">Report Date</TableHead>
+                                                <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Type</TableHead>
+                                                <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Incident Title</TableHead>
+                                                <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Severity / Level</TableHead>
+                                                <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 pr-5">Resolution Status</TableHead>
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                            {auditData.tickets.map(t => (
+                                                <TableRow key={t.id} className="border-b border-gray-100/80 hover:bg-[#f8fbf9] transition-colors">
+                                                    <TableCell className="py-3 pl-4 text-xs text-gray-600">{formatSafeDate(t.createdAt, 'MMM dd, yyyy')}</TableCell>
+                                                    <TableCell className="py-3 text-[10px] font-bold uppercase text-blue-600">Support Desk</TableCell>
+                                                    <TableCell className="py-3 font-bold text-xs sm:text-sm">{t.title}</TableCell>
+                                                    <TableCell className="py-3"><Badge variant="outline" className="h-5 text-[9px] font-bold uppercase">{t.priority}</Badge></TableCell>
+                                                    <TableCell className="py-3 pr-5"><Badge className={cn("h-5 text-[9px] font-bold uppercase", statusStyles[t.status])}>{t.status}</Badge></TableCell>
+                                                </TableRow>
+                                            ))}
+                                            {auditData.troubleshootings.map(ts => (
+                                                <TableRow key={ts.id} className="border-b border-gray-100/80 hover:bg-[#f8fbf9] transition-colors">
+                                                    <TableCell className="py-3 pl-4 text-xs text-gray-600">{formatSafeDate(ts.date, 'MMM dd, yyyy')}</TableCell>
+                                                    <TableCell className="py-3 text-[10px] font-bold uppercase text-orange-600">Field Repair</TableCell>
+                                                    <TableCell className="py-3 font-bold text-xs sm:text-sm">{ts.title}</TableCell>
+                                                    <TableCell className="py-3"><span className="text-[10px] font-bold text-gray-500 uppercase">{ts.supportType} Support</span></TableCell>
+                                                    <TableCell className="py-3 pr-5"><Badge variant="outline" className={cn("h-5 text-[9px] font-bold uppercase", statusStyles[ts.status])}>{ts.status}</Badge></TableCell>
+                                                </TableRow>
+                                            ))}
+                                        </TableBody>
+                                    </Table>
+                                </div>
+                            ) : (
+                                <div className="p-8 text-center text-xs text-gray-500">No technical incidents recorded in this period.</div>
+                            )}
+                        </CardContent>
+                    </Card>
                 </section>
 
                 {/* 5. Field Engagement Section */}
                 <section>
-                    <div className="flex items-center gap-2 mb-3 border-b border-primary/20 pb-1">
-                        <ClipboardCheck className="h-5 w-5 text-primary" />
-                        <h3 className="text-sm font-black uppercase tracking-widest text-primary">On-Site Engagement & Inspections</h3>
-                    </div>
-                    {auditData && (auditData.siteVisits.length > 0 || auditData.inspections.length > 0) ? (
-                        <div className="rounded-md border overflow-hidden">
-                            <Table>
-                                <TableHeader className="bg-muted/50">
-                                    <TableRow>
-                                        <TableHead>Visit Date</TableHead>
-                                        <TableHead>Engagement Type</TableHead>
-                                        <TableHead>Summary / Purpose</TableHead>
-                                        <TableHead>Technical Team</TableHead>
-                                        <TableHead>Execution Status</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {auditData.siteVisits.map(sv => (
-                                        <TableRow key={sv.id}>
-                                            <TableCell className="text-xs">{formatSafeDate(sv.date, 'MMM dd, yyyy')}</TableCell>
-                                            <TableCell className="text-[9px] font-black uppercase text-teal-600">Site Visit</TableCell>
-                                            <TableCell className="text-sm font-bold">{sv.title}</TableCell>
-                                            <TableCell className="text-[10px] italic">{sv.members.map(m => m.displayName).join(', ')}</TableCell>
-                                            <TableCell><Badge variant="outline" className="h-5 text-[8px] font-black uppercase">{sv.status}</Badge></TableCell>
-                                        </TableRow>
-                                    ))}
-                                    {auditData.inspections.map(i => (
-                                        <TableRow key={i.id}>
-                                            <TableCell className="text-xs">{formatSafeDate(i.date, 'MMM dd, yyyy')}</TableCell>
-                                            <TableCell className="text-[9px] font-black uppercase text-green-600">Audit/Inspection</TableCell>
-                                            <TableCell className="text-sm font-bold">{i.title}</TableCell>
-                                            <TableCell className="text-[10px] italic">{i.inspectors.map(ins => ins.displayName).join(', ')}</TableCell>
-                                            <TableCell><Badge className={cn("h-5 text-[8px] font-black uppercase", statusStyles[i.status])}>{i.status}</Badge></TableCell>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
-                        </div>
-                    ) : (
-                        <div className="p-8 text-center bg-muted/5 rounded-lg border border-dashed text-xs text-muted-foreground">No field activity logged.</div>
-                    )}
+                    <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                        <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+                            <CardTitle className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                                <div className="p-1.5 rounded-lg bg-emerald-50 text-[#52ab76]">
+                                    <ClipboardCheck className="h-4 w-4" />
+                                </div>
+                                On-Site Engagement &amp; Inspections
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent className="p-0">
+                            {auditData && (auditData.siteVisits.length > 0 || auditData.inspections.length > 0) ? (
+                                <div className="overflow-x-auto">
+                                    <Table>
+                                        <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
+                                            <TableRow className="hover:bg-transparent border-none">
+                                                <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 pl-4">Visit Date</TableHead>
+                                                <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Engagement Type</TableHead>
+                                                <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Summary / Purpose</TableHead>
+                                                <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Technical Team</TableHead>
+                                                <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 pr-5">Execution Status</TableHead>
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                            {auditData.siteVisits.map(sv => (
+                                                <TableRow key={sv.id} className="border-b border-gray-100/80 hover:bg-[#f8fbf9] transition-colors">
+                                                    <TableCell className="py-3 pl-4 text-xs text-gray-600">{formatSafeDate(sv.date, 'MMM dd, yyyy')}</TableCell>
+                                                    <TableCell className="py-3 text-[10px] font-bold uppercase text-teal-600">Site Visit</TableCell>
+                                                    <TableCell className="py-3 text-xs sm:text-sm font-bold">{sv.title}</TableCell>
+                                                    <TableCell className="py-3 text-xs text-gray-500">{sv.members.map(m => m.displayName).join(', ')}</TableCell>
+                                                    <TableCell className="py-3 pr-5"><Badge variant="outline" className="h-5 text-[9px] font-bold uppercase">{sv.status}</Badge></TableCell>
+                                                </TableRow>
+                                            ))}
+                                            {auditData.inspections.map(i => (
+                                                <TableRow key={i.id} className="border-b border-gray-100/80 hover:bg-[#f8fbf9] transition-colors">
+                                                    <TableCell className="py-3 pl-4 text-xs text-gray-600">{formatSafeDate(i.date, 'MMM dd, yyyy')}</TableCell>
+                                                    <TableCell className="py-3 text-[10px] font-bold uppercase text-green-600">Audit/Inspection</TableCell>
+                                                    <TableCell className="py-3 text-xs sm:text-sm font-bold">{i.title}</TableCell>
+                                                    <TableCell className="py-3 text-xs text-gray-500">{i.inspectors.map(ins => ins.displayName).join(', ')}</TableCell>
+                                                    <TableCell className="py-3 pr-5"><Badge className={cn("h-5 text-[9px] font-bold uppercase", statusStyles[i.status])}>{i.status}</Badge></TableCell>
+                                                </TableRow>
+                                            ))}
+                                        </TableBody>
+                                    </Table>
+                                </div>
+                            ) : (
+                                <div className="p-8 text-center text-xs text-gray-500">No field activity logged.</div>
+                            )}
+                        </CardContent>
+                    </Card>
                 </section>
 
                 {/* 6. General Tasks Section */}
                 <section>
-                    <div className="flex items-center gap-2 mb-3 border-b border-primary/20 pb-1">
-                        <Activity className="h-5 w-5 text-primary" />
-                        <h3 className="text-sm font-black uppercase tracking-widest text-primary">General Service Tasks</h3>
-                    </div>
-                    {auditData?.generalTasks && auditData.generalTasks.length > 0 ? (
-                        <div className="rounded-md border overflow-hidden">
-                            <Table>
-                                <TableHeader className="bg-muted/50">
-                                    <TableRow>
-                                        <TableHead>Due Date</TableHead>
-                                        <TableHead>Task Title</TableHead>
-                                        <TableHead>Priority</TableHead>
-                                        <TableHead>Team</TableHead>
-                                        <TableHead>Status</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {auditData.generalTasks.map(gt => (
-                                        <TableRow key={gt.id}>
-                                            <TableCell className="text-xs">{formatSafeDate(gt.dueDate, 'MMM dd, yyyy')}</TableCell>
-                                            <TableCell className="font-bold text-sm">{gt.title}</TableCell>
-                                            <TableCell><Badge variant="outline" className="h-5 text-[8px] font-black uppercase">{gt.priority}</Badge></TableCell>
-                                            <TableCell className="text-[10px] italic">{gt.members?.map(m => m.displayName).join(', ') || 'N/A'}</TableCell>
-                                            <TableCell><Badge className={cn("h-5 text-[8px] font-black uppercase", statusStyles[gt.status])}>{gt.status}</Badge></TableCell>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
-                        </div>
-                    ) : (
-                        <div className="p-8 text-center bg-muted/5 rounded-lg border border-dashed text-xs text-muted-foreground">No general tasks recorded in this period.</div>
-                    )}
+                    <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                        <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+                            <CardTitle className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                                <div className="p-1.5 rounded-lg bg-emerald-50 text-[#52ab76]">
+                                    <Activity className="h-4 w-4" />
+                                </div>
+                                General Service Tasks
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent className="p-0">
+                            {auditData?.generalTasks && auditData.generalTasks.length > 0 ? (
+                                <div className="overflow-x-auto">
+                                    <Table>
+                                        <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
+                                            <TableRow className="hover:bg-transparent border-none">
+                                                <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 pl-4">Due Date</TableHead>
+                                                <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Task Title</TableHead>
+                                                <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Priority</TableHead>
+                                                <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Team</TableHead>
+                                                <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 pr-5">Status</TableHead>
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                            {auditData.generalTasks.map(gt => (
+                                                <TableRow key={gt.id} className="border-b border-gray-100/80 hover:bg-[#f8fbf9] transition-colors">
+                                                    <TableCell className="py-3 pl-4 text-xs text-gray-600">{formatSafeDate(gt.dueDate, 'MMM dd, yyyy')}</TableCell>
+                                                    <TableCell className="py-3 font-bold text-xs sm:text-sm">{gt.title}</TableCell>
+                                                    <TableCell className="py-3"><Badge variant="outline" className="h-5 text-[9px] font-bold uppercase">{gt.priority}</Badge></TableCell>
+                                                    <TableCell className="py-3 text-xs text-gray-500">{gt.members?.map(m => m.displayName).join(', ') || 'N/A'}</TableCell>
+                                                    <TableCell className="py-3 pr-5"><Badge className={cn("h-5 text-[9px] font-bold uppercase", statusStyles[gt.status])}>{gt.status}</Badge></TableCell>
+                                                </TableRow>
+                                            ))}
+                                        </TableBody>
+                                    </Table>
+                                </div>
+                            ) : (
+                                <div className="p-8 text-center text-xs text-gray-500">No general tasks recorded in this period.</div>
+                            )}
+                        </CardContent>
+                    </Card>
                 </section>
 
                 {/* 7. Procurement Section */}
                 <section>
-                    <div className="flex items-center gap-2 mb-3 border-b border-primary/20 pb-1">
-                        <ShoppingCart className="h-5 w-5 text-primary" />
-                        <h3 className="text-sm font-black uppercase tracking-widest text-primary">Associated Procurement Requests</h3>
-                    </div>
-                    {auditData?.purchaseRequests && auditData.purchaseRequests.length > 0 ? (
-                        <div className="rounded-md border overflow-hidden">
-                            <Table>
-                                <TableHeader className="bg-muted/50">
-                                    <TableRow>
-                                        <TableHead>Request Date</TableHead>
-                                        <TableHead>Description</TableHead>
-                                        <TableHead>Requested By</TableHead>
-                                        <TableHead>Status</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {auditData.purchaseRequests.map(pr => (
-                                        <TableRow key={pr.id}>
-                                            <TableCell className="text-xs">{formatSafeDate(pr.createdAt, 'MMM dd, yyyy')}</TableCell>
-                                            <TableCell className="font-bold text-sm">{pr.title}</TableCell>
-                                            <TableCell className="text-xs">{pr.requestedByName}</TableCell>
-                                            <TableCell><Badge variant="outline" className={cn("h-5 text-[8px] font-black uppercase", pr.status === 'Rejected' ? "bg-red-50 text-red-700" : "")}>{pr.status}</Badge></TableCell>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
-                        </div>
-                    ) : (
-                        <div className="p-8 text-center bg-muted/5 rounded-lg border border-dashed text-xs text-muted-foreground">No procurement transactions recorded.</div>
-                    )}
+                    <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+                        <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
+                            <CardTitle className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                                <div className="p-1.5 rounded-lg bg-emerald-50 text-[#52ab76]">
+                                    <ShoppingCart className="h-4 w-4" />
+                                </div>
+                                Associated Procurement Requests
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent className="p-0">
+                            {auditData?.purchaseRequests && auditData.purchaseRequests.length > 0 ? (
+                                <div className="overflow-x-auto">
+                                    <Table>
+                                        <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
+                                            <TableRow className="hover:bg-transparent border-none">
+                                                <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 pl-4">Request Date</TableHead>
+                                                <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Description</TableHead>
+                                                <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Requested By</TableHead>
+                                                <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 pr-5">Status</TableHead>
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                            {auditData.purchaseRequests.map(pr => (
+                                                <TableRow key={pr.id} className="border-b border-gray-100/80 hover:bg-[#f8fbf9] transition-colors">
+                                                    <TableCell className="py-3 pl-4 text-xs text-gray-600">{formatSafeDate(pr.createdAt, 'MMM dd, yyyy')}</TableCell>
+                                                    <TableCell className="py-3 font-bold text-xs sm:text-sm">{pr.title}</TableCell>
+                                                    <TableCell className="py-3 text-xs text-gray-600">{pr.requestedByName}</TableCell>
+                                                    <TableCell className="py-3 pr-5"><Badge variant="outline" className={cn("h-5 text-[9px] font-bold uppercase", pr.status === 'Rejected' ? "bg-red-50 text-red-700" : "")}>{pr.status}</Badge></TableCell>
+                                                </TableRow>
+                                            ))}
+                                        </TableBody>
+                                    </Table>
+                                </div>
+                            ) : (
+                                <div className="p-8 text-center text-xs text-gray-500">No procurement transactions recorded.</div>
+                            )}
+                        </CardContent>
+                    </Card>
                 </section>
             </div>
 

@@ -598,6 +598,13 @@ export class CrestApiClient {
             ? Math.min(100, Math.max(0, Math.round((doneTasks / totalTasks) * 100)))
             : 0;
 
+      const membersArr = safeArray(o.members);
+      const leadMember = membersArr.find(
+        (m: any) => String(m?.role || '').toLowerCase() === 'lead'
+      );
+      const leadName = cleanStr(leadMember?.displayName) || cleanStr(leadMember?.email) || null;
+      const leadPhotoUrl = cleanStr(leadMember?.photoURL) || null;
+
       results.push({
         id: o.id,
         name: o.name || 'Project',
@@ -608,6 +615,8 @@ export class CrestApiClient {
         workScopes: scopes,
         groupWorkLogs,
         progressPercent,
+        leadName,
+        leadPhotoUrl,
       });
     }
 
@@ -1097,6 +1106,21 @@ export class CrestApiClient {
       notes,
     });
     if (!res.ok) throw new Error(res.json?.error || 'Failed to update site details');
+  }
+
+  async updateSiteDeviceCredentials(
+    siteId: string,
+    subcollection: 'nvrs' | 'cameras' | 'otherDevices',
+    deviceId: string,
+    username: string,
+    password: string
+  ): Promise<void> {
+    const res = await this.request(
+      'PATCH',
+      `/api/db/siteDetails/${siteId}/${subcollection}/${deviceId}`,
+      { username, password }
+    );
+    if (!res.ok) throw new Error(res.json?.error || 'Failed to update credentials');
   }
 
   async getNotifications(userId: string): Promise<AppNotificationItem[]> {

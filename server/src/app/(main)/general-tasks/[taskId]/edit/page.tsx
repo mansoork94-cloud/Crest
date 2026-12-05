@@ -34,6 +34,7 @@ import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { GeneralTask, TaskPriority, TaskStatus, UserProfile, Client } from '@/lib/types';
 import { useEffect, useMemo, useState } from 'react';
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
 import { Skeleton as SkeletonUI } from '@/components/ui/skeleton';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import { useProjects } from '@/context/projects-context';
@@ -258,16 +259,8 @@ export default function EditGeneralTaskPage() {
 
   if (isLoading) {
       return (
-        <div className="space-y-5 p-3 sm:p-5 max-w-4xl mx-auto">
-          <Button 
-            variant="ghost" 
-            size="sm" 
-            onClick={() => router.back()} 
-            className="text-gray-600 hover:text-[#52ab76] font-semibold gap-1.5 hover:bg-emerald-50 rounded-lg h-8 px-2.5 transition-colors mb-2"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Back to General Tasks
-          </Button>
+        <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+          <SkeletonUI className="h-24 w-full rounded-2xl" />
           <Card className="rounded-xl border border-gray-100 shadow-sm bg-white overflow-hidden">
             <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-4 px-5 sm:px-6">
               <SkeletonUI className="h-7 w-48 rounded-md" />
@@ -284,45 +277,74 @@ export default function EditGeneralTaskPage() {
   }
 
   if (!task || !canAccess) {
-      return <div className="p-8 text-center text-xs text-gray-500">Task not found or access denied.</div>;
+      return (
+        <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+          <PageHeroBanner
+            title="General Task Unavailable"
+            subtitle="Task not found or access denied."
+            icon={<CheckSquare className="h-5 w-5" />}
+            actions={
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => router.back()}
+                className="rounded-xl h-9 px-3.5 text-xs font-bold bg-white/10 hover:bg-white/20 text-white hover:text-white border-white/20"
+              >
+                <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+                Back to General Tasks
+              </Button>
+            }
+          />
+          <Card className="rounded-xl border border-gray-100 shadow-sm bg-white p-8 text-center text-xs text-gray-500">
+            Task not found or access denied.
+          </Card>
+        </div>
+      );
   }
 
   const isTimeInEditable = !isReadOnly && (status === 'In Progress' || status === 'Done');
   const isTimeOutEditable = !isReadOnly && (status === 'Done');
 
   return (
-    <div className="space-y-5 pb-12 max-w-4xl mx-auto p-3 sm:p-5">
-      {/* Top Navigation */}
-      <div>
-        <Button 
-          variant="ghost" 
-          size="sm" 
-          onClick={() => router.back()} 
-          className="text-gray-600 hover:text-[#52ab76] font-semibold gap-1.5 hover:bg-emerald-50 rounded-lg h-8 px-2.5 transition-colors mb-2"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back to General Tasks
-        </Button>
-      </div>
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+      <PageHeroBanner
+        title={isReadOnly ? `View Task: ${task.title}` : `Edit Task: ${task.title}`}
+        subtitle={isReadOnly ? 'Viewing task details as assistant or viewer.' : 'Update task specifications, priorities, timings, and team assignments.'}
+        badge={task.status}
+        icon={<CheckSquare className="h-5 w-5" />}
+        actions={
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => router.back()}
+            className="rounded-xl h-9 px-3.5 text-xs font-bold bg-white/10 hover:bg-white/20 text-white hover:text-white border-white/20"
+          >
+            <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+            Back to General Tasks
+          </Button>
+        }
+      />
 
+      <div className={cn('grid grid-cols-1 gap-5 items-start', isManagerOrAdmin && 'lg:grid-cols-12')}>
+        <div className={cn(isManagerOrAdmin ? 'lg:col-span-8' : 'lg:col-span-12')}>
       <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
           <Card className="rounded-xl border border-gray-100 shadow-sm bg-white overflow-hidden">
-            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-4 px-5 sm:px-6">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3 px-4 sm:px-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
-                  <CardTitle className="text-xl font-bold text-gray-900 tracking-tight flex items-center gap-2">
+                  <CardTitle className="text-sm font-bold text-gray-900 tracking-tight flex items-center gap-2">
                     <div className="p-1.5 rounded-lg bg-emerald-50 text-[#52ab76]">
-                      <CheckSquare className="h-4.5 w-4.5" />
+                      <CheckSquare className="h-4 w-4" />
                     </div>
-                    {isReadOnly ? 'View General Task' : 'Edit General Task'}
+                    {isReadOnly ? 'Task Overview' : 'Task Configuration'}
                   </CardTitle>
-                  <CardDescription className="text-xs text-gray-500 mt-1">
+                  <CardDescription className="text-[11px] text-gray-500 mt-0.5">
                     {isReadOnly ? 'Viewing task details as assistant or viewer.' : `Update details for ${task.title}.`}
                   </CardDescription>
                 </div>
                 {task.createdAt && (
-                  <div className="text-right text-xs text-gray-500 flex items-center gap-1.5">
+                  <div className="text-right text-[11px] text-gray-500 flex items-center gap-1.5">
                     <Calendar className="h-3.5 w-3.5 text-gray-400" />
                     <span>Created: {format(new Date(task.createdAt), 'MMM dd, yyyy')}</span>
                   </div>
@@ -330,15 +352,15 @@ export default function EditGeneralTaskPage() {
               </div>
             </CardHeader>
 
-            <CardContent className="p-5 sm:p-6 space-y-6">
+            <CardContent className="p-4 sm:p-5 space-y-4">
               {/* Section 1: Overview & Client Details */}
-              <div className="space-y-4">
-                <div className="flex items-center gap-2 pb-2 border-b border-gray-100">
-                  <Building2 className="h-4 w-4 text-[#52ab76]" />
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#2e5b3e]">1. Overview & Client Specifications</h3>
+              <div className="space-y-3">
+                <div className="flex items-center gap-2 pb-1.5 border-b border-gray-100">
+                  <Building2 className="h-3.5 w-3.5 text-[#52ab76]" />
+                  <h3 className="text-[11px] font-bold uppercase tracking-wider text-[#2e5b3e]">1. Overview & Client Specifications</h3>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <FormField
                     control={form.control}
                     name="title"
@@ -473,13 +495,13 @@ export default function EditGeneralTaskPage() {
               </div>
 
               {/* Section 2: Schedule & Priority Configuration */}
-              <div className="space-y-4">
-                <div className="flex items-center gap-2 pb-2 border-b border-gray-100">
-                  <Calendar className="h-4 w-4 text-[#52ab76]" />
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#2e5b3e]">2. Schedule & Priority Configuration</h3>
+              <div className="space-y-3">
+                <div className="flex items-center gap-2 pb-1.5 border-b border-gray-100">
+                  <Calendar className="h-3.5 w-3.5 text-[#52ab76]" />
+                  <h3 className="text-[11px] font-bold uppercase tracking-wider text-[#2e5b3e]">2. Schedule & Priority</h3>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                   <FormField
                     control={form.control}
                     name="status"
@@ -590,7 +612,7 @@ export default function EditGeneralTaskPage() {
                     control={form.control}
                     name="assistanceUids"
                     render={({ field }) => (
-                      <FormItem className="md:col-span-2">
+                      <FormItem className="col-span-2 md:col-span-4">
                         <FormLabel className="text-xs font-semibold text-gray-700">Assistance Staff (Optional)</FormLabel>
                         <FormControl>
                           <MultiSelect
@@ -610,13 +632,13 @@ export default function EditGeneralTaskPage() {
               </div>
 
               {/* Section 3: Timing & Task Details */}
-              <div className="space-y-4">
-                <div className="flex items-center gap-2 pb-2 border-b border-gray-100">
-                  <Clock className="h-4 w-4 text-[#52ab76]" />
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#2e5b3e]">3. Timing & Task Details</h3>
+              <div className="space-y-3">
+                <div className="flex items-center gap-2 pb-1.5 border-b border-gray-100">
+                  <Clock className="h-3.5 w-3.5 text-[#52ab76]" />
+                  <h3 className="text-[11px] font-bold uppercase tracking-wider text-[#2e5b3e]">3. Timing & Details</h3>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <FormField
                     control={form.control}
                     name="timeIn"
@@ -672,7 +694,7 @@ export default function EditGeneralTaskPage() {
                     <FormItem>
                       <FormLabel className="text-xs font-semibold text-gray-700">Description *</FormLabel>
                       <FormControl>
-                        <Textarea placeholder="Please provide details about the task..." {...field} rows={5} className="text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500" disabled={isReadOnly} />
+                        <Textarea placeholder="Please provide details about the task..." {...field} rows={3} className="text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500" disabled={isReadOnly} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -707,8 +729,14 @@ export default function EditGeneralTaskPage() {
           </Card>
         </form>
       </Form>
+        </div>
 
-      {isManagerOrAdmin && <GeneralTaskMembers task={task} />}
+        {isManagerOrAdmin && (
+          <div className="lg:col-span-4">
+            <GeneralTaskMembers task={task} />
+          </div>
+        )}
+      </div>
     </div>
   );
 }

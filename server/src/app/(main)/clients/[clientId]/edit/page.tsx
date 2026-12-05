@@ -17,6 +17,7 @@ import {
 import { useFirestore, updateDocumentNonBlocking, useDoc, useMemoFirebase, useAuth, useCollection } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
 import { useEffect, useState, useMemo } from 'react';
+import { PageHeroBanner } from '@/components/layout/page-hero-banner';
 import type { Client } from '@/lib/types';
 import { useParams, useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
@@ -267,10 +268,10 @@ export default function EditClientPage() {
 
   if (isLoading) {
     return (
-      <div className="max-w-5xl mx-auto space-y-6">
-        <Skeleton className="h-10 w-36 rounded-xl" />
-        <Card className="rounded-2xl">
-          <CardHeader><Skeleton className="h-7 w-48" /></CardHeader>
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <Skeleton className="h-24 w-full rounded-2xl" />
+        <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+          <CardHeader className="bg-[#fafcfb] border-b border-gray-100"><Skeleton className="h-7 w-48" /></CardHeader>
           <CardContent className="space-y-4 p-6">
             <Skeleton className="h-10 w-full rounded-xl" />
             <Skeleton className="h-10 w-full rounded-xl" />
@@ -283,58 +284,63 @@ export default function EditClientPage() {
 
   if (!client) {
     return (
-      <div className="max-w-5xl mx-auto text-center py-12 space-y-4">
-        <h2 className="text-xl font-bold">Client Not Found</h2>
-        <Button asChild variant="outline" className="rounded-xl">
-          <Link href="/clients">Return to Clients List</Link>
-        </Button>
+      <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <PageHeroBanner
+          title="Client Not Found"
+          subtitle="The requested client record could not be located."
+          icon={<Building2 className="h-5 w-5" />}
+          actions={
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="rounded-xl h-9 px-3.5 text-xs font-bold bg-white/10 hover:bg-white/20 text-white hover:text-white border-white/20"
+            >
+              <Link href="/clients">
+                <ArrowLeft className="mr-1.5 h-3.5 w-3.5" /> Return to Clients List
+              </Link>
+            </Button>
+          }
+        />
+        <Card className="rounded-xl border border-gray-100 shadow-sm bg-white p-8 text-center">
+          <h2 className="text-lg font-bold text-gray-900">Client Not Found</h2>
+        </Card>
       </div>
     );
   }
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6 pb-12">
-      {/* Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <Button 
-            variant="outline" 
-            size="icon" 
-            onClick={() => router.back()} 
-            className="h-10 w-10 rounded-xl hover:bg-muted transition-colors shrink-0"
+    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+      <PageHeroBanner
+        title={`Edit Client: ${client.name}`}
+        subtitle={`Update client contact details, organization profile, and classification for ${client.name}.`}
+        badge={status || 'Open'}
+        icon={<Building2 className="h-5 w-5" />}
+        actions={
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => router.back()}
+            className="rounded-xl h-9 px-3.5 text-xs font-bold bg-white/10 hover:bg-white/20 text-white hover:text-white border-white/20"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+            Back to Clients
           </Button>
-          <div>
-            <div className="flex items-center gap-2.5">
-              <h1 className="text-2xl sm:text-3xl font-headline font-bold tracking-tight">Edit Client</h1>
-              <Badge 
-                variant={isOpen ? 'default' : 'destructive'} 
-                className="gap-1 px-2.5 py-0.5 h-6 uppercase font-black text-[10px] tracking-wider rounded-full shadow-sm"
-              >
-                {isOpen ? <CheckCircle2 className="h-3 w-3" /> : <Ban className="h-3 w-3" />}
-                {status || 'Open'}
-              </Badge>
-            </div>
-            <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-              Update client contact details, organization profile, and classification for {client.name}.
-            </p>
-          </div>
-        </div>
-      </div>
+        }
+      />
 
       <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
           {/* Card 1: Primary Contact Information */}
-          <Card className="shadow-sm border-border/80 rounded-2xl overflow-hidden">
-            <CardHeader className="bg-muted/30 border-b border-border/60 py-4 px-6">
+          <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-5 sm:px-6">
               <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-xl bg-primary/10 text-primary">
+                <div className="p-1.5 rounded-lg bg-emerald-50 text-[#52ab76]">
                   <User className="h-4 w-4" />
                 </div>
                 <div>
-                  <CardTitle className="text-base font-semibold">Client & Contact Profile</CardTitle>
-                  <CardDescription className="text-xs">Primary contact details and representative.</CardDescription>
+                  <CardTitle className="text-base font-bold text-gray-900">Client &amp; Contact Profile</CardTitle>
+                  <CardDescription className="text-xs text-gray-500">Primary contact details and representative.</CardDescription>
                 </div>
               </div>
             </CardHeader>
@@ -412,15 +418,15 @@ export default function EditClientPage() {
           </Card>
 
           {/* Card 2: Company & Location Information */}
-          <Card className="shadow-sm border-border/80 rounded-2xl overflow-hidden">
-            <CardHeader className="bg-muted/30 border-b border-border/60 py-4 px-6">
+          <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-5 sm:px-6">
               <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-xl bg-blue-500/10 text-blue-500">
+                <div className="p-1.5 rounded-lg bg-blue-50 text-blue-600">
                   <Building2 className="h-4 w-4" />
                 </div>
                 <div>
-                  <CardTitle className="text-base font-semibold">Organization & Location Details</CardTitle>
-                  <CardDescription className="text-xs">Company affiliation and geographical details.</CardDescription>
+                  <CardTitle className="text-base font-bold text-gray-900">Organization &amp; Location Details</CardTitle>
+                  <CardDescription className="text-xs text-gray-500">Company affiliation and geographical details.</CardDescription>
                 </div>
               </div>
             </CardHeader>
@@ -568,15 +574,15 @@ export default function EditClientPage() {
           </Card>
 
           {/* Card 3: Account Classification & Settings */}
-          <Card className="shadow-sm border-border/80 rounded-2xl overflow-hidden">
-            <CardHeader className="bg-muted/30 border-b border-border/60 py-4 px-6">
+          <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-5 sm:px-6">
               <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-xl bg-amber-500/10 text-amber-500">
+                <div className="p-1.5 rounded-lg bg-amber-50 text-amber-600">
                   <ShieldCheck className="h-4 w-4" />
                 </div>
                 <div>
-                  <CardTitle className="text-base font-semibold">Account Settings & Classification</CardTitle>
-                  <CardDescription className="text-xs">ADMCC compliance and account status configuration.</CardDescription>
+                  <CardTitle className="text-base font-bold text-gray-900">Account Settings &amp; Classification</CardTitle>
+                  <CardDescription className="text-xs text-gray-500">ADMCC compliance and account status configuration.</CardDescription>
                 </div>
               </div>
             </CardHeader>
@@ -677,21 +683,21 @@ export default function EditClientPage() {
             </CardContent>
             
             {/* Footer Action Buttons */}
-            <CardFooter className="bg-muted/20 border-t border-border/60 py-4 px-6 flex items-center justify-between">
+            <CardFooter className="bg-[#fafcfb] border-t border-gray-100 py-3.5 px-5 sm:px-6 flex items-center justify-between">
               <Button 
                 type="button" 
-                variant="ghost" 
+                variant="outline" 
                 onClick={() => router.back()} 
-                className="rounded-xl text-muted-foreground hover:text-foreground"
+                className="rounded-lg h-9 text-xs font-semibold border-gray-200"
               >
                 Cancel
               </Button>
               <Button 
                 type="submit" 
                 disabled={form.formState.isSubmitting}
-                className="rounded-xl px-6 h-10 font-semibold shadow-md shadow-primary/20 transition-all hover:scale-[1.02] active:scale-[0.98]"
+                className="rounded-lg px-5 h-9 text-xs font-bold bg-[#52ab76] hover:bg-[#439663] text-white shadow-xs transition-all"
               >
-                {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {form.formState.isSubmitting && <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />}
                 {form.formState.isSubmitting ? 'Saving Progress...' : 'Save Changes'}
               </Button>
             </CardFooter>
