@@ -7,6 +7,7 @@ import { notifyAdminsOnUserModuleChange } from '@/lib/admin-update-notifications
 import { syncScheduleAssignmentsToModules } from '@/lib/schedule-assignment-sync';
 import { checkHolidayCheckInBlock } from '@/lib/holiday-checkin-guard';
 import { syncUserToBranchDevices } from '@/lib/zkteco-adms';
+import { publishRealtimeEvent } from '@/lib/realtime-bus';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,7 +17,57 @@ export async function GET(
 ) {
   try {
     const { collection } = await params;
-    const items = await DataService.getCollection(collection);
+    let items: any[] = await DataService.getCollection(collection);
+
+    if (collection.toLowerCase() === 'projects' && Array.isArray(items) && items.length > 0) {
+      try {
+        const schedules: any[] = await DataService.getCollection('schedules');
+        const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date());
+        const scheduledProjectIds = new Set<string>();
+        const scheduledSiteIds = new Set<string>();
+
+        for (const s of schedules || []) {
+          if (String(s?.date || '').slice(0, 10) !== todayStr) continue;
+          let assignments = s?.assignments;
+          if (typeof assignments === 'string') {
+            try { assignments = JSON.parse(assignments); } catch { assignments = null; }
+          }
+          if (!assignments || typeof assignments !== 'object') continue;
+
+          if (assignments.projects && typeof assignments.projects === 'object') {
+            for (const [projId, uids] of Object.entries(assignments.projects)) {
+              if (Array.isArray(uids) && uids.length > 0) {
+                scheduledProjectIds.add(String(projId));
+              }
+            }
+          }
+          if (assignments.projectSites && typeof assignments.projectSites === 'object') {
+            for (const [siteId, uids] of Object.entries(assignments.projectSites)) {
+              if (Array.isArray(uids) && uids.length > 0) {
+                scheduledSiteIds.add(String(siteId));
+              }
+            }
+          }
+        }
+
+        items = items.map((proj: any) => {
+          let isScheduledToday = scheduledProjectIds.has(String(proj?.id || ''));
+          if (!isScheduledToday && scheduledSiteIds.size > 0) {
+            let sites = proj?.projectSites;
+            if (typeof sites === 'string') {
+              try { sites = JSON.parse(sites); } catch { sites = []; }
+            }
+            if (Array.isArray(sites)) {
+              isScheduledToday = sites.some((site: any) => scheduledSiteIds.has(String(site?.id || '')));
+            }
+          }
+          return { ...proj, isScheduledToday };
+        });
+      } catch (schedErr) {
+        console.warn('Could not attach isScheduledToday to projects:', schedErr);
+      }
+    }
+
     return NextResponse.json(
       { data: items },
       { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' } }
@@ -85,6 +136,7 @@ export async function POST(
         patchBody: body,
       }).catch(() => {});
     }
+    publishRealtimeEvent(collection, (created as any)?.id, 'create');
     return NextResponse.json({ data: created, zktecoQueued }, { status: 201 });
   } catch (error: any) {
     console.error(`Error creating document in ${collection}:`, error);

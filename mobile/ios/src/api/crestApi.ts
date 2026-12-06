@@ -617,6 +617,7 @@ export class CrestApiClient {
         progressPercent,
         leadName,
         leadPhotoUrl,
+        isScheduledToday: Boolean(o.isScheduledToday),
       });
     }
 

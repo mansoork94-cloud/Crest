@@ -384,7 +384,8 @@ class CrestApiClient(context: Context) {
                     groupWorkLogs = groupLogs.sortedByDescending { it.date },
                     progressPercent = progress,
                     leadName = leadName,
-                    leadPhotoUrl = leadPhotoUrl
+                    leadPhotoUrl = leadPhotoUrl,
+                    isScheduledToday = o.optBoolean("isScheduledToday", false)
                 )
             )
         }

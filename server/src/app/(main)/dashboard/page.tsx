@@ -662,6 +662,7 @@ export default function DashboardPage() {
           clientName: p.clientName,
           progress: p.progress || 0,
         }))}
+        allProjects={projects || []}
         allProjectsCount={projects?.length || 0}
         troubleshootings={troubleshootings || []}
         generalTasks={generalTasks || []}

@@ -467,8 +467,41 @@ export function ProjectsScreen({
                       );
                     })() : null}
                   </View>
-                  <View style={styles.catPill}>
-                    <Text style={styles.catPillText}>{project.category}</Text>
+                  <View style={{ alignItems: 'flex-end', gap: 4 }}>
+                    {project.isScheduledToday ? (
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 4,
+                          backgroundColor: '#D1FAE5',
+                          borderRadius: 20,
+                          paddingHorizontal: 8,
+                          paddingVertical: 3,
+                        }}
+                      >
+                        <View
+                          style={{
+                            width: 6,
+                            height: 6,
+                            borderRadius: 3,
+                            backgroundColor: '#10B981',
+                          }}
+                        />
+                        <Text
+                          style={{
+                            fontSize: 10,
+                            fontWeight: '800',
+                            color: '#065F46',
+                          }}
+                        >
+                          Progress
+                        </Text>
+                      </View>
+                    ) : null}
+                    <View style={styles.catPill}>
+                      <Text style={styles.catPillText}>{project.category}</Text>
+                    </View>
                   </View>
                 </View>
 

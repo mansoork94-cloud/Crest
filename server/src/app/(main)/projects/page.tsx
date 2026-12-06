@@ -32,7 +32,7 @@ import { CreateProjectDialog } from '@/components/projects/create-project-dialog
 import { Progress } from '@/components/ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { collection, doc } from 'firebase/firestore';
-import type { ProjectHandover, UserProfile, Project } from '@/lib/types';
+import type { ProjectHandover, UserProfile, Project, Schedule } from '@/lib/types';
 import { Input } from '@/components/ui/input';
 import { useRouter } from 'next/navigation';
 import { format } from 'date-fns';
@@ -117,6 +117,49 @@ export default function ProjectsPage() {
     return collection(firestore, 'users');
   }, [firestore]);
   const { data: allUsers, isLoading: isAllUsersLoading } = useCollection<UserProfile>(usersCollection);
+
+  const schedulesCollection = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'schedules');
+  }, [firestore]);
+  const { data: allSchedules } = useCollection<Schedule>(schedulesCollection);
+
+  const scheduledTodayProjectIds = useMemo(() => {
+    const todayStr = format(new Date(), 'yyyy-MM-dd');
+    const scheduledProjIds = new Set<string>();
+    const scheduledSiteIds = new Set<string>();
+
+    (allSchedules || []).forEach((s: any) => {
+      if (String(s?.date || '').slice(0, 10) !== todayStr) return;
+      let assignments = s?.assignments;
+      if (typeof assignments === 'string') {
+        try { assignments = JSON.parse(assignments); } catch { assignments = null; }
+      }
+      if (!assignments || typeof assignments !== 'object') return;
+
+      if (assignments.projects && typeof assignments.projects === 'object') {
+        Object.entries(assignments.projects).forEach(([projId, uids]) => {
+          if (Array.isArray(uids) && uids.length > 0) scheduledProjIds.add(String(projId));
+        });
+      }
+      if (assignments.projectSites && typeof assignments.projectSites === 'object') {
+        Object.entries(assignments.projectSites).forEach(([siteId, uids]) => {
+          if (Array.isArray(uids) && uids.length > 0) scheduledSiteIds.add(String(siteId));
+        });
+      }
+    });
+
+    if (scheduledSiteIds.size > 0) {
+      projects.forEach((p: any) => {
+        const sites = Array.isArray(p?.projectSites) ? p.projectSites : [];
+        if (sites.some((site: any) => scheduledSiteIds.has(String(site?.id || '')))) {
+          scheduledProjIds.add(String(p.id));
+        }
+      });
+    }
+
+    return scheduledProjIds;
+  }, [allSchedules, projects]);
 
   const isAdmin = profile?.role === 'admin';
   const isManager = profile?.role === 'manager';
@@ -362,6 +405,9 @@ export default function ProjectsPage() {
                   }
 
                   const initialLetter = project.name ? project.name.charAt(0).toUpperCase() : 'P';
+                  const isScheduledToday =
+                    scheduledTodayProjectIds.has(String(project.id)) ||
+                    Boolean((project as any).isScheduledToday);
 
                   return (
                       <TableRow 
@@ -374,10 +420,21 @@ export default function ProjectsPage() {
                                 <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-[#52ab76] to-[#2e5b3e] text-white font-bold flex items-center justify-center text-xs shadow-xs shrink-0">
                                   {initialLetter}
                                 </div>
-                                <div>
-                                  <span className="font-bold text-xs sm:text-sm text-gray-900 group-hover:text-[#52ab76] transition-colors block">
-                                    {project.name}
-                                  </span>
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <span className="font-bold text-xs sm:text-sm text-gray-900 group-hover:text-[#52ab76] transition-colors">
+                                      {project.name}
+                                    </span>
+                                    {isScheduledToday && (
+                                      <span
+                                        title="Scheduled on today's roster"
+                                        className="inline-flex items-center gap-1 rounded-full bg-emerald-100 border border-emerald-300/80 px-2 py-0.5 text-[10px] font-bold text-emerald-800 shrink-0"
+                                      >
+                                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                        Progress
+                                      </span>
+                                    )}
+                                  </div>
                                   {project.category && (
                                     <span className="text-[10px] text-gray-400 md:hidden block">
                                       {project.category}

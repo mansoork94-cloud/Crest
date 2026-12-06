@@ -220,6 +220,7 @@ export interface ProjectItem {
   progressPercent: number;
   leadName?: string | null;
   leadPhotoUrl?: string | null;
+  isScheduledToday?: boolean;
 }
 
 export interface SiteVisitItem {

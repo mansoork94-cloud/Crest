@@ -1918,7 +1918,7 @@ function AttendancePageInner() {
               <div className="h-10 w-10 rounded-xl bg-white/15 border border-white/15 flex items-center justify-center shrink-0 text-white">
                 <Send className="h-4.5 w-4.5" />
               </div>
-              <DialogHeader className="text-left space-y-0.5 p-0">
+              <DialogHeader className="text-left space-y-0.5 m-0 p-0 pr-0 bg-none">
                 <DialogTitle className="text-base font-bold text-white leading-tight">
                   Submit Request
                 </DialogTitle>

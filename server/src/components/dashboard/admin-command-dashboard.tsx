@@ -148,6 +148,7 @@ export interface AdminCommandDashboardProps {
     clientName?: string;
     progress: number;
   }>;
+  allProjects?: any[];
   allProjectsCount: number;
   troubleshootings: Troubleshooting[];
   generalTasks: GeneralTask[];
@@ -181,6 +182,7 @@ export function AdminCommandDashboard({
   allUsers,
   schedules,
   activeProjectsList,
+  allProjects = [],
   allProjectsCount,
   troubleshootings,
   generalTasks,
@@ -251,7 +253,10 @@ export function AdminCommandDashboard({
   const [isReminding, setIsReminding] = useState(false);
   const [reviewingId, setReviewingId] = useState<string | null>(null);
   const [workloadChartMode, setWorkloadChartMode] = useState<'donut' | 'area'>('donut');
+  const [projectChartMode, setProjectChartMode] = useState<'donut' | 'area'>('donut');
   const [pendingFilter, setPendingFilter] = useState<'all' | 'ticket' | 'amc' | 'ts' | 'task' | 'visit' | 'inspect'>('all');
+  const [scheduleDate, setScheduleDate] = useState<string>(() => format(new Date(), 'yyyy-MM-dd'));
+  const [scheduleJobFilter, setScheduleJobFilter] = useState<'all' | 'project' | 'ts' | 'task' | 'ppm' | 'visit' | 'inspect' | 'ticket'>('all');
 
   // Live clock tick every 30s for on-shift durations
   useEffect(() => {
@@ -704,13 +709,351 @@ export function AdminCommandDashboard({
 
   const showFieldKpis = canSeeAmcField && !canManageAttendance;
 
+  // Admin / Manager Daily Scheduled Projects & All Assigned Jobs for `scheduleDate`
+  const scheduledJobsForDay = useMemo(() => {
+    if (!isAdminOrManager) return [];
+
+    const parseJsonSafe = <T,>(val: any, fallback: T): T => {
+      if (val === null || val === undefined) return fallback;
+      if (typeof val === 'string') {
+        try {
+          return JSON.parse(val) as T;
+        } catch {
+          return fallback;
+        }
+      }
+      return val as T;
+    };
+
+    const userNameById = new Map<string, string>();
+    for (const u of allUsers || []) {
+      const id = u.uid || (u as any).id;
+      if (id) {
+        userNameById.set(id, u.displayName || `${u.firstName || ''} ${u.lastName || ''}`.trim() || u.email || id);
+      }
+    }
+
+    const extractUids = (val: any): string[] => {
+      const arr = parseJsonSafe<any[]>(val, []);
+      if (!Array.isArray(arr)) return [];
+      return arr
+        .map((x) => (typeof x === 'string' ? x : x?.uid || x?.id || ''))
+        .filter(Boolean);
+    };
+
+    const matchingSchedule = (schedules || []).find(
+      (s: any) => String(s?.date || '').slice(0, 10) === scheduleDate
+    );
+
+    const assignments = parseJsonSafe<Record<string, Record<string, string[]>>>(matchingSchedule?.assignments, {});
+    const times = parseJsonSafe<Record<string, Record<string, string>>>(matchingSchedule?.times, {});
+    const notes = parseJsonSafe<Record<string, Record<string, string>>>(matchingSchedule?.notes, {});
+
+    const sameDay = (v: any) => typeof v === 'string' && v.trim().startsWith(scheduleDate);
+
+    const jobs: Array<{
+      id: string;
+      kind: 'project' | 'ts' | 'task' | 'ppm' | 'visit' | 'inspect' | 'ticket';
+      badge: string;
+      title: string;
+      subtitle: string;
+      staffNames: string[];
+      time: string | null;
+      note: string | null;
+      status: string;
+      href: string;
+    }> = [];
+
+    const resolveStaff = (categoryKey: string, itemId: string, fallbackUids: string[]): string[] => {
+      const catMap = assignments?.[categoryKey] || {};
+      const hasOverride = Object.prototype.hasOwnProperty.call(catMap, itemId);
+      const uids = hasOverride
+        ? (Array.isArray(catMap[itemId]) ? catMap[itemId] : [])
+        : fallbackUids;
+      return Array.from(new Set(uids))
+        .map((uid) => userNameById.get(uid) || '')
+        .filter(Boolean);
+    };
+
+    // 1. Projects & Multi-Site Projects assigned on scheduleDate
+    const projectMap = new Map<string, any>();
+    for (const p of allProjects || []) {
+      if (p?.id) projectMap.set(p.id, p);
+    }
+    for (const p of activeProjectsList || []) {
+      if (p?.id && !projectMap.has(p.id)) projectMap.set(p.id, p);
+    }
+
+    for (const [projId, rawUids] of Object.entries(assignments?.projects || {})) {
+      const uids = Array.isArray(rawUids) ? rawUids : [];
+      if (uids.length === 0) continue;
+      const proj = projectMap.get(projId);
+      jobs.push({
+        id: `proj-${projId}`,
+        kind: 'project',
+        badge: 'Project',
+        title: proj?.name || 'Project',
+        subtitle: proj?.clientName || proj?.category || '',
+        staffNames: Array.from(new Set(uids)).map((u) => userNameById.get(u) || '').filter(Boolean),
+        time: times?.projects?.[projId] || null,
+        note: notes?.projects?.[projId] || null,
+        status: typeof proj?.progress === 'number' ? `${Math.round(proj.progress)}%` : 'Scheduled',
+        href: `/projects/${projId}`,
+      });
+    }
+
+    for (const [siteId, rawUids] of Object.entries(assignments?.projectSites || {})) {
+      const uids = Array.isArray(rawUids) ? rawUids : [];
+      if (uids.length === 0) continue;
+      let parentProj: any = null;
+      let matchedSite: any = null;
+      for (const p of projectMap.values()) {
+        const sites = parseJsonSafe<any[]>(p?.projectSites, []);
+        const found = sites.find((s: any) => s?.id === siteId);
+        if (found) {
+          parentProj = p;
+          matchedSite = found;
+          break;
+        }
+      }
+      jobs.push({
+        id: `psite-${siteId}`,
+        kind: 'project',
+        badge: 'Project Site',
+        title: parentProj ? `${parentProj.name} • ${matchedSite?.name || 'Site'}` : matchedSite?.name || 'Project Site',
+        subtitle: parentProj?.clientName || '',
+        staffNames: Array.from(new Set(uids)).map((u) => userNameById.get(u) || '').filter(Boolean),
+        time: times?.projectSites?.[siteId] || null,
+        note: notes?.projectSites?.[siteId] || null,
+        status: 'Scheduled',
+        href: parentProj ? `/projects/${parentProj.id}` : '/projects',
+      });
+    }
+
+    // 2. Troubleshooting
+    for (const ts of troubleshootings || []) {
+      const hasOverride = Object.prototype.hasOwnProperty.call(assignments?.troubleshootings || {}, ts.id);
+      const isForDate = sameDay((ts as any).sessionDate) || sameDay(ts.date);
+      if (!hasOverride && !isForDate) continue;
+      const defaultUids = [
+        ...extractUids((ts as any).memberUids),
+        ...extractUids((ts as any).members),
+        ...extractUids((ts as any).assistanceUids),
+      ];
+      const staffNames = resolveStaff('troubleshootings', ts.id, defaultUids);
+      if (hasOverride && staffNames.length === 0) continue;
+      jobs.push({
+        id: `ts-${ts.id}`,
+        kind: 'ts',
+        badge: 'Troubleshooting',
+        title: ts.title || 'Troubleshooting',
+        subtitle: ts.clientName || '',
+        staffNames,
+        time: times?.troubleshootings?.[ts.id] || ts.timeIn || null,
+        note: notes?.troubleshootings?.[ts.id] || null,
+        status: ts.status || 'Pending',
+        href: `/troubleshooting/${ts.id}`,
+      });
+    }
+
+    // 3. General Tasks
+    for (const gt of generalTasks || []) {
+      const hasOverride = Object.prototype.hasOwnProperty.call(assignments?.generalTasks || {}, gt.id);
+      const isForDate = sameDay((gt as any).taskDate) || sameDay(gt.dueDate);
+      if (!hasOverride && !isForDate) continue;
+      const defaultUids = [
+        ...extractUids((gt as any).memberUids),
+        ...extractUids((gt as any).members),
+        ...extractUids((gt as any).assistanceUids),
+      ];
+      const staffNames = resolveStaff('generalTasks', gt.id, defaultUids);
+      if (hasOverride && staffNames.length === 0) continue;
+      jobs.push({
+        id: `gt-${gt.id}`,
+        kind: 'task',
+        badge: 'General Task',
+        title: gt.title || 'General Task',
+        subtitle: (gt as any).clientName || gt.priority || '',
+        staffNames,
+        time: times?.generalTasks?.[gt.id] || (gt as any).timeIn || null,
+        note: notes?.generalTasks?.[gt.id] || null,
+        status: gt.status || 'To-do',
+        href: `/general-tasks/${gt.id}`,
+      });
+    }
+
+    // 4. AMC PPM Visits
+    for (const amc of amcs || []) {
+      const visits = parseJsonSafe<any[]>(amc.ppmVisits, []);
+      for (const v of visits) {
+        if (!v?.id) continue;
+        const hasOverride = Object.prototype.hasOwnProperty.call(assignments?.ppmVisits || {}, v.id);
+        const isForDate = sameDay(v.scheduledDate);
+        if (!hasOverride && !isForDate) continue;
+        const defaultUids = [...extractUids(v.members), ...extractUids(v.technicianUids)];
+        const staffNames = resolveStaff('ppmVisits', v.id, defaultUids);
+        if (hasOverride && staffNames.length === 0) continue;
+        jobs.push({
+          id: `ppm-${v.id}`,
+          kind: 'ppm',
+          badge: 'PPM Visit',
+          title: amc.name || 'PPM Visit',
+          subtitle: amc.clientName || '',
+          staffNames,
+          time: times?.ppmVisits?.[v.id] || null,
+          note: notes?.ppmVisits?.[v.id] || null,
+          status: v.status || 'Scheduled',
+          href: `/amc/${amc.id}`,
+        });
+      }
+    }
+
+    // 5. Site Visits
+    for (const sv of siteVisits || []) {
+      const hasOverride = Object.prototype.hasOwnProperty.call(assignments?.siteVisits || {}, sv.id);
+      const isForDate = sameDay(sv.date);
+      if (!hasOverride && !isForDate) continue;
+      const defaultUids = [...extractUids((sv as any).memberUids), ...extractUids((sv as any).members)];
+      const staffNames = resolveStaff('siteVisits', sv.id, defaultUids);
+      if (hasOverride && staffNames.length === 0) continue;
+      jobs.push({
+        id: `sv-${sv.id}`,
+        kind: 'visit',
+        badge: 'Site Visit',
+        title: sv.title || sv.clientName || 'Site Visit',
+        subtitle: sv.clientName || '',
+        staffNames,
+        time: times?.siteVisits?.[sv.id] || sv.time || null,
+        note: notes?.siteVisits?.[sv.id] || null,
+        status: sv.status || 'Planned',
+        href: '/site-visit',
+      });
+    }
+
+    // 6. Inspections
+    for (const insp of inspections || []) {
+      const hasOverride = Object.prototype.hasOwnProperty.call(assignments?.inspections || {}, insp.id);
+      const isForDate = sameDay(insp.date);
+      if (!hasOverride && !isForDate) continue;
+      const defaultUids = [...extractUids((insp as any).inspectorUids), ...extractUids((insp as any).inspectors)];
+      const staffNames = resolveStaff('inspections', insp.id, defaultUids);
+      if (hasOverride && staffNames.length === 0) continue;
+      jobs.push({
+        id: `insp-${insp.id}`,
+        kind: 'inspect',
+        badge: 'Inspection',
+        title: insp.title || insp.siteName || 'Inspection',
+        subtitle: insp.siteName || '',
+        staffNames,
+        time: times?.inspections?.[insp.id] || null,
+        note: notes?.inspections?.[insp.id] || null,
+        status: insp.status || 'Scheduled',
+        href: `/inspection/${insp.id}`,
+      });
+    }
+
+    // 7. Tickets
+    for (const t of tickets || []) {
+      const hasOverride = Object.prototype.hasOwnProperty.call(assignments?.tickets || {}, t.id);
+      const isForDate = sameDay(t.scheduledDate);
+      if (!hasOverride && !isForDate) continue;
+      const defaultUids = [...extractUids((t as any).assignedToUids), ...extractUids((t as any).assignedTo)];
+      const staffNames = resolveStaff('tickets', t.id, defaultUids);
+      if (hasOverride && staffNames.length === 0) continue;
+      jobs.push({
+        id: `tkt-${t.id}`,
+        kind: 'ticket',
+        badge: 'Ticket',
+        title: t.title || 'Ticket',
+        subtitle: t.clientName || '',
+        staffNames,
+        time: times?.tickets?.[t.id] || null,
+        note: notes?.tickets?.[t.id] || null,
+        status: t.status || 'Open',
+        href: `/tickets/${t.id}`,
+      });
+    }
+
+    return jobs;
+  }, [
+    isAdminOrManager,
+    schedules,
+    scheduleDate,
+    allUsers,
+    allProjects,
+    activeProjectsList,
+    troubleshootings,
+    generalTasks,
+    amcs,
+    siteVisits,
+    inspections,
+    tickets,
+  ]);
+
+  const filteredScheduledJobs = useMemo(
+    () =>
+      scheduleJobFilter === 'all'
+        ? scheduledJobsForDay
+        : scheduledJobsForDay.filter((j) => j.kind === scheduleJobFilter),
+    [scheduledJobsForDay, scheduleJobFilter]
+  );
+
+  const projectHealthChartData = useMemo(() => {
+    const safeParse = <T,>(val: any, fallback: T): T => {
+      if (val == null) return fallback;
+      if (typeof val === 'string') {
+        try { return JSON.parse(val) as T; } catch { return fallback; }
+      }
+      return val as T;
+    };
+    const palette = ['#10b981', '#e11d48', '#f59e0b', '#6366f1', '#06b6d4', '#8b5cf6', '#ec4899', '#14b8a6'];
+    const todaySchedule = (schedules || []).find(
+      (s: any) => String(s?.date || '').slice(0, 10) === todayStr
+    );
+    const todayAssignments = safeParse<Record<string, Record<string, string[]>>>(todaySchedule?.assignments, {});
+    const scheduledProjIds = new Set<string>();
+    const scheduledSiteIds = new Set<string>();
+    for (const [pid, uids] of Object.entries(todayAssignments?.projects || {})) {
+      if (Array.isArray(uids) && uids.length > 0) scheduledProjIds.add(String(pid));
+    }
+    for (const [sid, uids] of Object.entries(todayAssignments?.projectSites || {})) {
+      if (Array.isArray(uids) && uids.length > 0) scheduledSiteIds.add(String(sid));
+    }
+    const projectSitesById = new Map<string, any[]>();
+    for (const p of allProjects || []) {
+      if (p?.id) projectSitesById.set(String(p.id), safeParse<any[]>(p.projectSites, []));
+    }
+
+    return activeProjectsList.slice(0, 8).map((proj, idx) => {
+      const pct = Math.min(100, Math.max(0, Math.round(proj.progress || 0)));
+      const sites = projectSitesById.get(String(proj.id)) || [];
+      const isScheduledToday =
+        scheduledProjIds.has(String(proj.id)) ||
+        sites.some((s: any) => scheduledSiteIds.has(String(s?.id || '')));
+      const shortName = proj.name.length > 12 ? `${proj.name.slice(0, 11)}…` : proj.name;
+      return {
+        id: proj.id,
+        name: proj.name,
+        shortName,
+        pct,
+        remaining: 100 - pct,
+        pieWeight: Math.max(10, pct),
+        color: palette[idx % palette.length],
+        isScheduledToday,
+      };
+    });
+  }, [activeProjectsList, allProjects, schedules, todayStr]);
+
+  const thinScroll =
+    '[&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-200 hover:[&::-webkit-scrollbar-thumb]:bg-slate-300';
+
   return (
     <div
-      className="flex flex-col gap-2.5 p-2.5 sm:p-3 max-w-[1600px] mx-auto xl:h-[calc(100vh-4rem)] xl:overflow-hidden"
+      className="flex flex-col gap-2 p-2 sm:p-2.5 max-w-[1600px] mx-auto xl:h-[calc(100vh-4rem)] xl:overflow-hidden bg-[#f6f8f7]"
       suppressHydrationWarning
     >
       {/* 1. COMPACT EXECUTIVE FOREST-GREEN COMMAND HERO */}
-      <div className="rounded-xl bg-gradient-to-r from-[#173824] via-[#224d33] to-[#2e5b3e] text-white px-4 py-2.5 shadow-sm shrink-0">
+      <div className="rounded-xl bg-gradient-to-r from-[#173824] via-[#224d33] to-[#2e5b3e] text-white px-3.5 py-2 shadow-sm shrink-0">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
           <HeroCompanyIdentity companyProfile={companyProfile} compact={true} />
 
@@ -885,16 +1228,18 @@ export function AdminCommandDashboard({
       <div className={cn('grid grid-cols-2 md:grid-cols-3 gap-2 shrink-0', showFieldKpis ? 'xl:grid-cols-7' : 'xl:grid-cols-6')}>
         {canManageAttendance && (
           <Link href="/attendance" className="block">
-            <Card className="rounded-xl border border-gray-100 shadow-2xs hover:border-emerald-300 transition-colors bg-white">
-              <CardContent className="p-2.5 space-y-1">
+            <Card className="rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:border-emerald-300 transition-colors bg-white">
+              <CardContent className="px-2.5 py-2 space-y-1">
                 <div className="flex items-center justify-between">
-                  <span className="text-[9px] font-bold uppercase tracking-wider text-gray-500">On Shift Now</span>
-                  <Users className="h-3.5 w-3.5 text-[#2e5b3e]" />
+                  <span className="text-[9px] font-bold uppercase tracking-wider text-slate-500">On Shift Now</span>
+                  <span className="h-5 w-5 rounded-md bg-emerald-50 flex items-center justify-center">
+                    <Users className="h-3 w-3 text-[#2e5b3e]" />
+                  </span>
                 </div>
                 <div className="flex items-baseline justify-between gap-1">
                   <span className="text-lg font-black text-[#173824] leading-none">
                     {onShiftList.length}
-                    <span className="text-[11px] font-semibold text-gray-400"> / {totalTrackableStaff}</span>
+                    <span className="text-[11px] font-semibold text-slate-400"> / {totalTrackableStaff}</span>
                   </span>
                   <span className="text-[10px] font-bold text-emerald-700">{readinessPct}%</span>
                 </div>
@@ -905,14 +1250,16 @@ export function AdminCommandDashboard({
 
         {canSeeProjects && (
           <Link href="/projects" className="block">
-            <Card className="rounded-xl border border-gray-100 shadow-2xs hover:border-blue-300 transition-colors bg-white">
-              <CardContent className="p-2.5 space-y-1">
+            <Card className="rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:border-blue-300 transition-colors bg-white">
+              <CardContent className="px-2.5 py-2 space-y-1">
                 <div className="flex items-center justify-between">
-                  <span className="text-[9px] font-bold uppercase tracking-wider text-gray-500">Active Projects</span>
-                  <FolderKanban className="h-3.5 w-3.5 text-blue-600" />
+                  <span className="text-[9px] font-bold uppercase tracking-wider text-slate-500">Active Projects</span>
+                  <span className="h-5 w-5 rounded-md bg-blue-50 flex items-center justify-center">
+                    <FolderKanban className="h-3 w-3 text-blue-600" />
+                  </span>
                 </div>
                 <div className="flex items-baseline justify-between gap-1">
-                  <span className="text-lg font-black text-gray-900 leading-none">{activeProjectsList.length}</span>
+                  <span className="text-lg font-black text-slate-900 leading-none">{activeProjectsList.length}</span>
                   <span className="text-[10px] font-semibold text-emerald-700 truncate">Avg {avgProjectProgress}%</span>
                 </div>
               </CardContent>
@@ -922,14 +1269,16 @@ export function AdminCommandDashboard({
 
         {canSeeTroubleshooting && (
           <Link href="/troubleshooting" className="block">
-            <Card className="rounded-xl border border-gray-100 shadow-2xs hover:border-rose-300 transition-colors bg-white">
-              <CardContent className="p-2.5 space-y-1">
+            <Card className="rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:border-rose-300 transition-colors bg-white">
+              <CardContent className="px-2.5 py-2 space-y-1">
                 <div className="flex items-center justify-between">
-                  <span className="text-[9px] font-bold uppercase tracking-wider text-gray-500">Troubleshooting</span>
-                  <Wrench className="h-3.5 w-3.5 text-rose-600" />
+                  <span className="text-[9px] font-bold uppercase tracking-wider text-slate-500">Troubleshooting</span>
+                  <span className="h-5 w-5 rounded-md bg-rose-50 flex items-center justify-center">
+                    <Wrench className="h-3 w-3 text-rose-600" />
+                  </span>
                 </div>
                 <div className="flex items-baseline justify-between gap-1">
-                  <span className="text-lg font-black text-gray-900 leading-none">{openTs.length}</span>
+                  <span className="text-lg font-black text-slate-900 leading-none">{openTs.length}</span>
                   <span className="text-[10px] font-semibold text-rose-600 truncate">
                     {highPriorityTs.length > 0 ? `${highPriorityTs.length} High` : 'No critical'}
                   </span>
@@ -941,15 +1290,17 @@ export function AdminCommandDashboard({
 
         {canSeeTasks && (
           <Link href="/general-tasks" className="block">
-            <Card className="rounded-xl border border-gray-100 shadow-2xs hover:border-amber-300 transition-colors bg-white">
-              <CardContent className="p-2.5 space-y-1">
+            <Card className="rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:border-amber-300 transition-colors bg-white">
+              <CardContent className="px-2.5 py-2 space-y-1">
                 <div className="flex items-center justify-between">
-                  <span className="text-[9px] font-bold uppercase tracking-wider text-gray-500">Open Tasks</span>
-                  <ClipboardList className="h-3.5 w-3.5 text-amber-600" />
+                  <span className="text-[9px] font-bold uppercase tracking-wider text-slate-500">Open Tasks</span>
+                  <span className="h-5 w-5 rounded-md bg-amber-50 flex items-center justify-center">
+                    <ClipboardList className="h-3 w-3 text-amber-600" />
+                  </span>
                 </div>
                 <div className="flex items-baseline justify-between gap-1">
-                  <span className="text-lg font-black text-gray-900 leading-none">{openTasks.length}</span>
-                  <span className={cn('text-[10px] font-semibold truncate', overdueTasks.length > 0 ? 'text-rose-600' : 'text-gray-500')}>
+                  <span className="text-lg font-black text-slate-900 leading-none">{openTasks.length}</span>
+                  <span className={cn('text-[10px] font-semibold truncate', overdueTasks.length > 0 ? 'text-rose-600' : 'text-slate-500')}>
                     {overdueTasks.length > 0 ? `${overdueTasks.length} overdue` : 'On track'}
                   </span>
                 </div>
@@ -960,14 +1311,16 @@ export function AdminCommandDashboard({
 
         {canSeeAmcField && (
           <Link href="/amc" className="block">
-            <Card className="rounded-xl border border-gray-100 shadow-2xs hover:border-indigo-300 transition-colors bg-white">
-              <CardContent className="p-2.5 space-y-1">
+            <Card className="rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:border-indigo-300 transition-colors bg-white">
+              <CardContent className="px-2.5 py-2 space-y-1">
                 <div className="flex items-center justify-between">
-                  <span className="text-[9px] font-bold uppercase tracking-wider text-gray-500">Active AMCs</span>
-                  <ShieldCheck className="h-3.5 w-3.5 text-indigo-600" />
+                  <span className="text-[9px] font-bold uppercase tracking-wider text-slate-500">Active AMCs</span>
+                  <span className="h-5 w-5 rounded-md bg-indigo-50 flex items-center justify-center">
+                    <ShieldCheck className="h-3 w-3 text-indigo-600" />
+                  </span>
                 </div>
                 <div className="flex items-baseline justify-between gap-1">
-                  <span className="text-lg font-black text-gray-900 leading-none">{amcs.length}</span>
+                  <span className="text-lg font-black text-slate-900 leading-none">{amcs.length}</span>
                   <span className="text-[10px] font-semibold text-indigo-700 truncate">
                     {upcoming7DayItems.filter((i) => i.type === 'PPM').length} PPM 7d
                   </span>
@@ -979,15 +1332,17 @@ export function AdminCommandDashboard({
 
         {canSeeTickets && (
           <Link href="/tickets" className="block">
-            <Card className="rounded-xl border border-gray-100 shadow-2xs hover:border-cyan-300 transition-colors bg-white">
-              <CardContent className="p-2.5 space-y-1">
+            <Card className="rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:border-cyan-300 transition-colors bg-white">
+              <CardContent className="px-2.5 py-2 space-y-1">
                 <div className="flex items-center justify-between">
-                  <span className="text-[9px] font-bold uppercase tracking-wider text-gray-500">Pending Tickets</span>
-                  <LifeBuoy className="h-3.5 w-3.5 text-cyan-600" />
+                  <span className="text-[9px] font-bold uppercase tracking-wider text-slate-500">Pending Tickets</span>
+                  <span className="h-5 w-5 rounded-md bg-cyan-50 flex items-center justify-center">
+                    <LifeBuoy className="h-3 w-3 text-cyan-600" />
+                  </span>
                 </div>
                 <div className="flex items-baseline justify-between gap-1">
-                  <span className="text-lg font-black text-gray-900 leading-none">{openTickets.length}</span>
-                  <span className="text-[10px] font-semibold text-gray-500 truncate">
+                  <span className="text-lg font-black text-slate-900 leading-none">{openTickets.length}</span>
+                  <span className="text-[10px] font-semibold text-slate-500 truncate">
                     {canManageAttendance ? `${liveSummary?.clients?.length || 0} clients` : 'Support'}
                   </span>
                 </div>
@@ -998,14 +1353,16 @@ export function AdminCommandDashboard({
 
         {showFieldKpis && (
           <Link href="/site-visit" className="block">
-            <Card className="rounded-xl border border-gray-100 shadow-2xs hover:border-emerald-300 transition-colors bg-white">
-              <CardContent className="p-2.5 space-y-1">
+            <Card className="rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:border-emerald-300 transition-colors bg-white">
+              <CardContent className="px-2.5 py-2 space-y-1">
                 <div className="flex items-center justify-between">
-                  <span className="text-[9px] font-bold uppercase tracking-wider text-gray-500">Site Visits</span>
-                  <MapPin className="h-3.5 w-3.5 text-emerald-600" />
+                  <span className="text-[9px] font-bold uppercase tracking-wider text-slate-500">Site Visits</span>
+                  <span className="h-5 w-5 rounded-md bg-emerald-50 flex items-center justify-center">
+                    <MapPin className="h-3 w-3 text-emerald-600" />
+                  </span>
                 </div>
                 <div className="flex items-baseline justify-between gap-1">
-                  <span className="text-lg font-black text-gray-900 leading-none">{openSiteVisits.length}</span>
+                  <span className="text-lg font-black text-slate-900 leading-none">{openSiteVisits.length}</span>
                   <span className="text-[10px] font-semibold text-emerald-700 truncate">Pending</span>
                 </div>
               </CardContent>
@@ -1032,9 +1389,9 @@ export function AdminCommandDashboard({
       </div>
 
       {/* 3. SINGLE-SCREEN 2-ROW BENTO COCKPIT */}
-      <div className="flex-1 min-h-0 grid grid-cols-1 xl:grid-rows-2 gap-2.5">
+      <div className="flex-1 min-h-0 grid grid-cols-1 xl:grid-rows-2 gap-2">
         {/* UPPER BENTO ROW: LIVE WORKFORCE + COMPACT WORKLOAD CHART + LEAVE/SCHEDULE */}
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-2.5 min-h-0">
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-2 min-h-0">
           {/* Live Workforce & Instant Approvals (4 cols — HR/Admin/Manager/Office-Staff) */}
           {canManageAttendance && (
             <Card className="xl:col-span-4 rounded-xl border border-gray-100 shadow-xs bg-white overflow-hidden flex flex-col min-h-0">
@@ -1163,11 +1520,11 @@ export function AdminCommandDashboard({
                 </button>
               </div>
             </CardHeader>
-            <CardContent className="p-2.5 flex-1 min-h-[165px] flex items-center">
+            <CardContent className="p-2 flex-1 min-h-0 overflow-hidden flex items-center">
               {workloadChartMode === 'donut' ? (
-                <div className="grid grid-cols-12 gap-2 items-center w-full h-full">
+                <div className="grid grid-cols-12 gap-2 items-center w-full h-full min-h-0">
                   {/* Vibrant Multi-Color Donut Ring */}
-                  <div className="col-span-5 relative h-[155px] flex items-center justify-center">
+                  <div className="col-span-5 relative h-full min-h-[115px] max-h-[145px] flex items-center justify-center">
                     <ResponsiveContainer width="100%" height="100%">
                       <PieChart>
                         <Pie
@@ -1214,7 +1571,7 @@ export function AdminCommandDashboard({
                   </div>
 
                   {/* Color-Coded Completion Stream */}
-                  <div className="col-span-7 space-y-1.5 pr-1">
+                  <div className={cn('col-span-7 space-y-1 pr-1.5 max-h-full overflow-y-auto', thinScroll)}>
                     {workloadChartData.map((d) => (
                       <div key={d.module} className="space-y-0.5">
                         <div className="flex items-center justify-between text-[10px]">
@@ -1247,7 +1604,7 @@ export function AdminCommandDashboard({
                   </div>
                 </div>
               ) : (
-                <div className="w-full h-[160px]">
+                <div className="w-full h-full min-h-[115px]">
                   <ResponsiveContainer width="100%" height="100%">
                     <AreaChart data={workloadChartData} margin={{ top: 8, right: 8, left: -24, bottom: 0 }}>
                       <defs>
@@ -1403,50 +1760,187 @@ export function AdminCommandDashboard({
         </div>
 
         {/* LOWER BENTO ROW: PROJECTS + LEADERBOARD + 7-DAY RADAR + ANNOUNCEMENTS (permission-driven) */}
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-2.5 min-h-0">
-          {/* Project Delivery Health */}
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-2 min-h-0">
+          {/* Project Delivery Health (Ring + Wave Intelligence Style) */}
           {canSeeProjects && (
             <Card className="xl:col-span-4 rounded-xl border border-gray-100 shadow-xs bg-white overflow-hidden flex flex-col min-h-0">
-            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-2 px-3 flex flex-row items-center justify-between shrink-0">
-              <CardTitle className="text-xs font-extrabold text-gray-900 flex items-center gap-1.5">
-                <FolderKanban className="h-3.5 w-3.5 text-[#2e5b3e]" />
-                Project Delivery Health
+            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-2 px-3 flex flex-row items-center justify-between shrink-0 gap-2">
+              <CardTitle className="text-xs font-extrabold text-gray-900 flex items-center gap-1.5 truncate">
+                <FolderKanban className="h-3.5 w-3.5 text-[#2e5b3e] shrink-0" />
+                <span className="truncate">Project Delivery Health</span>
               </CardTitle>
-              <Button asChild variant="ghost" size="sm" className="h-6 px-1.5 text-[10px] font-bold text-[#2e5b3e]">
-                <Link href="/projects">All</Link>
-              </Button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <div className="flex items-center gap-0.5 rounded-lg bg-slate-100 p-0.5 border border-slate-200/70">
+                  <button
+                    type="button"
+                    onClick={() => setProjectChartMode('donut')}
+                    className={cn(
+                      'px-2 py-0.5 rounded-md text-[10px] font-bold transition-all',
+                      projectChartMode === 'donut'
+                        ? 'bg-[#2e5b3e] text-white shadow-2xs'
+                        : 'text-gray-600 hover:text-gray-900'
+                    )}
+                  >
+                    Ring
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setProjectChartMode('area')}
+                    className={cn(
+                      'px-2 py-0.5 rounded-md text-[10px] font-bold transition-all',
+                      projectChartMode === 'area'
+                        ? 'bg-[#2e5b3e] text-white shadow-2xs'
+                        : 'text-gray-600 hover:text-gray-900'
+                    )}
+                  >
+                    Wave
+                  </button>
+                </div>
+                <Button asChild variant="ghost" size="sm" className="h-6 px-1.5 text-[10px] font-bold text-[#2e5b3e]">
+                  <Link href="/projects">All</Link>
+                </Button>
+              </div>
             </CardHeader>
-            <CardContent className="p-2.5 space-y-1.5 flex-1 min-h-0 overflow-y-auto">
-              {activeProjectsList.length === 0 ? (
-                <p className="text-[11px] text-gray-500 text-center py-6">No active projects in progress.</p>
-              ) : (
-                activeProjectsList.slice(0, 8).map((proj) => {
-                  const pct = Math.round(proj.progress || 0);
-                  const statusBadge =
-                    pct >= 80
-                      ? { label: 'Near Finish', cls: 'bg-emerald-50 text-emerald-800 border-emerald-200' }
-                      : pct >= 35
-                        ? { label: 'On Track', cls: 'bg-blue-50 text-blue-800 border-blue-200' }
-                        : { label: 'Focus', cls: 'bg-amber-50 text-amber-800 border-amber-200' };
-                  return (
-                    <Link
-                      key={proj.id}
-                      href={`/projects/${proj.id}`}
-                      className="block px-2.5 py-1.5 rounded-lg border border-gray-100 hover:border-emerald-200 hover:bg-emerald-50/20 transition-all space-y-1"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="text-[11px] font-bold text-gray-900 truncate">{proj.name}</p>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <Badge variant="outline" className={cn('text-[9px] font-bold px-1.5 py-0', statusBadge.cls)}>
-                            {statusBadge.label}
-                          </Badge>
-                          <span className="text-[11px] font-black text-[#173824] w-7 text-right">{pct}%</span>
+            <CardContent className="p-2 flex-1 min-h-0 overflow-hidden flex items-center">
+              {projectHealthChartData.length === 0 ? (
+                <p className="text-[11px] text-gray-500 text-center py-4 w-full">No active projects in progress.</p>
+              ) : projectChartMode === 'donut' ? (
+                <div className="grid grid-cols-12 gap-2 items-center w-full h-full min-h-0">
+                  {/* Vibrant Multi-Color Donut Ring */}
+                  <div className="col-span-5 relative h-full min-h-[115px] max-h-[145px] flex items-center justify-center">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <PieChart>
+                        <Pie
+                          data={projectHealthChartData}
+                          dataKey="pieWeight"
+                          nameKey="name"
+                          cx="50%"
+                          cy="50%"
+                          innerRadius="58%"
+                          outerRadius="88%"
+                          paddingAngle={3}
+                          cornerRadius={5}
+                          stroke="none"
+                        >
+                          {projectHealthChartData.map((entry) => (
+                            <Cell key={entry.id} fill={entry.color} />
+                          ))}
+                        </Pie>
+                        <Tooltip
+                          formatter={(_val: any, name: any, props: any) => [
+                            `${props?.payload?.pct ?? 0}% complete`,
+                            name,
+                          ]}
+                          contentStyle={{
+                            borderRadius: 10,
+                            border: '1px solid #e2e8f0',
+                            fontSize: 10,
+                            fontWeight: 700,
+                            padding: '5px 8px',
+                          }}
+                        />
+                      </PieChart>
+                    </ResponsiveContainer>
+                    <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                      <span className="text-lg font-black text-[#173824] leading-none">
+                        {avgProjectProgress}%
+                      </span>
+                      <span className="text-[9px] font-bold uppercase tracking-wider text-gray-400 mt-0.5">
+                        {activeProjectsList.length} proj
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Color-Coded Project Progress Stream */}
+                  <div className={cn('col-span-7 space-y-1 pr-1.5 max-h-full overflow-y-auto', thinScroll)}>
+                    {projectHealthChartData.map((p) => (
+                      <Link
+                        key={p.id}
+                        href={`/projects/${p.id}`}
+                        className="block space-y-0.5 group rounded-md px-1 py-0.5 -mx-1 hover:bg-slate-50/80 transition-colors"
+                      >
+                        <div className="flex items-center justify-between gap-1.5 text-[10px]">
+                          <span className="flex items-center gap-1.5 font-bold text-gray-800 group-hover:text-[#2e5b3e] truncate min-w-0">
+                            <span
+                              className="h-2 w-2 rounded-full shrink-0"
+                              style={{ backgroundColor: p.color }}
+                            />
+                            <span className="truncate">{p.name}</span>
+                          </span>
+                          <div className="flex items-center gap-1 shrink-0">
+                            {p.isScheduledToday && (
+                              <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-100 border border-emerald-300/80 px-1.5 py-0 text-[8px] font-extrabold text-emerald-800">
+                                <span className="h-1 w-1 rounded-full bg-emerald-500 animate-pulse" />
+                                Progress
+                              </span>
+                            )}
+                            <span className="font-mono text-[9px] font-extrabold text-[#173824] w-7 text-right">
+                              {p.pct}%
+                            </span>
+                          </div>
                         </div>
-                      </div>
-                      <Progress value={pct} className="h-1 bg-slate-100" />
-                    </Link>
-                  );
-                })
+                        <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                          <div
+                            className="h-full rounded-full transition-all duration-500"
+                            style={{
+                              width: `${p.pct > 0 ? Math.max(6, p.pct) : 0}%`,
+                              background: `linear-gradient(90deg, ${p.color}99, ${p.color})`,
+                            }}
+                          />
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div className="w-full h-full min-h-[115px]">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart data={projectHealthChartData} margin={{ top: 8, right: 8, left: -24, bottom: 0 }}>
+                      <defs>
+                        <linearGradient id="projProgressGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#10b981" stopOpacity={0.45} />
+                          <stop offset="95%" stopColor="#10b981" stopOpacity={0.02} />
+                        </linearGradient>
+                        <linearGradient id="projRemainGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.4} />
+                          <stop offset="95%" stopColor="#f59e0b" stopOpacity={0.02} />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+                      <XAxis dataKey="shortName" tick={{ fontSize: 9, fill: '#475569', fontWeight: 600 }} axisLine={false} tickLine={false} />
+                      <YAxis domain={[0, 100]} tick={{ fontSize: 9, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
+                      <Tooltip
+                        formatter={(val: any, name: any) => [`${val}%`, name === 'pct' ? 'Completed' : 'Remaining']}
+                        labelFormatter={(_label, payload) => payload?.[0]?.payload?.name || ''}
+                        contentStyle={{
+                          borderRadius: 10,
+                          border: '1px solid #e2e8f0',
+                          fontSize: 10,
+                          fontWeight: 700,
+                          padding: '5px 8px',
+                        }}
+                      />
+                      <Area
+                        type="monotone"
+                        dataKey="pct"
+                        stroke="#10b981"
+                        strokeWidth={2.5}
+                        fill="url(#projProgressGrad)"
+                        dot={{ r: 3.5, fill: '#10b981', strokeWidth: 2, stroke: '#fff' }}
+                        activeDot={{ r: 5 }}
+                      />
+                      <Area
+                        type="monotone"
+                        dataKey="remaining"
+                        stroke="#f59e0b"
+                        strokeWidth={2}
+                        fill="url(#projRemainGrad)"
+                        dot={{ r: 3, fill: '#f59e0b', strokeWidth: 2, stroke: '#fff' }}
+                        activeDot={{ r: 4.5 }}
+                      />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </div>
               )}
             </CardContent>
           </Card>
@@ -1464,7 +1958,7 @@ export function AdminCommandDashboard({
                 <Link href="/reports/by-staff">Audit</Link>
               </Button>
             </CardHeader>
-            <CardContent className="p-2.5 space-y-1.5 flex-1 min-h-0 overflow-y-auto">
+            <CardContent className={cn('p-2 space-y-1.5 flex-1 min-h-0 overflow-y-auto', thinScroll)}>
               {staffPerformance.length === 0 ? (
                 <p className="text-[11px] text-gray-500 text-center py-6">No staff points yet.</p>
               ) : (
@@ -1687,6 +2181,152 @@ export function AdminCommandDashboard({
           )}
         </div>
       </div>
+
+      {/* 4. DAILY SCHEDULED PROJECTS & ASSIGNED JOBS (Admin & Manager — Compact Bottom Dock) */}
+      {isAdminOrManager && (
+        <Card className="rounded-xl border border-emerald-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.04)] bg-white overflow-hidden shrink-0">
+          <CardHeader className="bg-[#f8fbf9] border-b border-emerald-100/80 py-1.5 px-3 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+            <div className="flex items-center gap-2 flex-wrap">
+              <CardTitle className="text-xs font-extrabold text-gray-900 flex items-center gap-1.5">
+                <CalendarCheck className="h-3.5 w-3.5 text-[#2e5b3e]" />
+                Scheduled Projects &amp; Assigned Jobs
+              </CardTitle>
+              <Badge variant="secondary" className="text-[9px] font-bold px-1.5 py-0 bg-emerald-50 text-[#2e5b3e] border border-emerald-200/70">
+                {scheduledJobsForDay.length} Scheduled
+              </Badge>
+              <div className="flex flex-wrap items-center gap-1">
+                {(
+                  [
+                    { key: 'all', label: `All (${scheduledJobsForDay.length})` },
+                    { key: 'project', label: `Projects (${scheduledJobsForDay.filter((j) => j.kind === 'project').length})` },
+                    { key: 'ts', label: `TS (${scheduledJobsForDay.filter((j) => j.kind === 'ts').length})` },
+                    { key: 'task', label: `Tasks (${scheduledJobsForDay.filter((j) => j.kind === 'task').length})` },
+                    { key: 'ppm', label: `PPM (${scheduledJobsForDay.filter((j) => j.kind === 'ppm').length})` },
+                    { key: 'visit', label: `Visits (${scheduledJobsForDay.filter((j) => j.kind === 'visit').length})` },
+                    { key: 'inspect', label: `Inspect (${scheduledJobsForDay.filter((j) => j.kind === 'inspect').length})` },
+                    { key: 'ticket', label: `Tickets (${scheduledJobsForDay.filter((j) => j.kind === 'ticket').length})` },
+                  ] as const
+                )
+                  .filter((tab) => tab.key === 'all' || scheduledJobsForDay.some((j) => j.kind === tab.key))
+                  .map((tab) => (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() => setScheduleJobFilter(tab.key)}
+                      className={cn(
+                        'px-2 py-0.5 rounded-md text-[9px] font-bold transition-colors',
+                        scheduleJobFilter === tab.key
+                          ? 'bg-[#2e5b3e] text-white'
+                          : 'bg-slate-100 text-gray-600 hover:bg-slate-200'
+                      )}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <input
+                type="date"
+                value={scheduleDate}
+                onChange={(e) => setScheduleDate(e.target.value || todayStr)}
+                className="h-6 rounded-lg border border-emerald-200 bg-white px-2 text-[10px] font-bold text-gray-800"
+              />
+              <Button asChild variant="outline" size="sm" className="h-6 px-2 text-[10px] font-bold rounded-lg border-emerald-200 text-[#2e5b3e] hover:bg-emerald-50">
+                <Link href={`/schedule/new?date=${scheduleDate}`}>Edit Plan</Link>
+              </Button>
+            </div>
+          </CardHeader>
+          <CardContent className={cn('p-2 max-h-[126px] overflow-y-auto', thinScroll)}>
+            {filteredScheduledJobs.length === 0 ? (
+              <div className="flex items-center justify-between py-1.5 px-1 text-xs text-gray-500">
+                <span>No projects or jobs scheduled for {scheduleDate}.</span>
+                <Button asChild size="sm" variant="outline" className="h-6 text-[10px] font-bold rounded-lg">
+                  <Link href={`/schedule/new?date=${scheduleDate}`}>Create Day Plan</Link>
+                </Button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2">
+                {filteredScheduledJobs.map((job) => (
+                  <Link
+                    key={job.id}
+                    href={job.href}
+                    className="block px-2.5 py-2 rounded-lg border border-slate-200/80 bg-[#fafcfb] hover:border-emerald-300 hover:bg-emerald-50/30 transition-all space-y-1"
+                  >
+                    <div className="flex items-center justify-between gap-1.5">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            'text-[8px] font-extrabold uppercase px-1.5 py-0 shrink-0',
+                            job.kind === 'project'
+                              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                              : job.kind === 'ts'
+                                ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                : job.kind === 'task'
+                                  ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                  : job.kind === 'ppm'
+                                    ? 'bg-indigo-50 text-indigo-800 border-indigo-200'
+                                    : job.kind === 'visit'
+                                      ? 'bg-teal-50 text-teal-800 border-teal-200'
+                                      : job.kind === 'inspect'
+                                        ? 'bg-violet-50 text-violet-800 border-violet-200'
+                                        : 'bg-cyan-50 text-cyan-800 border-cyan-200'
+                          )}
+                        >
+                          {job.badge}
+                        </Badge>
+                        <p className="text-[11px] font-bold text-gray-900 truncate leading-snug">{job.title}</p>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        {job.time && (
+                          <span className="text-[9px] font-mono font-bold text-[#2e5b3e] bg-emerald-50 px-1 py-0 rounded">
+                            {job.time}
+                          </span>
+                        )}
+                        <span className="text-[9px] font-bold text-emerald-700 bg-emerald-50/80 px-1.5 py-0 rounded-full border border-emerald-200/60">
+                          {job.status}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      {job.subtitle ? (
+                        <p className="text-[9px] text-gray-500 truncate leading-tight">{job.subtitle}</p>
+                      ) : (
+                        <span />
+                      )}
+                      {job.note && (
+                        <p className="text-[9px] text-[#2e5b3e] truncate italic max-w-[55%]">Note: {job.note}</p>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1">
+                      {job.staffNames.length > 0 ? (
+                        <>
+                          {job.staffNames.slice(0, 5).map((name) => (
+                            <span
+                              key={name}
+                              className="inline-flex items-center px-1.5 py-0 rounded bg-white border border-slate-200 text-[9px] font-semibold text-slate-700"
+                            >
+                              {name}
+                            </span>
+                          ))}
+                          {job.staffNames.length > 5 && (
+                            <span className="inline-flex items-center px-1.5 py-0 rounded bg-emerald-50 border border-emerald-200 text-[9px] font-bold text-[#2e5b3e]">
+                              +{job.staffNames.length - 5}
+                            </span>
+                          )}
+                        </>
+                      ) : (
+                        <span className="text-[9px] italic text-amber-700">Unassigned</span>
+                      )}
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
       {canManageAttendance && (
         <GiveLeaveDialog
           open={showGiveLeaveDialog}

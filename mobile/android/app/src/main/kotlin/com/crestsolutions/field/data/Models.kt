@@ -111,7 +111,8 @@ data class ProjectItem(
     val groupWorkLogs: List<GroupWorkLogItem>,
     val progressPercent: Int,
     val leadName: String? = null,
-    val leadPhotoUrl: String? = null
+    val leadPhotoUrl: String? = null,
+    val isScheduledToday: Boolean = false
 )
 
 data class SiteVisitItem(
