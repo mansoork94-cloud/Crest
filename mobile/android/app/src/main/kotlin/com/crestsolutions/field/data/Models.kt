@@ -176,7 +176,8 @@ data class AppNotificationItem(
     val body: String,
     val url: String?,
     val read: Boolean,
-    val createdAt: String
+    val createdAt: String,
+    val accountName: String = ""
 )
 
 data class StaffUser(

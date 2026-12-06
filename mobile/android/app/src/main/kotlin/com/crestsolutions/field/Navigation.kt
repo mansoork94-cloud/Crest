@@ -272,10 +272,19 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
     var fieldSubTab by remember { mutableIntStateOf(0) } // 0 = PPM, 1 = Site Visits, 2 = Inspections
     var focusedItemId by remember { mutableStateOf<String?>(null) }
     val pendingNotificationUrl by NotificationRouter.pendingUrl.collectAsState()
+    val pendingNotificationTargetUid by NotificationRouter.pendingTargetUid.collectAsState()
 
-    LaunchedEffect(pendingNotificationUrl, currentUser.uid, isAdminMode, isManagerMode) {
+    LaunchedEffect(pendingNotificationUrl, pendingNotificationTargetUid, currentUser.uid, isAdminMode, isManagerMode) {
         val url = pendingNotificationUrl
         if (!url.isNullOrBlank()) {
+            val targetUid = pendingNotificationTargetUid
+            if (!targetUid.isNullOrBlank() && targetUid != currentUser.uid) {
+                val targetAccount = state.savedAccounts.firstOrNull { it.uid == targetUid }
+                if (targetAccount != null) {
+                    viewModel.switchAccount(targetAccount)
+                    return@LaunchedEffect
+                }
+            }
             val target = NotificationRouter.parseTarget(url)
             if (isAdminMode) {
                 // Admin Tabs: 0=Overview, 1=People, 2=Ops(0=Projects,1=TS,2=Tasks), 3=Field(0=PPM,1=Visits,2=Inspections,3=Tools), 4=Business
@@ -1240,7 +1249,7 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                         modifier = Modifier.heightIn(max = 360.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        items(state.notifications.take(20), key = { it.id }) { notif ->
+                        items(state.notifications.take(30), key = { it.id }) { notif ->
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -1249,17 +1258,40 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                                     .clickable {
                                         if (!notif.read) viewModel.markNotificationRead(notif.id)
                                         showNotificationsDialog = false
-                                        NotificationRouter.open(notif.url, "${notif.title} ${notif.body}")
+                                        NotificationRouter.open(notif.url, "${notif.title} ${notif.body}", notif.userId)
                                     }
                                     .padding(10.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
-                                Text(
-                                    text = notif.title,
-                                    fontWeight = if (!notif.read) FontWeight.Bold else FontWeight.SemiBold,
-                                    fontSize = 13.sp,
-                                    color = Color(0xFF111827)
-                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = notif.title,
+                                        fontWeight = if (!notif.read) FontWeight.Bold else FontWeight.SemiBold,
+                                        fontSize = 13.sp,
+                                        color = Color(0xFF111827),
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    if (state.savedAccounts.size > 1 && notif.accountName.isNotBlank()) {
+                                        Box(
+                                            modifier = Modifier
+                                                .padding(start = 6.dp)
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(if (notif.userId == currentUser.uid) Color(0xFFD1FAE5) else Color(0xFFE0E7FF))
+                                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                                        ) {
+                                            Text(
+                                                text = notif.accountName,
+                                                fontSize = 9.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (notif.userId == currentUser.uid) Color(0xFF065F46) else Color(0xFF3730A3)
+                                            )
+                                        }
+                                    }
+                                }
                                 Text(
                                     text = notif.body,
                                     fontSize = 12.sp,

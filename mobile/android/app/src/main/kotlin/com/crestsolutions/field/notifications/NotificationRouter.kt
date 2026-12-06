@@ -27,6 +27,9 @@ object NotificationRouter {
     private val _pendingUrl = MutableStateFlow<String?>(null)
     val pendingUrl: StateFlow<String?> = _pendingUrl.asStateFlow()
 
+    private val _pendingTargetUid = MutableStateFlow<String?>(null)
+    val pendingTargetUid: StateFlow<String?> = _pendingTargetUid.asStateFlow()
+
     private val _syncTick = MutableStateFlow(0L)
     val syncTick: StateFlow<Long> = _syncTick.asStateFlow()
 
@@ -34,7 +37,8 @@ object NotificationRouter {
         _syncTick.value = System.currentTimeMillis()
     }
 
-    fun open(url: String?, fallbackText: String? = null) {
+    fun open(url: String?, fallbackText: String? = null, targetUid: String? = null) {
+        _pendingTargetUid.value = targetUid?.takeIf { it.isNotBlank() }
         val raw = url?.trim().orEmpty()
         if (raw.isNotEmpty()) {
             _pendingUrl.value = raw
@@ -48,6 +52,7 @@ object NotificationRouter {
 
     fun consume() {
         _pendingUrl.value = null
+        _pendingTargetUid.value = null
     }
 
     fun parseTarget(rawUrl: String): NotificationTarget {

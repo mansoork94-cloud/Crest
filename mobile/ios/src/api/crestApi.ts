@@ -152,7 +152,9 @@ export class CrestApiClient {
     method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
     path: string,
     body?: any,
-    timeoutMs: number = 12000
+    timeoutMs: number = 12000,
+    overrideBaseUrl?: string,
+    overrideCookie?: string
   ): Promise<{ ok: boolean; status: number; json: any }> {
     const headers: Record<string, string> = {
       Accept: 'application/json',
@@ -162,28 +164,32 @@ export class CrestApiClient {
     if (body !== undefined) {
       headers['Content-Type'] = 'application/json';
     }
-    if (this.sessionCookie) {
-      headers['Cookie'] = this.sessionCookie;
+    const effectiveCookie = overrideCookie ?? this.sessionCookie;
+    if (effectiveCookie) {
+      headers['Cookie'] = effectiveCookie;
     }
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const targetBase = (overrideBaseUrl || this.baseUrl).replace(/\/+$/, '');
 
     try {
-      const res = await fetch(`${this.baseUrl}${path}`, {
+      const res = await fetch(`${targetBase}${path}`, {
         method,
         headers,
-        credentials: 'include',
+        credentials: overrideCookie ? 'omit' : 'include',
         signal: controller.signal,
         body: body !== undefined ? JSON.stringify(body) : undefined,
       });
 
-      const setCookie = res.headers.get('set-cookie');
-      if (setCookie && setCookie.includes('crest_session=')) {
-        const match = setCookie.match(/crest_session=[^;]+/);
-        if (match) {
-          this.sessionCookie = match[0];
-          await AsyncStorage.setItem(STORAGE_KEYS.COOKIE, this.sessionCookie);
+      if (!overrideCookie) {
+        const setCookie = res.headers.get('set-cookie');
+        if (setCookie && setCookie.includes('crest_session=')) {
+          const match = setCookie.match(/crest_session=[^;]+/);
+          if (match) {
+            this.sessionCookie = match[0];
+            await AsyncStorage.setItem(STORAGE_KEYS.COOKIE, this.sessionCookie);
+          }
         }
       }
 
@@ -1211,8 +1217,72 @@ export class CrestApiClient {
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
 
-  async markNotificationRead(id: string): Promise<void> {
-    await this.request('PATCH', `/api/db/appNotifications/${id}`, { read: true }).catch(() => {});
+  async getNotificationsForAccounts(
+    accounts: SavedAccount[],
+    activeUser: UserSession
+  ): Promise<AppNotificationItem[]> {
+    const nameByUid = new Map<string, string>();
+    nameByUid.set(activeUser.uid, activeUser.displayName || activeUser.email);
+    accounts.forEach((acc) => {
+      nameByUid.set(acc.uid, acc.displayName || acc.email);
+    });
+
+    const targets: Array<{ serverUrl: string; cookie?: string }> = [
+      { serverUrl: this.baseUrl.replace(/\/+$/, '') },
+    ];
+    for (const acc of accounts) {
+      const accBase = (acc.serverUrl || DEFAULT_SERVER_URL).replace(/\/+$/, '');
+      if (!targets.some((t) => t.serverUrl.toLowerCase() === accBase.toLowerCase())) {
+        targets.push({ serverUrl: accBase, cookie: acc.sessionCookie });
+      }
+    }
+
+    const byId = new Map<string, AppNotificationItem>();
+    for (const t of targets) {
+      const res = await this.request('GET', '/api/db/appNotifications', undefined, 12000, t.serverUrl, t.cookie).catch(() => null);
+      if (!res || !res.ok) continue;
+      for (const o of safeArray(res.json?.data)) {
+        if (!o?.id || !nameByUid.has(o.userId)) continue;
+        byId.set(o.id, {
+          id: o.id,
+          userId: o.userId,
+          title: o.title || 'Update',
+          body: o.body || '',
+          url: cleanStr(o.url),
+          read: Boolean(o.read),
+          createdAt: o.createdAt || '',
+          accountName: nameByUid.get(o.userId) || '',
+        });
+      }
+    }
+    return Array.from(byId.values()).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  async markNotificationRead(id: string, targetAccount?: SavedAccount): Promise<void> {
+    await this.request(
+      'PATCH',
+      `/api/db/appNotifications/${id}`,
+      { read: true },
+      12000,
+      targetAccount?.serverUrl,
+      targetAccount?.sessionCookie
+    ).catch(() => {});
+  }
+
+  async clearNotificationsForAccounts(accounts: SavedAccount[], activeUid?: string): Promise<void> {
+    const res = await this.request('DELETE', '/api/notifications/clear');
+    if (!res.ok) throw new Error('Failed to clear notifications');
+    for (const acc of accounts) {
+      if (acc.uid === activeUid || !acc.sessionCookie) continue;
+      await this.request(
+        'DELETE',
+        '/api/notifications/clear',
+        undefined,
+        12000,
+        acc.serverUrl,
+        acc.sessionCookie
+      ).catch(() => {});
+    }
   }
 
   async clearNotifications(): Promise<void> {

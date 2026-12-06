@@ -40,9 +40,11 @@ class MainActivity : ComponentActivity() {
 
   private fun handleNotificationIntent(intent: Intent?) {
     val url = intent?.getStringExtra("url")
-    if (!url.isNullOrBlank()) {
-      NotificationRouter.open(url)
-      intent.removeExtra("url")
+    val targetUid = intent?.getStringExtra("targetUid")
+    if (!url.isNullOrBlank() || !targetUid.isNullOrBlank()) {
+      NotificationRouter.open(url, null, targetUid)
+      intent?.removeExtra("url")
+      intent?.removeExtra("targetUid")
     }
   }
 }

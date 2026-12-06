@@ -239,7 +239,7 @@ export async function sendFcmPushToUser(
   try {
     const user = await db.user.findUnique({
       where: { id: userId },
-      select: { fcmToken: true },
+      select: { fcmToken: true, displayName: true, email: true },
     });
 
     const tokens = parseStoredPushTokens(user?.fcmToken).filter(
@@ -250,21 +250,47 @@ export async function sendFcmPushToUser(
       return;
     }
 
+    const accountLabel = (user?.displayName || user?.email || '').trim();
+    const otherTokenUsers = await db.user
+      .findMany({
+        where: {
+          id: { not: userId },
+          OR: tokens.map((t) => ({ fcmToken: { contains: t } })),
+        },
+        select: { fcmToken: true },
+      })
+      .catch(() => [] as Array<{ fcmToken: string | null }>);
+
+    const sharedTokens = new Set<string>();
+    for (const other of otherTokenUsers) {
+      for (const otherTok of parseStoredPushTokens(other.fcmToken)) {
+        if (tokens.includes(otherTok)) sharedTokens.add(otherTok);
+      }
+    }
+
     const deadTokens = new Set<string>();
 
     await Promise.all(
       tokens.map(async (token) => {
+        const isMultiAccountDevice = sharedTokens.has(token) && accountLabel.length > 0;
+        const baseTitle = title || 'CREST Update';
+        const displayTitle = isMultiAccountDevice
+          ? `[${accountLabel}] ${baseTitle}`
+          : baseTitle;
+
         try {
           const messageId = await getMessaging().send({
             token,
             notification: {
-              title: title || 'CREST Update',
+              title: displayTitle,
               body: body || '',
             },
             data: {
-              title: title || 'CREST Update',
+              title: baseTitle,
               body: body || '',
               url: url || '/',
+              targetUid: userId,
+              targetName: accountLabel,
             },
             android: {
               priority: 'high',
@@ -282,7 +308,8 @@ export async function sendFcmPushToUser(
               payload: {
                 aps: {
                   alert: {
-                    title: title || 'CREST Update',
+                    title: baseTitle,
+                    ...(isMultiAccountDevice ? { subtitle: accountLabel } : {}),
                     body: body || '',
                   },
                   sound: 'default',

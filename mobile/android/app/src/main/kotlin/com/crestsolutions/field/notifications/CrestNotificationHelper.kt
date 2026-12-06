@@ -65,7 +65,9 @@ object CrestNotificationHelper {
         notificationKey: String,
         title: String,
         body: String,
-        url: String? = null
+        url: String? = null,
+        targetUid: String? = null,
+        subText: String? = null
     ) {
         ensureChannel(context)
 
@@ -82,6 +84,9 @@ object CrestNotificationHelper {
             if (!url.isNullOrBlank()) {
                 putExtra("url", url)
             }
+            if (!targetUid.isNullOrBlank()) {
+                putExtra("targetUid", targetUid)
+            }
         }
         val pendingIntent = PendingIntent.getActivity(
             context,
@@ -95,6 +100,11 @@ object CrestNotificationHelper {
             .setColor(0xFF2E5B3E.toInt())
             .setContentTitle(title)
             .setContentText(body)
+            .apply {
+                if (!subText.isNullOrBlank()) {
+                    setSubText(subText)
+                }
+            }
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)

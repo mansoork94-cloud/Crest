@@ -285,6 +285,7 @@ export interface AppNotificationItem {
   url?: string | null;
   read: boolean;
   createdAt: string;
+  accountName?: string;
 }
 
 export interface StaffUser {

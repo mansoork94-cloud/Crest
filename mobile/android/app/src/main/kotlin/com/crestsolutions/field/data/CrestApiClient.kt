@@ -144,9 +144,13 @@ class CrestApiClient(context: Context) {
     private suspend fun request(
         method: String,
         path: String,
-        jsonBody: JSONObject? = null
+        jsonBody: JSONObject? = null,
+        overrideBaseUrl: String? = null,
+        overrideCookie: String? = null
     ): HttpResponse = withContext(Dispatchers.IO) {
-        val url = URL("${baseUrl}${path}")
+        val targetBase = (overrideBaseUrl ?: baseUrl).trimEnd('/')
+        val effectiveCookie = overrideCookie ?: sessionCookie
+        val url = URL("${targetBase}${path}")
         val conn = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = method
             useCaches = false
@@ -157,7 +161,7 @@ class CrestApiClient(context: Context) {
             setRequestProperty("Cache-Control", "no-cache, no-store, must-revalidate")
             setRequestProperty("Pragma", "no-cache")
             setRequestProperty("Connection", "close")
-            sessionCookie?.let { setRequestProperty("Cookie", it) }
+            effectiveCookie?.let { setRequestProperty("Cookie", it) }
             if (jsonBody != null) {
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json; charset=UTF-8")
@@ -172,12 +176,14 @@ class CrestApiClient(context: Context) {
                 }
             }
 
-            // Capture crest_session cookie if returned
-            val setCookies = conn.headerFields["Set-Cookie"] ?: conn.headerFields["set-cookie"]
-            setCookies?.forEach { header ->
-                val tokenPart = header.split(";").firstOrNull()?.trim()
-                if (tokenPart != null && tokenPart.startsWith("crest_session=")) {
-                    sessionCookie = tokenPart
+            // Capture crest_session cookie only for the active primary session
+            if (overrideCookie == null) {
+                val setCookies = conn.headerFields["Set-Cookie"] ?: conn.headerFields["set-cookie"]
+                setCookies?.forEach { header ->
+                    val tokenPart = header.split(";").firstOrNull()?.trim()
+                    if (tokenPart != null && tokenPart.startsWith("crest_session=")) {
+                        sessionCookie = tokenPart
+                    }
                 }
             }
 
@@ -260,9 +266,10 @@ class CrestApiClient(context: Context) {
         }.getOrNull()
     }
 
-    suspend fun logout() {
+    suspend fun logout(fcmToken: String? = null) {
         val currentUid = savedUserId
-        runCatching { request("POST", "/api/auth/logout") }
+        val payload = if (!fcmToken.isNullOrBlank()) JSONObject().put("fcmToken", fcmToken) else null
+        runCatching { request("POST", "/api/auth/logout", payload) }
         if (!currentUid.isNullOrBlank()) {
             removeSavedAccount(currentUid)
         }
@@ -910,9 +917,67 @@ class CrestApiClient(context: Context) {
         list.sortedByDescending { it.createdAt }
     }
 
-    suspend fun markNotificationRead(notificationId: String): Result<Unit> = runCatching {
+    suspend fun getNotificationsForAccounts(
+        accounts: List<SavedAccount>,
+        activeUser: UserSession
+    ): Result<List<AppNotificationItem>> = runCatching {
+        val nameByUid = mutableMapOf<String, String>()
+        nameByUid[activeUser.uid] = activeUser.displayName.ifBlank { activeUser.email }
+        accounts.forEach { acc ->
+            nameByUid[acc.uid] = acc.displayName.ifBlank { acc.email }
+        }
+
+        val resultsById = LinkedHashMap<String, AppNotificationItem>()
+        val targetServers = mutableListOf<Pair<String, String?>>()
+        val activeBase = baseUrl.trimEnd('/')
+        targetServers.add(activeBase to null)
+        accounts.forEach { acc ->
+            val accBase = acc.serverUrl.ifBlank { DEFAULT_BASE_URL }.trimEnd('/')
+            if (targetServers.none { it.first.equals(accBase, ignoreCase = true) }) {
+                targetServers.add(accBase to acc.sessionCookie)
+            }
+        }
+
+        val activeUids = nameByUid.keys
+        for ((srvUrl, cookieOverride) in targetServers) {
+            val res = runCatching {
+                request("GET", "/api/db/appNotifications", null, srvUrl, cookieOverride)
+            }.getOrNull() ?: continue
+            if (res.code !in 200..299) continue
+            val arr = extractDataArray(res.body)
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val uid = o.optString("userId", "")
+                if (!activeUids.contains(uid)) continue
+                val id = o.optString("id")
+                if (id.isBlank()) continue
+                resultsById[id] = AppNotificationItem(
+                    id = id,
+                    userId = uid,
+                    title = o.optString("title", "CREST Update"),
+                    body = o.optString("body", ""),
+                    url = o.optString("url").takeIf { it.isNotBlank() && it != "null" },
+                    read = o.optBoolean("read", false),
+                    createdAt = o.optString("createdAt", ""),
+                    accountName = nameByUid[uid] ?: ""
+                )
+            }
+        }
+        resultsById.values.sortedByDescending { it.createdAt }
+    }
+
+    suspend fun markNotificationRead(
+        notificationId: String,
+        targetAccount: SavedAccount? = null
+    ): Result<Unit> = runCatching {
         val payload = JSONObject().put("read", true)
-        val res = request("PATCH", "/api/db/appNotifications/$notificationId", payload)
+        val res = request(
+            method = "PATCH",
+            path = "/api/db/appNotifications/$notificationId",
+            jsonBody = payload,
+            overrideBaseUrl = targetAccount?.serverUrl?.takeIf { it.isNotBlank() },
+            overrideCookie = targetAccount?.sessionCookie?.takeIf { it.isNotBlank() }
+        )
         if (res.code !in 200..299) throw Exception("Failed to update notification (${res.code})")
     }
 
@@ -921,10 +986,81 @@ class CrestApiClient(context: Context) {
         if (res.code !in 200..299) throw Exception("Failed to clear notifications (${res.code})")
     }
 
-    suspend fun registerFcmToken(fcmToken: String): Result<Unit> = runCatching {
-        val payload = JSONObject().put("fcmToken", fcmToken)
-        val res = request("POST", "/api/push/register", payload)
+    suspend fun clearNotificationsForAccounts(accounts: List<SavedAccount>): Result<Unit> = runCatching {
+        val activeRes = request("DELETE", "/api/notifications/clear")
+        if (activeRes.code !in 200..299) {
+            throw Exception("Failed to clear notifications (${activeRes.code})")
+        }
+        val activeUid = savedUserId
+        for (acc in accounts) {
+            if (acc.uid == activeUid || acc.sessionCookie.isBlank()) continue
+            runCatching {
+                request(
+                    method = "DELETE",
+                    path = "/api/notifications/clear",
+                    jsonBody = null,
+                    overrideBaseUrl = acc.serverUrl.ifBlank { DEFAULT_BASE_URL },
+                    overrideCookie = acc.sessionCookie
+                )
+            }
+        }
+    }
+
+    suspend fun registerFcmToken(
+        fcmToken: String,
+        keepOtherAccounts: Boolean = true,
+        overrideBaseUrl: String? = null,
+        overrideCookie: String? = null
+    ): Result<Unit> = runCatching {
+        val payload = JSONObject().apply {
+            put("fcmToken", fcmToken)
+            put("keepOtherAccounts", keepOtherAccounts)
+        }
+        val res = request("POST", "/api/push/register", payload, overrideBaseUrl, overrideCookie)
         if (res.code !in 200..299) throw Exception("Failed to register FCM token (${res.code})")
+    }
+
+    suspend fun unregisterFcmTokenForAccount(
+        fcmToken: String,
+        targetBaseUrl: String,
+        targetCookie: String
+    ): Result<Unit> = runCatching {
+        val payload = JSONObject().apply {
+            put("fcmToken", fcmToken)
+            put("remove", true)
+        }
+        val res = request(
+            method = "POST",
+            path = "/api/push/register",
+            jsonBody = payload,
+            overrideBaseUrl = targetBaseUrl.ifBlank { DEFAULT_BASE_URL },
+            overrideCookie = targetCookie
+        )
+        if (res.code !in 200..299) throw Exception("Failed to unregister FCM token (${res.code})")
+    }
+
+    suspend fun registerFcmTokenForAllSavedAccounts(fcmToken: String) {
+        val accounts = getSavedAccounts()
+        val activeCookie = sessionCookie
+        val activeUid = savedUserId
+
+        for (acc in accounts) {
+            if (acc.sessionCookie.isBlank()) continue
+            runCatching {
+                registerFcmToken(
+                    fcmToken = fcmToken,
+                    keepOtherAccounts = true,
+                    overrideBaseUrl = acc.serverUrl.ifBlank { DEFAULT_BASE_URL },
+                    overrideCookie = acc.sessionCookie
+                )
+            }
+        }
+
+        if (!activeCookie.isNullOrBlank() && accounts.none { it.uid == activeUid }) {
+            runCatching {
+                registerFcmToken(fcmToken = fcmToken, keepOtherAccounts = true)
+            }
+        }
     }
 
     suspend fun getGeneralTasks(userId: String, userRole: String): Result<List<GeneralTaskItem>> = runCatching {

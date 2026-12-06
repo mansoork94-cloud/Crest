@@ -189,6 +189,7 @@ function CrestAppRoot() {
   const loadAllData = useCallback(async (session: UserSession, silent = false) => {
     if (!silent) setRefreshing(true);
     try {
+      const savedList = await crestApi.getSavedAccounts();
       const [
         profileRes,
         pointsRes,
@@ -217,7 +218,7 @@ function CrestAppRoot() {
         crestApi.getAmcs(session.uid, session.role),
         crestApi.getSiteVisits(session.uid, session.role),
         crestApi.getInspections(session.uid, session.role),
-        crestApi.getNotifications(session.uid),
+        crestApi.getNotificationsForAccounts(savedList, session),
         crestApi.getStaffUsers(),
         crestApi.getMyLeaveBalance(),
         crestApi.getAnnouncements(),
@@ -603,21 +604,30 @@ function CrestAppRoot() {
 
   const handleNotificationTap = async (notif: AppNotificationItem) => {
     setShowNotifModal(false);
+    const targetAccount =
+      user && notif.userId !== user.uid
+        ? savedAccounts.find((a) => a.uid === notif.userId)
+        : undefined;
+
     if (!notif.read) {
       setNotifications((prev) =>
         prev.map((n) => (n.id === notif.id ? { ...n, read: true } : n))
       );
-      crestApi.markNotificationRead(notif.id);
+      crestApi.markNotificationRead(notif.id, targetAccount);
+    }
+
+    if (targetAccount) {
+      await handleSwitchAccount(targetAccount);
     }
     routeByNotification(notif.url, `${notif.title} ${notif.body}`);
-    if (user) {
+    if (user && !targetAccount) {
       loadAllData(user, true).catch(() => { });
     }
   };
 
   const handleClearNotifications = async () => {
     try {
-      await crestApi.clearNotifications();
+      await crestApi.clearNotificationsForAccounts(savedAccounts, user?.uid);
       setNotifications([]);
       showToast('All notifications cleared');
     } catch {
@@ -1755,9 +1765,29 @@ function CrestAppRoot() {
                 >
                   <View style={styles.notifCardTop}>
                     {!n.read && <View style={styles.unreadDot} />}
-                    <Text style={styles.notifTitle} numberOfLines={1}>
+                    <Text style={[styles.notifTitle, { flex: 1 }]} numberOfLines={1}>
                       {n.title}
                     </Text>
+                    {savedAccounts.length > 1 && n.accountName ? (
+                      <View
+                        style={{
+                          paddingHorizontal: 6,
+                          paddingVertical: 2,
+                          borderRadius: 6,
+                          backgroundColor: n.userId === user.uid ? '#D1FAE5' : '#E0E7FF',
+                        }}
+                      >
+                        <Text
+                          style={{
+                            fontSize: 9,
+                            fontWeight: '700',
+                            color: n.userId === user.uid ? '#065F46' : '#3730A3',
+                          }}
+                        >
+                          {n.accountName}
+                        </Text>
+                      </View>
+                    ) : null}
                   </View>
                   <Text style={styles.notifBody}>{n.body}</Text>
                   {n.createdAt ? (

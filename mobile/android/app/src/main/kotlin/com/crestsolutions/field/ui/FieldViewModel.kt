@@ -161,7 +161,11 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
         val currentUser = _uiState.value.user ?: return
         viewModelScope.launch {
             launch { api.getMyDailySchedule().onSuccess { v -> _uiState.update { it.copy(dailySchedule = v) } } }
-            launch { api.getNotifications(currentUser.uid).onSuccess { v -> _uiState.update { it.copy(notifications = v) } } }
+            launch {
+                api.getNotificationsForAccounts(api.getSavedAccounts(), currentUser).onSuccess { v ->
+                    _uiState.update { it.copy(notifications = v) }
+                }
+            }
             launch { api.getAttendances(currentUser.uid).onSuccess { v -> _uiState.update { it.copy(attendances = v) } } }
             launch {
                 api.getAttendanceRequests().onSuccess { (list, canApprove) ->
@@ -192,7 +196,7 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
             FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
                 if (!token.isNullOrBlank()) {
                     viewModelScope.launch {
-                        api.registerFcmToken(token)
+                        api.registerFcmTokenForAllSavedAccounts(token)
                     }
                 }
             }
@@ -228,7 +232,7 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
     fun clearAllNotifications() {
         viewModelScope.launch {
             _uiState.update { it.copy(isActionBusy = true, errorMessage = null) }
-            api.clearNotifications()
+            api.clearNotificationsForAccounts(api.getSavedAccounts())
                 .onSuccess {
                     runCatching { NotificationManagerCompat.from(appContext).cancelAll() }
                     _uiState.update {
@@ -247,7 +251,11 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
 
     fun markNotificationRead(notificationId: String) {
         viewModelScope.launch {
-            api.markNotificationRead(notificationId).onSuccess {
+            val targetNotif = _uiState.value.notifications.firstOrNull { it.id == notificationId }
+            val targetAcc = targetNotif?.let { n ->
+                api.getSavedAccounts().firstOrNull { it.uid == n.userId && it.uid != _uiState.value.user?.uid }
+            }
+            api.markNotificationRead(notificationId, targetAcc).onSuccess {
                 _uiState.update { state ->
                     state.copy(
                         notifications = state.notifications.map { n ->
@@ -394,12 +402,28 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
             logout()
             return
         }
+        val removedAcc = api.getSavedAccounts().firstOrNull { it.uid == uid }
         api.removeSavedAccount(uid)
         _uiState.update {
             it.copy(
                 savedAccounts = api.getSavedAccounts(),
                 statusMessage = "Account removed"
             )
+        }
+        if (removedAcc != null && removedAcc.sessionCookie.isNotBlank()) {
+            runCatching {
+                FirebaseMessaging.getInstance().token.addOnSuccessListener { fcmTok ->
+                    if (!fcmTok.isNullOrBlank()) {
+                        viewModelScope.launch {
+                            api.unregisterFcmTokenForAccount(
+                                fcmToken = fcmTok,
+                                targetBaseUrl = removedAcc.serverUrl,
+                                targetCookie = removedAcc.sessionCookie
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -408,17 +432,27 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
         syncSignalJob?.cancel()
         NotificationForegroundService.stop(appContext)
         CrestNotificationHelper.cancelBackgroundPolling(appContext)
-        viewModelScope.launch {
-            api.logout()
-            _uiState.update {
-                FieldUiState(
-                    isBooting = false,
-                    serverUrl = api.baseUrl,
-                    companyProfile = it.companyProfile,
-                    user = null,
-                    savedAccounts = api.getSavedAccounts()
-                )
+        val performLogout: (String?) -> Unit = { fcmTok ->
+            viewModelScope.launch {
+                api.logout(fcmTok)
+                _uiState.update {
+                    FieldUiState(
+                        isBooting = false,
+                        serverUrl = api.baseUrl,
+                        companyProfile = it.companyProfile,
+                        user = null,
+                        savedAccounts = api.getSavedAccounts()
+                    )
+                }
             }
+        }
+        val taskRunning = runCatching {
+            FirebaseMessaging.getInstance().token
+                .addOnSuccessListener { tok -> performLogout(tok?.takeIf { it.isNotBlank() }) }
+                .addOnFailureListener { performLogout(null) }
+        }.isSuccess
+        if (!taskRunning) {
+            performLogout(null)
         }
     }
 
@@ -442,7 +476,7 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
             val leaveBalResult = api.getMyLeaveBalance()
             val assetVerifResult = api.getMyAssetVerification()
             val announcementsResult = api.getAnnouncements()
-            val notifResult = api.getNotifications(currentUser.uid)
+            val notifResult = api.getNotificationsForAccounts(api.getSavedAccounts(), currentUser)
             val loadedProjects = projResult.getOrElse { _uiState.value.projects }
             val toolsResult = api.getTools(currentUser.uid, currentUser.role, loadedProjects.map { it.id }.toSet())
 
