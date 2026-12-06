@@ -45,6 +45,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
+import { usePermissionMatrix } from '@/hooks/use-permission-matrix';
 import type { Client, Project, SiteDetail } from '@/lib/types';
 import AddClientDialog from '@/components/clients/add-client-dialog';
 import { Switch } from '@/components/ui/switch';
@@ -69,6 +70,8 @@ export default function NewProjectPage() {
   const router = useRouter();
   const { toast } = useToast();
   const { profile, isLoading: isAuthLoading } = useAuth();
+  const { hasAccess, isLoading: isPermissionsLoading } = usePermissionMatrix();
+  const canCreateProject = hasAccess('projects_create');
   const [openClientPopover, setOpenClientPopover] = useState(false);
   const [showAddClientDialog, setShowAddClientDialog] = useState(false);
 
@@ -127,15 +130,15 @@ export default function NewProjectPage() {
   }, [allSites, selectedClientId]);
 
   useEffect(() => {
-    if (!isAuthLoading && profile?.role !== 'admin') {
+    if (!isAuthLoading && !isPermissionsLoading && profile && !canCreateProject) {
       toast({
         variant: 'destructive',
         title: 'Permission Denied',
-        description: 'Only administrators can create new projects.',
+        description: 'You do not have permission to create new projects.',
       });
       router.back();
     }
-  }, [profile, isAuthLoading, router, toast]);
+  }, [profile, isAuthLoading, isPermissionsLoading, canCreateProject, router, toast]);
 
   async function onSubmit(values: z.infer<typeof projectSchema>) {
     const isDuplicate = existingProjects?.some(
@@ -188,9 +191,9 @@ export default function NewProjectPage() {
     router.back();
   }
 
-  const isLoading = isAuthLoading || isClientsLoading || isSitesLoading;
+  const isLoading = isAuthLoading || isPermissionsLoading || isClientsLoading || isSitesLoading;
 
-  if (isLoading || (profile && profile.role !== 'admin')) {
+  if (isLoading || (profile && !canCreateProject)) {
     return (
       <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
         <Skeleton className="h-24 w-full rounded-2xl" />

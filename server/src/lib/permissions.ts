@@ -13,6 +13,7 @@ export type CrestRoleKey =
 export type CrestModuleKey =
   | 'dashboard'
   | 'projects'
+  | 'projects_create'
   | 'amc_field'
   | 'troubleshooting'
   | 'troubleshooting_alerts'
@@ -106,6 +107,7 @@ export const CREST_MODULES: Array<{
 }> = [
   { key: 'dashboard', label: 'Dashboard & KPIs', category: 'Operations' },
   { key: 'projects', label: 'Projects & Deliverables', category: 'Operations' },
+  { key: 'projects_create', label: 'Projects: Create New Project', category: 'Operations' },
   { key: 'amc_field', label: 'AMC / PPM / Site Visits / Inspections', category: 'Field & Store' },
   { key: 'troubleshooting', label: 'Troubleshooting & Tickets', category: 'Operations' },
   { key: 'troubleshooting_alerts', label: 'Module Completion Alerts & Reminders (TS / Tasks / Visits / Inspections)', category: 'Operations' },
@@ -137,6 +139,7 @@ export const DEFAULT_PERMISSION_MATRIX: PermissionMatrix = {
   admin: {
     dashboard: 'full',
     projects: 'full',
+    projects_create: 'full',
     amc_field: 'full',
     troubleshooting: 'full',
     troubleshooting_alerts: 'full',
@@ -166,6 +169,7 @@ export const DEFAULT_PERMISSION_MATRIX: PermissionMatrix = {
   manager: {
     dashboard: 'full',
     projects: 'full',
+    projects_create: 'full',
     amc_field: 'full',
     troubleshooting: 'full',
     troubleshooting_alerts: 'full',
@@ -195,6 +199,7 @@ export const DEFAULT_PERMISSION_MATRIX: PermissionMatrix = {
   supervisor: {
     dashboard: 'assigned',
     projects: 'assigned',
+    projects_create: 'none',
     amc_field: 'assigned',
     troubleshooting: 'assigned',
     troubleshooting_alerts: 'none',
@@ -224,6 +229,7 @@ export const DEFAULT_PERMISSION_MATRIX: PermissionMatrix = {
   'project staff': {
     dashboard: 'assigned',
     projects: 'assigned',
+    projects_create: 'none',
     amc_field: 'assigned',
     troubleshooting: 'assigned',
     troubleshooting_alerts: 'none',
@@ -253,6 +259,7 @@ export const DEFAULT_PERMISSION_MATRIX: PermissionMatrix = {
   storekeeper: {
     dashboard: 'view',
     projects: 'view',
+    projects_create: 'none',
     amc_field: 'none',
     troubleshooting: 'none',
     troubleshooting_alerts: 'none',
@@ -282,6 +289,7 @@ export const DEFAULT_PERMISSION_MATRIX: PermissionMatrix = {
   'office-staff': {
     dashboard: 'full',
     projects: 'full',
+    projects_create: 'none',
     amc_field: 'view',
     troubleshooting: 'full',
     troubleshooting_alerts: 'none',
@@ -311,6 +319,7 @@ export const DEFAULT_PERMISSION_MATRIX: PermissionMatrix = {
   sales: {
     dashboard: 'assigned',
     projects: 'view',
+    projects_create: 'none',
     amc_field: 'none',
     troubleshooting: 'none',
     troubleshooting_alerts: 'none',
@@ -340,6 +349,7 @@ export const DEFAULT_PERMISSION_MATRIX: PermissionMatrix = {
   client: {
     dashboard: 'assigned',
     projects: 'view',
+    projects_create: 'none',
     amc_field: 'view',
     troubleshooting: 'assigned',
     troubleshooting_alerts: 'none',

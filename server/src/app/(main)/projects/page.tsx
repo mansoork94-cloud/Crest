@@ -27,6 +27,7 @@ import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/com
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useAuth, useCollection, useFirestore, useMemoFirebase, updateDocumentNonBlocking } from '@/firebase';
+import { usePermissionMatrix } from '@/hooks/use-permission-matrix';
 import { Progress } from '@/components/ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { collection, doc } from 'firebase/firestore';
@@ -119,6 +120,8 @@ export default function ProjectsPage() {
   const isManager = profile?.role === 'manager';
   const isOfficeStaff = profile?.role === 'office-staff';
   const isSystemManager = isAdmin || isManager || isOfficeStaff;
+  const { hasAccess } = usePermissionMatrix();
+  const canCreateProject = hasAccess('projects_create');
   
   const isClient = useMemo(() => profile?.role === 'client', [profile]);
 
@@ -463,7 +466,7 @@ export default function ProjectsPage() {
                           {searchTerm ? 'No projects match your search criteria.' : 'Get started by creating your first technical project.'}
                         </p>
                       </div>
-                      {isSystemManager && !searchTerm && (
+                      {canCreateProject && !searchTerm && (
                         <Button asChild size="sm" className="rounded-lg text-xs mt-1 bg-[#52ab76] hover:bg-[#439663] text-white">
                           <Link href="/projects/new">
                             <Plus className="mr-1 h-3.5 w-3.5" /> Create Project
@@ -492,7 +495,7 @@ export default function ProjectsPage() {
         badge={`${projects.length} Total`}
         icon={<FolderKanban className="h-5 w-5" />}
         actions={
-          isSystemManager ? (
+          canCreateProject ? (
             <Button asChild className="rounded-xl px-4 h-9 text-xs font-bold bg-white text-[#1d442d] hover:bg-emerald-50 shadow-xs transition-all">
               <Link href="/projects/new">
                 <Plus className="mr-1.5 h-3.5 w-3.5" />
