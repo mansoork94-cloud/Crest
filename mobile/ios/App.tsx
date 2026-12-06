@@ -8,6 +8,7 @@ import {
   StatusBar,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -57,6 +58,7 @@ import {
   TroubleshootingItem,
   UserPointsSummary,
   UserSession,
+  SavedAccount,
 } from './src/types';
 
 type MainTab = 'home' | 'attend' | 'projects' | 'tasks' | 'field';
@@ -141,6 +143,13 @@ function CrestAppRoot() {
 
   const [showNotifModal, setShowNotifModal] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
+  const [savedAccounts, setSavedAccounts] = useState<SavedAccount[]>([]);
+  const [showAccountSwitcher, setShowAccountSwitcher] = useState(false);
+  const [showAddAccountModal, setShowAddAccountModal] = useState(false);
+  const [addAccEmail, setAddAccEmail] = useState('');
+  const [addAccPassword, setAddAccPassword] = useState('');
+  const [addAccServerUrl, setAddAccServerUrl] = useState(DEFAULT_SERVER_URL);
+  const [addAccError, setAddAccError] = useState<string | null>(null);
   const [scheduleBuilderDate, setScheduleBuilderDate] = useState<string | null>(null);
   const [creatingModuleType, setCreatingModuleType] = useState<CreatableModuleType | null>(null);
   const [showCreateUserModal, setShowCreateUserModal] = useState(false);
@@ -331,10 +340,14 @@ function CrestAppRoot() {
           if (!mounted) return;
           if (liveUser) {
             setUser(liveUser);
+            setSavedAccounts(await crestApi.getSavedAccounts());
             loadAllData(liveUser).catch(() => { });
           } else {
             setUser(null);
+            setSavedAccounts(await crestApi.getSavedAccounts());
           }
+        } else {
+          setSavedAccounts(await crestApi.getSavedAccounts());
         }
       } catch {
         // Ignore boot network errors and show login screen
@@ -502,12 +515,74 @@ function CrestAppRoot() {
       setServerUrl(crestApi.baseUrl);
       const session = await crestApi.login(email, password);
       setUser(session);
+      setSavedAccounts(await crestApi.getSavedAccounts());
       await loadAllData(session);
     } catch (e: any) {
       setLoginError(e?.message || 'Unable to connect to CREST server.');
     } finally {
       setIsBusy(false);
     }
+  };
+
+  const handleSwitchAccount = async (account: SavedAccount) => {
+    if (user?.uid === account.uid) {
+      setShowAccountSwitcher(false);
+      return;
+    }
+    setIsBusy(true);
+    try {
+      const nextUser = await crestApi.switchAccount(account);
+      setServerUrl(crestApi.baseUrl);
+      setUser(nextUser);
+      setSavedAccounts(await crestApi.getSavedAccounts());
+      setActiveTab('home');
+      setAdminTab('overview');
+      setShowAccountSwitcher(false);
+      await loadAllData(nextUser);
+      showToast(`Switched to ${nextUser.displayName}`);
+    } catch (e: any) {
+      Alert.alert('Switch Account Failed', e?.message || 'Could not switch account.');
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleAddAnotherAccount = async () => {
+    if (!addAccEmail.trim() || !addAccPassword) return;
+    setIsBusy(true);
+    setAddAccError(null);
+    const prevAccount = user ? savedAccounts.find((a) => a.uid === user.uid) : null;
+    try {
+      await crestApi.setBaseUrl(addAccServerUrl.trim() || serverUrl);
+      const nextUser = await crestApi.login(addAccEmail.trim(), addAccPassword);
+      setServerUrl(crestApi.baseUrl);
+      setUser(nextUser);
+      setSavedAccounts(await crestApi.getSavedAccounts());
+      setActiveTab('home');
+      setAdminTab('overview');
+      setShowAddAccountModal(false);
+      setAddAccEmail('');
+      setAddAccPassword('');
+      await loadAllData(nextUser);
+      showToast(`Signed in as ${nextUser.displayName}`);
+    } catch (e: any) {
+      if (prevAccount) {
+        await crestApi.switchAccount(prevAccount).catch(() => {});
+      }
+      setAddAccError(e?.message || 'Login failed.');
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleRemoveSavedAccount = async (uid: string) => {
+    if (user?.uid === uid) {
+      handleLogout();
+      return;
+    }
+    const next = await crestApi.removeSavedAccount(uid);
+    setSavedAccounts(next);
+    showToast('Account removed');
   };
 
   const handleLogout = () => {
@@ -517,7 +592,8 @@ function CrestAppRoot() {
         text: 'Sign Out',
         style: 'destructive',
         onPress: async () => {
-          await crestApi.logout();
+          await crestApi.logout(user?.uid);
+          setSavedAccounts(await crestApi.getSavedAccounts());
           setUser(null);
           setActiveTab('home');
         },
@@ -719,7 +795,7 @@ function CrestAppRoot() {
 
         <View style={styles.topActions}>
           <TouchableOpacity
-            onPress={() => setShowProfileModal(true)}
+            onPress={() => setShowAccountSwitcher(true)}
             activeOpacity={0.75}
             style={{ marginRight: 2 }}
           >
@@ -1463,6 +1539,174 @@ function CrestAppRoot() {
           );
         })}
       </View>
+
+      {/* Accounts & Profile Switcher Modal */}
+      <CrestModalShell
+        visible={showAccountSwitcher}
+        onClose={() => setShowAccountSwitcher(false)}
+        title="Accounts & Profile"
+        subtitle={`${Math.max(1, savedAccounts.length)} account(s) on this device`}
+        icon="people-outline"
+        footer={
+          <CrestModalFooter
+            cancelLabel="Close"
+            onCancel={() => setShowAccountSwitcher(false)}
+            confirmLabel="+ Add Account"
+            disabled={isBusy}
+            onConfirm={() => {
+              setShowAccountSwitcher(false);
+              setAddAccServerUrl(serverUrl);
+              setAddAccError(null);
+              setShowAddAccountModal(true);
+            }}
+          />
+        }
+      >
+        <View style={{ gap: 10 }}>
+          <TouchableOpacity
+            onPress={() => {
+              setShowAccountSwitcher(false);
+              setShowProfileModal(true);
+            }}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 6,
+              paddingVertical: 10,
+              borderRadius: 12,
+              borderWidth: 1,
+              borderColor: Colors.green,
+              backgroundColor: Colors.mintBg,
+            }}
+          >
+            <Ionicons name="person-outline" size={16} color={Colors.forest} />
+            <Text style={{ fontSize: 13, fontWeight: '700', color: Colors.forest }}>
+              View / Edit My Profile
+            </Text>
+          </TouchableOpacity>
+
+          <Text style={{ fontSize: 11, fontWeight: '800', color: Colors.textMuted, marginTop: 4 }}>
+            SWITCH ACCOUNT
+          </Text>
+
+          {savedAccounts.map((acc) => {
+            const isActive = acc.uid === user.uid;
+            return (
+              <TouchableOpacity
+                key={acc.uid}
+                disabled={isBusy}
+                onPress={() => handleSwitchAccount(acc)}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 10,
+                  padding: 10,
+                  borderRadius: 12,
+                  borderWidth: 1,
+                  borderColor: isActive ? Colors.green : '#E5E7EB',
+                  backgroundColor: isActive ? Colors.mintBg : '#F9FAFB',
+                }}
+              >
+                <UserAvatar
+                  photoUrl={acc.photoURL}
+                  displayName={acc.displayName || acc.email}
+                  serverBaseUrl={acc.serverUrl}
+                  size={36}
+                />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 13, fontWeight: '700', color: '#111827' }} numberOfLines={1}>
+                    {acc.displayName || acc.email}
+                  </Text>
+                  <Text style={{ fontSize: 11, color: Colors.textMuted }} numberOfLines={1}>
+                    {acc.email} • {acc.role.toUpperCase()}
+                  </Text>
+                </View>
+                {isActive ? (
+                  <Ionicons name="checkmark-circle" size={20} color={Colors.green} />
+                ) : (
+                  <TouchableOpacity
+                    onPress={() => handleRemoveSavedAccount(acc.uid)}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  >
+                    <Ionicons name="close-circle-outline" size={20} color={Colors.textMuted} />
+                  </TouchableOpacity>
+                )}
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </CrestModalShell>
+
+      {/* Add Another Account Modal */}
+      <CrestModalShell
+        visible={showAddAccountModal}
+        onClose={() => !isBusy && setShowAddAccountModal(false)}
+        title="Add Another Account"
+        subtitle="Sign in without logging out your current account"
+        icon="person-add-outline"
+        footer={
+          <CrestModalFooter
+            cancelLabel="Cancel"
+            onCancel={() => setShowAddAccountModal(false)}
+            confirmLabel={isBusy ? 'Signing in...' : 'Sign In & Switch'}
+            disabled={isBusy || !addAccEmail.trim() || !addAccPassword}
+            onConfirm={handleAddAnotherAccount}
+          />
+        }
+      >
+        <View style={{ gap: 10 }}>
+          {addAccError ? (
+            <Text style={{ fontSize: 12, fontWeight: '700', color: '#DC2626' }}>{addAccError}</Text>
+          ) : null}
+          <TextInput
+            value={addAccEmail}
+            onChangeText={setAddAccEmail}
+            placeholder="Email Address"
+            autoCapitalize="none"
+            keyboardType="email-address"
+            style={{
+              borderWidth: 1,
+              borderColor: '#D1D5DB',
+              borderRadius: 12,
+              paddingHorizontal: 12,
+              paddingVertical: 10,
+              fontSize: 13,
+              backgroundColor: '#FFFFFF',
+            }}
+          />
+          <TextInput
+            value={addAccPassword}
+            onChangeText={setAddAccPassword}
+            placeholder="Password"
+            secureTextEntry
+            style={{
+              borderWidth: 1,
+              borderColor: '#D1D5DB',
+              borderRadius: 12,
+              paddingHorizontal: 12,
+              paddingVertical: 10,
+              fontSize: 13,
+              backgroundColor: '#FFFFFF',
+            }}
+          />
+          <TextInput
+            value={addAccServerUrl}
+            onChangeText={setAddAccServerUrl}
+            placeholder="Server URL"
+            autoCapitalize="none"
+            style={{
+              borderWidth: 1,
+              borderColor: '#D1D5DB',
+              borderRadius: 12,
+              paddingHorizontal: 12,
+              paddingVertical: 10,
+              fontSize: 13,
+              backgroundColor: '#FFFFFF',
+            }}
+          />
+        </View>
+      </CrestModalShell>
 
       {/* Profile Modal */}
       <ProfileModal

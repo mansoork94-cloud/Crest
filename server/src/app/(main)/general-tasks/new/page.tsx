@@ -107,6 +107,22 @@ export default function NewGeneralTaskPage() {
 
   const [mounted, setMounted] = useState(false);
 
+  const canCreate = useMemo(() => {
+    if (!profile) return false;
+    return ['admin', 'manager'].includes(profile.role);
+  }, [profile]);
+
+  useEffect(() => {
+    if (!isAuthLoading && profile && !canCreate) {
+      toast({
+        variant: 'destructive',
+        title: 'Permission Denied',
+        description: 'Only Admin and Manager can create general tasks.',
+      });
+      router.push('/general-tasks');
+    }
+  }, [profile, isAuthLoading, router, toast, canCreate]);
+
   const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
   const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
   
@@ -268,7 +284,7 @@ export default function NewGeneralTaskPage() {
 
   const isLoading = !mounted || isAuthLoading || isUsersLoading || isClientsLoading || isProjectsLoading;
 
-  if (isLoading) {
+  if (isLoading || !canCreate) {
     return (
       <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
         <Skeleton className="h-24 w-full rounded-2xl" />

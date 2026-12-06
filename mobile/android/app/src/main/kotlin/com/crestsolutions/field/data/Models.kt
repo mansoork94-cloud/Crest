@@ -9,6 +9,16 @@ data class UserSession(
     val photoURL: String? = null
 )
 
+data class SavedAccount(
+    val uid: String,
+    val email: String,
+    val displayName: String,
+    val role: String,
+    val photoURL: String? = null,
+    val serverUrl: String = "",
+    val sessionCookie: String = ""
+)
+
 data class UserProfileDetails(
     val uid: String,
     val email: String,

@@ -41,7 +41,8 @@ import {
   Loader2,
   Smartphone,
   Monitor,
-  Globe
+  Globe,
+  Mail
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -113,6 +114,11 @@ export default function UsersPage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
+
+  // Change Email modal state
+  const [emailTargetUser, setEmailTargetUser] = useState<UserProfile | null>(null);
+  const [newUserEmail, setNewUserEmail] = useState('');
+  const [isUpdatingEmail, setIsUpdatingEmail] = useState(false);
 
   // Device & Login Activity state
   type DeviceLoginRecord = {
@@ -274,6 +280,58 @@ export default function UsersPage() {
     setNewPassword('');
     setConfirmPassword('');
     setShowNewPassword(false);
+  };
+
+  const openEmailDialog = (user: UserProfile) => {
+    setEmailTargetUser(user);
+    setNewUserEmail(user.email || '');
+  };
+
+  const closeEmailDialog = () => {
+    setEmailTargetUser(null);
+    setNewUserEmail('');
+  };
+
+  const handleChangeUserEmail = async () => {
+    if (!emailTargetUser) return;
+    const trimmed = newUserEmail.trim().toLowerCase();
+    if (!trimmed || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+      toast({
+        variant: 'destructive',
+        title: 'Invalid Email',
+        description: 'Please enter a valid email address.',
+      });
+      return;
+    }
+
+    setIsUpdatingEmail(true);
+    try {
+      const res = await fetch('/api/auth/change-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: emailTargetUser.id || emailTargetUser.uid,
+          newEmail: trimmed,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to update email address.');
+      }
+      toast({
+        title: 'Email Updated',
+        description: data.message || `Email updated to ${trimmed}.`,
+      });
+      closeEmailDialog();
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Failed to Update Email',
+        description: error.message || 'An error occurred while updating the email.',
+      });
+    } finally {
+      setIsUpdatingEmail(false);
+    }
   };
 
   const openBulkPasswordDialog = (mode: 'selected' | 'all') => {
@@ -776,6 +834,15 @@ export default function UsersPage() {
                   <Button
                     variant="ghost"
                     size="icon"
+                    className="h-8 w-8 rounded-xl opacity-80 group-hover:opacity-100 hover:bg-emerald-500/10 hover:text-emerald-700 transition-all"
+                    onClick={() => openEmailDialog(user)}
+                    title="Change Email"
+                  >
+                    <Mail className="h-3.5 w-3.5" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
                     className="h-8 w-8 rounded-xl opacity-80 group-hover:opacity-100 hover:bg-amber-500/10 hover:text-amber-600 transition-all"
                     onClick={() => openPasswordDialog(user)}
                     title="Set New Password"
@@ -1224,6 +1291,64 @@ export default function UsersPage() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setDeviceDialogUser(null)} className="rounded-xl">
               Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Change User Email Dialog */}
+      <Dialog open={!!emailTargetUser} onOpenChange={(open) => { if (!open) closeEmailDialog(); }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Mail className="h-4 w-4" />
+              Change User Email
+            </DialogTitle>
+            <DialogDescription>
+              Update login email for {emailTargetUser?.displayName || emailTargetUser?.email}.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold">Current Email</Label>
+              <Input
+                value={emailTargetUser?.email || ''}
+                disabled
+                className="h-9 text-xs bg-muted/40"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold">New Email Address *</Label>
+              <Input
+                type="email"
+                value={newUserEmail}
+                onChange={(e) => setNewUserEmail(e.target.value)}
+                placeholder="new.email@company.com"
+                className="h-9 text-xs"
+                autoFocus
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleChangeUserEmail();
+                  }
+                }}
+              />
+              <p className="text-[11px] text-muted-foreground">
+                The user will sign in with this new email across Web, Android, and iOS.
+              </p>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={closeEmailDialog} disabled={isUpdatingEmail} className="rounded-xl">
+              Cancel
+            </Button>
+            <Button
+              onClick={handleChangeUserEmail}
+              disabled={isUpdatingEmail || !newUserEmail.trim()}
+              className="rounded-xl bg-[#2e5b3e] hover:bg-[#234730] text-white"
+            >
+              {isUpdatingEmail ? <Loader2 className="h-4 w-4 mr-1.5 animate-spin" /> : <Mail className="h-4 w-4 mr-1.5" />}
+              Update Email
             </Button>
           </DialogFooter>
         </DialogContent>

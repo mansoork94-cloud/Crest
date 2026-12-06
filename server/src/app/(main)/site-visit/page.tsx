@@ -97,7 +97,7 @@ export default function SiteVisitPage() {
 
   const canCreate = useMemo(() => {
     if (!profile) return false;
-    return ['admin', 'manager', 'project staff', 'office-staff'].includes(profile.role);
+    return ['admin', 'manager'].includes(profile.role);
   }, [profile]);
   
   const visibleSiteVisits = useMemo(() => {

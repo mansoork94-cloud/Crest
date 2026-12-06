@@ -327,7 +327,7 @@ export default function EditTroubleshootingPage() {
   const isTimeOutEditable = !isReadOnly && (status === 'Resolved');
 
   return (
-    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+    <div className="space-y-3 pb-6 max-w-6xl mx-auto p-2.5 sm:p-4">
       <PageHeroBanner
         title={troubleshooting?.title || (isReadOnly ? 'View Troubleshooting Details' : 'Edit Troubleshooting Details')}
         subtitle="Update technical support specifications, timings, and resolution outcomes."
@@ -339,13 +339,13 @@ export default function EditTroubleshootingPage() {
               variant="outline"
               size="sm"
               onClick={() => router.back()}
-              className="rounded-xl h-9 px-3.5 text-xs font-bold bg-white/10 hover:bg-white/20 text-white hover:text-white border-white/20"
+              className="rounded-xl h-8 px-3 text-xs font-bold bg-white/10 hover:bg-white/20 text-white hover:text-white border-white/20"
             >
               <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
               Back to Troubleshooting
             </Button>
             {troubleshooting?.status === 'Resolved' && (
-              <Button asChild className="rounded-xl px-4 h-9 text-xs font-bold bg-white text-[#1d442d] hover:bg-emerald-50 shadow-xs transition-all">
+              <Button asChild className="rounded-xl px-3.5 h-8 text-xs font-bold bg-white text-[#1d442d] hover:bg-emerald-50 shadow-xs transition-all">
                 <Link href={`/troubleshooting/${troubleshooting.id}/report`}>
                   <FileText className="mr-1.5 h-3.5 w-3.5" /> View Report
                 </Link>
@@ -355,66 +355,61 @@ export default function EditTroubleshootingPage() {
         }
       />
 
-      <div className={cn('grid grid-cols-1 gap-5 items-start', isManagerOrAdmin && troubleshooting && 'lg:grid-cols-12')}>
+      <div className={cn('grid grid-cols-1 gap-4 items-start', isManagerOrAdmin && troubleshooting && 'lg:grid-cols-12')}>
         <div className={cn(isManagerOrAdmin && troubleshooting ? 'lg:col-span-8' : 'lg:col-span-12')}>
       <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-3">
           <Card className="rounded-xl border border-gray-100 shadow-sm bg-white overflow-hidden">
-            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3 px-4 sm:px-5">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <div className="p-1.5 rounded-lg bg-emerald-50 text-[#52ab76]">
-                      <Wrench className="h-4 w-4" />
-                    </div>
-                    <CardTitle className="text-sm font-bold text-gray-900 tracking-tight">
-                      {isReadOnly ? 'Session Overview' : 'Edit Troubleshooting Details'}
-                    </CardTitle>
-                    <Badge variant="outline" className={cn("capitalize text-[10px] font-semibold rounded-md border px-2 py-0.5", statusStyles[status])}>
-                      {status}
-                    </Badge>
+            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-2.5 px-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+                <div className="flex items-center gap-2">
+                  <div className="p-1.5 rounded-lg bg-emerald-50 text-[#52ab76]">
+                    <Wrench className="h-3.5 w-3.5" />
                   </div>
-                  <CardDescription className="text-[11px] text-gray-500 mt-0.5">
-                    Update technical support specifications, timings, and resolution outcomes.
-                  </CardDescription>
+                  <CardTitle className="text-sm font-bold text-gray-900 tracking-tight">
+                    {isReadOnly ? 'Session Overview' : 'Edit Troubleshooting Details'}
+                  </CardTitle>
+                  <Badge variant="outline" className={cn("capitalize text-[10px] font-semibold rounded-md border px-2 py-0", statusStyles[status])}>
+                    {status}
+                  </Badge>
                 </div>
 
-                <div className="text-right text-[11px] text-gray-500 flex flex-col items-start sm:items-end gap-0.5">
+                <div className="text-right text-[11px] text-gray-500 flex items-center gap-3">
                   {troubleshooting?.createdAt && (
-                    <div className="flex items-center gap-1.5">
-                      <Calendar className="h-3.5 w-3.5 text-gray-400" />
+                    <div className="flex items-center gap-1">
+                      <Calendar className="h-3 w-3 text-gray-400" />
                       <span>Created: {format(new Date(troubleshooting.createdAt), 'MMM dd, yyyy')}</span>
                     </div>
                   )}
                   {isOverdue && status === 'Pending' && (
                     <div className="flex items-center gap-1 font-bold text-red-600 animate-pulse">
-                      <Clock className="h-3.5 w-3.5" />
-                      <span>Session Overdue</span>
+                      <Clock className="h-3 w-3" />
+                      <span>Overdue</span>
                     </div>
                   )}
                 </div>
               </div>
             </CardHeader>
 
-            <CardContent className="p-4 sm:p-5 space-y-4">
-              {/* Section 1: Overview & Client Information */}
-              <div className="space-y-3">
-                <div className="flex items-center gap-2 pb-1.5 border-b border-gray-100">
+            <CardContent className="p-3.5 sm:p-4 space-y-3">
+              {/* Section 1: Overview & Client Information (Intelligent 12-col single row) */}
+              <div className="space-y-2">
+                <div className="flex items-center gap-1.5 pb-1 border-b border-gray-100">
                   <Building2 className="h-3.5 w-3.5 text-[#52ab76]" />
-                  <h3 className="text-[11px] font-bold uppercase tracking-wider text-[#2e5b3e]">1. Session Overview & Client Details</h3>
+                  <h3 className="text-[10px] font-bold uppercase tracking-wider text-[#2e5b3e]">1. Session Overview &amp; Client Details</h3>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className={cn('grid grid-cols-1 gap-2.5', isManagerOrAdmin ? 'md:grid-cols-2' : 'md:grid-cols-12')}>
                   <FormField
                     control={form.control}
                     name="title"
                     render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="text-xs font-semibold text-gray-700">Issue Title *</FormLabel>
+                      <FormItem className={cn('space-y-1', !isManagerOrAdmin && 'md:col-span-4')}>
+                        <FormLabel className="text-[11px] font-semibold text-gray-700">Issue Title *</FormLabel>
                         <FormControl>
-                          <Input placeholder="Summary of the issue" {...field} className="h-9 text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500" disabled={isReadOnly} />
+                          <Input placeholder="Summary of the issue" {...field} className="h-8 text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500" disabled={isReadOnly} />
                         </FormControl>
-                        <FormMessage />
+                        <FormMessage className="text-[10px]" />
                       </FormItem>
                     )}
                   />
@@ -423,9 +418,9 @@ export default function EditTroubleshootingPage() {
                     control={form.control}
                     name="clientId"
                     render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="text-xs font-semibold text-gray-700">Client Organization (Optional)</FormLabel>
-                        <div className="flex items-center gap-2">
+                      <FormItem className={cn('space-y-1', !isManagerOrAdmin && 'md:col-span-3')}>
+                        <FormLabel className="text-[11px] font-semibold text-gray-700">Client Organization</FormLabel>
+                        <div className="flex items-center gap-1.5">
                           <Popover open={openClientPopover} onOpenChange={setOpenClientPopover}>
                             <PopoverTrigger asChild>
                               <FormControl>
@@ -433,21 +428,21 @@ export default function EditTroubleshootingPage() {
                                   variant="outline"
                                   role="combobox"
                                   className={cn(
-                                    "w-full justify-between h-9 px-3 text-xs rounded-lg border-gray-200 font-normal",
+                                    "w-full justify-between h-8 px-2.5 text-xs rounded-lg border-gray-200 font-normal truncate",
                                     !field.value && "text-gray-400"
                                   )}
                                   disabled={isReadOnly}
                                 >
-                                  {field.value ? clients?.find(c => c.id === field.value)?.name : "Select a client..."}
-                                  <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 text-gray-400" />
+                                  <span className="truncate">{field.value ? clients?.find(c => c.id === field.value)?.name : "Select client..."}</span>
+                                  <ChevronsUpDown className="ml-1 h-3.5 w-3.5 shrink-0 text-gray-400" />
                                 </Button>
                               </FormControl>
                             </PopoverTrigger>
-                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0 rounded-xl">
+                            <PopoverContent className="w-[--radix-popover-trigger-width] min-w-[220px] p-0 rounded-xl">
                               <Command>
-                                <CommandInput placeholder="Search client organization..." className="h-9 text-xs" />
+                                <CommandInput placeholder="Search client..." className="h-8 text-xs" />
                                 <CommandList>
-                                  <CommandEmpty className="py-2.5 text-center text-xs text-gray-500">No client found.</CommandEmpty>
+                                  <CommandEmpty className="py-2 text-center text-xs text-gray-500">No client found.</CommandEmpty>
                                   <CommandGroup>
                                     {clients?.map(client => (
                                       <CommandItem
@@ -469,14 +464,14 @@ export default function EditTroubleshootingPage() {
                             </PopoverContent>
                           </Popover>
                           {isManagerOrAdmin && (
-                            <Button variant="outline" size="icon" asChild type="button" disabled={isReadOnly} className="h-9 w-9 rounded-lg border-gray-200 shrink-0 hover:bg-emerald-50 hover:text-[#52ab76]">
+                            <Button variant="outline" size="icon" asChild type="button" disabled={isReadOnly} className="h-8 w-8 rounded-lg border-gray-200 shrink-0 hover:bg-emerald-50 hover:text-[#52ab76]">
                               <Link href="/clients/new">
-                                <PlusCircle className="h-4 w-4" />
+                                <PlusCircle className="h-3.5 w-3.5" />
                               </Link>
                             </Button>
                           )}
                         </div>
-                        <FormMessage />
+                        <FormMessage className="text-[10px]" />
                       </FormItem>
                     )}
                   />
@@ -485,12 +480,12 @@ export default function EditTroubleshootingPage() {
                     control={form.control}
                     name="concernPerson"
                     render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="text-xs font-semibold text-gray-700">Met Person (Optional)</FormLabel>
+                      <FormItem className={cn('space-y-1', !isManagerOrAdmin && 'md:col-span-3')}>
+                        <FormLabel className="text-[11px] font-semibold text-gray-700">Met Person</FormLabel>
                         <FormControl>
-                          <Input placeholder="John Doe" {...field} className="h-9 text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500" disabled={isReadOnly} />
+                          <Input placeholder="John Doe" {...field} className="h-8 text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500" disabled={isReadOnly} />
                         </FormControl>
-                        <FormMessage />
+                        <FormMessage className="text-[10px]" />
                       </FormItem>
                     )}
                   />
@@ -499,49 +494,57 @@ export default function EditTroubleshootingPage() {
                     control={form.control}
                     name="contactNumber"
                     render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="text-xs font-semibold text-gray-700">Contact Number (Optional)</FormLabel>
+                      <FormItem className={cn('space-y-1', !isManagerOrAdmin && 'md:col-span-2')}>
+                        <FormLabel className="text-[11px] font-semibold text-gray-700">Contact No.</FormLabel>
                         <FormControl>
-                          <Input placeholder="+971 50 123 4567" {...field} className="h-9 text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500" disabled={isReadOnly} />
+                          <Input placeholder="+971 50..." {...field} className="h-8 text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500" disabled={isReadOnly} />
                         </FormControl>
-                        <FormMessage />
+                        <FormMessage className="text-[10px]" />
                       </FormItem>
                     )}
                   />
                 </div>
               </div>
 
-              {/* Section 2: Schedule & Support Details */}
-              <div className="space-y-3">
-                <div className="flex items-center gap-2 pb-1.5 border-b border-gray-100">
-                  <Calendar className="h-3.5 w-3.5 text-[#52ab76]" />
-                  <h3 className="text-[11px] font-bold uppercase tracking-wider text-[#2e5b3e]">2. Schedule & Support Configuration</h3>
+              {/* Section 2: Schedule, Support & Timing Configuration */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between pb-1 border-b border-gray-100">
+                  <div className="flex items-center gap-1.5">
+                    <Calendar className="h-3.5 w-3.5 text-[#52ab76]" />
+                    <h3 className="text-[10px] font-bold uppercase tracking-wider text-[#2e5b3e]">2. Schedule, Support &amp; Timing</h3>
+                  </div>
+                  {duration && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200/70 text-[10px] font-bold text-[#2e5b3e]">
+                      <Clock className="h-3 w-3 text-[#52ab76]" />
+                      Duration: {duration}
+                    </span>
+                  )}
                 </div>
 
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                <div className={cn('grid grid-cols-2 gap-2.5', isManagerOrAdmin ? 'md:grid-cols-4' : 'md:grid-cols-12')}>
                   <FormField
                     control={form.control}
                     name="status"
                     render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="text-xs font-semibold text-gray-700">Status *</FormLabel>
+                      <FormItem className={cn('col-span-1 space-y-1', !isManagerOrAdmin && 'md:col-span-2')}>
+                        <FormLabel className="text-[11px] font-semibold text-gray-700">Status *</FormLabel>
                         <Popover open={openStatusPopover} onOpenChange={setOpenStatusPopover}>
                           <PopoverTrigger asChild>
                             <FormControl>
                               <Button
                                 variant="outline"
                                 className={cn(
-                                  "w-full justify-between h-9 px-3 text-xs rounded-lg border-gray-200 font-normal",
+                                  "w-full justify-between h-8 px-2.5 text-xs rounded-lg border-gray-200 font-normal",
                                   !field.value && "text-gray-400"
                                 )}
                                 disabled={isReadOnly}
                               >
-                                {field.value ? troubleshootingStatusOptions.find(o => o.value === field.value)?.label : "Select status..."}
-                                <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 text-gray-400" />
+                                <span className="truncate">{field.value ? troubleshootingStatusOptions.find(o => o.value === field.value)?.label : "Status..."}</span>
+                                <ChevronsUpDown className="ml-1 h-3 w-3 shrink-0 text-gray-400" />
                               </Button>
                             </FormControl>
                           </PopoverTrigger>
-                          <PopoverContent className="w-[--radix-popover-trigger-width] p-0 rounded-xl">
+                          <PopoverContent className="w-[--radix-popover-trigger-width] min-w-[140px] p-0 rounded-xl">
                             <Command>
                               <CommandList>
                                 <CommandGroup>
@@ -564,7 +567,7 @@ export default function EditTroubleshootingPage() {
                             </Command>
                           </PopoverContent>
                         </Popover>
-                        <FormMessage />
+                        <FormMessage className="text-[10px]" />
                       </FormItem>
                     )}
                   />
@@ -573,25 +576,25 @@ export default function EditTroubleshootingPage() {
                     control={form.control}
                     name="supportType"
                     render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="text-xs font-semibold text-gray-700">Support Type *</FormLabel>
+                      <FormItem className={cn('col-span-1 space-y-1', !isManagerOrAdmin && 'md:col-span-2')}>
+                        <FormLabel className="text-[11px] font-semibold text-gray-700">Support Type *</FormLabel>
                         <Popover open={openSupportTypePopover} onOpenChange={setOpenSupportTypePopover}>
                           <PopoverTrigger asChild>
                             <FormControl>
                               <Button
                                 variant="outline"
                                 className={cn(
-                                  "w-full justify-between h-9 px-3 text-xs rounded-lg border-gray-200 font-normal",
+                                  "w-full justify-between h-8 px-2.5 text-xs rounded-lg border-gray-200 font-normal",
                                   !field.value && "text-gray-400"
                                 )}
                                 disabled={isReadOnly}
                               >
-                                {field.value ? supportTypeOptions.find(o => o.value === field.value)?.label : "Select method..."}
-                                <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 text-gray-400" />
+                                <span className="truncate">{field.value ? supportTypeOptions.find(o => o.value === field.value)?.label : "Method..."}</span>
+                                <ChevronsUpDown className="ml-1 h-3 w-3 shrink-0 text-gray-400" />
                               </Button>
                             </FormControl>
                           </PopoverTrigger>
-                          <PopoverContent className="w-[--radix-popover-trigger-width] p-0 rounded-xl">
+                          <PopoverContent className="w-[--radix-popover-trigger-width] min-w-[140px] p-0 rounded-xl">
                             <Command>
                               <CommandList>
                                 <CommandGroup>
@@ -614,7 +617,7 @@ export default function EditTroubleshootingPage() {
                             </Command>
                           </PopoverContent>
                         </Popover>
-                        <FormMessage />
+                        <FormMessage className="text-[10px]" />
                       </FormItem>
                     )}
                   />
@@ -623,12 +626,12 @@ export default function EditTroubleshootingPage() {
                     control={form.control}
                     name="sessionDate"
                     render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="text-xs font-semibold text-gray-700">Session Date *</FormLabel>
+                      <FormItem className={cn('col-span-1 space-y-1', !isManagerOrAdmin && 'md:col-span-2')}>
+                        <FormLabel className="text-[11px] font-semibold text-gray-700">Session Date *</FormLabel>
                         <FormControl>
-                          <Input type="date" {...field} className="h-9 text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500" disabled={isReadOnly} />
+                          <Input type="date" {...field} className="h-8 text-xs rounded-lg border-gray-200 px-2 focus-visible:ring-emerald-500" disabled={isReadOnly} />
                         </FormControl>
-                        <FormMessage />
+                        <FormMessage className="text-[10px]" />
                       </FormItem>
                     )}
                   />
@@ -637,12 +640,12 @@ export default function EditTroubleshootingPage() {
                     control={form.control}
                     name="date"
                     render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="text-xs font-semibold text-gray-700">Due Date *</FormLabel>
+                      <FormItem className={cn('col-span-1 space-y-1', !isManagerOrAdmin && 'md:col-span-2')}>
+                        <FormLabel className="text-[11px] font-semibold text-gray-700">Due Date *</FormLabel>
                         <FormControl>
-                          <Input type="date" {...field} className="h-9 text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500" disabled={isReadOnly} />
+                          <Input type="date" {...field} className="h-8 text-xs rounded-lg border-gray-200 px-2 focus-visible:ring-emerald-500" disabled={isReadOnly} />
                         </FormControl>
-                        <FormMessage />
+                        <FormMessage className="text-[10px]" />
                       </FormItem>
                     )}
                   />
@@ -651,8 +654,8 @@ export default function EditTroubleshootingPage() {
                     control={form.control}
                     name="projectId"
                     render={({ field }) => (
-                      <FormItem className="col-span-2">
-                        <FormLabel className="text-xs font-semibold text-gray-700">Associated Project (Optional)</FormLabel>
+                      <FormItem className={cn('col-span-2 space-y-1', isManagerOrAdmin ? 'md:col-span-2' : 'md:col-span-4')}>
+                        <FormLabel className="text-[11px] font-semibold text-gray-700">Associated Project</FormLabel>
                         <Popover open={openProjectPopover} onOpenChange={setOpenProjectPopover}>
                           <PopoverTrigger asChild>
                             <FormControl>
@@ -660,21 +663,21 @@ export default function EditTroubleshootingPage() {
                                 variant="outline"
                                 role="combobox"
                                 className={cn(
-                                  "w-full justify-between h-9 px-3 text-xs rounded-lg border-gray-200 font-normal",
+                                  "w-full justify-between h-8 px-2.5 text-xs rounded-lg border-gray-200 font-normal",
                                   !field.value && "text-gray-400"
                                 )}
                                 disabled={isReadOnly || !selectedClientId}
                               >
-                                {field.value ? clientProjects.find(p => p.id === field.value)?.name : (selectedClientId ? "Select a project..." : "Select client first")}
-                                <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 text-gray-400" />
+                                <span className="truncate">{field.value ? clientProjects.find(p => p.id === field.value)?.name : (selectedClientId ? "Select project..." : "Select client first")}</span>
+                                <ChevronsUpDown className="ml-1 h-3.5 w-3.5 shrink-0 text-gray-400" />
                               </Button>
                             </FormControl>
                           </PopoverTrigger>
                           <PopoverContent className="w-[--radix-popover-trigger-width] p-0 rounded-xl">
                             <Command>
-                              <CommandInput placeholder="Search project..." className="h-9 text-xs" />
+                              <CommandInput placeholder="Search project..." className="h-8 text-xs" />
                               <CommandList>
-                                <CommandEmpty className="py-2.5 text-center text-xs text-gray-500">No project found.</CommandEmpty>
+                                <CommandEmpty className="py-2 text-center text-xs text-gray-500">No project found.</CommandEmpty>
                                 <CommandGroup>
                                   {clientProjects.map(p => (
                                     <CommandItem
@@ -695,7 +698,7 @@ export default function EditTroubleshootingPage() {
                             </Command>
                           </PopoverContent>
                         </Popover>
-                        <FormMessage />
+                        <FormMessage className="text-[10px]" />
                       </FormItem>
                     )}
                   />
@@ -704,8 +707,8 @@ export default function EditTroubleshootingPage() {
                     control={form.control}
                     name="assistanceUids"
                     render={({ field }) => (
-                      <FormItem className="col-span-2">
-                        <FormLabel className="text-xs font-semibold text-gray-700">Assistance Staff (Optional)</FormLabel>
+                      <FormItem className={cn('col-span-2 space-y-1', isManagerOrAdmin ? 'md:col-span-2' : 'md:col-span-6')}>
+                        <FormLabel className="text-[11px] font-semibold text-gray-700">Assistance Staff</FormLabel>
                         <FormControl>
                           <MultiSelect
                             options={staffOptions}
@@ -716,31 +719,21 @@ export default function EditTroubleshootingPage() {
                             disabled={isUsersLoading || isReadOnly}
                           />
                         </FormControl>
-                        <FormMessage />
+                        <FormMessage className="text-[10px]" />
                       </FormItem>
                     )}
                   />
-                </div>
-              </div>
 
-              {/* Section 3: Timing & Field Notes */}
-              <div className="space-y-3">
-                <div className="flex items-center gap-2 pb-1.5 border-b border-gray-100">
-                  <Clock className="h-3.5 w-3.5 text-[#52ab76]" />
-                  <h3 className="text-[11px] font-bold uppercase tracking-wider text-[#2e5b3e]">3. On-Site Timing & Notes</h3>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <FormField
                     control={form.control}
                     name="timeIn"
                     render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="text-xs font-semibold text-gray-700">Time In (Date & Time)</FormLabel>
+                      <FormItem className={cn('col-span-1 space-y-1', isManagerOrAdmin ? 'md:col-span-2' : 'md:col-span-3')}>
+                        <FormLabel className="text-[11px] font-semibold text-gray-700">Time In</FormLabel>
                         <FormControl>
-                          <Input type="datetime-local" {...field} className="h-9 text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500" disabled={!isTimeInEditable} />
+                          <Input type="datetime-local" {...field} className="h-8 text-xs rounded-lg border-gray-200 px-2 focus-visible:ring-emerald-500" disabled={!isTimeInEditable} />
                         </FormControl>
-                        <FormMessage />
+                        <FormMessage className="text-[10px]" />
                       </FormItem>
                     )}
                   />
@@ -749,35 +742,36 @@ export default function EditTroubleshootingPage() {
                     control={form.control}
                     name="timeOut"
                     render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="text-xs font-semibold text-gray-700">Time Out (Date & Time)</FormLabel>
+                      <FormItem className={cn('col-span-1 space-y-1', isManagerOrAdmin ? 'md:col-span-2' : 'md:col-span-3')}>
+                        <FormLabel className="text-[11px] font-semibold text-gray-700">Time Out</FormLabel>
                         <FormControl>
-                          <Input type="datetime-local" {...field} className="h-9 text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500" disabled={!isTimeOutEditable} />
+                          <Input type="datetime-local" {...field} className="h-8 text-xs rounded-lg border-gray-200 px-2 focus-visible:ring-emerald-500" disabled={!isTimeOutEditable} />
                         </FormControl>
-                        <FormMessage />
+                        <FormMessage className="text-[10px]" />
                       </FormItem>
                     )}
                   />
                 </div>
+              </div>
 
-                {duration && (
-                  <div className="flex items-center gap-2 p-2.5 rounded-lg bg-emerald-50/60 border border-emerald-100/80 text-xs font-bold text-[#2e5b3e]">
-                    <Clock className="h-4 w-4 text-[#52ab76]" />
-                    <span>Calculated Duration: {duration}</span>
-                  </div>
-                )}
+              {/* Section 3: Field Notes & Resolution */}
+              <div className="space-y-2">
+                <div className="flex items-center gap-1.5 pb-1 border-b border-gray-100">
+                  <FileText className="h-3.5 w-3.5 text-[#52ab76]" />
+                  <h3 className="text-[10px] font-bold uppercase tracking-wider text-[#2e5b3e]">3. Issue Notes &amp; Resolution</h3>
+                </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                   <FormField
                     control={form.control}
                     name="issueNotes"
                     render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="text-xs font-semibold text-gray-700">Issue Notes (Optional)</FormLabel>
+                      <FormItem className="space-y-1">
+                        <FormLabel className="text-[11px] font-semibold text-gray-700">Issue Notes</FormLabel>
                         <FormControl>
-                          <Textarea placeholder="Describe the problem..." {...field} rows={3} className="text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500" disabled={isReadOnly} />
+                          <Textarea placeholder="Describe the problem..." {...field} rows={2} className="text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500 min-h-[60px] resize-none" disabled={isReadOnly} />
                         </FormControl>
-                        <FormMessage />
+                        <FormMessage className="text-[10px]" />
                       </FormItem>
                     )}
                   />
@@ -786,12 +780,12 @@ export default function EditTroubleshootingPage() {
                     control={form.control}
                     name="resolvedSummary"
                     render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="text-xs font-semibold text-gray-700">Resolution Summary (Optional)</FormLabel>
+                      <FormItem className="space-y-1">
+                        <FormLabel className="text-[11px] font-semibold text-gray-700">Resolution Summary</FormLabel>
                         <FormControl>
-                          <Textarea placeholder="Explain how the issue was resolved..." {...field} rows={3} className="text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500" disabled={isReadOnly} />
+                          <Textarea placeholder="Explain how the issue was resolved..." {...field} rows={2} className="text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500 min-h-[60px] resize-none" disabled={isReadOnly} />
                         </FormControl>
-                        <FormMessage />
+                        <FormMessage className="text-[10px]" />
                       </FormItem>
                     )}
                   />

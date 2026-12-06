@@ -27,12 +27,14 @@ import {
   UserPointsSummary,
   UserProfileDetails,
   UserSession,
+  SavedAccount,
 } from '../types';
 
 const STORAGE_KEYS = {
   BASE_URL: 'crest_ios_base_url',
   COOKIE: 'crest_ios_session_cookie',
   USER: 'crest_ios_user_session',
+  SAVED_ACCOUNTS: 'crest_ios_saved_accounts',
 };
 
 export const DEFAULT_SERVER_URL = 'https://crestapi.infratechme.com';
@@ -82,6 +84,68 @@ export class CrestApiClient {
   async setBaseUrl(url: string) {
     this.baseUrl = url.trim().replace(/\/+$/, '') || DEFAULT_SERVER_URL;
     await AsyncStorage.setItem(STORAGE_KEYS.BASE_URL, this.baseUrl);
+  }
+
+  async getSavedAccounts(): Promise<SavedAccount[]> {
+    try {
+      const raw = await AsyncStorage.getItem(STORAGE_KEYS.SAVED_ACCOUNTS);
+      if (!raw) return [];
+      const arr = JSON.parse(raw);
+      return Array.isArray(arr) ? arr.filter((a: any) => a?.uid && a?.sessionCookie) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  private async persistSavedAccounts(accounts: SavedAccount[]) {
+    await AsyncStorage.setItem(STORAGE_KEYS.SAVED_ACCOUNTS, JSON.stringify(accounts));
+  }
+
+  async upsertSavedAccount(session: UserSession) {
+    if (!this.sessionCookie) return;
+    const current = await this.getSavedAccounts();
+    const entry: SavedAccount = {
+      uid: session.uid,
+      email: session.email,
+      displayName: session.displayName,
+      role: session.role,
+      photoURL: session.photoURL,
+      serverUrl: this.baseUrl,
+      sessionCookie: this.sessionCookie,
+    };
+    const idx = current.findIndex((a) => a.uid === session.uid);
+    if (idx >= 0) current[idx] = entry;
+    else current.unshift(entry);
+    await this.persistSavedAccounts(current);
+  }
+
+  async removeSavedAccount(uid: string): Promise<SavedAccount[]> {
+    const next = (await this.getSavedAccounts()).filter((a) => a.uid !== uid);
+    await this.persistSavedAccounts(next);
+    return next;
+  }
+
+  async switchAccount(account: SavedAccount): Promise<UserSession> {
+    const prevUrl = this.baseUrl;
+    const prevCookie = this.sessionCookie;
+
+    this.baseUrl = account.serverUrl || DEFAULT_SERVER_URL;
+    this.sessionCookie = account.sessionCookie;
+    await Promise.all([
+      AsyncStorage.setItem(STORAGE_KEYS.BASE_URL, this.baseUrl),
+      AsyncStorage.setItem(STORAGE_KEYS.COOKIE, this.sessionCookie),
+    ]);
+
+    const liveUser = await this.checkSession();
+    if (!liveUser) {
+      this.baseUrl = prevUrl;
+      this.sessionCookie = prevCookie;
+      await AsyncStorage.setItem(STORAGE_KEYS.BASE_URL, prevUrl);
+      if (prevCookie) await AsyncStorage.setItem(STORAGE_KEYS.COOKIE, prevCookie);
+      throw new Error(`Session expired for ${account.email}. Please sign in again.`);
+    }
+    await this.upsertSavedAccount(liveUser);
+    return liveUser;
   }
 
   private async request(
@@ -155,6 +219,7 @@ export class CrestApiClient {
       photoURL: cleanStr(u.photoURL),
     };
     await AsyncStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(session));
+    await this.upsertSavedAccount(session);
     return session;
   }
 
@@ -172,6 +237,7 @@ export class CrestApiClient {
           photoURL: cleanStr(u.photoURL),
         };
         await AsyncStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(session));
+        await this.upsertSavedAccount(session);
         return session;
       }
       return null;
@@ -203,8 +269,11 @@ export class CrestApiClient {
     );
   }
 
-  async logout(): Promise<void> {
+  async logout(currentUid?: string): Promise<void> {
     await this.request('POST', '/api/auth/logout').catch(() => {});
+    if (currentUid) {
+      await this.removeSavedAccount(currentUid);
+    }
     this.sessionCookie = null;
     await Promise.all([
       AsyncStorage.removeItem(STORAGE_KEYS.COOKIE),

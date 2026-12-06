@@ -74,6 +74,7 @@ import { PageHeroBanner } from '@/components/layout/page-hero-banner';
 
 const ROLES: UserRole[] = [
   'admin',
+  'hr',
   'manager',
   'supervisor',
   'project staff',
@@ -152,6 +153,7 @@ export default function EditUserPage() {
 
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
+  const [email, setEmail] = useState('');
   const [photoURL, setPhotoURL] = useState('');
   const [signatureURL, setSignatureURL] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
@@ -195,6 +197,7 @@ export default function EditUserPage() {
     if (!userToEdit) return;
     setFirstName(userToEdit.firstName || '');
     setLastName(userToEdit.lastName || '');
+    setEmail(userToEdit.email || '');
     setPhotoURL(userToEdit.photoURL || '');
     setSignatureURL(userToEdit.signatureURL || '');
     setPhoneNumber(userToEdit.phoneNumber || '');
@@ -224,6 +227,7 @@ export default function EditUserPage() {
     return (
       firstName !== (userToEdit.firstName || '') ||
       lastName !== (userToEdit.lastName || '') ||
+      email.trim().toLowerCase() !== (userToEdit.email || '').trim().toLowerCase() ||
       photoURL !== (userToEdit.photoURL || '') ||
       signatureURL !== (userToEdit.signatureURL || '') ||
       phoneNumber !== (userToEdit.phoneNumber || '') ||
@@ -245,6 +249,7 @@ export default function EditUserPage() {
     userToEdit,
     firstName,
     lastName,
+    email,
     photoURL,
     signatureURL,
     phoneNumber,
@@ -337,13 +342,37 @@ export default function EditUserPage() {
 
   const handleSaveChanges = async () => {
     if (!userId || !userToEdit) return;
+    const normalizedEmail = email.trim().toLowerCase();
+    const currentEmail = (userToEdit.email || '').trim().toLowerCase();
+    if (!normalizedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      toast({
+        variant: 'destructive',
+        title: 'Invalid Email',
+        description: 'Please enter a valid email address before saving.',
+      });
+      return;
+    }
+
     setIsSaving(true);
     try {
-      const displayName = `${firstName} ${lastName}`.trim() || userToEdit.email;
+      if (normalizedEmail !== currentEmail) {
+        const emailRes = await fetch('/api/auth/change-email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userId, newEmail: normalizedEmail }),
+        });
+        const emailData = await emailRes.json();
+        if (!emailRes.ok) {
+          throw new Error(emailData.error || 'Failed to update email address.');
+        }
+      }
+
+      const displayName = `${firstName} ${lastName}`.trim() || normalizedEmail;
       await apiUpdateDoc(`users/${userId}`, {
         firstName,
         lastName,
         displayName,
+        email: normalizedEmail,
         photoURL: photoURL || null,
         signatureURL: signatureURL || null,
         phoneNumber,
@@ -752,6 +781,22 @@ export default function EditUserPage() {
           {/* TAB 2: PERSONAL INFO */}
           <TabsContent value="personal" className="p-5 sm:p-6 m-0">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-1.5 md:col-span-2">
+                <Label className="text-xs font-semibold flex items-center gap-1.5">
+                  <Mail className="h-3.5 w-3.5 text-[#2e5b3e]" />
+                  Login Email Address
+                </Label>
+                <Input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="user@company.com"
+                  className="h-9 text-xs"
+                />
+                <p className="text-[11px] text-gray-500">
+                  Changing this updates the user&apos;s sign-in email for Web, Android, and iOS.
+                </p>
+              </div>
               <div className="space-y-1.5">
                 <Label className="text-xs font-semibold">First Name</Label>
                 <Input value={firstName} onChange={(e) => setFirstName(e.target.value)} className="h-9 text-xs" />

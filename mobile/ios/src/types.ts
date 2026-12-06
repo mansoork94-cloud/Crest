@@ -7,6 +7,16 @@ export interface UserSession {
   photoURL?: string | null;
 }
 
+export interface SavedAccount {
+  uid: string;
+  email: string;
+  displayName: string;
+  role: string;
+  photoURL?: string | null;
+  serverUrl: string;
+  sessionCookie: string;
+}
+
 export interface UserProfileDetails {
   uid: string;
   email: string;

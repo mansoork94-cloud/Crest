@@ -35,6 +35,21 @@ import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.SwitchAccount
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
@@ -238,6 +253,8 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
     var adminOpsSub by remember { mutableIntStateOf(0) } // 0 = Projects, 1 = Tasks
     var managerAttendSub by remember { mutableIntStateOf(0) } // 0 = My Punch, 1 = Team & HR
     var showProfileDialog by remember { mutableStateOf(false) }
+    var showAccountSwitcherDialog by remember { mutableStateOf(false) }
+    var showAddAccountDialog by remember { mutableStateOf(false) }
     var scheduleBuilderDate by remember { mutableStateOf<String?>(null) }
     var creatingModuleType by remember { mutableStateOf<String?>(null) }
     var showCreateUserDialog by remember { mutableStateOf(false) }
@@ -407,8 +424,7 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                             .padding(end = 4.dp)
                             .clip(androidx.compose.foundation.shape.CircleShape)
                             .clickable {
-                                showProfileDialog = true
-                                viewModel.loadMyProfile()
+                                showAccountSwitcherDialog = true
                             }
                     ) {
                         UserAvatar(
@@ -965,6 +981,211 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    if (showAccountSwitcherDialog) {
+        CrestModalDialog(
+            title = "Accounts & Profile",
+            subtitle = "${state.savedAccounts.size.coerceAtLeast(1)} account(s) on this device",
+            icon = Icons.Default.SwitchAccount,
+            onDismiss = { showAccountSwitcherDialog = false },
+            scrollable = false,
+            footer = {
+                CrestDialogFooter(
+                    cancelText = "Close",
+                    onCancel = { showAccountSwitcherDialog = false },
+                    confirmText = "+ Add Account",
+                    confirmEnabled = !state.isActionBusy,
+                    onConfirm = {
+                        showAccountSwitcherDialog = false
+                        showAddAccountDialog = true
+                    }
+                )
+            }
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedButton(
+                    onClick = {
+                        showAccountSwitcherDialog = false
+                        showProfileDialog = true
+                        viewModel.loadMyProfile()
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(Icons.Default.Person, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("View / Edit My Profile", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                }
+
+                HorizontalDivider(color = Color(0xFFE5E7EB))
+
+                Text(
+                    text = "SWITCH ACCOUNT",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color.Gray
+                )
+
+                LazyColumn(
+                    modifier = Modifier.heightIn(max = 260.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(state.savedAccounts, key = { it.uid }) { acc ->
+                        val isActive = acc.uid == currentUser.uid
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (isActive) CrestMintBg else Color(0xFFF9FAFB))
+                                .border(
+                                    width = 1.dp,
+                                    color = if (isActive) CrestGreen else Color(0xFFE5E7EB),
+                                    shape = RoundedCornerShape(12.dp)
+                                )
+                                .clickable(enabled = !state.isActionBusy) {
+                                    if (!isActive) {
+                                        viewModel.switchAccount(acc) {
+                                            selectedTab = 0
+                                            showAccountSwitcherDialog = false
+                                        }
+                                    } else {
+                                        showAccountSwitcherDialog = false
+                                    }
+                                }
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            UserAvatar(
+                                photoUrl = acc.photoURL,
+                                displayName = acc.displayName.ifBlank { acc.email },
+                                serverBaseUrl = acc.serverUrl,
+                                size = 36.dp,
+                                borderWidth = 1.5.dp
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = acc.displayName.ifBlank { acc.email },
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                    color = Color(0xFF111827),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "${acc.email} • ${acc.role.uppercase()}",
+                                    fontSize = 11.sp,
+                                    color = Color.Gray,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            if (isActive) {
+                                Icon(
+                                    imageVector = Icons.Default.CheckCircle,
+                                    contentDescription = "Active",
+                                    tint = CrestGreen,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            } else {
+                                IconButton(
+                                    onClick = { viewModel.removeSavedAccount(acc.uid) },
+                                    modifier = Modifier.size(28.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = "Remove account",
+                                        tint = Color.Gray,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showAddAccountDialog) {
+        var addEmail by remember { mutableStateOf("") }
+        var addPass by remember { mutableStateOf("") }
+        var addUrl by remember { mutableStateOf(state.serverUrl) }
+        var showPass by remember { mutableStateOf(false) }
+        var addError by remember { mutableStateOf<String?>(null) }
+
+        CrestModalDialog(
+            title = "Add Another Account",
+            subtitle = "Sign in without logging out your current account",
+            icon = Icons.Default.Add,
+            onDismiss = { if (!state.isActionBusy) showAddAccountDialog = false },
+            footer = {
+                CrestDialogFooter(
+                    cancelText = "Cancel",
+                    onCancel = { showAddAccountDialog = false },
+                    confirmText = if (state.isActionBusy) "Signing in..." else "Sign In & Switch",
+                    confirmEnabled = addEmail.isNotBlank() && addPass.isNotBlank() && !state.isActionBusy,
+                    onConfirm = {
+                        addError = null
+                        viewModel.addAnotherAccount(
+                            email = addEmail.trim(),
+                            password = addPass,
+                            serverUrl = addUrl.trim(),
+                            onSuccess = {
+                                selectedTab = 0
+                                showAddAccountDialog = false
+                            },
+                            onError = { err -> addError = err }
+                        )
+                    }
+                )
+            }
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (!addError.isNullOrBlank()) {
+                    Text(
+                        text = addError!!,
+                        color = Color(0xFFDC2626),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                OutlinedTextField(
+                    value = addEmail,
+                    onValueChange = { addEmail = it },
+                    label = { Text("Email Address") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                )
+                OutlinedTextField(
+                    value = addPass,
+                    onValueChange = { addPass = it },
+                    label = { Text("Password") },
+                    singleLine = true,
+                    visualTransformation = if (showPass) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        IconButton(onClick = { showPass = !showPass }) {
+                            Icon(
+                                imageVector = if (showPass) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                contentDescription = null
+                            )
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                )
+                OutlinedTextField(
+                    value = addUrl,
+                    onValueChange = { addUrl = it },
+                    label = { Text("Server URL") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                )
             }
         }
     }

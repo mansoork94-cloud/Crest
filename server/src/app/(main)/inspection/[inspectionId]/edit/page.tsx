@@ -262,7 +262,7 @@ export default function EditInspectionPage() {
   }
 
   return (
-    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+    <div className={cn('mx-auto', isManagerOrAdmin ? 'space-y-5 pb-12 max-w-7xl p-3 sm:p-5' : 'space-y-3 pb-6 max-w-6xl p-2.5 sm:p-4')}>
       <PageHeroBanner
         title={inspection.title || 'Edit Inspection'}
         subtitle="Update inspection details, compliance outcome, and assigned inspectors."
@@ -273,7 +273,7 @@ export default function EditInspectionPage() {
             variant="outline"
             size="sm"
             onClick={() => router.back()}
-            className="rounded-xl h-9 px-3.5 text-xs font-bold bg-white/10 hover:bg-white/20 text-white hover:text-white border-white/20"
+            className="rounded-xl h-8 px-3 text-xs font-bold bg-white/10 hover:bg-white/20 text-white hover:text-white border-white/20"
           >
             <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
             Back
@@ -286,7 +286,7 @@ export default function EditInspectionPage() {
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)}>
           <Card className="rounded-xl border border-gray-100 shadow-sm bg-white overflow-hidden">
-            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3 px-4 sm:px-5">
+            <CardHeader className={cn('bg-[#fafcfb] border-b border-gray-100', isManagerOrAdmin ? 'py-3 px-4 sm:px-5' : 'py-2.5 px-4')}>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
                   <div className="p-1.5 rounded-lg bg-emerald-50 text-[#52ab76]">
@@ -294,7 +294,9 @@ export default function EditInspectionPage() {
                   </div>
                   <div>
                     <CardTitle className="text-sm font-bold text-gray-900">Edit Inspection</CardTitle>
-                    <CardDescription className="text-[11px] text-gray-500">Update details for this inspection record.</CardDescription>
+                    {isManagerOrAdmin && (
+                      <CardDescription className="text-[11px] text-gray-500">Update details for this inspection record.</CardDescription>
+                    )}
                   </div>
                 </div>
 
@@ -328,32 +330,32 @@ export default function EditInspectionPage() {
               </div>
             </CardHeader>
 
-            <CardContent className="p-4 sm:p-5 space-y-4">
+            <CardContent className={cn(isManagerOrAdmin ? 'p-4 sm:p-5 space-y-4' : 'p-3.5 sm:p-4 space-y-3')}>
               {/* Section 1: General Information */}
               <div>
-                <h3 className="text-[11px] font-bold uppercase tracking-wider text-[#2e5b3e] flex items-center gap-2 border-b border-gray-100 pb-1.5 mb-3">
+                <h3 className={cn('text-[11px] font-bold uppercase tracking-wider text-[#2e5b3e] flex items-center gap-2 border-b border-gray-100 pb-1', isManagerOrAdmin ? 'mb-3' : 'mb-2')}>
                   <span className="flex h-4 w-4 items-center justify-center rounded-full bg-emerald-100 text-[10px] text-[#2e5b3e] font-bold">1</span>
                   General Information
                 </h3>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className={cn('grid grid-cols-1 gap-2.5', isManagerOrAdmin ? 'md:grid-cols-2' : 'md:grid-cols-12')}>
                   <FormField
                     control={form.control}
                     name="clientId"
                     render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="text-xs font-semibold text-gray-700">Client Organization</FormLabel>
+                      <FormItem className={cn(!isManagerOrAdmin && (inspectionType === 'ADMCC' ? 'md:col-span-4 space-y-1' : 'md:col-span-5 space-y-1'))}>
+                        <FormLabel className={cn('font-semibold text-gray-700', isManagerOrAdmin ? 'text-xs' : 'text-[11px]')}>Client Organization</FormLabel>
                         <Popover open={openClientPopover} onOpenChange={setOpenClientPopover}>
                           <PopoverTrigger asChild>
                             <FormControl>
                               <Button
                                 variant="outline"
                                 role="combobox"
-                                className={cn("h-9 text-xs rounded-lg border-gray-200 bg-white w-full justify-between hover:bg-gray-50 focus:ring-emerald-500", !field.value && "text-gray-400")}
+                                className={cn('text-xs rounded-lg border-gray-200 bg-white w-full justify-between hover:bg-gray-50 focus:ring-emerald-500', isManagerOrAdmin ? 'h-9' : 'h-8 px-2.5', !field.value && 'text-gray-400')}
                                 disabled={!canEdit || inspectionType === 'ADMCC'}
                               >
-                                {field.value ? clients?.find(c => c.id === field.value)?.name : "Select a client"}
-                                <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 opacity-50" />
+                                <span className="truncate">{field.value ? clients?.find(c => c.id === field.value)?.name : "Select a client"}</span>
+                                <ChevronsUpDown className="ml-1 h-3.5 w-3.5 shrink-0 opacity-50" />
                               </Button>
                             </FormControl>
                           </PopoverTrigger>
@@ -383,15 +385,15 @@ export default function EditInspectionPage() {
                     control={form.control}
                     name="title"
                     render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="text-xs font-semibold text-gray-700">Inspection Site / Title</FormLabel>
+                      <FormItem className={cn(!isManagerOrAdmin && (inspectionType === 'ADMCC' ? 'md:col-span-5 space-y-1' : 'md:col-span-7 space-y-1'))}>
+                        <FormLabel className={cn('font-semibold text-gray-700', isManagerOrAdmin ? 'text-xs' : 'text-[11px]')}>Inspection Site / Title</FormLabel>
                         {inspectionType === 'ADMCC' ? (
                           <Popover open={openAmcPopover} onOpenChange={setOpenAmcPopover}>
                             <PopoverTrigger asChild>
                               <FormControl>
-                                <Button variant="outline" role="combobox" className={cn("h-9 text-xs rounded-lg border-gray-200 bg-white w-full justify-between hover:bg-gray-50 focus:ring-emerald-500", !field.value && "text-gray-400")} disabled={!canEdit}>
-                                  {field.value ? amcs?.find(amc => amc.id === form.getValues('siteId'))?.name : "Select an ADMCC contract"}
-                                  <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 opacity-50" />
+                                <Button variant="outline" role="combobox" className={cn('text-xs rounded-lg border-gray-200 bg-white w-full justify-between hover:bg-gray-50 focus:ring-emerald-500', isManagerOrAdmin ? 'h-9' : 'h-8 px-2.5', !field.value && 'text-gray-400')} disabled={!canEdit}>
+                                  <span className="truncate">{field.value ? amcs?.find(amc => amc.id === form.getValues('siteId'))?.name : "Select an ADMCC contract"}</span>
+                                  <ChevronsUpDown className="ml-1 h-3.5 w-3.5 shrink-0 opacity-50" />
                                 </Button>
                               </FormControl>
                             </PopoverTrigger>
@@ -414,7 +416,7 @@ export default function EditInspectionPage() {
                           </Popover>
                         ) : (
                           <FormControl>
-                            <Input placeholder="e.g. Quarterly Site Check" {...field} disabled={!canEdit} className="h-9 text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500 bg-white placeholder:text-gray-400" />
+                            <Input placeholder="e.g. Quarterly Site Check" {...field} disabled={!canEdit} className={cn('text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500 bg-white placeholder:text-gray-400', isManagerOrAdmin ? 'h-9' : 'h-8')} />
                           </FormControl>
                         )}
                         <FormMessage className="text-[11px]" />
@@ -427,14 +429,14 @@ export default function EditInspectionPage() {
                       control={form.control}
                       name="mccId"
                       render={({ field }) => (
-                        <FormItem>
-                          <FormLabel className="text-xs font-semibold text-gray-700">Entity No</FormLabel>
+                        <FormItem className={cn(!isManagerOrAdmin && 'md:col-span-3 space-y-1')}>
+                          <FormLabel className={cn('font-semibold text-gray-700', isManagerOrAdmin ? 'text-xs' : 'text-[11px]')}>Entity No</FormLabel>
                           <Popover open={openMccIdPopover} onOpenChange={setOpenMccIdPopover}>
                             <PopoverTrigger asChild>
                               <FormControl>
-                                <Button variant="outline" role="combobox" className={cn("h-9 text-xs rounded-lg border-gray-200 bg-white w-full justify-between hover:bg-gray-50 focus:ring-emerald-500", !field.value && "text-gray-400")} disabled={!canEdit}>
-                                  {field.value || "Select Entity No"}
-                                  <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 opacity-50" />
+                                <Button variant="outline" role="combobox" className={cn('text-xs rounded-lg border-gray-200 bg-white w-full justify-between hover:bg-gray-50 focus:ring-emerald-500', isManagerOrAdmin ? 'h-9' : 'h-8 px-2.5', !field.value && 'text-gray-400')} disabled={!canEdit}>
+                                  <span className="truncate">{field.value || "Select Entity No"}</span>
+                                  <ChevronsUpDown className="ml-1 h-3.5 w-3.5 shrink-0 opacity-50" />
                                 </Button>
                               </FormControl>
                             </PopoverTrigger>
@@ -462,15 +464,15 @@ export default function EditInspectionPage() {
                   )}
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 mt-3">
+                <div className={cn('grid gap-2.5', isManagerOrAdmin ? 'grid-cols-1 sm:grid-cols-2 md:grid-cols-3 mt-3' : 'grid-cols-2 md:grid-cols-12 mt-2.5')}>
                   <FormField
                     control={form.control}
                     name="date"
                     render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="text-xs font-semibold text-gray-700">Inspection Date</FormLabel>
+                      <FormItem className={cn(!isManagerOrAdmin && 'col-span-1 md:col-span-2 space-y-1')}>
+                        <FormLabel className={cn('font-semibold text-gray-700', isManagerOrAdmin ? 'text-xs' : 'text-[11px]')}>Inspection Date</FormLabel>
                         <FormControl>
-                          <Input type="date" {...field} disabled={!canEdit} className="h-9 text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500 bg-white" />
+                          <Input type="date" {...field} disabled={!canEdit} className={cn('text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500 bg-white', isManagerOrAdmin ? 'h-9' : 'h-8 px-2')} />
                         </FormControl>
                         <FormMessage className="text-[11px]" />
                       </FormItem>
@@ -481,14 +483,14 @@ export default function EditInspectionPage() {
                     control={form.control}
                     name="status"
                     render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="text-xs font-semibold text-gray-700">Status</FormLabel>
+                      <FormItem className={cn(!isManagerOrAdmin && 'col-span-1 md:col-span-2 space-y-1')}>
+                        <FormLabel className={cn('font-semibold text-gray-700', isManagerOrAdmin ? 'text-xs' : 'text-[11px]')}>Status</FormLabel>
                         <Popover open={openStatusPopover} onOpenChange={setOpenStatusPopover}>
                           <PopoverTrigger asChild>
                             <FormControl>
-                              <Button variant="outline" role="combobox" className={cn("h-9 text-xs rounded-lg border-gray-200 bg-white w-full justify-between hover:bg-gray-50 focus:ring-emerald-500", !field.value && "text-gray-400")} disabled={!canEdit}>
-                                {field.value ? statusOptions.find(o => o.value === field.value)?.label : "Select status"}
-                                <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 opacity-50" />
+                              <Button variant="outline" role="combobox" className={cn('text-xs rounded-lg border-gray-200 bg-white w-full justify-between hover:bg-gray-50 focus:ring-emerald-500', isManagerOrAdmin ? 'h-9' : 'h-8 px-2.5', !field.value && 'text-gray-400')} disabled={!canEdit}>
+                                <span className="truncate">{field.value ? statusOptions.find(o => o.value === field.value)?.label : "Select status"}</span>
+                                <ChevronsUpDown className="ml-1 h-3.5 w-3.5 shrink-0 opacity-50" />
                               </Button>
                             </FormControl>
                           </PopoverTrigger>
@@ -517,11 +519,11 @@ export default function EditInspectionPage() {
                       control={form.control}
                       name="result"
                       render={({ field }) => (
-                        <FormItem>
-                          <FormLabel className="text-xs font-semibold text-gray-700">Inspection Result</FormLabel>
+                        <FormItem className={cn(!isManagerOrAdmin && 'col-span-2 md:col-span-2 space-y-1')}>
+                          <FormLabel className={cn('font-semibold text-gray-700', isManagerOrAdmin ? 'text-xs' : 'text-[11px]')}>Result</FormLabel>
                           <Select onValueChange={field.onChange} value={field.value} disabled={!canEdit}>
                             <FormControl>
-                              <SelectTrigger className="h-9 text-xs rounded-lg border-gray-200 bg-white">
+                              <SelectTrigger className={cn('text-xs rounded-lg border-gray-200 bg-white', isManagerOrAdmin ? 'h-9' : 'h-8')}>
                                 <SelectValue placeholder="Select outcome..." />
                               </SelectTrigger>
                             </FormControl>
@@ -536,8 +538,41 @@ export default function EditInspectionPage() {
                       )}
                     />
                   )}
+
+                  {!isManagerOrAdmin && (
+                    <>
+                      <FormField
+                        control={form.control}
+                        name="admccInspectorName"
+                        render={({ field }) => (
+                          <FormItem className={cn('col-span-1 space-y-1', status === 'Completed' ? 'md:col-span-3' : 'md:col-span-4')}>
+                            <FormLabel className="text-[11px] font-semibold text-gray-700">Inspector Name</FormLabel>
+                            <FormControl>
+                              <Input placeholder="Inspector's Name" {...field} disabled={!canEdit} className="h-8 text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500 bg-white placeholder:text-gray-400" />
+                            </FormControl>
+                            <FormMessage className="text-[11px]" />
+                          </FormItem>
+                        )}
+                      />
+
+                      <FormField
+                        control={form.control}
+                        name="admccInspectorMobile"
+                        render={({ field }) => (
+                          <FormItem className={cn('col-span-1 space-y-1', status === 'Completed' ? 'md:col-span-3' : 'md:col-span-4')}>
+                            <FormLabel className="text-[11px] font-semibold text-gray-700">Mobile No.</FormLabel>
+                            <FormControl>
+                              <Input placeholder="Inspector's Mobile" {...field} disabled={!canEdit} className="h-8 text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500 bg-white placeholder:text-gray-400" />
+                            </FormControl>
+                            <FormMessage className="text-[11px]" />
+                          </FormItem>
+                        )}
+                      />
+                    </>
+                  )}
                 </div>
 
+                {isManagerOrAdmin && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
                   <FormField
                     control={form.control}
@@ -567,11 +602,12 @@ export default function EditInspectionPage() {
                     )}
                   />
                 </div>
+                )}
               </div>
 
               {/* Section 2: Summary */}
               <div>
-                <h3 className="text-[11px] font-bold uppercase tracking-wider text-[#2e5b3e] flex items-center gap-2 border-b border-gray-100 pb-1.5 mb-3">
+                <h3 className={cn('text-[11px] font-bold uppercase tracking-wider text-[#2e5b3e] flex items-center gap-2 border-b border-gray-100 pb-1', isManagerOrAdmin ? 'mb-3' : 'mb-2')}>
                   <span className="flex h-4 w-4 items-center justify-center rounded-full bg-emerald-100 text-[10px] text-[#2e5b3e] font-bold">2</span>
                   Inspection Summary
                 </h3>
@@ -580,10 +616,10 @@ export default function EditInspectionPage() {
                   control={form.control}
                   name="summary"
                   render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="text-xs font-semibold text-gray-700">Overall Summary &amp; Recommendations</FormLabel>
+                    <FormItem className={cn(!isManagerOrAdmin && 'space-y-1')}>
+                      <FormLabel className={cn('font-semibold text-gray-700', isManagerOrAdmin ? 'text-xs' : 'text-[11px]')}>Overall Summary &amp; Recommendations</FormLabel>
                       <FormControl>
-                        <Textarea placeholder="Provide a summary of the visit, observations, and recommendations..." {...field} value={field.value ?? ''} rows={3} disabled={!canEdit} className="text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500 bg-white placeholder:text-gray-400 resize-y" />
+                        <Textarea placeholder="Provide a summary of the visit, observations, and recommendations..." {...field} value={field.value ?? ''} rows={isManagerOrAdmin ? 3 : 2} disabled={!canEdit} className={cn('text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500 bg-white placeholder:text-gray-400 resize-y', !isManagerOrAdmin && 'min-h-[58px]')} />
                       </FormControl>
                       <FormMessage className="text-[11px]" />
                     </FormItem>

@@ -29,6 +29,7 @@ import com.crestsolutions.field.data.TroubleshootingItem
 import com.crestsolutions.field.data.UserPointsSummary
 import com.crestsolutions.field.data.UserProfileDetails
 import com.crestsolutions.field.data.UserSession
+import com.crestsolutions.field.data.SavedAccount
 import com.crestsolutions.field.notifications.CrestNotificationHelper
 import com.crestsolutions.field.notifications.NotificationForegroundService
 import com.crestsolutions.field.notifications.NotificationRouter
@@ -51,6 +52,7 @@ data class FieldUiState(
     val serverUrl: String = CrestApiClient.DEFAULT_BASE_URL,
     val companyProfile: CompanyProfileInfo = CompanyProfileInfo(),
     val user: UserSession? = null,
+    val savedAccounts: List<SavedAccount> = emptyList(),
     val userProfile: UserProfileDetails? = null,
     val errorMessage: String? = null,
     val statusMessage: String? = null,
@@ -83,7 +85,12 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
     private var pollJob: Job? = null
     private var syncSignalJob: Job? = null
 
-    private val _uiState = MutableStateFlow(FieldUiState(serverUrl = api.baseUrl))
+    private val _uiState = MutableStateFlow(
+        FieldUiState(
+            serverUrl = api.baseUrl,
+            savedAccounts = api.getSavedAccounts()
+        )
+    )
     val uiState: StateFlow<FieldUiState> = _uiState.asStateFlow()
 
     init {
@@ -106,7 +113,13 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
                 val existingUser = api.checkSession()
-                _uiState.update { it.copy(isBooting = false, user = existingUser) }
+                _uiState.update {
+                    it.copy(
+                        isBooting = false,
+                        user = existingUser,
+                        savedAccounts = api.getSavedAccounts()
+                    )
+                }
                 if (existingUser != null) {
                     startNotifications(existingUser.uid)
                     refreshAll()
@@ -261,7 +274,16 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
             _uiState.update { it.copy(isLoading = true, errorMessage = null, serverUrl = api.baseUrl) }
             api.login(email, password)
                 .onSuccess { user ->
-                    _uiState.update { it.copy(isLoading = false, user = user) }
+                    _uiState.update {
+                        FieldUiState(
+                            isBooting = false,
+                            isLoading = false,
+                            serverUrl = api.baseUrl,
+                            companyProfile = it.companyProfile,
+                            user = user,
+                            savedAccounts = api.getSavedAccounts()
+                        )
+                    }
                     startNotifications(user.uid)
                     refreshAll()
                 }
@@ -276,6 +298,111 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun switchAccount(account: SavedAccount, onDone: () -> Unit = {}) {
+        if (_uiState.value.user?.uid == account.uid) {
+            onDone()
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isActionBusy = true, errorMessage = null) }
+            api.switchAccount(account)
+                .onSuccess { newUser ->
+                    pollJob?.cancel()
+                    syncSignalJob?.cancel()
+                    _uiState.update {
+                        FieldUiState(
+                            isBooting = false,
+                            isLoading = false,
+                            isActionBusy = false,
+                            serverUrl = api.baseUrl,
+                            companyProfile = it.companyProfile,
+                            user = newUser,
+                            savedAccounts = api.getSavedAccounts(),
+                            statusMessage = "Switched to ${newUser.displayName}"
+                        )
+                    }
+                    startNotifications(newUser.uid)
+                    refreshAll()
+                    if (newUser.role.lowercase() in setOf("admin", "administrator", "manager", "office-staff")) {
+                        loadAdminData()
+                    }
+                    onDone()
+                }
+                .onFailure { err ->
+                    _uiState.update {
+                        it.copy(
+                            isActionBusy = false,
+                            errorMessage = err.message ?: "Could not switch account"
+                        )
+                    }
+                }
+        }
+    }
+
+    fun addAnotherAccount(
+        email: String,
+        password: String,
+        serverUrl: String,
+        onSuccess: () -> Unit = {},
+        onError: (String) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            val prevUrl = api.baseUrl
+            val prevUser = _uiState.value.user
+            val prevAccount = prevUser?.let { u -> api.getSavedAccounts().firstOrNull { it.uid == u.uid } }
+            api.baseUrl = serverUrl.ifBlank { prevUrl }
+            _uiState.update { it.copy(isActionBusy = true, errorMessage = null) }
+            api.login(email, password)
+                .onSuccess { newUser ->
+                    pollJob?.cancel()
+                    syncSignalJob?.cancel()
+                    _uiState.update {
+                        FieldUiState(
+                            isBooting = false,
+                            isLoading = false,
+                            isActionBusy = false,
+                            serverUrl = api.baseUrl,
+                            companyProfile = it.companyProfile,
+                            user = newUser,
+                            savedAccounts = api.getSavedAccounts(),
+                            statusMessage = "Signed in as ${newUser.displayName}"
+                        )
+                    }
+                    startNotifications(newUser.uid)
+                    refreshAll()
+                    if (newUser.role.lowercase() in setOf("admin", "administrator", "manager", "office-staff")) {
+                        loadAdminData()
+                    }
+                    onSuccess()
+                }
+                .onFailure { err ->
+                    // Restore previous active account if adding failed
+                    if (prevAccount != null) {
+                        runCatching { api.switchAccount(prevAccount) }
+                    } else {
+                        api.baseUrl = prevUrl
+                    }
+                    val msg = err.message ?: "Login failed"
+                    _uiState.update { it.copy(isActionBusy = false) }
+                    onError(msg)
+                }
+        }
+    }
+
+    fun removeSavedAccount(uid: String) {
+        if (_uiState.value.user?.uid == uid) {
+            logout()
+            return
+        }
+        api.removeSavedAccount(uid)
+        _uiState.update {
+            it.copy(
+                savedAccounts = api.getSavedAccounts(),
+                statusMessage = "Account removed"
+            )
+        }
+    }
+
     fun logout() {
         pollJob?.cancel()
         syncSignalJob?.cancel()
@@ -287,7 +414,9 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
                 FieldUiState(
                     isBooting = false,
                     serverUrl = api.baseUrl,
-                    user = null
+                    companyProfile = it.companyProfile,
+                    user = null,
+                    savedAccounts = api.getSavedAccounts()
                 )
             }
         }

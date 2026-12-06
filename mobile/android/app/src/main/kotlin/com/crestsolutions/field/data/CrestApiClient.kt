@@ -48,6 +48,93 @@ class CrestApiClient(context: Context) {
 
     fun hasSavedSession(): Boolean = !sessionCookie.isNullOrBlank()
 
+    fun getSavedAccounts(): List<SavedAccount> {
+        val raw = prefs.getString("saved_accounts_json", null) ?: return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            val list = mutableListOf<SavedAccount>()
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val uid = o.optString("uid", "")
+                val cookie = o.optString("sessionCookie", "")
+                if (uid.isBlank() || cookie.isBlank()) continue
+                list.add(
+                    SavedAccount(
+                        uid = uid,
+                        email = o.optString("email", ""),
+                        displayName = o.optString("displayName", ""),
+                        role = o.optString("role", "project staff"),
+                        photoURL = o.optString("photoURL").takeIf { it.isNotBlank() && it != "null" },
+                        serverUrl = o.optString("serverUrl", DEFAULT_BASE_URL).ifBlank { DEFAULT_BASE_URL },
+                        sessionCookie = cookie
+                    )
+                )
+            }
+            list
+        }.getOrDefault(emptyList())
+    }
+
+    private fun persistSavedAccounts(accounts: List<SavedAccount>) {
+        val arr = JSONArray()
+        accounts.forEach { acc ->
+            arr.put(
+                JSONObject().apply {
+                    put("uid", acc.uid)
+                    put("email", acc.email)
+                    put("displayName", acc.displayName)
+                    put("role", acc.role)
+                    put("photoURL", acc.photoURL ?: JSONObject.NULL)
+                    put("serverUrl", acc.serverUrl)
+                    put("sessionCookie", acc.sessionCookie)
+                }
+            )
+        }
+        prefs.edit().putString("saved_accounts_json", arr.toString()).apply()
+    }
+
+    fun upsertSavedAccount(user: UserSession) {
+        val cookie = sessionCookie ?: return
+        if (cookie.isBlank()) return
+        val current = getSavedAccounts().toMutableList()
+        val entry = SavedAccount(
+            uid = user.uid,
+            email = user.email,
+            displayName = user.displayName,
+            role = user.role,
+            photoURL = user.photoURL,
+            serverUrl = baseUrl,
+            sessionCookie = cookie
+        )
+        val idx = current.indexOfFirst { it.uid == user.uid }
+        if (idx >= 0) current[idx] = entry else current.add(0, entry)
+        persistSavedAccounts(current)
+    }
+
+    fun removeSavedAccount(uid: String) {
+        val updated = getSavedAccounts().filterNot { it.uid == uid }
+        persistSavedAccounts(updated)
+    }
+
+    suspend fun switchAccount(account: SavedAccount): Result<UserSession> = runCatching {
+        val prevUrl = baseUrl
+        val prevCookie = sessionCookie
+        val prevUserId = savedUserId
+
+        baseUrl = account.serverUrl.ifBlank { DEFAULT_BASE_URL }
+        sessionCookie = account.sessionCookie
+        savedUserId = account.uid
+
+        val liveUser = checkSession()
+        if (liveUser == null) {
+            baseUrl = prevUrl
+            sessionCookie = prevCookie
+            savedUserId = prevUserId
+            throw Exception("Session expired for ${account.email}. Please sign in again.")
+        }
+        upsertSavedAccount(liveUser)
+        liveUser
+    }
+
     companion object {
         const val DEFAULT_BASE_URL = "https://crestapi.infratechme.com"
     }
@@ -131,6 +218,7 @@ class CrestApiClient(context: Context) {
         val user = json.optJSONObject("user") ?: throw Exception("Invalid login response")
         val parsed = parseUser(user)
         savedUserId = parsed.uid
+        upsertSavedAccount(parsed)
         parsed
     }
 
@@ -167,12 +255,17 @@ class CrestApiClient(context: Context) {
             val user = json.optJSONObject("user") ?: return@runCatching null
             val parsed = parseUser(user)
             savedUserId = parsed.uid
+            upsertSavedAccount(parsed)
             parsed
         }.getOrNull()
     }
 
     suspend fun logout() {
+        val currentUid = savedUserId
         runCatching { request("POST", "/api/auth/logout") }
+        if (!currentUid.isNullOrBlank()) {
+            removeSavedAccount(currentUid)
+        }
         sessionCookie = null
         savedUserId = null
     }

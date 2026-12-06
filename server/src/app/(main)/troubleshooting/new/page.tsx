@@ -120,7 +120,7 @@ export default function NewTroubleshootingPage() {
 
   const canCreate = useMemo(() => {
     if (!profile) return false;
-    return ['admin', 'manager', 'project staff', 'office-staff'].includes(profile.role);
+    return ['admin', 'manager'].includes(profile.role);
   }, [profile]);
   
   useEffect(() => {

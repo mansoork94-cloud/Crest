@@ -161,7 +161,7 @@ export default function TroubleshootingPage() {
   
   const canCreateTroubleshooting = useMemo(() => {
     if (!profile) return false;
-    return ['admin', 'manager', 'staff', 'office-staff', 'project staff'].includes(profile.role);
+    return ['admin', 'manager'].includes(profile.role);
   }, [profile]);
   
   const visibleTroubleshootings = useMemo(() => {

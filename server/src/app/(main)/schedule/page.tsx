@@ -110,6 +110,8 @@ export default function SchedulePage() {
   const router = useRouter();
   const { toast } = useToast();
   const { profile } = useAuth();
+  const roleLower = String(profile?.role || '').trim().toLowerCase();
+  const canSeeScheduleAdminTabs = !['project staff', 'sales', 'client'].includes(roleLower);
 
   const todayStr = useMemo(() => format(new Date(), 'yyyy-MM-dd'), []);
   const [selectedDate, setSelectedDate] = useState<string>(todayStr);
@@ -856,34 +858,40 @@ export default function SchedulePage() {
       </MatrixKpiGrid>
 
       {/* Main Workspace Tabs */}
-      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)} className="space-y-4">
+      <Tabs
+        value={canSeeScheduleAdminTabs ? activeTab : 'board'}
+        onValueChange={(v) => setActiveTab((canSeeScheduleAdminTabs ? v : 'board') as any)}
+        className="space-y-4"
+      >
         <div className="space-y-3">
-          {/* Navigation Tabs Row */}
-          <div className="overflow-x-auto pb-0.5">
-            <TabsList className="bg-gray-100/70 p-1 rounded-xl border border-gray-200/50 h-auto inline-flex min-w-max gap-1">
-              <TabsTrigger value="board" className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 py-2 gap-1.5 transition-all">
-                <LayoutGrid className="h-3.5 w-3.5" />
-                Live Dispatch Board
-              </TabsTrigger>
-              <TabsTrigger value="archive" className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 py-2 gap-1.5 transition-all">
-                <List className="h-3.5 w-3.5" />
-                Saved Archive ({schedules?.length || 0})
-              </TabsTrigger>
-              <TabsTrigger value="leaves" className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 py-2 gap-1.5 transition-all">
-                <History className="h-3.5 w-3.5" />
-                Leave &amp; Lieu
-                {lieuPendingCount > 0 && (
-                  <span className="ml-0.5 px-1.5 py-0.2 rounded-full text-[10px] font-extrabold bg-amber-400 text-slate-950">
-                    {lieuPendingCount}
-                  </span>
-                )}
-              </TabsTrigger>
-              <TabsTrigger value="holidays" className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 py-2 gap-1.5 transition-all">
-                <CalendarHeart className="h-3.5 w-3.5" />
-                Holidays &amp; Work
-              </TabsTrigger>
-            </TabsList>
-          </div>
+          {/* Navigation Tabs Row (Hidden for project staff, sales, and client) */}
+          {canSeeScheduleAdminTabs && (
+            <div className="overflow-x-auto pb-0.5">
+              <TabsList className="bg-gray-100/70 p-1 rounded-xl border border-gray-200/50 h-auto inline-flex min-w-max gap-1">
+                <TabsTrigger value="board" className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 py-2 gap-1.5 transition-all">
+                  <LayoutGrid className="h-3.5 w-3.5" />
+                  Live Dispatch Board
+                </TabsTrigger>
+                <TabsTrigger value="archive" className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 py-2 gap-1.5 transition-all">
+                  <List className="h-3.5 w-3.5" />
+                  Saved Archive ({schedules?.length || 0})
+                </TabsTrigger>
+                <TabsTrigger value="leaves" className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 py-2 gap-1.5 transition-all">
+                  <History className="h-3.5 w-3.5" />
+                  Leave &amp; Lieu
+                  {lieuPendingCount > 0 && (
+                    <span className="ml-0.5 px-1.5 py-0.2 rounded-full text-[10px] font-extrabold bg-amber-400 text-slate-950">
+                      {lieuPendingCount}
+                    </span>
+                  )}
+                </TabsTrigger>
+                <TabsTrigger value="holidays" className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 py-2 gap-1.5 transition-all">
+                  <CalendarHeart className="h-3.5 w-3.5" />
+                  Holidays &amp; Work
+                </TabsTrigger>
+              </TabsList>
+            </div>
+          )}
 
           {/* Dedicated Board Filter & View Toolbar */}
           {activeTab === 'board' && (

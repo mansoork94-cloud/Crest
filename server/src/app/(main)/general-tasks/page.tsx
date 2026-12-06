@@ -245,6 +245,7 @@ export default function GeneralTasksPage() {
   const isLoading = isTasksLoading || isAuthLoading;
   const canManage = useMemo(() => profile?.role === 'admin' || profile?.role === 'manager' || profile?.role === 'project staff' || profile?.role === 'office-staff' || profile?.role === 'sales', [profile]);
   const canBatchManage = useMemo(() => profile?.role === 'admin' || profile?.role === 'manager', [profile]);
+  const canCreate = useMemo(() => profile?.role === 'admin' || profile?.role === 'manager', [profile]);
 
   const handleBatchDelete = async () => {
     if (!firestore || selectedTaskIds.length === 0) return;
@@ -450,14 +451,13 @@ export default function GeneralTasksPage() {
           <TableBody>
             {taskList.length > 0 ? (
               taskList.map(task => {
-                const currentUserTaskRole = task.members?.find(m => m.uid === profile?.uid)?.role;
-                const isAssignedAssistant = task.assistanceUids?.includes(profile?.uid || '');
-                const canAccess = canManage || currentUserTaskRole || isAssignedAssistant;
+                const membersList = Array.isArray(task.members) ? task.members : [];
+                const canAccess = canManage || isAssignedToRecord(task, profile);
                 const isSelected = selectedTaskIds.includes(task.id);
                 const initial = task.title ? task.title.charAt(0).toUpperCase() : 'G';
 
-                const membersStr = task.members && task.members.length > 0
-                  ? task.members.map(u => u.displayName).filter(Boolean).join(', ')
+                const membersStr = membersList.length > 0
+                  ? membersList.map(u => u.displayName).filter(Boolean).join(', ')
                   : '';
 
                 return (
@@ -589,7 +589,7 @@ export default function GeneralTasksPage() {
                         {searchTerm ? 'No tasks match your search criteria.' : 'No general tasks have been created yet.'}
                       </p>
                     </div>
-                    {canManage && !searchTerm && (
+                    {canCreate && !searchTerm && (
                       <Button asChild size="sm" className="rounded-lg text-xs mt-1 bg-[#52ab76] hover:bg-[#439663] text-white">
                         <Link href="/general-tasks/new">
                           <Plus className="mr-1 h-3.5 w-3.5" /> Create Task
@@ -631,7 +631,7 @@ export default function GeneralTasksPage() {
                   }
                 />
               )}
-            {canManage && (
+            {canCreate && (
               <Button asChild className="rounded-xl px-4 h-9 text-xs font-bold bg-white text-[#1d442d] hover:bg-emerald-50 shadow-xs transition-all">
                 <Link href="/general-tasks/new">
                   <Plus className="mr-1.5 h-3.5 w-3.5" />
