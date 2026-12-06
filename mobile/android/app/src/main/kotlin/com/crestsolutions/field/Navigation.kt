@@ -220,7 +220,7 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
             )
             isManagerMode -> listOf(
                 FieldTab("Hub", Icons.Default.Dashboard),
-                FieldTab("People", Icons.Default.AccessTime),
+                FieldTab("Attend", Icons.Default.AccessTime),
                 FieldTab("Projects", Icons.Default.Folder),
                 FieldTab("Tasks", Icons.Default.Checklist),
                 FieldTab("Field", Icons.Default.AssignmentTurnedIn)
@@ -236,6 +236,7 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
     }
     var selectedTab by remember { mutableIntStateOf(0) }
     var adminOpsSub by remember { mutableIntStateOf(0) } // 0 = Projects, 1 = Tasks
+    var managerAttendSub by remember { mutableIntStateOf(0) } // 0 = My Punch, 1 = Team & HR
     var showProfileDialog by remember { mutableStateOf(false) }
     var scheduleBuilderDate by remember { mutableStateOf<String?>(null) }
     var creatingModuleType by remember { mutableStateOf<String?>(null) }
@@ -708,17 +709,58 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                     }
                 )
             } else if (isManagerMode && selectedTab == 1) {
-                AdminPeopleScreen(
-                    summary = state.adminSummary,
-                    requests = state.attendanceRequests,
-                    isBusy = state.isActionBusy,
-                    canManageUsers = canManageUsers,
-                    onCreateUser = { showCreateUserDialog = true },
-                    onEditUser = { u -> editingAdminUser = u },
-                    onRemindNotCheckedIn = { uids -> viewModel.sendCheckInReminderPush(uids) },
-                    onReviewRequest = { reqId, status -> viewModel.reviewAttendanceRequest(reqId, status) },
-                    onToggleUserStatus = { uid, nextStatus -> viewModel.toggleUserStatus(uid, nextStatus) }
-                )
+                Column(modifier = Modifier.fillMaxSize()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Color.White)
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        CrestFilterPill(
+                            label = "My Punch",
+                            selected = managerAttendSub == 0,
+                            onClick = { managerAttendSub = 0 }
+                        )
+                        CrestFilterPill(
+                            label = "Team & HR",
+                            selected = managerAttendSub == 1,
+                            onClick = { managerAttendSub = 1 }
+                        )
+                    }
+                    Box(modifier = Modifier.weight(1f)) {
+                        if (managerAttendSub == 0) {
+                            AttendanceScreen(
+                                attendances = state.attendances,
+                                requests = state.attendanceRequests,
+                                canApproveRequests = state.canApproveRequests,
+                                currentUser = currentUser,
+                                isBusy = state.isActionBusy,
+                                onCheckIn = { lat, lng -> viewModel.checkIn(lat, lng) },
+                                onCheckOut = { id, lat, lng -> viewModel.checkOut(id, lat, lng) },
+                                onLoadRequests = { viewModel.loadAttendanceRequests() },
+                                onSubmitRequest = { type, sDate, eDate, tIn, tOut, swap, reason ->
+                                    viewModel.submitAttendanceRequest(type, sDate, eDate, tIn, tOut, swap, reason)
+                                },
+                                onReviewRequest = { reqId, status ->
+                                    viewModel.reviewAttendanceRequest(reqId, status)
+                                }
+                            )
+                        } else {
+                            AdminPeopleScreen(
+                                summary = state.adminSummary,
+                                requests = state.attendanceRequests,
+                                isBusy = state.isActionBusy,
+                                canManageUsers = canManageUsers,
+                                onCreateUser = { showCreateUserDialog = true },
+                                onEditUser = { u -> editingAdminUser = u },
+                                onRemindNotCheckedIn = { uids -> viewModel.sendCheckInReminderPush(uids) },
+                                onReviewRequest = { reqId, status -> viewModel.reviewAttendanceRequest(reqId, status) },
+                                onToggleUserStatus = { uid, nextStatus -> viewModel.toggleUserStatus(uid, nextStatus) }
+                            )
+                        }
+                    }
+                }
             } else when (selectedTab) {
                 0 -> DashboardScreen(
                     user = currentUser,

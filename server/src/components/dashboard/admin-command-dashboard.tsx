@@ -20,6 +20,7 @@ import {
   FolderKanban,
   LifeBuoy,
   Loader2,
+  MapPin,
   Megaphone,
   RefreshCw,
   ShieldAlert,
@@ -53,6 +54,9 @@ import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import AdminHandoverNotification from '@/components/dashboard/admin-handover-notification';
 import { HeroCompanyIdentity } from '@/components/dashboard/dashboard-company-info-card';
+import { DashboardCheckInCard } from '@/components/dashboard/dashboard-checkin-card';
+import { DashboardScheduleCard } from '@/components/dashboard/dashboard-schedule-card';
+import { usePermissionMatrix } from '@/hooks/use-permission-matrix';
 import {
   GiveLeaveDialog,
   LeaveHistoryPanel,
@@ -104,6 +108,7 @@ interface PendingRequestItem {
   endDate: string;
   reason: string;
   status: string;
+  adminNote?: string | null;
 }
 
 interface AnnouncementBrief {
@@ -188,16 +193,35 @@ export function AdminCommandDashboard({
 }: AdminCommandDashboardProps) {
   const { toast } = useToast();
   const firestore = useFirestore();
+  const { getAccess, hasAccess } = usePermissionMatrix();
+
+  const roleLower = String(profile?.role || '').trim().toLowerCase();
+  const isAdminOrManager = roleLower === 'admin' || roleLower === 'administrator' || roleLower === 'manager';
+  const isClient = roleLower === 'client';
+  const canSeeProjects = hasAccess('projects');
+  const canSeeTroubleshooting = hasAccess('troubleshooting');
+  const canSeeTasks = hasAccess('general_tasks');
+  const canSeeAmcField = hasAccess('amc_field');
+  const canSeeSchedule = hasAccess('schedule');
+  const canEditSchedule = getAccess('schedule') === 'full';
+  const canSeeAttendance = hasAccess('attendance');
+  const canSeeHrModule = hasAccess('hr_module');
+  const canManageAttendance = getAccess('attendance') === 'full' || canSeeHrModule;
+  const canSeeReports = hasAccess('reports');
+  const canSeeTools = hasAccess('tools_assets');
+  const canManageAssets = getAccess('tools_assets') === 'full';
+  const canPublishAnnouncements = ['admin', 'administrator', 'manager', 'supervisor', 'hr'].includes(roleLower);
+  const canSeeTickets = canSeeProjects || canSeeTroubleshooting || isClient;
 
   const leaveRequestsCollection = useMemoFirebase(
-    () => (firestore ? collection(firestore, 'leave-requests') : null),
-    [firestore]
+    () => (firestore && canManageAttendance ? collection(firestore, 'leave-requests') : null),
+    [firestore, canManageAttendance]
   );
   const { data: leaveRequests } = useCollection<LeaveRequest>(leaveRequestsCollection);
 
   const attendanceCollection = useMemoFirebase(
-    () => (firestore ? collection(firestore, 'timeAttendance') : null),
-    [firestore]
+    () => (firestore && canManageAttendance ? collection(firestore, 'timeAttendance') : null),
+    [firestore, canManageAttendance]
   );
   const { data: attendances } = useCollection<TimeAttendance>(attendanceCollection);
 
@@ -219,6 +243,7 @@ export function AdminCommandDashboard({
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [liveSummary, setLiveSummary] = useState<AdminMobileSummaryData | null>(null);
   const [pendingRequests, setPendingRequests] = useState<PendingRequestItem[]>([]);
+  const [myRequests, setMyRequests] = useState<PendingRequestItem[]>([]);
   const [announcements, setAnnouncements] = useState<AnnouncementBrief[]>([]);
   const [assetAudit, setAssetAudit] = useState<AssetVerifAudit | null>(null);
   const [specialDay, setSpecialDay] = useState<{ title: string; emoji: string; badge: string; message: string } | null>(null);
@@ -226,6 +251,7 @@ export function AdminCommandDashboard({
   const [isReminding, setIsReminding] = useState(false);
   const [reviewingId, setReviewingId] = useState<string | null>(null);
   const [workloadChartMode, setWorkloadChartMode] = useState<'donut' | 'area'>('donut');
+  const [pendingFilter, setPendingFilter] = useState<'all' | 'ticket' | 'amc' | 'ts' | 'task' | 'visit' | 'inspect'>('all');
 
   // Live clock tick every 30s for on-shift durations
   useEffect(() => {
@@ -236,16 +262,32 @@ export function AdminCommandDashboard({
   const loadLiveTelemetry = useCallback(async (silent = false) => {
     if (!silent) setIsRefreshing(true);
     try {
-      const [sumRes, reqRes, annRes, assetRes, dailyRes, holRes] = await Promise.all([
-        fetch('/api/admin/mobile-summary', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
-        fetch('/api/attendance/requests?scope=all&status=Pending', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
-        fetch('/api/announcements?limit=4', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
-        fetch('/api/assets/verification?scope=all', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
-        fetch('/api/schedule/my-daily', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
-        fetch('/api/admin/holidays', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      const [sumRes, reqRes, myReqRes, annRes, assetRes, dailyRes, holRes] = await Promise.all([
+        canManageAttendance
+          ? fetch('/api/admin/mobile-summary', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+          : Promise.resolve(null),
+        canManageAttendance
+          ? fetch('/api/attendance/requests?scope=all&status=Pending', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+          : Promise.resolve(null),
+        !canManageAttendance && !isClient
+          ? fetch('/api/attendance/requests?scope=mine', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+          : Promise.resolve(null),
+        !isClient
+          ? fetch('/api/announcements?limit=4', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+          : Promise.resolve(null),
+        canManageAssets
+          ? fetch('/api/assets/verification?scope=all', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+          : Promise.resolve(null),
+        !isClient
+          ? fetch('/api/schedule/my-daily', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+          : Promise.resolve(null),
+        canManageAttendance
+          ? fetch('/api/admin/holidays', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+          : Promise.resolve(null),
       ]);
       if (sumRes) setLiveSummary(sumRes);
       if (reqRes && Array.isArray(reqRes.data)) setPendingRequests(reqRes.data);
+      if (myReqRes && Array.isArray(myReqRes.data)) setMyRequests(myReqRes.data);
       if (annRes && Array.isArray(annRes.announcements)) setAnnouncements(annRes.announcements);
       if (assetRes) setAssetAudit(assetRes);
       if (dailyRes?.specialDay?.title) setSpecialDay(dailyRes.specialDay);
@@ -253,7 +295,7 @@ export function AdminCommandDashboard({
     } finally {
       if (!silent) setIsRefreshing(false);
     }
-  }, []);
+  }, [canManageAttendance, canManageAssets, isClient]);
 
   useEffect(() => {
     loadLiveTelemetry(true);
@@ -450,42 +492,62 @@ export function AdminCommandDashboard({
   const workloadChartData = useMemo(
     () => {
       const raw = [
-        {
-          module: 'Projects',
-          Active: activeProjectsList.length,
-          Completed: Math.max(0, allProjectsCount - activeProjectsList.length),
-          color: '#10b981',
-        },
-        {
-          module: 'Trouble',
-          Active: openTs.length,
-          Completed: Math.max(0, troubleshootings.length - openTs.length),
-          color: '#f43f5e',
-        },
-        {
-          module: 'Tasks',
-          Active: openTasks.length,
-          Completed: Math.max(0, generalTasks.length - openTasks.length),
-          color: '#f59e0b',
-        },
-        {
-          module: 'Inspect',
-          Active: openInspections.length,
-          Completed: Math.max(0, inspections.length - openInspections.length),
-          color: '#6366f1',
-        },
-        {
-          module: 'Visits',
-          Active: openSiteVisits.length,
-          Completed: Math.max(0, siteVisits.length - openSiteVisits.length),
-          color: '#06b6d4',
-        },
-        {
-          module: 'Tickets',
-          Active: openTickets.length,
-          Completed: Math.max(0, tickets.length - openTickets.length),
-          color: '#8b5cf6',
-        },
+        ...(canSeeProjects
+          ? [
+              {
+                module: 'Projects',
+                Active: activeProjectsList.length,
+                Completed: Math.max(0, allProjectsCount - activeProjectsList.length),
+                color: '#10b981',
+              },
+            ]
+          : []),
+        ...(canSeeTroubleshooting
+          ? [
+              {
+                module: 'Trouble',
+                Active: openTs.length,
+                Completed: Math.max(0, troubleshootings.length - openTs.length),
+                color: '#f43f5e',
+              },
+            ]
+          : []),
+        ...(canSeeTasks
+          ? [
+              {
+                module: 'Tasks',
+                Active: openTasks.length,
+                Completed: Math.max(0, generalTasks.length - openTasks.length),
+                color: '#f59e0b',
+              },
+            ]
+          : []),
+        ...(canSeeAmcField
+          ? [
+              {
+                module: 'Inspect',
+                Active: openInspections.length,
+                Completed: Math.max(0, inspections.length - openInspections.length),
+                color: '#6366f1',
+              },
+              {
+                module: 'Visits',
+                Active: openSiteVisits.length,
+                Completed: Math.max(0, siteVisits.length - openSiteVisits.length),
+                color: '#06b6d4',
+              },
+            ]
+          : []),
+        ...(canSeeTickets
+          ? [
+              {
+                module: 'Tickets',
+                Active: openTickets.length,
+                Completed: Math.max(0, tickets.length - openTickets.length),
+                color: '#8b5cf6',
+              },
+            ]
+          : []),
       ];
       return raw.map((item) => {
         const total = item.Active + item.Completed;
@@ -506,6 +568,11 @@ export function AdminCommandDashboard({
       siteVisits.length,
       openTickets.length,
       tickets.length,
+      canSeeProjects,
+      canSeeTroubleshooting,
+      canSeeTasks,
+      canSeeAmcField,
+      canSeeTickets,
     ]
   );
 
@@ -521,6 +588,121 @@ export function AdminCommandDashboard({
     () => (handovers || []).filter((h) => h.status === 'accepted'),
     [handovers]
   );
+
+  // Unified Pending Work Queue (Tickets, AMC/PPM, Troubleshooting, General Tasks, Site Visits, Inspections)
+  const pendingWorkItems = useMemo(() => {
+    const items: Array<{
+      id: string;
+      kind: 'ticket' | 'amc' | 'ts' | 'task' | 'visit' | 'inspect';
+      label: string;
+      title: string;
+      status: string;
+      date?: string;
+      href: string;
+    }> = [];
+
+    if (canSeeTickets) {
+      for (const t of openTickets) {
+        items.push({
+          id: `t-${t.id}`,
+          kind: 'ticket',
+          label: 'Ticket',
+          title: t.title || 'Support Ticket',
+          status: t.status || 'Open',
+          date: t.scheduledDate || '',
+          href: `/tickets/${t.id}`,
+        });
+      }
+    }
+    if (canSeeAmcField) {
+      for (const a of amcs) {
+        const st = String(a.status || 'active').toLowerCase();
+        if (st !== 'cancelled' && st !== 'expired' && st !== 'completed') {
+          const pendingPpmCount = Array.isArray(a.ppmVisits)
+            ? a.ppmVisits.filter((v: any) => !['completed', 'cancelled'].includes(String(v?.status || '').toLowerCase())).length
+            : 0;
+          items.push({
+            id: `a-${a.id}`,
+            kind: 'amc',
+            label: 'AMC',
+            title: a.name || a.clientName || 'AMC Contract',
+            status: pendingPpmCount > 0 ? `${pendingPpmCount} PPM` : (a.status || 'Active'),
+            date: a.endDate || '',
+            href: `/amc/${a.id}`,
+          });
+        }
+      }
+    }
+    if (canSeeTroubleshooting) {
+      for (const ts of openTs) {
+        items.push({
+          id: `ts-${ts.id}`,
+          kind: 'ts',
+          label: 'TS',
+          title: ts.title || 'Troubleshooting',
+          status: ts.status || 'Pending',
+          date: ts.date || '',
+          href: `/troubleshooting/${ts.id}`,
+        });
+      }
+    }
+    if (canSeeTasks) {
+      for (const gt of openTasks) {
+        items.push({
+          id: `gt-${gt.id}`,
+          kind: 'task',
+          label: 'Task',
+          title: gt.title || 'General Task',
+          status: gt.status || 'To-do',
+          date: gt.dueDate || gt.taskDate || '',
+          href: `/general-tasks/${gt.id}`,
+        });
+      }
+    }
+    if (canSeeAmcField) {
+      for (const sv of openSiteVisits) {
+        items.push({
+          id: `sv-${sv.id}`,
+          kind: 'visit',
+          label: 'Visit',
+          title: sv.title || sv.clientName || 'Site Visit',
+          status: sv.status || 'Planned',
+          date: sv.date || '',
+          href: `/site-visit`,
+        });
+      }
+      for (const ins of openInspections) {
+        items.push({
+          id: `in-${ins.id}`,
+          kind: 'inspect',
+          label: 'Inspect',
+          title: ins.title || ins.siteName || 'Inspection',
+          status: ins.status || 'Scheduled',
+          date: ins.date || '',
+          href: `/inspection/${ins.id}`,
+        });
+      }
+    }
+    return items;
+  }, [
+    canSeeTickets,
+    canSeeAmcField,
+    canSeeTroubleshooting,
+    canSeeTasks,
+    openTickets,
+    amcs,
+    openTs,
+    openTasks,
+    openSiteVisits,
+    openInspections,
+  ]);
+
+  const filteredPendingWork = useMemo(
+    () => (pendingFilter === 'all' ? pendingWorkItems : pendingWorkItems.filter((i) => i.kind === pendingFilter)),
+    [pendingWorkItems, pendingFilter]
+  );
+
+  const showFieldKpis = canSeeAmcField && !canManageAttendance;
 
   return (
     <div
@@ -570,26 +752,30 @@ export function AdminCommandDashboard({
               <RefreshCw className={cn('h-3 w-3 mr-1', isRefreshing && 'animate-spin')} />
               Refresh
             </Button>
-            <Button
-              asChild
-              size="sm"
-              className="rounded-lg h-7 px-2.5 text-[11px] font-bold bg-amber-400 hover:bg-amber-300 text-amber-950 shadow-xs"
-            >
-              <Link href="/announcements">
-                <Megaphone className="h-3 w-3 mr-1" />
-                Announce
-              </Link>
-            </Button>
-            <Button
-              asChild
-              size="sm"
-              className="rounded-lg h-7 px-3 text-[11px] font-bold bg-white text-[#173824] hover:bg-emerald-50 shadow-xs"
-            >
-              <Link href="/schedule/new">
-                <CalendarPlus className="h-3 w-3 mr-1" />
-                Day Plan
-              </Link>
-            </Button>
+            {!isClient && (
+              <Button
+                asChild
+                size="sm"
+                className="rounded-lg h-7 px-2.5 text-[11px] font-bold bg-amber-400 hover:bg-amber-300 text-amber-950 shadow-xs"
+              >
+                <Link href="/announcements">
+                  <Megaphone className="h-3 w-3 mr-1" />
+                  {canPublishAnnouncements ? 'Announce' : 'Announcements'}
+                </Link>
+              </Button>
+            )}
+            {canEditSchedule && (
+              <Button
+                asChild
+                size="sm"
+                className="rounded-lg h-7 px-3 text-[11px] font-bold bg-white text-[#173824] hover:bg-emerald-50 shadow-xs"
+              >
+                <Link href="/schedule/new">
+                  <CalendarPlus className="h-3 w-3 mr-1" />
+                  Day Plan
+                </Link>
+              </Button>
+            )}
           </div>
         </div>
 
@@ -597,11 +783,12 @@ export function AdminCommandDashboard({
         <div className="mt-2 pt-2 border-t border-white/15 flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
             {[
-              { href: '/schedule', label: 'Dispatch', icon: CalendarCheck },
-              { href: '/attendance', label: 'Attendance', icon: Clock },
-              { href: '/reports', label: 'Reports', icon: BarChart3 },
-              { href: '/reports/by-staff', label: 'Staff Points', icon: Trophy },
-              { href: '/tools-and-assets', label: 'Assets', icon: ShieldCheck },
+              ...(canSeeSchedule ? [{ href: '/schedule', label: 'Dispatch', icon: CalendarCheck }] : []),
+              ...(canSeeAttendance ? [{ href: '/attendance', label: 'Attendance', icon: Clock }] : []),
+              ...(canSeeHrModule ? [{ href: '/payroll', label: 'HR & Payroll', icon: Users }] : []),
+              ...(canSeeReports ? [{ href: '/reports', label: 'Reports', icon: BarChart3 }] : []),
+              ...(canSeeReports ? [{ href: '/reports/by-staff', label: 'Staff Points', icon: Trophy }] : []),
+              ...(canSeeTools ? [{ href: '/tools-and-assets', label: 'Assets', icon: ShieldCheck }] : []),
             ].map((item) => (
               <Link
                 key={item.href}
@@ -615,7 +802,7 @@ export function AdminCommandDashboard({
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
-            {liveSummary && !liveSummary.todayScheduleConfigured && (
+            {canEditSchedule && liveSummary && !liveSummary.todayScheduleConfigured && (
               <Link
                 href={`/schedule/new?date=${todayStr}`}
                 className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-400/25 border border-amber-300/40 text-[10px] font-bold text-amber-100 hover:bg-amber-400/35"
@@ -624,7 +811,7 @@ export function AdminCommandDashboard({
                 Plan Not Saved
               </Link>
             )}
-            {notCheckedInList.length > 0 && (
+            {canManageAttendance && notCheckedInList.length > 0 && (
               <span className="inline-flex items-center gap-1.5 pl-2 pr-1 py-0.5 rounded-md bg-rose-500/30 border border-rose-300/40 text-[10px] font-bold text-rose-50">
                 <Clock className="h-3 w-3" />
                 {notCheckedInList.length} Not In
@@ -639,16 +826,25 @@ export function AdminCommandDashboard({
                 </button>
               </span>
             )}
-            {pendingRequests.length > 0 && (
+            {canManageAttendance && pendingRequests.length > 0 && (
               <Link
-                href="/attendance?tab=requests"
+                href="/staff-requests"
                 className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-500/30 border border-blue-300/40 text-[10px] font-bold text-blue-50 hover:bg-blue-500/40"
               >
                 <ClipboardList className="h-3 w-3" />
                 {pendingRequests.length} Pending Req
               </Link>
             )}
-            {overdueTasks.length > 0 && (
+            {!canManageAttendance && !isClient && myRequests.filter((r) => r.status === 'Pending').length > 0 && (
+              <Link
+                href="/staff-requests"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-500/30 border border-blue-300/40 text-[10px] font-bold text-blue-50 hover:bg-blue-500/40"
+              >
+                <ClipboardList className="h-3 w-3" />
+                {myRequests.filter((r) => r.status === 'Pending').length} My Pending Req
+              </Link>
+            )}
+            {canSeeTasks && overdueTasks.length > 0 && (
               <Link
                 href="/general-tasks"
                 className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-orange-500/30 border border-orange-300/40 text-[10px] font-bold text-orange-50 hover:bg-orange-500/40"
@@ -657,7 +853,7 @@ export function AdminCommandDashboard({
                 {overdueTasks.length} Overdue
               </Link>
             )}
-            {assetAudit?.window?.isVerificationWindow && pendingAssetStaffCount > 0 && (
+            {canManageAssets && assetAudit?.window?.isVerificationWindow && pendingAssetStaffCount > 0 && (
               <Link
                 href="/tools-and-assets"
                 className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-500/30 border border-purple-300/40 text-[10px] font-bold text-purple-50 hover:bg-purple-500/40"
@@ -673,123 +869,175 @@ export function AdminCommandDashboard({
         </div>
       </div>
 
-      {/* Handover Alert if present */}
-      {acceptedHandovers.length > 0 && (
+      {/* Quick Check-In / Check-Out Card for Sales, Supervisor, Project Staff, Storekeeper & Office Staff */}
+      <div className="shrink-0">
+        <DashboardCheckInCard />
+      </div>
+
+      {/* Handover Alert if present (Admin / Manager only) */}
+      {isAdminOrManager && acceptedHandovers.length > 0 && (
         <div className="shrink-0">
           <AdminHandoverNotification handovers={acceptedHandovers} />
         </div>
       )}
 
-      {/* 2. SLIM 6-KPI PULSE ROW */}
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2 shrink-0">
-        <Link href="/attendance" className="block">
-          <Card className="rounded-xl border border-gray-100 shadow-2xs hover:border-emerald-300 transition-colors bg-white">
-            <CardContent className="p-2.5 space-y-1">
-              <div className="flex items-center justify-between">
-                <span className="text-[9px] font-bold uppercase tracking-wider text-gray-500">On Shift Now</span>
-                <Users className="h-3.5 w-3.5 text-[#2e5b3e]" />
-              </div>
-              <div className="flex items-baseline justify-between gap-1">
-                <span className="text-lg font-black text-[#173824] leading-none">
-                  {onShiftList.length}
-                  <span className="text-[11px] font-semibold text-gray-400"> / {totalTrackableStaff}</span>
-                </span>
-                <span className="text-[10px] font-bold text-emerald-700">{readinessPct}%</span>
-              </div>
-            </CardContent>
-          </Card>
-        </Link>
+      {/* 2. SLIM PERMISSION-DRIVEN KPI PULSE ROW */}
+      <div className={cn('grid grid-cols-2 md:grid-cols-3 gap-2 shrink-0', showFieldKpis ? 'xl:grid-cols-7' : 'xl:grid-cols-6')}>
+        {canManageAttendance && (
+          <Link href="/attendance" className="block">
+            <Card className="rounded-xl border border-gray-100 shadow-2xs hover:border-emerald-300 transition-colors bg-white">
+              <CardContent className="p-2.5 space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-[9px] font-bold uppercase tracking-wider text-gray-500">On Shift Now</span>
+                  <Users className="h-3.5 w-3.5 text-[#2e5b3e]" />
+                </div>
+                <div className="flex items-baseline justify-between gap-1">
+                  <span className="text-lg font-black text-[#173824] leading-none">
+                    {onShiftList.length}
+                    <span className="text-[11px] font-semibold text-gray-400"> / {totalTrackableStaff}</span>
+                  </span>
+                  <span className="text-[10px] font-bold text-emerald-700">{readinessPct}%</span>
+                </div>
+              </CardContent>
+            </Card>
+          </Link>
+        )}
 
-        <Link href="/projects" className="block">
-          <Card className="rounded-xl border border-gray-100 shadow-2xs hover:border-blue-300 transition-colors bg-white">
-            <CardContent className="p-2.5 space-y-1">
-              <div className="flex items-center justify-between">
-                <span className="text-[9px] font-bold uppercase tracking-wider text-gray-500">Active Projects</span>
-                <FolderKanban className="h-3.5 w-3.5 text-blue-600" />
-              </div>
-              <div className="flex items-baseline justify-between gap-1">
-                <span className="text-lg font-black text-gray-900 leading-none">{activeProjectsList.length}</span>
-                <span className="text-[10px] font-semibold text-emerald-700 truncate">Avg {avgProjectProgress}%</span>
-              </div>
-            </CardContent>
-          </Card>
-        </Link>
+        {canSeeProjects && (
+          <Link href="/projects" className="block">
+            <Card className="rounded-xl border border-gray-100 shadow-2xs hover:border-blue-300 transition-colors bg-white">
+              <CardContent className="p-2.5 space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-[9px] font-bold uppercase tracking-wider text-gray-500">Active Projects</span>
+                  <FolderKanban className="h-3.5 w-3.5 text-blue-600" />
+                </div>
+                <div className="flex items-baseline justify-between gap-1">
+                  <span className="text-lg font-black text-gray-900 leading-none">{activeProjectsList.length}</span>
+                  <span className="text-[10px] font-semibold text-emerald-700 truncate">Avg {avgProjectProgress}%</span>
+                </div>
+              </CardContent>
+            </Card>
+          </Link>
+        )}
 
-        <Link href="/troubleshooting" className="block">
-          <Card className="rounded-xl border border-gray-100 shadow-2xs hover:border-rose-300 transition-colors bg-white">
-            <CardContent className="p-2.5 space-y-1">
-              <div className="flex items-center justify-between">
-                <span className="text-[9px] font-bold uppercase tracking-wider text-gray-500">Troubleshooting</span>
-                <Wrench className="h-3.5 w-3.5 text-rose-600" />
-              </div>
-              <div className="flex items-baseline justify-between gap-1">
-                <span className="text-lg font-black text-gray-900 leading-none">{openTs.length}</span>
-                <span className="text-[10px] font-semibold text-rose-600 truncate">
-                  {highPriorityTs.length > 0 ? `${highPriorityTs.length} High` : 'No critical'}
-                </span>
-              </div>
-            </CardContent>
-          </Card>
-        </Link>
+        {canSeeTroubleshooting && (
+          <Link href="/troubleshooting" className="block">
+            <Card className="rounded-xl border border-gray-100 shadow-2xs hover:border-rose-300 transition-colors bg-white">
+              <CardContent className="p-2.5 space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-[9px] font-bold uppercase tracking-wider text-gray-500">Troubleshooting</span>
+                  <Wrench className="h-3.5 w-3.5 text-rose-600" />
+                </div>
+                <div className="flex items-baseline justify-between gap-1">
+                  <span className="text-lg font-black text-gray-900 leading-none">{openTs.length}</span>
+                  <span className="text-[10px] font-semibold text-rose-600 truncate">
+                    {highPriorityTs.length > 0 ? `${highPriorityTs.length} High` : 'No critical'}
+                  </span>
+                </div>
+              </CardContent>
+            </Card>
+          </Link>
+        )}
 
-        <Link href="/general-tasks" className="block">
-          <Card className="rounded-xl border border-gray-100 shadow-2xs hover:border-amber-300 transition-colors bg-white">
-            <CardContent className="p-2.5 space-y-1">
-              <div className="flex items-center justify-between">
-                <span className="text-[9px] font-bold uppercase tracking-wider text-gray-500">Open Tasks</span>
-                <ClipboardList className="h-3.5 w-3.5 text-amber-600" />
-              </div>
-              <div className="flex items-baseline justify-between gap-1">
-                <span className="text-lg font-black text-gray-900 leading-none">{openTasks.length}</span>
-                <span className={cn('text-[10px] font-semibold truncate', overdueTasks.length > 0 ? 'text-rose-600' : 'text-gray-500')}>
-                  {overdueTasks.length > 0 ? `${overdueTasks.length} overdue` : 'On track'}
-                </span>
-              </div>
-            </CardContent>
-          </Card>
-        </Link>
+        {canSeeTasks && (
+          <Link href="/general-tasks" className="block">
+            <Card className="rounded-xl border border-gray-100 shadow-2xs hover:border-amber-300 transition-colors bg-white">
+              <CardContent className="p-2.5 space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-[9px] font-bold uppercase tracking-wider text-gray-500">Open Tasks</span>
+                  <ClipboardList className="h-3.5 w-3.5 text-amber-600" />
+                </div>
+                <div className="flex items-baseline justify-between gap-1">
+                  <span className="text-lg font-black text-gray-900 leading-none">{openTasks.length}</span>
+                  <span className={cn('text-[10px] font-semibold truncate', overdueTasks.length > 0 ? 'text-rose-600' : 'text-gray-500')}>
+                    {overdueTasks.length > 0 ? `${overdueTasks.length} overdue` : 'On track'}
+                  </span>
+                </div>
+              </CardContent>
+            </Card>
+          </Link>
+        )}
 
-        <Link href="/amc" className="block">
-          <Card className="rounded-xl border border-gray-100 shadow-2xs hover:border-indigo-300 transition-colors bg-white">
-            <CardContent className="p-2.5 space-y-1">
-              <div className="flex items-center justify-between">
-                <span className="text-[9px] font-bold uppercase tracking-wider text-gray-500">Active AMCs</span>
-                <ShieldCheck className="h-3.5 w-3.5 text-indigo-600" />
-              </div>
-              <div className="flex items-baseline justify-between gap-1">
-                <span className="text-lg font-black text-gray-900 leading-none">{amcs.length}</span>
-                <span className="text-[10px] font-semibold text-indigo-700 truncate">
-                  {upcoming7DayItems.filter((i) => i.type === 'PPM').length} PPM 7d
-                </span>
-              </div>
-            </CardContent>
-          </Card>
-        </Link>
+        {canSeeAmcField && (
+          <Link href="/amc" className="block">
+            <Card className="rounded-xl border border-gray-100 shadow-2xs hover:border-indigo-300 transition-colors bg-white">
+              <CardContent className="p-2.5 space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-[9px] font-bold uppercase tracking-wider text-gray-500">Active AMCs</span>
+                  <ShieldCheck className="h-3.5 w-3.5 text-indigo-600" />
+                </div>
+                <div className="flex items-baseline justify-between gap-1">
+                  <span className="text-lg font-black text-gray-900 leading-none">{amcs.length}</span>
+                  <span className="text-[10px] font-semibold text-indigo-700 truncate">
+                    {upcoming7DayItems.filter((i) => i.type === 'PPM').length} PPM 7d
+                  </span>
+                </div>
+              </CardContent>
+            </Card>
+          </Link>
+        )}
 
-        <Link href="/tickets" className="block">
-          <Card className="rounded-xl border border-gray-100 shadow-2xs hover:border-cyan-300 transition-colors bg-white">
-            <CardContent className="p-2.5 space-y-1">
-              <div className="flex items-center justify-between">
-                <span className="text-[9px] font-bold uppercase tracking-wider text-gray-500">Open Tickets</span>
-                <LifeBuoy className="h-3.5 w-3.5 text-cyan-600" />
-              </div>
-              <div className="flex items-baseline justify-between gap-1">
-                <span className="text-lg font-black text-gray-900 leading-none">{openTickets.length}</span>
-                <span className="text-[10px] font-semibold text-gray-500 truncate">
-                  {liveSummary?.clients?.length || 0} clients
-                </span>
-              </div>
-            </CardContent>
-          </Card>
-        </Link>
+        {canSeeTickets && (
+          <Link href="/tickets" className="block">
+            <Card className="rounded-xl border border-gray-100 shadow-2xs hover:border-cyan-300 transition-colors bg-white">
+              <CardContent className="p-2.5 space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-[9px] font-bold uppercase tracking-wider text-gray-500">Pending Tickets</span>
+                  <LifeBuoy className="h-3.5 w-3.5 text-cyan-600" />
+                </div>
+                <div className="flex items-baseline justify-between gap-1">
+                  <span className="text-lg font-black text-gray-900 leading-none">{openTickets.length}</span>
+                  <span className="text-[10px] font-semibold text-gray-500 truncate">
+                    {canManageAttendance ? `${liveSummary?.clients?.length || 0} clients` : 'Support'}
+                  </span>
+                </div>
+              </CardContent>
+            </Card>
+          </Link>
+        )}
+
+        {showFieldKpis && (
+          <Link href="/site-visit" className="block">
+            <Card className="rounded-xl border border-gray-100 shadow-2xs hover:border-emerald-300 transition-colors bg-white">
+              <CardContent className="p-2.5 space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-[9px] font-bold uppercase tracking-wider text-gray-500">Site Visits</span>
+                  <MapPin className="h-3.5 w-3.5 text-emerald-600" />
+                </div>
+                <div className="flex items-baseline justify-between gap-1">
+                  <span className="text-lg font-black text-gray-900 leading-none">{openSiteVisits.length}</span>
+                  <span className="text-[10px] font-semibold text-emerald-700 truncate">Pending</span>
+                </div>
+              </CardContent>
+            </Card>
+          </Link>
+        )}
+
+        {showFieldKpis && (
+          <Link href="/inspection" className="block">
+            <Card className="rounded-xl border border-gray-100 shadow-2xs hover:border-violet-300 transition-colors bg-white">
+              <CardContent className="p-2.5 space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-[9px] font-bold uppercase tracking-wider text-gray-500">Inspections</span>
+                  <ClipboardCheck className="h-3.5 w-3.5 text-violet-600" />
+                </div>
+                <div className="flex items-baseline justify-between gap-1">
+                  <span className="text-lg font-black text-gray-900 leading-none">{openInspections.length}</span>
+                  <span className="text-[10px] font-semibold text-violet-700 truncate">Pending</span>
+                </div>
+              </CardContent>
+            </Card>
+          </Link>
+        )}
       </div>
 
       {/* 3. SINGLE-SCREEN 2-ROW BENTO COCKPIT */}
       <div className="flex-1 min-h-0 grid grid-cols-1 xl:grid-rows-2 gap-2.5">
-        {/* UPPER BENTO ROW: LIVE WORKFORCE + COMPACT WORKLOAD CHART + LEAVE/LIEU TRACKER */}
+        {/* UPPER BENTO ROW: LIVE WORKFORCE + COMPACT WORKLOAD CHART + LEAVE/SCHEDULE */}
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-2.5 min-h-0">
-          {/* Live Workforce & Instant Approvals (4 cols) */}
-          <Card className="xl:col-span-4 rounded-xl border border-gray-100 shadow-xs bg-white overflow-hidden flex flex-col min-h-0">
+          {/* Live Workforce & Instant Approvals (4 cols — HR/Admin/Manager/Office-Staff) */}
+          {canManageAttendance && (
+            <Card className="xl:col-span-4 rounded-xl border border-gray-100 shadow-xs bg-white overflow-hidden flex flex-col min-h-0">
             <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-2 px-3 flex flex-row items-center justify-between shrink-0">
               <CardTitle className="text-xs font-extrabold text-gray-900 flex items-center gap-1.5">
                 <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
@@ -875,9 +1123,14 @@ export function AdminCommandDashboard({
               </div>
             </CardContent>
           </Card>
+          )}
 
-          {/* High-Attraction Workload Intelligence (Donut Ring + Gradient Area Toggle) (4 cols) */}
-          <Card className="xl:col-span-4 rounded-xl border border-gray-100 shadow-xs bg-white overflow-hidden flex flex-col min-h-0">
+          {/* High-Attraction Workload Intelligence (Donut Ring + Gradient Area Toggle) */}
+          {workloadChartData.length > 0 && (
+            <Card className={cn(
+              'rounded-xl border border-gray-100 shadow-xs bg-white overflow-hidden flex flex-col min-h-0',
+              canManageAttendance ? 'xl:col-span-4' : isClient ? 'xl:col-span-12' : 'xl:col-span-6'
+            )}>
             <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-2 px-3 flex flex-row items-center justify-between shrink-0">
               <CardTitle className="text-xs font-extrabold text-gray-900 flex items-center gap-1.5">
                 <Sparkles className="h-3.5 w-3.5 text-emerald-600" />
@@ -1043,30 +1296,117 @@ export function AdminCommandDashboard({
               )}
             </CardContent>
           </Card>
+          )}
 
-          {/* Compact Staff Leave, Holiday Work & Lieu Tracker (4 cols) */}
-          <div className="xl:col-span-4 min-h-0 flex flex-col">
-            <LeaveHistoryPanel
-              leaveRequests={leaveRequests || []}
-              staffUsers={activeStaffForLeave}
-              holidays={publicHolidays}
-              schedules={schedules || []}
-              attendances={attendances || []}
-              selectedDate={todayStr}
-              canEdit={true}
-              compact={true}
-              onOpenGiveLeave={(prefill) => {
-                setGiveLeavePrefill(prefill || { startDate: todayStr });
-                setShowGiveLeaveDialog(true);
-              }}
-            />
-          </div>
+          {/* Compact Staff Leave, Holiday Work & Lieu Tracker (HR/Admin/Manager) OR Personal Schedule Card (Staff) */}
+          {canManageAttendance ? (
+            <div className={cn('min-h-0 flex flex-col', workloadChartData.length > 0 ? 'xl:col-span-4' : 'xl:col-span-8')}>
+              <LeaveHistoryPanel
+                leaveRequests={leaveRequests || []}
+                staffUsers={activeStaffForLeave}
+                holidays={publicHolidays}
+                schedules={schedules || []}
+                attendances={attendances || []}
+                selectedDate={todayStr}
+                canEdit={true}
+                compact={true}
+                onOpenGiveLeave={(prefill) => {
+                  setGiveLeavePrefill(prefill || { startDate: todayStr });
+                  setShowGiveLeaveDialog(true);
+                }}
+              />
+            </div>
+          ) : !isClient ? (
+            <div
+              className={cn(
+                'min-h-0 grid grid-cols-1 lg:grid-cols-2 gap-2.5',
+                workloadChartData.length > 0 ? 'xl:col-span-6' : 'xl:col-span-12'
+              )}
+            >
+              {/* My Request Status Card */}
+              <Card className="rounded-xl border border-gray-100 shadow-xs bg-white overflow-hidden flex flex-col min-h-0">
+                <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-2 px-3 flex flex-row items-center justify-between shrink-0">
+                  <CardTitle className="text-xs font-extrabold text-gray-900 flex items-center gap-1.5">
+                    <ClipboardList className="h-3.5 w-3.5 text-[#2e5b3e]" />
+                    My Request Status
+                  </CardTitle>
+                  <Button asChild variant="ghost" size="sm" className="h-6 px-1.5 text-[10px] font-bold text-[#2e5b3e]">
+                    <Link href="/staff-requests">All / New</Link>
+                  </Button>
+                </CardHeader>
+                <CardContent className="p-2.5 space-y-2 flex-1 min-h-0 overflow-y-auto">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <Badge variant="outline" className="text-[9px] font-bold bg-amber-50 text-amber-800 border-amber-200">
+                      Pending: {myRequests.filter((r) => r.status === 'Pending').length}
+                    </Badge>
+                    <Badge variant="outline" className="text-[9px] font-bold bg-emerald-50 text-emerald-800 border-emerald-200">
+                      Approved: {myRequests.filter((r) => r.status === 'Approved').length}
+                    </Badge>
+                    <Badge variant="outline" className="text-[9px] font-bold bg-rose-50 text-rose-700 border-rose-200">
+                      Rejected: {myRequests.filter((r) => r.status === 'Rejected').length}
+                    </Badge>
+                  </div>
+                  {myRequests.length === 0 ? (
+                    <div className="text-center py-4 space-y-1.5">
+                      <p className="text-[11px] text-gray-500">No leave or attendance requests submitted yet.</p>
+                      <Button asChild size="sm" variant="outline" className="h-6 px-2 text-[10px] font-bold rounded-md">
+                        <Link href="/staff-requests">Submit Request</Link>
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5">
+                      {myRequests.slice(0, 5).map((req) => (
+                        <Link
+                          key={req.id}
+                          href="/staff-requests"
+                          className="block px-2 py-1.5 rounded-lg border border-gray-100 bg-[#fafcfb] hover:border-emerald-200 transition-colors"
+                        >
+                          <div className="flex items-center justify-between gap-1.5">
+                            <span className="text-[11px] font-bold text-gray-900 truncate">
+                              {req.requestType || 'Leave'}
+                            </span>
+                            <Badge
+                              variant="outline"
+                              className={cn(
+                                'text-[9px] font-extrabold px-1.5 py-0 shrink-0',
+                                req.status === 'Approved'
+                                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                  : req.status === 'Rejected'
+                                    ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                    : 'bg-amber-50 text-amber-800 border-amber-200'
+                              )}
+                            >
+                              {req.status}
+                            </Badge>
+                          </div>
+                          <p className="text-[9px] text-gray-500 truncate mt-0.5">
+                            {req.startDate === req.endDate ? req.startDate : `${req.startDate} → ${req.endDate}`}
+                            {req.reason ? ` • ${req.reason}` : ''}
+                          </p>
+                          {req.adminNote && (
+                            <p className="text-[9px] text-[#2e5b3e] font-medium truncate mt-0.5">
+                              Note: {req.adminNote}
+                            </p>
+                          )}
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              <div className="min-h-0 flex flex-col overflow-y-auto">
+                <DashboardScheduleCard />
+              </div>
+            </div>
+          ) : null}
         </div>
 
-        {/* LOWER BENTO ROW: PROJECTS + LEADERBOARD + 7-DAY RADAR + ANNOUNCEMENTS */}
+        {/* LOWER BENTO ROW: PROJECTS + LEADERBOARD + 7-DAY RADAR + ANNOUNCEMENTS (permission-driven) */}
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-2.5 min-h-0">
-          {/* Project Delivery Health (4 cols) */}
-          <Card className="xl:col-span-4 rounded-xl border border-gray-100 shadow-xs bg-white overflow-hidden flex flex-col min-h-0">
+          {/* Project Delivery Health */}
+          {canSeeProjects && (
+            <Card className="xl:col-span-4 rounded-xl border border-gray-100 shadow-xs bg-white overflow-hidden flex flex-col min-h-0">
             <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-2 px-3 flex flex-row items-center justify-between shrink-0">
               <CardTitle className="text-xs font-extrabold text-gray-900 flex items-center gap-1.5">
                 <FolderKanban className="h-3.5 w-3.5 text-[#2e5b3e]" />
@@ -1110,9 +1450,11 @@ export function AdminCommandDashboard({
               )}
             </CardContent>
           </Card>
+          )}
 
-          {/* Monthly Staff Performance Leaderboard (3 cols) */}
-          <Card className="xl:col-span-3 rounded-xl border border-gray-100 shadow-xs bg-white overflow-hidden flex flex-col min-h-0">
+          {/* Monthly Staff Performance Leaderboard (Reports roles) OR My Pending Work Queue (Project Staff / Field) */}
+          {canSeeReports ? (
+            <Card className="xl:col-span-3 rounded-xl border border-gray-100 shadow-xs bg-white overflow-hidden flex flex-col min-h-0">
             <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-2 px-3 flex flex-row items-center justify-between shrink-0">
               <CardTitle className="text-xs font-extrabold text-gray-900 flex items-center gap-1.5">
                 <Trophy className="h-3.5 w-3.5 text-amber-500" />
@@ -1166,9 +1508,87 @@ export function AdminCommandDashboard({
               )}
             </CardContent>
           </Card>
-
-          {/* 7-Day Field Operations Radar (3 cols) */}
-          <Card className="xl:col-span-3 rounded-xl border border-gray-100 shadow-xs bg-white overflow-hidden flex flex-col min-h-0">
+          ) : (
+            <Card className="xl:col-span-3 rounded-xl border border-gray-100 shadow-xs bg-white overflow-hidden flex flex-col min-h-0">
+              <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-2 px-3 space-y-1.5 shrink-0">
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-xs font-extrabold text-gray-900 flex items-center gap-1.5">
+                    <ClipboardList className="h-3.5 w-3.5 text-[#2e5b3e]" />
+                    My Pending Work
+                  </CardTitle>
+                  <Badge variant="secondary" className="text-[9px] font-bold px-1.5 py-0">
+                    {pendingWorkItems.length}
+                  </Badge>
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  {(
+                    [
+                      { key: 'all', label: `All (${pendingWorkItems.length})` },
+                      { key: 'ticket', label: `Tickets (${openTickets.length})` },
+                      { key: 'amc', label: `AMC (${amcs.length})` },
+                      { key: 'ts', label: `TS (${openTs.length})` },
+                      { key: 'task', label: `Tasks (${openTasks.length})` },
+                      { key: 'visit', label: `Visits (${openSiteVisits.length})` },
+                      { key: 'inspect', label: `Inspect (${openInspections.length})` },
+                    ] as const
+                  ).map((tab) => (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() => setPendingFilter(tab.key)}
+                      className={cn(
+                        'px-1.5 py-0.5 rounded text-[9px] font-bold transition-colors',
+                        pendingFilter === tab.key
+                          ? 'bg-[#2e5b3e] text-white'
+                          : 'bg-slate-100 text-gray-600 hover:bg-slate-200'
+                      )}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+              </CardHeader>
+              <CardContent className="p-2 space-y-1 flex-1 min-h-0 overflow-y-auto">
+                {filteredPendingWork.length === 0 ? (
+                  <p className="text-[11px] text-gray-500 text-center py-6">No pending items in this category.</p>
+                ) : (
+                  filteredPendingWork.slice(0, 12).map((item) => (
+                    <Link
+                      key={item.id}
+                      href={item.href}
+                      className="flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-lg border border-gray-100 bg-[#fafcfb] hover:border-emerald-200 hover:bg-emerald-50/30 transition-colors"
+                    >
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            'text-[8px] font-extrabold uppercase px-1 py-0 shrink-0',
+                            item.kind === 'ticket'
+                              ? 'bg-cyan-50 text-cyan-800 border-cyan-200'
+                              : item.kind === 'amc'
+                                ? 'bg-indigo-50 text-indigo-800 border-indigo-200'
+                                : item.kind === 'ts'
+                                  ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                  : item.kind === 'task'
+                                    ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                    : item.kind === 'visit'
+                                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                      : 'bg-violet-50 text-violet-800 border-violet-200'
+                          )}
+                        >
+                          {item.label}
+                        </Badge>
+                        <span className="text-[11px] font-bold text-gray-900 truncate">{item.title}</span>
+                      </div>
+                      <span className="text-[9px] font-semibold text-gray-500 shrink-0">{item.status}</span>
+                    </Link>
+                  ))
+                )}
+              </CardContent>
+            </Card>
+          )}
+          {canSeeAmcField && (
+            <Card className="xl:col-span-3 rounded-xl border border-gray-100 shadow-xs bg-white overflow-hidden flex flex-col min-h-0">
             <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-2 px-3 flex flex-row items-center justify-between shrink-0">
               <CardTitle className="text-xs font-extrabold text-gray-900 flex items-center gap-1.5">
                 <ClipboardCheck className="h-3.5 w-3.5 text-[#2e5b3e]" />
@@ -1212,25 +1632,32 @@ export function AdminCommandDashboard({
               )}
             </CardContent>
           </Card>
+          )}
 
-          {/* Recent Broadcast Announcements (2 cols) */}
-          <Card className="xl:col-span-2 rounded-xl border border-gray-100 shadow-xs bg-white overflow-hidden flex flex-col min-h-0">
+          {/* Recent Broadcast Announcements */}
+          {!isClient && (
+            <Card className={cn(
+              'rounded-xl border border-gray-100 shadow-xs bg-white overflow-hidden flex flex-col min-h-0',
+              canSeeProjects && canSeeAmcField ? 'xl:col-span-2' : 'xl:col-span-4'
+            )}>
             <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-2 px-3 flex flex-row items-center justify-between shrink-0">
               <CardTitle className="text-xs font-extrabold text-gray-900 flex items-center gap-1.5 truncate">
                 <Megaphone className="h-3.5 w-3.5 text-amber-600 shrink-0" />
                 <span className="truncate">Broadcasts</span>
               </CardTitle>
               <Button asChild variant="ghost" size="sm" className="h-6 px-1.5 text-[10px] font-bold text-[#2e5b3e] shrink-0">
-                <Link href="/announcements">Post</Link>
+                <Link href="/announcements">{canPublishAnnouncements ? 'Post' : 'All'}</Link>
               </Button>
             </CardHeader>
             <CardContent className="p-2 space-y-1.5 flex-1 min-h-0 overflow-y-auto">
               {announcements.length === 0 ? (
                 <div className="text-center py-5 space-y-1.5">
                   <p className="text-[11px] text-gray-500">No announcements.</p>
-                  <Button asChild size="sm" variant="outline" className="h-6 px-2 text-[10px] font-bold rounded-md">
-                    <Link href="/announcements">Publish</Link>
-                  </Button>
+                  {canPublishAnnouncements && (
+                    <Button asChild size="sm" variant="outline" className="h-6 px-2 text-[10px] font-bold rounded-md">
+                      <Link href="/announcements">Publish</Link>
+                    </Button>
+                  )}
                 </div>
               ) : (
                 announcements.slice(0, 4).map((ann) => (
@@ -1257,22 +1684,25 @@ export function AdminCommandDashboard({
               )}
             </CardContent>
           </Card>
+          )}
         </div>
       </div>
-      <GiveLeaveDialog
-        open={showGiveLeaveDialog}
-        onOpenChange={(open) => {
-          setShowGiveLeaveDialog(open);
-          if (!open) setGiveLeavePrefill(null);
-        }}
-        defaultDate={todayStr}
-        staffUsers={activeStaffForLeave}
-        leaveRequests={leaveRequests || []}
-        holidays={publicHolidays}
-        schedules={schedules || []}
-        attendances={attendances || []}
-        prefill={giveLeavePrefill}
-      />
+      {canManageAttendance && (
+        <GiveLeaveDialog
+          open={showGiveLeaveDialog}
+          onOpenChange={(open) => {
+            setShowGiveLeaveDialog(open);
+            if (!open) setGiveLeavePrefill(null);
+          }}
+          defaultDate={todayStr}
+          staffUsers={activeStaffForLeave}
+          leaveRequests={leaveRequests || []}
+          holidays={publicHolidays}
+          schedules={schedules || []}
+          attendances={attendances || []}
+          prefill={giveLeavePrefill}
+        />
+      )}
     </div>
   );
 }

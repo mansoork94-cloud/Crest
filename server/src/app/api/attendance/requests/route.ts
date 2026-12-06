@@ -38,7 +38,7 @@ async function getAuthenticatedUser() {
 
 function isApproverRole(role?: string | null): boolean {
   const r = String(role || '').toLowerCase();
-  return r === 'admin' || r === 'manager' || r === 'office-staff';
+  return r === 'admin' || r === 'hr' || r === 'manager' || r === 'office-staff';
 }
 
 function normalizeIso(val: any): string {
@@ -140,6 +140,7 @@ export async function POST(request: Request) {
     const requestedTimeOut = body.requestedTimeOut ? String(body.requestedTimeOut).trim() : null;
     const swapWithDate = body.swapWithDate ? String(body.swapWithDate).trim() : null;
     const attendanceId = body.attendanceId ? String(body.attendanceId).trim() : null;
+    const targetApproverUid = body.targetApproverUid ? String(body.targetApproverUid).trim() : null;
 
     if (!startDate) {
       return NextResponse.json({ error: 'Start date is required.' }, { status: 400 });
@@ -198,11 +199,12 @@ export async function POST(request: Request) {
       updatedAt: nowIso,
     });
 
-    // Notify all active Admins & Managers via In-App Notification + FCM Push
+    // Notify selected approver (if specified) or all active Admins, HR & Managers
     const approvers = await db.user.findMany({
       where: {
         status: 'active',
-        role: { in: ['admin', 'manager'] },
+        role: { in: ['admin', 'hr', 'manager'] },
+        ...(targetApproverUid && targetApproverUid !== 'ALL' ? { id: targetApproverUid } : {}),
       },
       select: { id: true },
     });

@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState, useEffect, useCallback, Suspense } from 'react';
 import { useRealtimeSubscription } from '@/lib/realtime-client';
+import { apiDeleteDoc } from '@/lib/api-mutations';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -50,6 +51,12 @@ import {
   Inbox,
   Edit3,
   AlertCircle,
+  Umbrella,
+  ArrowLeftRight,
+  Timer,
+  CalendarCheck,
+  CalendarDays,
+  X,
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import {
@@ -153,6 +160,7 @@ function AttendancePageInner() {
 
   const [now, setNow] = useState(new Date());
   const [isClearing, setIsClearing] = useState(false);
+  const [deletingLogId, setDeletingLogId] = useState<string | null>(null);
   const [canCheckOut, setCanCheckOut] = useState(false);
   const [canCheckIn, setCanCheckIn] = useState(false);
   const [checkInAvailableTime, setCheckInAvailableTime] = useState<Date | null>(null);
@@ -160,12 +168,13 @@ function AttendancePageInner() {
 
   const isClient = profile?.role === 'client';
   const isAdmin = profile?.role === 'admin';
+  const isHR = profile?.role === 'hr';
   const isManager = profile?.role === 'manager';
   const isOfficeStaff = profile?.role === 'office-staff';
-  const isSystemAdmin = isAdmin || isManager;
+  const isSystemAdmin = isAdmin || isHR || isManager;
   const isPrivileged = isSystemAdmin || isOfficeStaff;
   const canDoAttendance = useMemo(
-    () => ['project staff', 'sales', 'manager', 'office-staff'].includes(profile?.role || ''),
+    () => ['project staff', 'sales', 'manager', 'office-staff', 'supervisor', 'storekeeper', 'hr'].includes(profile?.role || ''),
     [profile]
   );
 
@@ -173,12 +182,16 @@ function AttendancePageInner() {
   const [activeTab, setActiveTab] = useState<string>(initialTab || (isPrivileged ? 'live' : 'my-logs'));
 
   useEffect(() => {
+    if (initialTab === 'requests') {
+      router.replace('/staff-requests');
+      return;
+    }
     if (initialTab) {
       setActiveTab(initialTab);
     } else if (!isAuthLoading && profile) {
       setActiveTab(isPrivileged ? 'live' : 'my-logs');
     }
-  }, [initialTab, isAuthLoading, profile, isPrivileged]);
+  }, [initialTab, isAuthLoading, profile, isPrivileged, router]);
 
   // Filters
   const todayStr = useMemo(() => format(new Date(), 'yyyy-MM-dd'), []);
@@ -207,6 +220,7 @@ function AttendancePageInner() {
   const [reqTimeOut, setReqTimeOut] = useState('18:00');
   const [reqSwapDate, setReqSwapDate] = useState('');
   const [reqReason, setReqReason] = useState('');
+  const [reqTargetApproverUid, setReqTargetApproverUid] = useState<string>('ALL');
   const [isSubmittingReq, setIsSubmittingReq] = useState(false);
 
   // Admin Review Modal
@@ -525,18 +539,20 @@ function AttendancePageInner() {
           requestedTimeOut: needsOut ? reqTimeOut : null,
           swapWithDate: reqType === 'Off-Day Swap' ? reqSwapDate || null : null,
           reason: reqReason.trim(),
+          targetApproverUid: reqTargetApproverUid !== 'ALL' ? reqTargetApproverUid : null,
         }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json?.error || 'Could not submit request.');
 
       toast({
-        title: 'Request Sent to Admin',
-        description: `${effectiveRequestType} request submitted. Push notification sent to ${json.notifiedAdmins ?? 0} admin/manager(s).`,
+        title: 'Request Submitted',
+        description: `${effectiveRequestType} request submitted. Notification sent to ${json.notifiedAdmins ?? 0} approver(s).`,
       });
       setShowNewRequestModal(false);
       setReqReason('');
       setReqLeaveSubType('');
+      setReqTargetApproverUid('ALL');
       await loadRequests();
     } catch (err: any) {
       toast({ variant: 'destructive', title: 'Submission Failed', description: err?.message });
@@ -653,6 +669,26 @@ function AttendancePageInner() {
     }
   };
 
+  const handleDeleteAttendanceLog = async (attId: string, staffName: string, dateStr: string) => {
+    if (!isPrivileged) return;
+    setDeletingLogId(attId);
+    try {
+      await apiDeleteDoc(`timeAttendance/${attId}`);
+      toast({
+        title: 'Log Deleted',
+        description: `Removed attendance log for ${staffName} (${dateStr}).`,
+      });
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Delete Failed',
+        description: error?.message || 'Unable to delete attendance log.',
+      });
+    } finally {
+      setDeletingLogId(null);
+    }
+  };
+
   const handleClearAll = async () => {
     if (!firestore || !allAttendances || !isSystemAdmin) return;
     setIsClearing(true);
@@ -668,9 +704,24 @@ function AttendancePageInner() {
     }
   };
 
+  // Approvers eligible to receive targeted requests (Admin, Manager, HR)
+  const approverUsers = useMemo(() => {
+    return (users || [])
+      .filter((u) => {
+        const r = String(u.role || '').toLowerCase();
+        const st = String(u.status || '').toLowerCase();
+        return (
+          (r === 'admin' || r === 'administrator' || r === 'manager' || r === 'hr') &&
+          st === 'active' &&
+          u.uid !== profile?.uid
+        );
+      })
+      .sort((a, b) => (a.displayName || a.email).localeCompare(b.displayName || b.email));
+  }, [users, profile?.uid]);
+
   // Tracked active staff
   const trackedStaff = useMemo(() => {
-    const trackedRoles = ['project staff', 'sales', 'manager', 'office-staff'];
+    const trackedRoles = ['project staff', 'sales', 'manager', 'office-staff', 'supervisor', 'storekeeper', 'hr'];
     return (users || [])
       .filter(
         (u) =>
@@ -898,51 +949,31 @@ function AttendancePageInner() {
     <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
       {/* Executive Header */}
       <PageHeroBanner
-        title="Attendance & Staff Requests"
+        title="Attendance & Check-In"
         subtitle={
           isPrivileged
-            ? 'Monitor live shifts, approve leave & attendance corrections, and send instant push alerts.'
-            : 'Clock in/out with GPS, track your hours, and submit leave or attendance requests to Admin.'
-        }
-        badge={
-          isPrivileged && pendingRequestsCount > 0
-            ? `${pendingRequestsCount} Pending Approval`
-            : undefined
+            ? 'Monitor live shifts, attendance reports, and manual punch corrections.'
+            : 'Clock in/out with GPS and track your daily working hours.'
         }
         icon={<Clock className="h-5 w-5" />}
         actions={
-          <>
+          isPrivileged ? (
             <Button
               size="sm"
+              variant="outline"
               onClick={() => {
-                setReqType('Leave');
-                setReqStartDate(todayStr);
-                setReqEndDate(todayStr);
-                setShowNewRequestModal(true);
+                setManualAttId(null);
+                setManualDate(todayStr);
+                setManualTimeIn('09:00');
+                setManualTimeOut('');
+                setShowManualModal(true);
               }}
-              className="rounded-xl px-4 h-9 text-xs font-bold bg-white text-[#1d442d] hover:bg-emerald-50 shadow-xs transition-all"
+              className="rounded-xl px-3.5 h-9 text-xs font-bold bg-white/10 hover:bg-white/20 text-white border-white/20"
             >
-              <CalendarPlus className="mr-1.5 h-3.5 w-3.5" />
-              Submit Request to Admin
+              <PlusCircle className="mr-1.5 h-3.5 w-3.5" />
+              Manual Punch
             </Button>
-            {isPrivileged && (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  setManualAttId(null);
-                  setManualDate(todayStr);
-                  setManualTimeIn('09:00');
-                  setManualTimeOut('');
-                  setShowManualModal(true);
-                }}
-                className="rounded-xl px-3.5 h-9 text-xs font-bold bg-white/10 hover:bg-white/20 text-white border-white/20"
-              >
-                <PlusCircle className="mr-1.5 h-3.5 w-3.5" />
-                Manual Punch
-              </Button>
-            )}
-          </>
+          ) : undefined
         }
       />
 
@@ -1053,27 +1084,13 @@ function AttendancePageInner() {
             icon={<CheckCircle2 className="h-4.5 w-4.5" />}
           />
 
-          <div
-            role="button"
-            tabIndex={0}
-            onClick={() => setActiveTab('requests')}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                setActiveTab('requests');
-              }
-            }}
-            className="cursor-pointer"
-          >
-            <MatrixKpiCard
-              label="Pending Requests"
-              value={pendingRequestsCount}
-              valueClassName="text-amber-700"
-              iconBgClassName="bg-amber-100 text-amber-700"
-              cardClassName="border-amber-200/80 bg-amber-50/30 hover:border-amber-400"
-              icon={<Inbox className="h-4.5 w-4.5" />}
-            />
-          </div>
+          <MatrixKpiCard
+            label="Tracked Staff"
+            value={trackedStaff.length}
+            valueClassName="text-slate-800"
+            iconBgClassName="bg-slate-100 text-slate-700"
+            icon={<Users className="h-4.5 w-4.5" />}
+          />
 
           <MatrixKpiCard
             label="Not Checked In"
@@ -1094,15 +1111,6 @@ function AttendancePageInner() {
               Live Today ({todayPunches.length})
             </TabsTrigger>
           )}
-          <TabsTrigger value="requests" className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 py-2 gap-1.5 transition-all">
-            <Inbox className="h-3.5 w-3.5" />
-            {isPrivileged ? 'Staff Requests' : 'My Requests'}
-            {pendingRequestsCount > 0 && (
-              <Badge className="ml-1 bg-amber-400 text-slate-950 text-[10px] px-1.5 py-0">
-                {pendingRequestsCount}
-              </Badge>
-            )}
-          </TabsTrigger>
           {isPrivileged && (
             <>
               <TabsTrigger value="report" className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 py-2 gap-1.5 transition-all">
@@ -1211,23 +1219,60 @@ function AttendancePageInner() {
                                 : formatDurationShort(att.checkInTime, now.toISOString())}
                             </TableCell>
                             <TableCell className="text-right pr-4">
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                className="h-7 text-xs"
-                                onClick={() => {
-                                  setManualAttId(att.id);
-                                  setManualUserId(att.userId);
-                                  setManualDate(att.date);
-                                  setManualTimeIn(format(new Date(att.checkInTime), 'HH:mm'));
-                                  setManualTimeOut(
-                                    att.checkOutTime ? format(new Date(att.checkOutTime), 'HH:mm') : ''
-                                  );
-                                  setShowManualModal(true);
-                                }}
-                              >
-                                <Edit3 className="h-3 w-3 mr-1" /> Edit
-                              </Button>
+                              <div className="inline-flex items-center justify-end gap-1">
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  className="h-7 text-xs"
+                                  onClick={() => {
+                                    setManualAttId(att.id);
+                                    setManualUserId(att.userId);
+                                    setManualDate(att.date);
+                                    setManualTimeIn(format(new Date(att.checkInTime), 'HH:mm'));
+                                    setManualTimeOut(
+                                      att.checkOutTime ? format(new Date(att.checkOutTime), 'HH:mm') : ''
+                                    );
+                                    setShowManualModal(true);
+                                  }}
+                                >
+                                  <Edit3 className="h-3 w-3 mr-1" /> Edit
+                                </Button>
+                                <AlertDialog>
+                                  <AlertDialogTrigger asChild>
+                                    <Button
+                                      size="sm"
+                                      variant="ghost"
+                                      disabled={deletingLogId === att.id}
+                                      className="h-7 px-2 text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50"
+                                      title="Delete attendance log"
+                                    >
+                                      {deletingLogId === att.id ? (
+                                        <Loader2 className="h-3 w-3 animate-spin" />
+                                      ) : (
+                                        <Trash2 className="h-3 w-3" />
+                                      )}
+                                    </Button>
+                                  </AlertDialogTrigger>
+                                  <AlertDialogContent>
+                                    <AlertDialogHeader>
+                                      <AlertDialogTitle>Delete Attendance Log?</AlertDialogTitle>
+                                      <AlertDialogDescription>
+                                        Permanently delete the attendance record for <strong>{att.userName}</strong> on{' '}
+                                        <strong>{att.date}</strong> ({format(new Date(att.checkInTime), 'p')})?
+                                      </AlertDialogDescription>
+                                    </AlertDialogHeader>
+                                    <AlertDialogFooter>
+                                      <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                      <AlertDialogAction
+                                        onClick={() => handleDeleteAttendanceLog(att.id, att.userName, att.date)}
+                                        className={buttonVariants({ variant: 'destructive' })}
+                                      >
+                                        Delete
+                                      </AlertDialogAction>
+                                    </AlertDialogFooter>
+                                  </AlertDialogContent>
+                                </AlertDialog>
+                              </div>
                             </TableCell>
                           </TableRow>
                         ))
@@ -1710,7 +1755,7 @@ function AttendancePageInner() {
                       <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Check In</TableHead>
                       <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Check Out</TableHead>
                       <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Duration</TableHead>
-                      <TableHead className="text-right text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 pr-4">Edit</TableHead>
+                      <TableHead className="text-right text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 pr-4">Action</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -1726,21 +1771,59 @@ function AttendancePageInner() {
                           {formatDurationShort(att.checkInTime, att.checkOutTime)}
                         </TableCell>
                         <TableCell className="text-right pr-4">
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="h-7 text-xs"
-                            onClick={() => {
-                              setManualAttId(att.id);
-                              setManualUserId(att.userId);
-                              setManualDate(att.date);
-                              setManualTimeIn(format(new Date(att.checkInTime), 'HH:mm'));
-                              setManualTimeOut(att.checkOutTime ? format(new Date(att.checkOutTime), 'HH:mm') : '');
-                              setShowManualModal(true);
-                            }}
-                          >
-                            <Edit3 className="h-3 w-3" />
-                          </Button>
+                          <div className="inline-flex items-center justify-end gap-1">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-7 px-2 text-xs"
+                              title="Edit attendance log"
+                              onClick={() => {
+                                setManualAttId(att.id);
+                                setManualUserId(att.userId);
+                                setManualDate(att.date);
+                                setManualTimeIn(format(new Date(att.checkInTime), 'HH:mm'));
+                                setManualTimeOut(att.checkOutTime ? format(new Date(att.checkOutTime), 'HH:mm') : '');
+                                setShowManualModal(true);
+                              }}
+                            >
+                              <Edit3 className="h-3 w-3" />
+                            </Button>
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  disabled={deletingLogId === att.id}
+                                  className="h-7 px-2 text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50"
+                                  title="Delete attendance log"
+                                >
+                                  {deletingLogId === att.id ? (
+                                    <Loader2 className="h-3 w-3 animate-spin" />
+                                  ) : (
+                                    <Trash2 className="h-3 w-3" />
+                                  )}
+                                </Button>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent>
+                                <AlertDialogHeader>
+                                  <AlertDialogTitle>Delete Attendance Log?</AlertDialogTitle>
+                                  <AlertDialogDescription>
+                                    Permanently delete the attendance record for <strong>{att.userName}</strong> on{' '}
+                                    <strong>{att.date}</strong> ({format(new Date(att.checkInTime), 'p')})?
+                                  </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                  <AlertDialogAction
+                                    onClick={() => handleDeleteAttendanceLog(att.id, att.userName, att.date)}
+                                    className={buttonVariants({ variant: 'destructive' })}
+                                  >
+                                    Delete
+                                  </AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
+                          </div>
                         </TableCell>
                       </TableRow>
                     ))}
@@ -1804,12 +1887,12 @@ function AttendancePageInner() {
                               variant="outline"
                               className="h-7 text-xs"
                               onClick={() => {
-                                setReqType(att.checkOutTime ? 'Time Correction' : 'Missed Check-Out');
-                                setReqStartDate(att.date);
-                                setReqEndDate(att.date);
-                                setReqTimeIn(format(new Date(att.checkInTime), 'HH:mm'));
-                                setReqTimeOut(att.checkOutTime ? format(new Date(att.checkOutTime), 'HH:mm') : '18:00');
-                                setShowNewRequestModal(true);
+                                const type = att.checkOutTime ? 'Time Correction' : 'Missed Check-Out';
+                                const tin = format(new Date(att.checkInTime), 'HH:mm');
+                                const tout = att.checkOutTime ? format(new Date(att.checkOutTime), 'HH:mm') : '18:00';
+                                router.push(
+                                  `/staff-requests?new=1&type=${encodeURIComponent(type)}&date=${encodeURIComponent(att.date)}&in=${encodeURIComponent(tin)}&out=${encodeURIComponent(tout)}`
+                                );
                               }}
                             >
                               Fix Punch
@@ -1826,108 +1909,262 @@ function AttendancePageInner() {
         )}
       </Tabs>
 
-      {/* MODAL 1: STAFF-TO-ADMIN REQUEST MODAL */}
+      {/* MODAL 1: SUBMIT REQUEST MODAL (Matches Mobile App Design Pattern) */}
       <Dialog open={showNewRequestModal} onOpenChange={setShowNewRequestModal}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Submit Attendance / Leave Request</DialogTitle>
-            <DialogDescription>
-              Admins & Managers will receive an instant push notification to review your request.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-2">
+        <DialogContent className="sm:max-w-lg p-0 overflow-hidden rounded-2xl border-0 shadow-2xl [&>button]:hidden">
+          {/* Forest-Green Gradient Header */}
+          <div className="bg-gradient-to-r from-[#1d442d] via-[#2b5e40] to-[#52946c] px-5 py-4 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="h-10 w-10 rounded-xl bg-white/15 border border-white/15 flex items-center justify-center shrink-0 text-white">
+                <Send className="h-4.5 w-4.5" />
+              </div>
+              <DialogHeader className="text-left space-y-0.5 p-0">
+                <DialogTitle className="text-base font-bold text-white leading-tight">
+                  Submit Request
+                </DialogTitle>
+                <DialogDescription className="text-xs text-emerald-100/90 leading-tight">
+                  Leave, punch correction, swap or overtime
+                </DialogDescription>
+              </DialogHeader>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowNewRequestModal(false)}
+              className="h-9 w-9 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition-colors shrink-0"
+              aria-label="Close"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div className="px-5 py-4 space-y-4 max-h-[75vh] overflow-y-auto bg-white">
+            {/* SEND REQUEST TO */}
             <div className="space-y-1.5">
-              <Label>Request Type</Label>
-              <Select value={reqType} onValueChange={(v) => setReqType(v as AttendanceRequestType)}>
-                <SelectTrigger>
-                  <SelectValue />
+              <Label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                Send Request To
+              </Label>
+              <Select value={reqTargetApproverUid} onValueChange={setReqTargetApproverUid}>
+                <SelectTrigger className="h-10 rounded-xl border-emerald-200/80 bg-white text-xs font-semibold text-slate-800">
+                  <SelectValue placeholder="All Admins & Managers" />
                 </SelectTrigger>
                 <SelectContent>
-                  {REQUEST_TYPES.map((t) => (
-                    <SelectItem key={t} value={t}>
-                      {t}
-                    </SelectItem>
-                  ))}
+                  <SelectItem value="ALL">All Admins &amp; Managers</SelectItem>
+                  {approverUsers.map((u) => {
+                    const roleText =
+                      String(u.role || '').toLowerCase() === 'hr'
+                        ? 'HR'
+                        : String(u.role || '').replace(/\b\w/g, (c) => c.toUpperCase());
+                    return (
+                      <SelectItem key={u.uid} value={u.uid}>
+                        {u.displayName || u.email} ({roleText})
+                      </SelectItem>
+                    );
+                  })}
                 </SelectContent>
               </Select>
             </div>
 
+            {/* REQUEST TYPE PILLS */}
+            <div className="space-y-2">
+              <Label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                Request Type
+              </Label>
+              <div className="flex flex-wrap gap-2">
+                {(
+                  [
+                    { type: 'Leave' as AttendanceRequestType, icon: Umbrella },
+                    { type: 'Missed Check-In' as AttendanceRequestType, icon: LogIn },
+                    { type: 'Missed Check-Out' as AttendanceRequestType, icon: LogOut },
+                    { type: 'Time Correction' as AttendanceRequestType, icon: Clock },
+                    { type: 'Off-Day Swap' as AttendanceRequestType, icon: ArrowLeftRight },
+                    { type: 'Overtime' as AttendanceRequestType, icon: Timer },
+                    { type: 'Half Day' as AttendanceRequestType, icon: CalendarDays },
+                  ] as const
+                ).map(({ type, icon: IconComp }) => {
+                  const active = reqType === type;
+                  return (
+                    <button
+                      key={type}
+                      type="button"
+                      onClick={() => setReqType(type)}
+                      className={cn(
+                        'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-semibold transition-all',
+                        active
+                          ? 'bg-[#244e34] text-white border-[#244e34] shadow-xs'
+                          : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/40'
+                      )}
+                    >
+                      <IconComp className={cn('h-3.5 w-3.5', active ? 'text-white' : 'text-[#244e34]')} />
+                      {type}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* LEAVE TYPE 2-COLUMN RADIO CARDS */}
             {reqType === 'Leave' && (
-              <div className="space-y-1.5">
-                <Label>Leave Type *</Label>
-                <Select value={reqLeaveSubType} onValueChange={setReqLeaveSubType}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select Leave Type..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {LEAVE_TYPE_OPTIONS.map((opt) => (
-                      <SelectItem key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
+                    Leave Type *
+                  </Label>
+                  <span className="text-[11px] font-semibold text-amber-600">Select one option</span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {LEAVE_TYPE_OPTIONS.map((opt) => {
+                    const selected = reqLeaveSubType === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => setReqLeaveSubType(opt.value)}
+                        className={cn(
+                          'flex items-center gap-2.5 px-3 py-2.5 rounded-xl border text-left text-xs font-medium transition-all',
+                          selected
+                            ? 'border-[#244e34] bg-emerald-50/70 text-[#1d442d] font-bold shadow-2xs'
+                            : 'border-slate-200 bg-white text-slate-600 hover:border-emerald-200 hover:bg-slate-50/70'
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            'h-4 w-4 rounded-full border flex items-center justify-center shrink-0 transition-colors',
+                            selected ? 'border-[#244e34] bg-[#244e34]' : 'border-slate-300 bg-slate-100'
+                          )}
+                        >
+                          {selected && <span className="h-1.5 w-1.5 rounded-full bg-white" />}
+                        </span>
+                        <span className="truncate">{opt.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             )}
 
+            {/* DATES & TIMES */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label>{reqType === 'Leave' ? 'Start Date' : 'Date'}</Label>
-                <Input type="date" value={reqStartDate} onChange={(e) => setReqStartDate(e.target.value)} />
+                <Label className="text-xs font-semibold text-slate-600">
+                  {reqType === 'Leave' ? 'Start Date' : 'Date'}
+                </Label>
+                <Input
+                  type="date"
+                  value={reqStartDate}
+                  onChange={(e) => {
+                    setReqStartDate(e.target.value);
+                    if (reqEndDate && e.target.value > reqEndDate) {
+                      setReqEndDate(e.target.value);
+                    }
+                  }}
+                  className="h-10 rounded-xl border-emerald-200/80 text-xs font-semibold"
+                />
               </div>
 
               {reqType === 'Leave' && (
                 <div className="space-y-1.5">
-                  <Label>End Date</Label>
-                  <Input type="date" value={reqEndDate} onChange={(e) => setReqEndDate(e.target.value)} />
+                  <Label className="text-xs font-semibold text-slate-600">End Date</Label>
+                  <Input
+                    type="date"
+                    value={reqEndDate}
+                    min={reqStartDate}
+                    onChange={(e) => setReqEndDate(e.target.value)}
+                    className="h-10 rounded-xl border-emerald-200/80 text-xs font-semibold"
+                  />
                 </div>
               )}
 
               {reqType === 'Off-Day Swap' && (
                 <div className="space-y-1.5">
-                  <Label>Swap With Date</Label>
-                  <Input type="date" value={reqSwapDate} onChange={(e) => setReqSwapDate(e.target.value)} />
+                  <Label className="text-xs font-semibold text-slate-600">Swap With Date</Label>
+                  <Input
+                    type="date"
+                    value={reqSwapDate}
+                    onChange={(e) => setReqSwapDate(e.target.value)}
+                    className="h-10 rounded-xl border-emerald-200/80 text-xs font-semibold"
+                  />
                 </div>
               )}
 
               {['Missed Check-In', 'Time Correction', 'Overtime'].includes(reqType) && (
                 <div className="space-y-1.5">
-                  <Label>Check-In / Start Time</Label>
-                  <Input type="time" value={reqTimeIn} onChange={(e) => setReqTimeIn(e.target.value)} />
+                  <Label className="text-xs font-semibold text-slate-600">Check-In / Start Time</Label>
+                  <Input
+                    type="time"
+                    value={reqTimeIn}
+                    onChange={(e) => setReqTimeIn(e.target.value)}
+                    className="h-10 rounded-xl border-emerald-200/80 text-xs font-semibold"
+                  />
                 </div>
               )}
 
               {['Missed Check-Out', 'Time Correction', 'Overtime'].includes(reqType) && (
                 <div className="space-y-1.5">
-                  <Label>Check-Out / End Time</Label>
-                  <Input type="time" value={reqTimeOut} onChange={(e) => setReqTimeOut(e.target.value)} />
+                  <Label className="text-xs font-semibold text-slate-600">Check-Out / End Time</Label>
+                  <Input
+                    type="time"
+                    value={reqTimeOut}
+                    onChange={(e) => setReqTimeOut(e.target.value)}
+                    className="h-10 rounded-xl border-emerald-200/80 text-xs font-semibold"
+                  />
                 </div>
               )}
             </div>
 
+            {/* DURATION PILL (for Leave) */}
+            {reqType === 'Leave' && reqStartDate && (
+              <div>
+                <span className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 border border-emerald-200/70 px-3 py-1.5 text-xs font-bold text-[#244e34]">
+                  <CalendarCheck className="h-3.5 w-3.5" />
+                  {(() => {
+                    const s = new Date(reqStartDate).getTime();
+                    const e = new Date(reqEndDate || reqStartDate).getTime();
+                    const days = !Number.isNaN(s) && !Number.isNaN(e) && e >= s ? Math.floor((e - s) / 86400000) + 1 : 1;
+                    return `Duration: ${days} ${days === 1 ? 'Day' : 'Days'}`;
+                  })()}
+                </span>
+              </div>
+            )}
+
+            {/* REASON / DETAILS */}
             <div className="space-y-1.5">
-              <Label>Reason / Details</Label>
+              <Label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                Reason / Details *
+              </Label>
               <Textarea
                 rows={3}
-                placeholder="Explain your request clearly for Admin approval..."
+                placeholder="Write a short reason (min 3 characters)..."
                 value={reqReason}
                 onChange={(e) => setReqReason(e.target.value)}
+                className="rounded-xl border-slate-200 focus:border-emerald-400 text-xs resize-none"
               />
             </div>
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowNewRequestModal(false)}>
+
+          {/* FOOTER */}
+          <div className="px-5 py-3.5 bg-white border-t border-slate-100 grid grid-cols-2 gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setShowNewRequestModal(false)}
+              className="h-11 rounded-xl font-semibold text-slate-700 border-slate-200 hover:bg-slate-50"
+            >
               Cancel
             </Button>
             <Button
+              type="button"
               onClick={handleSubmitRequest}
-              disabled={isSubmittingReq}
-              className="bg-[#2e5b3e] hover:bg-[#244931]"
+              disabled={
+                isSubmittingReq ||
+                reqReason.trim().length < 3 ||
+                (reqType === 'Leave' && !reqLeaveSubType)
+              }
+              className="h-11 rounded-xl font-bold bg-[#244e34] hover:bg-[#1b3c27] text-white disabled:bg-slate-200 disabled:text-slate-400"
             >
               {isSubmittingReq ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
               Send Request
             </Button>
-          </DialogFooter>
+          </div>
         </DialogContent>
       </Dialog>
 

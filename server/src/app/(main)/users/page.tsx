@@ -90,6 +90,7 @@ const roleIcons = {
   sales: <UserIcon className="h-3.5 w-3.5 text-amber-500" />,
   client: <Building className="h-3.5 w-3.5 text-purple-500" />,
   'office-staff': <Building2 className="h-3.5 w-3.5 text-cyan-500" />,
+  hr: <Users className="h-3.5 w-3.5 text-amber-500" />,
 };
 
 export default function UsersPage() {
@@ -688,7 +689,7 @@ export default function UsersPage() {
                 <TableCell className="py-3.5 hidden md:table-cell">
                   <div className="flex items-center gap-1.5 text-xs font-semibold capitalize text-foreground/90">
                     {roleIcons[user.role as keyof typeof roleIcons] || <UserIcon className="h-3.5 w-3.5 text-muted-foreground" />}
-                    <span>{user.role === 'office-staff' ? 'Office Staff' : user.role === 'project staff' ? 'Project Staff' : (user.role || 'Unassigned')}</span>
+                    <span>{user.role === 'hr' ? 'HR' : user.role === 'office-staff' ? 'Office Staff' : user.role === 'project staff' ? 'Project Staff' : (user.role || 'Unassigned')}</span>
                   </div>
                 </TableCell>
               )}

@@ -30,7 +30,7 @@ export async function GET() {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const isHrManager = ['admin', 'manager'].includes(sessionUser.role);
+    const isHrManager = ['admin', 'hr', 'manager'].includes(sessionUser.role);
     const [records, allUsers, company] = await Promise.all([
       getAdvanceDeductionRecords(),
       isHrManager ? DataService.getUsers() : Promise.resolve([]),
@@ -82,7 +82,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const isHrManager = ['admin', 'manager'].includes(sessionUser.role);
+    const isHrManager = ['admin', 'hr', 'manager'].includes(sessionUser.role);
     const body = await request.json().catch(() => ({}));
     const action = String(body?.action || 'create').trim();
     const records = await getAdvanceDeductionRecords();

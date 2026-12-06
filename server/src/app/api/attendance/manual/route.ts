@@ -23,7 +23,7 @@ async function getAuthenticatedUser() {
 
 function isApproverRole(role?: string | null): boolean {
   const r = String(role || '').toLowerCase();
-  return r === 'admin' || r === 'manager' || r === 'office-staff';
+  return r === 'admin' || r === 'hr' || r === 'manager' || r === 'office-staff';
 }
 
 function combineDateAndTimeIso(dateStr: string, timeStr?: string | null): string | null {

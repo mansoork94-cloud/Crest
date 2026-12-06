@@ -44,25 +44,43 @@ import {
 } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/firebase/auth/auth-provider';
+import { usePermissionMatrix } from '@/hooks/use-permission-matrix';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { cn } from '@/lib/utils';
 
 export default function AppSidebar() {
   const pathname = usePathname();
-  const { profile } = useAuth();
+  const { user, profile } = useAuth();
   const { state } = useSidebar();
+  const activeRole = String(profile?.role || user?.role || '').trim().toLowerCase();
+  const formattedRoleLabel =
+    activeRole === 'hr'
+      ? 'HR'
+      : activeRole === 'office-staff'
+        ? 'Office Staff'
+        : activeRole === 'project staff'
+          ? 'Project Staff'
+          : activeRole
+            ? activeRole.replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+            : '';
   const isAdmin = profile?.role === 'admin';
+  const isHR = profile?.role === 'hr';
   const isManager = profile?.role === 'manager';
+  const isSupervisor = profile?.role === 'supervisor';
   const isProjectStaff = profile?.role === 'project staff';
+  const isStorekeeper = profile?.role === 'storekeeper';
   const isSales = profile?.role === 'sales';
   const isClient = profile?.role === 'client';
   const isOfficeStaff = profile?.role === 'office-staff';
+  const showTopCheckIn = isSales || isSupervisor || isProjectStaff || isStorekeeper || isOfficeStaff;
 
   const isCollapsed = state === "collapsed";
+  const { hasAccess } = usePermissionMatrix();
+  const canSeeHrModule = hasAccess('hr_module');
 
-  const canSeeReports = isAdmin || isManager || isSales || isOfficeStaff;
+  const canSeeReports = isAdmin || isHR || isManager || isSales || isOfficeStaff;
   const isSystemManager = isAdmin || isManager || isOfficeStaff;
-  const canManageHR = isAdmin || isManager;
+  const canManageHR = isAdmin || isHR || canSeeHrModule;
 
   return (
     <Sidebar 
@@ -89,6 +107,11 @@ export default function AppSidebar() {
               <span className="text-[10px] font-semibold text-sidebar-foreground/60 uppercase tracking-widest -mt-0.5">
                 Solutions
               </span>
+              {formattedRoleLabel && (
+                <span className="mt-1 inline-flex w-fit items-center rounded-md bg-cyan-500/15 border border-cyan-400/25 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-cyan-300">
+                  {formattedRoleLabel}
+                </span>
+              )}
             </div>
           </SafeLink>
         </div>
@@ -127,6 +150,38 @@ export default function AppSidebar() {
               </SidebarMenuButton>
             </SidebarMenuItem>
 
+            {/* Check In Link (right below Dashboard for Sales, Supervisor, Project Staff, Storekeeper & Office Staff) */}
+            {showTopCheckIn && (
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  asChild
+                  isActive={pathname.startsWith('/attendance')}
+                  tooltip="Check In"
+                  className={cn(
+                    "h-11 px-3.5 rounded-xl transition-all duration-200 group/item",
+                    pathname.startsWith('/attendance')
+                      ? "bg-gradient-to-r from-emerald-500/25 via-emerald-500/15 to-transparent text-white font-bold border-l-2 border-emerald-400 shadow-sm shadow-emerald-500/10"
+                      : "text-sidebar-foreground/80 hover:text-white hover:bg-white/5 hover:translate-x-0.5"
+                  )}
+                >
+                  <SafeLink href="/attendance">
+                    <div className={cn(
+                      "p-1.5 rounded-lg transition-colors",
+                      pathname.startsWith('/attendance') ? "bg-emerald-500/20 text-emerald-300" : "text-emerald-400 group-hover/item:text-emerald-200 group-hover/item:bg-emerald-500/15"
+                    )}>
+                      <Clock className="h-4 w-4" />
+                    </div>
+                    <span className={cn(
+                      "font-medium text-sm transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap",
+                      isCollapsed ? "max-w-0 opacity-0" : "max-w-[200px] opacity-100"
+                    )}>
+                      Check In
+                    </span>
+                  </SafeLink>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            )}
+
             {/* Announcements Link */}
             <SidebarMenuItem>
               <SidebarMenuButton
@@ -156,6 +211,38 @@ export default function AppSidebar() {
                 </SafeLink>
               </SidebarMenuButton>
             </SidebarMenuItem>
+
+            {/* Staff Requests Link (right below Announcements — completely separate from Check In) */}
+            {!isClient && (
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  asChild
+                  isActive={pathname.startsWith('/staff-requests')}
+                  tooltip="Staff Requests"
+                  className={cn(
+                    "h-11 px-3.5 rounded-xl transition-all duration-200 group/item",
+                    pathname.startsWith('/staff-requests')
+                      ? "bg-gradient-to-r from-sky-500/25 via-sky-500/15 to-transparent text-white font-bold border-l-2 border-sky-400 shadow-sm shadow-sky-500/10"
+                      : "text-sidebar-foreground/80 hover:text-white hover:bg-white/5 hover:translate-x-0.5"
+                  )}
+                >
+                  <SafeLink href="/staff-requests">
+                    <div className={cn(
+                      "p-1.5 rounded-lg transition-colors",
+                      pathname.startsWith('/staff-requests') ? "bg-sky-500/20 text-sky-300" : "text-sky-400 group-hover/item:text-sky-200 group-hover/item:bg-sky-500/15"
+                    )}>
+                      <ClipboardList className="h-4 w-4" />
+                    </div>
+                    <span className={cn(
+                      "font-medium text-sm transition-all duration-300 ease-in-out overflow-hidden whitespace-nowrap",
+                      isCollapsed ? "max-w-0 opacity-0" : "max-w-[200px] opacity-100"
+                    )}>
+                      Staff Requests
+                    </span>
+                  </SafeLink>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            )}
           </SidebarMenu>
         </SidebarGroup>
 
@@ -626,8 +713,8 @@ export default function AppSidebar() {
           </Collapsible>
         )}
 
-        {/* HR Group */}
-        {!isClient && (
+        {/* HR Group — controlled by Roles & Permission Matrix (Admin & HR by default) */}
+        {canSeeHrModule && (
           <Collapsible defaultOpen={false} className="group/hr">
             <SidebarGroup className="p-0">
               <CollapsibleTrigger asChild aria-controls="collapsible-content-hr">

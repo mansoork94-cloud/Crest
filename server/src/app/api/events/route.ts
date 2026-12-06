@@ -3,9 +3,11 @@ import { verifySessionToken } from '@/lib/auth';
 import {
   getCurrentRealtimeSeq,
   getRealtimeEventsSince,
+  getRealtimeListenerCount,
   subscribeRealtime,
   type RealtimeEvent,
 } from '@/lib/realtime-bus';
+import { startRealtimeDbWatcher, stopRealtimeDbWatcher } from '@/lib/realtime-db-watcher';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -76,6 +78,7 @@ export async function GET(request: Request) {
       const unsubscribe = subscribeRealtime((event) => {
         safeEnqueue(formatEvent(event));
       });
+      startRealtimeDbWatcher();
 
       const heartbeat = setInterval(() => {
         safeEnqueue(': ping\n\n');
@@ -85,6 +88,9 @@ export async function GET(request: Request) {
         unsubscribe();
         clearInterval(heartbeat);
         request.signal.removeEventListener('abort', closeStream);
+        if (getRealtimeListenerCount() === 0) {
+          stopRealtimeDbWatcher();
+        }
       };
 
       request.signal.addEventListener('abort', closeStream);

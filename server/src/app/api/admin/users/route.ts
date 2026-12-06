@@ -35,6 +35,7 @@ async function getAuthorizedUserManager() {
 
 const VALID_ROLES = new Set([
   'admin',
+  'hr',
   'manager',
   'supervisor',
   'project staff',

@@ -134,6 +134,7 @@ export type TaskStatus = 'To-do' | 'In Progress' | 'Done';
 export type TaskPriority = 'Low' | 'Medium' | 'High';
 export type UserRole =
   | 'admin'
+  | 'hr'
   | 'manager'
   | 'supervisor'
   | 'project staff'

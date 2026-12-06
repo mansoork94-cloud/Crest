@@ -101,7 +101,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const isHrManager = ['admin', 'manager'].includes(sessionUser.role);
+  const isHrManager = ['admin', 'hr', 'manager'].includes(sessionUser.role);
   const { searchParams } = new URL(request.url);
   const now = new Date();
   const defaultMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
@@ -173,7 +173,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   const sessionUser = await getSessionUser();
-  if (!sessionUser || !['admin', 'manager'].includes(sessionUser.role)) {
+  if (!sessionUser || !['admin', 'hr', 'manager'].includes(sessionUser.role)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 

@@ -39,6 +39,10 @@ export function getCurrentRealtimeSeq(): number {
   return globalForRealtime.__crestRealtimeSeq || 0;
 }
 
+export function getRealtimeListenerCount(): number {
+  return getListeners().size;
+}
+
 export function subscribeRealtime(listener: RealtimeListener): () => void {
   const listeners = getListeners();
   listeners.add(listener);

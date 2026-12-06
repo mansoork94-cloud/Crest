@@ -28,6 +28,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useAuth, useCollection, useFirestore, useMemoFirebase, updateDocumentNonBlocking } from '@/firebase';
 import { usePermissionMatrix } from '@/hooks/use-permission-matrix';
+import { CreateProjectDialog } from '@/components/projects/create-project-dialog';
 import { Progress } from '@/components/ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { collection, doc } from 'firebase/firestore';
@@ -64,6 +65,7 @@ export default function ProjectsPage() {
   const { projects, isLoading: isProjectsLoading } = useProjects();
   const { profile, isLoading: isAuthLoading } = useAuth();
   const [searchTerm, setSearchTerm] = useState('');
+  const [showCreateDialog, setShowCreateDialog] = useState(false);
   const firestore = useFirestore();
   const router = useRouter();
 
@@ -467,10 +469,12 @@ export default function ProjectsPage() {
                         </p>
                       </div>
                       {canCreateProject && !searchTerm && (
-                        <Button asChild size="sm" className="rounded-lg text-xs mt-1 bg-[#52ab76] hover:bg-[#439663] text-white">
-                          <Link href="/projects/new">
-                            <Plus className="mr-1 h-3.5 w-3.5" /> Create Project
-                          </Link>
+                        <Button
+                          size="sm"
+                          onClick={() => setShowCreateDialog(true)}
+                          className="rounded-lg text-xs mt-1 bg-[#52ab76] hover:bg-[#439663] text-white"
+                        >
+                          <Plus className="mr-1 h-3.5 w-3.5" /> Create Project
                         </Button>
                       )}
                     </div>
@@ -496,11 +500,12 @@ export default function ProjectsPage() {
         icon={<FolderKanban className="h-5 w-5" />}
         actions={
           canCreateProject ? (
-            <Button asChild className="rounded-xl px-4 h-9 text-xs font-bold bg-white text-[#1d442d] hover:bg-emerald-50 shadow-xs transition-all">
-              <Link href="/projects/new">
-                <Plus className="mr-1.5 h-3.5 w-3.5" />
-                Create Project
-              </Link>
+            <Button
+              onClick={() => setShowCreateDialog(true)}
+              className="rounded-xl px-4 h-9 text-xs font-bold bg-white text-[#1d442d] hover:bg-emerald-50 shadow-xs transition-all"
+            >
+              <Plus className="mr-1.5 h-3.5 w-3.5" />
+              Create Project
             </Button>
           ) : undefined
         }
@@ -637,6 +642,8 @@ export default function ProjectsPage() {
           </CardContent>
         </Tabs>
       </Card>
+
+      <CreateProjectDialog open={showCreateDialog} onOpenChange={setShowCreateDialog} />
     </div>
   );
 }

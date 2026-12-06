@@ -2,6 +2,7 @@ export type PermissionLevel = 'full' | 'assigned' | 'view' | 'none';
 
 export type CrestRoleKey =
   | 'admin'
+  | 'hr'
   | 'manager'
   | 'supervisor'
   | 'project staff'
@@ -20,6 +21,7 @@ export type CrestModuleKey =
   | 'general_tasks'
   | 'tools_assets'
   | 'schedule'
+  | 'hr_module'
   | 'attendance'
   | 'sales_crm'
   | 'clients'
@@ -55,6 +57,12 @@ export const CREST_ROLES: Array<{
     shortLabel: 'Admin',
     description: 'Full system control including Users, Roles, Settings, Points & Database.',
     locked: true,
+  },
+  {
+    key: 'hr',
+    label: 'HR',
+    shortLabel: 'HR',
+    description: 'Human Resources — Attendance, Payroll, Advances, Holidays, Users & Staff Requests.',
   },
   {
     key: 'manager',
@@ -114,6 +122,7 @@ export const CREST_MODULES: Array<{
   { key: 'general_tasks', label: 'General Tasks', category: 'Operations' },
   { key: 'tools_assets', label: 'Tools & Assets / Store', category: 'Field & Store' },
   { key: 'schedule', label: 'Daily Schedule & Dispatch', category: 'HR & Admin' },
+  { key: 'hr_module', label: 'HR Module (Attendance, Advances & Payroll)', category: 'HR & Admin' },
   { key: 'attendance', label: 'Attendance & Staff Requests', category: 'HR & Admin' },
   { key: 'sales_crm', label: 'Sales CRM (Leads/Enquiry/Meetings)', category: 'Business & Mobile' },
   { key: 'clients', label: 'Clients Directory', category: 'Business & Mobile' },
@@ -146,6 +155,7 @@ export const DEFAULT_PERMISSION_MATRIX: PermissionMatrix = {
     general_tasks: 'full',
     tools_assets: 'full',
     schedule: 'full',
+    hr_module: 'full',
     attendance: 'full',
     sales_crm: 'full',
     clients: 'full',
@@ -166,6 +176,37 @@ export const DEFAULT_PERMISSION_MATRIX: PermissionMatrix = {
     mobile_module_create: 'full',
     mobile_user_management: 'full',
   },
+  hr: {
+    dashboard: 'full',
+    projects: 'none',
+    projects_create: 'none',
+    amc_field: 'none',
+    troubleshooting: 'none',
+    troubleshooting_alerts: 'none',
+    general_tasks: 'assigned',
+    tools_assets: 'none',
+    schedule: 'view',
+    hr_module: 'full',
+    attendance: 'full',
+    sales_crm: 'none',
+    clients: 'none',
+    reports: 'view',
+    users: 'full',
+    settings: 'none',
+    settings_company_profile: 'none',
+    settings_permissions: 'none',
+    settings_points: 'none',
+    settings_projects: 'none',
+    settings_work_scopes: 'none',
+    settings_task_templates: 'none',
+    settings_devices: 'none',
+    settings_push: 'none',
+    settings_database: 'none',
+    settings_server_port: 'none',
+    mobile_app: 'assigned',
+    mobile_module_create: 'none',
+    mobile_user_management: 'full',
+  },
   manager: {
     dashboard: 'full',
     projects: 'full',
@@ -176,6 +217,7 @@ export const DEFAULT_PERMISSION_MATRIX: PermissionMatrix = {
     general_tasks: 'full',
     tools_assets: 'full',
     schedule: 'full',
+    hr_module: 'none',
     attendance: 'full',
     sales_crm: 'view',
     clients: 'full',
@@ -206,6 +248,7 @@ export const DEFAULT_PERMISSION_MATRIX: PermissionMatrix = {
     general_tasks: 'assigned',
     tools_assets: 'assigned',
     schedule: 'view',
+    hr_module: 'none',
     attendance: 'assigned',
     sales_crm: 'none',
     clients: 'view',
@@ -236,6 +279,7 @@ export const DEFAULT_PERMISSION_MATRIX: PermissionMatrix = {
     general_tasks: 'assigned',
     tools_assets: 'assigned',
     schedule: 'view',
+    hr_module: 'none',
     attendance: 'assigned',
     sales_crm: 'none',
     clients: 'none',
@@ -266,6 +310,7 @@ export const DEFAULT_PERMISSION_MATRIX: PermissionMatrix = {
     general_tasks: 'assigned',
     tools_assets: 'full',
     schedule: 'none',
+    hr_module: 'none',
     attendance: 'assigned',
     sales_crm: 'none',
     clients: 'none',
@@ -296,6 +341,7 @@ export const DEFAULT_PERMISSION_MATRIX: PermissionMatrix = {
     general_tasks: 'full',
     tools_assets: 'view',
     schedule: 'full',
+    hr_module: 'none',
     attendance: 'full',
     sales_crm: 'view',
     clients: 'full',
@@ -326,6 +372,7 @@ export const DEFAULT_PERMISSION_MATRIX: PermissionMatrix = {
     general_tasks: 'assigned',
     tools_assets: 'none',
     schedule: 'none',
+    hr_module: 'none',
     attendance: 'assigned',
     sales_crm: 'full',
     clients: 'full',
@@ -356,6 +403,7 @@ export const DEFAULT_PERMISSION_MATRIX: PermissionMatrix = {
     general_tasks: 'none',
     tools_assets: 'none',
     schedule: 'none',
+    hr_module: 'none',
     attendance: 'none',
     sales_crm: 'none',
     clients: 'view',

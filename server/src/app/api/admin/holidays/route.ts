@@ -24,7 +24,7 @@ async function getSessionUser() {
 
 function canManageHolidays(role?: string | null): boolean {
   const r = String(role || '').toLowerCase();
-  return r === 'admin' || r === 'administrator' || r === 'manager' || r === 'office-staff';
+  return r === 'admin' || r === 'administrator' || r === 'hr' || r === 'manager' || r === 'office-staff';
 }
 
 export async function GET() {

@@ -95,7 +95,7 @@ const MANAGER_TABS: {
   activeIcon: keyof typeof Ionicons.glyphMap;
 }[] = [
     { key: 'home', label: 'Hub', icon: 'pulse-outline', activeIcon: 'pulse' },
-    { key: 'attend', label: 'People', icon: 'people-outline', activeIcon: 'people' },
+    { key: 'attend', label: 'Attend', icon: 'finger-print-outline', activeIcon: 'finger-print' },
     { key: 'projects', label: 'Projects', icon: 'folder-outline', activeIcon: 'folder' },
     { key: 'tasks', label: 'Tasks', icon: 'construct-outline', activeIcon: 'construct' },
     { key: 'field', label: 'Field', icon: 'briefcase-outline', activeIcon: 'briefcase' },
@@ -130,6 +130,7 @@ function CrestAppRoot() {
   const [activeTab, setActiveTab] = useState<MainTab>('home');
   const [adminTab, setAdminTab] = useState<AdminTab>('overview');
   const [adminOpsSub, setAdminOpsSub] = useState<'projects' | 'tasks'>('projects');
+  const [managerAttendSub, setManagerAttendSub] = useState<'punch' | 'team'>('punch');
   const [adminSummary, setAdminSummary] = useState<AdminMobileSummary | null>(null);
   const [adminRequests, setAdminRequests] = useState<AttendanceRequestItem[]>([]);
   const [tasksSubTab, setTasksSubTab] = useState<TasksSubTab>('troubleshooting');
@@ -1023,17 +1024,105 @@ function CrestAppRoot() {
         )}
 
         {isManagerMode && activeTab === 'attend' && (
-          <AdminPeopleScreen
-            summary={adminSummary}
-            requests={adminRequests}
-            isBusy={isBusy}
-            canManageUsers={canManageUsers}
-            onCreateUser={() => setShowCreateUserModal(true)}
-            onEditUser={(u) => setEditingAdminUser(u)}
-            onRemindNotCheckedIn={handleRemindNotCheckedIn}
-            onReviewRequest={handleAdminReviewRequest}
-            onToggleUserStatus={handleToggleUserStatus}
-          />
+          <View style={{ flex: 1 }}>
+            <View
+              style={{
+                flexDirection: 'row',
+                gap: 8,
+                paddingHorizontal: 14,
+                paddingVertical: 8,
+                backgroundColor: '#FFFFFF',
+                borderBottomWidth: 1,
+                borderBottomColor: '#E5E7EB',
+              }}
+            >
+              <TouchableOpacity
+                onPress={() => setManagerAttendSub('punch')}
+                style={{
+                  flex: 1,
+                  paddingVertical: 8,
+                  borderRadius: 999,
+                  alignItems: 'center',
+                  backgroundColor: managerAttendSub === 'punch' ? '#0D9488' : '#F1F5F9',
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 12,
+                    fontWeight: '700',
+                    color: managerAttendSub === 'punch' ? '#FFFFFF' : '#475569',
+                  }}
+                >
+                  My Punch
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => setManagerAttendSub('team')}
+                style={{
+                  flex: 1,
+                  paddingVertical: 8,
+                  borderRadius: 999,
+                  alignItems: 'center',
+                  backgroundColor: managerAttendSub === 'team' ? '#0D9488' : '#F1F5F9',
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 12,
+                    fontWeight: '700',
+                    color: managerAttendSub === 'team' ? '#FFFFFF' : '#475569',
+                  }}
+                >
+                  Team & HR
+                </Text>
+              </TouchableOpacity>
+            </View>
+            <View style={{ flex: 1 }}>
+              {managerAttendSub === 'punch' ? (
+                <AttendanceScreen
+                  attendances={attendances}
+                  currentUser={user}
+                  isBusy={isBusy}
+                  onCheckIn={async (lat, lng) => {
+                    setIsBusy(true);
+                    try {
+                      await crestApi.checkIn(user.uid, lat, lng);
+                      await loadAllData(user, true);
+                      showToast('Checked in successfully');
+                    } catch (e: any) {
+                      Alert.alert('Check-In Failed', e?.message || 'Could not record check-in.');
+                    } finally {
+                      setIsBusy(false);
+                    }
+                  }}
+                  onCheckOut={async (recordId, lat, lng) => {
+                    setIsBusy(true);
+                    try {
+                      await crestApi.checkOut(recordId, lat, lng);
+                      await loadAllData(user, true);
+                      showToast('Checked out successfully');
+                    } catch (e: any) {
+                      Alert.alert('Check-Out Failed', e?.message || 'Could not record check-out.');
+                    } finally {
+                      setIsBusy(false);
+                    }
+                  }}
+                />
+              ) : (
+                <AdminPeopleScreen
+                  summary={adminSummary}
+                  requests={adminRequests}
+                  isBusy={isBusy}
+                  canManageUsers={canManageUsers}
+                  onCreateUser={() => setShowCreateUserModal(true)}
+                  onEditUser={(u) => setEditingAdminUser(u)}
+                  onRemindNotCheckedIn={handleRemindNotCheckedIn}
+                  onReviewRequest={handleAdminReviewRequest}
+                  onToggleUserStatus={handleToggleUserStatus}
+                />
+              )}
+            </View>
+          </View>
         )}
 
         {!isAdminMode && !isManagerMode && activeTab === 'home' && (
