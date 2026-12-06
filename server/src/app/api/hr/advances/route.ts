@@ -10,6 +10,7 @@ import {
   type AdvanceDeductionType,
   type HrAdvanceDeduction,
 } from '@/lib/hr-advances';
+import { publishRealtimeEvent } from '@/lib/realtime-bus';
 
 export const dynamic = 'force-dynamic';
 
@@ -144,6 +145,8 @@ export async function POST(request: Request) {
 
       const next = [newRec, ...records];
       await saveAdvanceDeductionRecords(next);
+      publishRealtimeEvent('advances', newRec.id, 'create');
+      publishRealtimeEvent('payroll', startMonth, 'update');
       return NextResponse.json({ success: true, record: newRec });
     }
 
@@ -172,6 +175,8 @@ export async function POST(request: Request) {
           : r
       );
       await saveAdvanceDeductionRecords(next);
+      publishRealtimeEvent('advances', id, 'update');
+      publishRealtimeEvent('payroll', undefined, 'update');
       return NextResponse.json({ success: true });
     }
 
@@ -186,6 +191,8 @@ export async function POST(request: Request) {
       }
       const next = records.filter((r) => r.id !== id);
       await saveAdvanceDeductionRecords(next);
+      publishRealtimeEvent('advances', id, 'delete');
+      publishRealtimeEvent('payroll', undefined, 'update');
       return NextResponse.json({ success: true });
     }
 

@@ -2,7 +2,8 @@
 
 import { PageHeroBanner, MatrixKpiCard, MatrixKpiGrid } from '@/components/layout/page-hero-banner';
 
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useCallback } from 'react';
+import { useRealtimeSubscription } from '@/lib/realtime-client';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/firebase/auth/auth-provider';
 import { useFirestore, useCollection, useMemoFirebase, updateDocumentNonBlocking } from '@/firebase';
@@ -130,9 +131,9 @@ export default function UsersPage() {
   const [deviceHistory, setDeviceHistory] = useState<DeviceLoginRecord[]>([]);
   const [isLoadingDeviceHistory, setIsLoadingDeviceHistory] = useState(false);
 
-  useEffect(() => {
+  const loadDeviceLogins = useCallback(() => {
     if (!currentUserProfile || currentUserProfile.role !== 'admin') return;
-    fetch('/api/admin/device-logins')
+    fetch('/api/admin/device-logins', { cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data?.latestByUser) {
@@ -141,6 +142,14 @@ export default function UsersPage() {
       })
       .catch(() => {});
   }, [currentUserProfile]);
+
+  useEffect(() => {
+    loadDeviceLogins();
+  }, [loadDeviceLogins]);
+
+  useRealtimeSubscription(['userDevices', 'users'], () => {
+    loadDeviceLogins();
+  });
 
   const openDeviceHistoryDialog = async (user: UserProfile) => {
     const userId = user.id || user.uid;

@@ -1,7 +1,12 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { ensureRealtimeConnection } from '@/lib/realtime-client';
+import {
+  ensureRealtimeConnection,
+  matchesRealtimeCollection,
+  recordLocalMutation,
+  wasRecentlyLocallyMutated,
+} from '@/lib/realtime-client';
 
 type WithId<T> = T & { id: string; uid?: string };
 
@@ -42,13 +47,15 @@ async function fetchDocDeduped(cleanPath: string, docId: string, force = false):
     return cached.item;
   }
 
-  const existing = IN_FLIGHT_DOCS.get(cleanPath);
-  if (existing) {
-    return existing;
+  if (!force) {
+    const existing = IN_FLIGHT_DOCS.get(cleanPath);
+    if (existing) {
+      return existing;
+    }
   }
 
   const promise = (async () => {
-    const response = await fetch(`/api/db/${cleanPath}`);
+    const response = await fetch(`/api/db/${cleanPath}`, { cache: 'no-store' });
     if (!response.ok) {
       throw new Error(`Failed to fetch document ${docId} from ${cleanPath}`);
     }
@@ -151,7 +158,8 @@ export function useDoc<T = any>(memoizedDocRef: any): UseDocResult<T> {
       const mutId = mutSegs[mutSegs.length - 1];
       const docId = docSegs[docSegs.length - 1];
 
-      if (normMut === normDoc || (mutId && docId && mutId === docId)) {
+      if (normMut === normDoc || (matchesRealtimeCollection(normMut, normDoc) && mutId && docId && mutId === docId)) {
+        recordLocalMutation(cleanPath);
         if (action === 'update' && mutData) {
           setData(prev => {
             const next = {
@@ -174,14 +182,11 @@ export function useDoc<T = any>(memoizedDocRef: any): UseDocResult<T> {
       const { collection: rtCol, id: rtId } = event.detail || {};
       if (!rtCol || !cleanPath) return;
 
-      const normRt = String(rtCol).toLowerCase().replace(/^\//, '').replace(/\/$/, '');
-      const normDoc = cleanPath.toLowerCase();
-      const docSegs = normDoc.split('/').filter(Boolean);
-      const docBase = (docSegs[0] || '').replace(/s$/, '');
-      const rtBase = (normRt.split('/').filter(Boolean)[0] || '').replace(/s$/, '');
+      const docSegs = cleanPath.toLowerCase().split('/').filter(Boolean);
       const docId = docSegs[docSegs.length - 1];
 
-      if (rtBase === docBase && (!rtId || !docId || rtId === docId)) {
+      if (matchesRealtimeCollection(rtCol, cleanPath) && (!rtId || !docId || String(rtId).toLowerCase() === docId)) {
+        if (wasRecentlyLocallyMutated(cleanPath, 500)) return;
         DOC_CACHE.delete(cleanPath);
         load(true, true);
       }

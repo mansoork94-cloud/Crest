@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { verifySessionToken } from '@/lib/auth';
 import { db } from '@/lib/db';
+import { DataService } from '@/services/data-service';
+import { publishRealtimeEvent } from '@/lib/realtime-bus';
 
 async function getAuthenticatedUser() {
   const cookieStore = await cookies();
@@ -97,6 +99,9 @@ export async function PATCH(request: Request) {
       where: { id: user.id },
       data: updates,
     });
+
+    DataService.invalidateCache('users');
+    publishRealtimeEvent('users', user.id, 'update');
 
     return NextResponse.json({ ok: true, profile: serializeUserProfile(updated) });
   } catch (error: any) {

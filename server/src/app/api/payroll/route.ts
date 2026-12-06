@@ -4,6 +4,7 @@ import { verifySessionToken } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { DataService } from '@/services/data-service';
 import { getAdvanceDeductionRecords, isAdvanceActiveInMonth } from '@/lib/hr-advances';
+import { publishRealtimeEvent } from '@/lib/realtime-bus';
 
 export const dynamic = 'force-dynamic';
 
@@ -214,6 +215,7 @@ export async function POST(request: Request) {
       updatedAt: new Date().toISOString(),
     });
     DataService.invalidateCache('systemSettings');
+    publishRealtimeEvent('payroll', userId, 'update');
 
     return NextResponse.json({ success: true, profile: profiles[userId] });
   }
@@ -395,6 +397,7 @@ export async function POST(request: Request) {
       updatedAt: new Date().toISOString(),
     });
     DataService.invalidateCache('systemSettings');
+    publishRealtimeEvent('payroll', month, 'update');
 
     return NextResponse.json({ success: true, month, items });
   }
@@ -439,6 +442,7 @@ export async function POST(request: Request) {
       updatedAt: new Date().toISOString(),
     });
     DataService.invalidateCache('systemSettings');
+    publishRealtimeEvent('payroll', month, 'update');
 
     return NextResponse.json({ success: true, month, items: normalized });
   }

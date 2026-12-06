@@ -4,6 +4,7 @@ import { verifySessionToken } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { DataService } from '@/services/data-service';
 import { sendFcmPushToUser } from '@/lib/fcm';
+import { publishRealtimeEvent } from '@/lib/realtime-bus';
 import {
   announcementMatchesUserRole,
   canPublishAnnouncements,
@@ -119,6 +120,8 @@ export async function POST(request: Request) {
       })
     );
     DataService.invalidateCache('appNotifications');
+    publishRealtimeEvent('announcements', announcement.id, 'create');
+    publishRealtimeEvent('appNotifications', undefined, 'create');
 
     return NextResponse.json(
       {
@@ -154,6 +157,7 @@ export async function DELETE(request: Request) {
       return NextResponse.json({ error: 'Announcement ID is required.' }, { status: 400 });
     }
     await deleteAnnouncementRecord(id);
+    publishRealtimeEvent('announcements', id, 'delete');
     return NextResponse.json({ deleted: true, id });
   } catch (error: any) {
     console.error('[Announcements DELETE] Error:', error);

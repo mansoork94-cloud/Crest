@@ -4,6 +4,7 @@ import { verifySessionToken } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { DataService } from '@/services/data-service';
 import { DEFAULT_PERMISSION_MATRIX, mergeWithDefaultMatrix } from '@/lib/permissions';
+import { publishRealtimeEvent } from '@/lib/realtime-bus';
 
 async function getAuthenticatedUser() {
   const cookieStore = await cookies();
@@ -63,6 +64,8 @@ export async function POST(request: Request) {
       updatedAt,
       updatedBy,
     });
+
+    publishRealtimeEvent('permissions', 'matrix', 'update');
 
     return NextResponse.json({
       success: true,

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useRealtimeSubscription } from '@/lib/realtime-client';
 import {
   Banknote,
   Calculator,
@@ -128,10 +129,10 @@ export default function PayrollPage() {
   // Payslip preview modal
   const [payslipItem, setPayslipItem] = useState<PayrollLineItem | null>(null);
 
-  const loadPayroll = useCallback(async () => {
-    setIsLoading(true);
+  const loadPayroll = useCallback(async (silent = false) => {
+    if (!silent) setIsLoading(true);
     try {
-      const res = await fetch(`/api/payroll?month=${encodeURIComponent(month)}`);
+      const res = await fetch(`/api/payroll?month=${encodeURIComponent(month)}`, { cache: 'no-store' });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to load payroll');
       setIsHrManager(Boolean(data.isHrManager));
@@ -141,15 +142,21 @@ export default function PayrollPage() {
       setBranches(data.branches || []);
       setCompany(data.company || null);
     } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Error', description: err?.message || 'Unable to load payroll.' });
+      if (!silent) {
+        toast({ variant: 'destructive', title: 'Error', description: err?.message || 'Unable to load payroll.' });
+      }
     } finally {
-      setIsLoading(false);
+      if (!silent) setIsLoading(false);
     }
   }, [month, toast]);
 
   useEffect(() => {
     loadPayroll();
   }, [loadPayroll]);
+
+  useRealtimeSubscription(['payroll', 'advances', 'timeAttendance', 'holidays', 'users'], () => {
+    loadPayroll(true);
+  });
 
   const handleGenerateRun = async () => {
     setIsGenerating(true);
@@ -437,7 +444,7 @@ export default function PayrollPage() {
             <Button
               type="button"
               size="sm"
-              onClick={loadPayroll}
+              onClick={() => loadPayroll()}
               disabled={isLoading}
               className="rounded-xl px-3.5 h-9 text-xs font-bold bg-white text-[#1d442d] hover:bg-emerald-50"
             >

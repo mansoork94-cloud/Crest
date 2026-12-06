@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo, useState, useEffect, useCallback, Suspense } from 'react';
+import { useRealtimeSubscription } from '@/lib/realtime-client';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -235,11 +236,11 @@ function AttendancePageInner() {
     return () => clearInterval(timer);
   }, []);
 
-  const loadRequests = useCallback(async () => {
+  const loadRequests = useCallback(async (silent = false) => {
     if (!profile) return;
-    setIsRequestsLoading(true);
+    if (!silent) setIsRequestsLoading(true);
     try {
-      const res = await fetch('/api/attendance/requests?scope=auto');
+      const res = await fetch('/api/attendance/requests?scope=auto', { cache: 'no-store' });
       const json = await res.json().catch(() => ({}));
       if (res.ok && Array.isArray(json.data)) {
         setRequests(json.data);
@@ -247,7 +248,7 @@ function AttendancePageInner() {
     } catch {
       // ignore
     } finally {
-      setIsRequestsLoading(false);
+      if (!silent) setIsRequestsLoading(false);
     }
   }, [profile]);
 
@@ -255,9 +256,9 @@ function AttendancePageInner() {
     loadRequests();
   }, [loadRequests]);
 
-  useEffect(() => {
+  const loadHolidays = useCallback(() => {
     if (!profile) return;
-    fetch('/api/admin/holidays')
+    fetch('/api/admin/holidays', { cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : null))
       .then((json) => {
         if (json && Array.isArray(json.holidays)) {
@@ -266,6 +267,18 @@ function AttendancePageInner() {
       })
       .catch(() => {});
   }, [profile]);
+
+  useEffect(() => {
+    loadHolidays();
+  }, [loadHolidays]);
+
+  useRealtimeSubscription(['attendanceRequests', 'leaveRequests'], () => {
+    loadRequests(true);
+  });
+
+  useRealtimeSubscription(['holidays'], () => {
+    loadHolidays();
+  });
 
   // Firestore collections
   const myAttendanceQuery = useMemoFirebase(() => {

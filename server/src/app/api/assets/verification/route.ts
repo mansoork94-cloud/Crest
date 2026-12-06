@@ -4,6 +4,7 @@ import { verifySessionToken } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { DataService } from '@/services/data-service';
 import { sendFcmPushToUser } from '@/lib/fcm';
+import { publishRealtimeEvent } from '@/lib/realtime-bus';
 import {
   type AssetKind,
   type AssetVerificationStatus,
@@ -388,6 +389,14 @@ export async function POST(request: Request) {
         })
       );
       DataService.invalidateCache('appNotifications');
+    }
+
+    publishRealtimeEvent('assetVerifications', undefined, 'update');
+    if (saved.length > 0) {
+      publishRealtimeEvent('generalTools', undefined, 'update');
+    }
+    if (issueAlerts.length > 0) {
+      publishRealtimeEvent('appNotifications', undefined, 'create');
     }
 
     return NextResponse.json({ verifiedCount: saved.length, records: saved, month: windowInfo.month });

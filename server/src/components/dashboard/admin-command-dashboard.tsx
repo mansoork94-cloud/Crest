@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useRealtimeSubscription } from '@/lib/realtime-client';
 import Link from 'next/link';
 import { format, addDays, startOfDay, endOfDay, isWithinInterval } from 'date-fns';
 import {
@@ -236,12 +237,12 @@ export function AdminCommandDashboard({
     if (!silent) setIsRefreshing(true);
     try {
       const [sumRes, reqRes, annRes, assetRes, dailyRes, holRes] = await Promise.all([
-        fetch('/api/admin/mobile-summary').then((r) => (r.ok ? r.json() : null)).catch(() => null),
-        fetch('/api/attendance/requests?scope=all&status=Pending').then((r) => (r.ok ? r.json() : null)).catch(() => null),
-        fetch('/api/announcements?limit=4').then((r) => (r.ok ? r.json() : null)).catch(() => null),
-        fetch('/api/assets/verification?scope=all').then((r) => (r.ok ? r.json() : null)).catch(() => null),
-        fetch('/api/schedule/my-daily').then((r) => (r.ok ? r.json() : null)).catch(() => null),
-        fetch('/api/admin/holidays').then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        fetch('/api/admin/mobile-summary', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        fetch('/api/attendance/requests?scope=all&status=Pending', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        fetch('/api/announcements?limit=4', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        fetch('/api/assets/verification?scope=all', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        fetch('/api/schedule/my-daily', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        fetch('/api/admin/holidays', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
       ]);
       if (sumRes) setLiveSummary(sumRes);
       if (reqRes && Array.isArray(reqRes.data)) setPendingRequests(reqRes.data);
@@ -257,6 +258,14 @@ export function AdminCommandDashboard({
   useEffect(() => {
     loadLiveTelemetry(true);
   }, [loadLiveTelemetry]);
+
+  useRealtimeSubscription(
+    ['timeAttendance', 'attendanceRequests', 'leaveRequests', 'announcements', 'assetVerifications', 'schedules', 'holidays', 'users'],
+    () => {
+      loadLiveTelemetry(true);
+    },
+    350
+  );
 
   const handleRemindNotCheckedIn = async () => {
     const uids = (liveSummary?.notCheckedIn || []).map((u) => u.uid).filter(Boolean);

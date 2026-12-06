@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
+import { useRealtimeSubscription } from '@/lib/realtime-client';
 import Link from 'next/link';
 import {
   ArrowLeft,
@@ -128,10 +129,10 @@ export default function ZktecoSettingsPage() {
     }
   }, []);
 
-  const loadStatus = useCallback(async () => {
-    setIsLoading(true);
+  const loadStatus = useCallback(async (silent = false) => {
+    if (!silent) setIsLoading(true);
     try {
-      const res = await fetch('/api/zkteco/status');
+      const res = await fetch('/api/zkteco/status', { cache: 'no-store' });
       if (!res.ok) throw new Error('Failed to load ZKTeco status');
       const data = await res.json();
       const loadedDevices: ZktecoDeviceInfo[] = data.devices || [];
@@ -149,15 +150,21 @@ export default function ZktecoSettingsPage() {
         return realDev?.sn || loadedDevices[0]?.sn || '';
       });
     } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Error', description: err?.message || 'Unable to fetch ADMS status.' });
+      if (!silent) {
+        toast({ variant: 'destructive', title: 'Error', description: err?.message || 'Unable to fetch ADMS status.' });
+      }
     } finally {
-      setIsLoading(false);
+      if (!silent) setIsLoading(false);
     }
   }, [toast]);
 
   useEffect(() => {
     loadStatus();
   }, [loadStatus]);
+
+  useRealtimeSubscription(['zkteco', 'timeAttendance', 'users'], () => {
+    loadStatus(true);
+  });
 
   const handleSimulatePunch = async () => {
     if (!testPin.trim()) {
@@ -389,7 +396,7 @@ export default function ZktecoSettingsPage() {
             <Button
               type="button"
               size="sm"
-              onClick={loadStatus}
+              onClick={() => loadStatus()}
               disabled={isLoading}
               className="rounded-xl px-4 h-9 text-xs font-bold bg-white text-[#1d442d] hover:bg-emerald-50"
             >

@@ -12,6 +12,7 @@ import {
   queueZktecoCommand,
   updateZktecoDevice,
 } from '@/lib/zkteco-adms';
+import { publishRealtimeEvent } from '@/lib/realtime-bus';
 
 async function requireAdminOrManager() {
   const cookieStore = await cookies();
@@ -86,6 +87,7 @@ export async function POST(request: Request) {
     if (!updated) {
       return NextResponse.json({ error: 'Device not found' }, { status: 404 });
     }
+    publishRealtimeEvent('zkteco', sn, 'update');
     return NextResponse.json({ success: true, device: updated });
   }
 
@@ -95,6 +97,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Device SN is required' }, { status: 400 });
     }
     await deleteZktecoDevice(sn);
+    publishRealtimeEvent('zkteco', sn, 'delete');
     return NextResponse.json({ success: true });
   }
 
@@ -109,6 +112,7 @@ export async function POST(request: Request) {
     }
     const cmdStr = buildPushUserCommand(pin, name, privilege, card);
     const cmd = await queueZktecoCommand(sn, cmdStr, `Push User ${pin} (${name})`);
+    publishRealtimeEvent('zkteco', sn, 'update');
     return NextResponse.json({ success: true, command: cmd });
   }
 
@@ -120,6 +124,7 @@ export async function POST(request: Request) {
     }
     const cmdStr = buildDeleteUserCommand(pin);
     const cmd = await queueZktecoCommand(sn, cmdStr, `Delete User ${pin}`);
+    publishRealtimeEvent('zkteco', sn, 'update');
     return NextResponse.json({ success: true, command: cmd });
   }
 
@@ -130,6 +135,7 @@ export async function POST(request: Request) {
     }
     const cmdStr = buildDownloadUsersCommand();
     const cmd = await queueZktecoCommand(sn, cmdStr, `Download Users from ${sn}`);
+    publishRealtimeEvent('zkteco', sn, 'update');
     return NextResponse.json({ success: true, command: cmd });
   }
 

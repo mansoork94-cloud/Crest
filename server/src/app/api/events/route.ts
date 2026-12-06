@@ -1,6 +1,11 @@
 import { cookies } from 'next/headers';
 import { verifySessionToken } from '@/lib/auth';
-import { subscribeRealtime } from '@/lib/realtime-bus';
+import {
+  getCurrentRealtimeSeq,
+  getRealtimeEventsSince,
+  subscribeRealtime,
+  type RealtimeEvent,
+} from '@/lib/realtime-bus';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -17,8 +22,16 @@ export async function GET(request: Request) {
     return new Response('Unauthorized', { status: 401 });
   }
 
+  const url = new URL(request.url);
+  const lastEventIdHeader =
+    request.headers.get('last-event-id') || url.searchParams.get('since') || '0';
+  const lastSeq = Number.parseInt(lastEventIdHeader, 10) || 0;
+
   const encoder = new TextEncoder();
   let cleanup: (() => void) | null = null;
+
+  const formatEvent = (event: RealtimeEvent) =>
+    `id: ${event.seq}\nevent: db-change\ndata: ${JSON.stringify(event)}\n\n`;
 
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
@@ -47,15 +60,26 @@ export async function GET(request: Request) {
         }
       };
 
-      safeEnqueue('retry: 3000\n: connected\n\n');
+      const currentSeq = getCurrentRealtimeSeq();
+      safeEnqueue(
+        `retry: 2000\nid: ${currentSeq}\nevent: connected\ndata: ${JSON.stringify({ seq: currentSeq, ts: Date.now() })}\n\n`
+      );
+
+      // Replay any missed events if reconnecting with Last-Event-ID
+      if (lastSeq > 0) {
+        const missed = getRealtimeEventsSince(lastSeq);
+        for (const ev of missed) {
+          safeEnqueue(formatEvent(ev));
+        }
+      }
 
       const unsubscribe = subscribeRealtime((event) => {
-        safeEnqueue(`event: db-change\ndata: ${JSON.stringify(event)}\n\n`);
+        safeEnqueue(formatEvent(event));
       });
 
       const heartbeat = setInterval(() => {
         safeEnqueue(': ping\n\n');
-      }, 25000);
+      }, 20000);
 
       cleanup = () => {
         unsubscribe();
@@ -76,7 +100,7 @@ export async function GET(request: Request) {
   return new Response(stream, {
     headers: {
       'Content-Type': 'text/event-stream; charset=utf-8',
-      'Cache-Control': 'no-cache, no-transform',
+      'Cache-Control': 'no-cache, no-store, no-transform',
       Connection: 'keep-alive',
       'X-Accel-Buffering': 'no',
     },

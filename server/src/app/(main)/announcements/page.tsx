@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useRealtimeSubscription } from '@/lib/realtime-client';
 import { format } from 'date-fns';
 import {
   AlertTriangle,
@@ -93,10 +94,10 @@ export default function AnnouncementsPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  const loadAnnouncements = useCallback(async () => {
-    setIsLoading(true);
+  const loadAnnouncements = useCallback(async (silent = false) => {
+    if (!silent) setIsLoading(true);
     try {
-      const res = await fetch('/api/announcements');
+      const res = await fetch('/api/announcements', { cache: 'no-store' });
       const json = await res.json().catch(() => ({}));
       if (res.ok) {
         setAnnouncements(Array.isArray(json.announcements) ? json.announcements : []);
@@ -105,7 +106,7 @@ export default function AnnouncementsPage() {
     } catch {
       // ignore
     } finally {
-      setIsLoading(false);
+      if (!silent) setIsLoading(false);
     }
   }, []);
 
@@ -114,6 +115,10 @@ export default function AnnouncementsPage() {
       loadAnnouncements();
     }
   }, [profile, loadAnnouncements]);
+
+  useRealtimeSubscription(['announcements'], () => {
+    if (profile) loadAnnouncements(true);
+  });
 
   const toggleRole = (roleVal: string) => {
     if (roleVal === 'all') {

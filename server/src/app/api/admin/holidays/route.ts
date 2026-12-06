@@ -5,6 +5,7 @@ import { db } from '@/lib/db';
 import { DataService } from '@/services/data-service';
 import { sendFcmPushToUser } from '@/lib/fcm';
 import { deletePublicHoliday, listPublicHolidays, updatePublicHoliday, upsertPublicHoliday } from '@/lib/holidays';
+import { publishRealtimeEvent } from '@/lib/realtime-bus';
 
 async function getSessionUser() {
   const cookieStore = await cookies();
@@ -159,6 +160,7 @@ export async function POST(request: Request) {
       console.warn('[Holidays POST] Notification warning:', notifyErr?.message || notifyErr);
     }
 
+    publishRealtimeEvent('holidays', undefined, 'create');
     return NextResponse.json({ holiday: savedHolidays[0], holidays: savedHolidays, notifiedCount });
   } catch (error: any) {
     console.error('[Holidays POST] Error:', error);
@@ -191,6 +193,7 @@ export async function PATCH(request: Request) {
     }
 
     const holiday = await updatePublicHoliday(id, { date, name, type, note });
+    publishRealtimeEvent('holidays', id, 'update');
     return NextResponse.json({ holiday, holidays: [holiday] });
   } catch (error: any) {
     console.error('[Holidays PATCH] Error:', error);
@@ -210,6 +213,7 @@ export async function DELETE(request: Request) {
       return NextResponse.json({ error: 'Holiday id is required' }, { status: 400 });
     }
     await deletePublicHoliday(id);
+    publishRealtimeEvent('holidays', id, 'delete');
     return NextResponse.json({ success: true });
   } catch (error: any) {
     console.error('[Holidays DELETE] Error:', error);

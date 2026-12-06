@@ -3,6 +3,8 @@ import { cookies } from 'next/headers';
 import { verifySessionToken } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { sendFcmPushToUser } from '@/lib/fcm';
+import { DataService } from '@/services/data-service';
+import { publishRealtimeEvent } from '@/lib/realtime-bus';
 
 async function getAuthenticatedUser() {
   const cookieStore = await cookies();
@@ -79,6 +81,8 @@ export async function POST(request: Request) {
         })
       );
 
+      DataService.invalidateCache('appNotifications');
+      publishRealtimeEvent('appNotifications', undefined, 'create');
       return NextResponse.json({ success: true, remindedCount: userIds.length });
     }
 
@@ -136,6 +140,12 @@ export async function POST(request: Request) {
       } catch {
         // ignore push failure
       }
+    }
+
+    DataService.invalidateCache('timeAttendance');
+    publishRealtimeEvent('timeAttendance', record.id, attendanceId ? 'update' : 'create');
+    if (notifyStaff && targetUserId !== user.id) {
+      publishRealtimeEvent('appNotifications', undefined, 'create');
     }
 
     return NextResponse.json({ data: record }, { status: 201 });

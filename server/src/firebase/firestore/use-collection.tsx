@@ -1,7 +1,12 @@
 'use client';
 
 import { useState, useEffect, useRef, useMemo } from 'react';
-import { ensureRealtimeConnection } from '@/lib/realtime-client';
+import {
+  ensureRealtimeConnection,
+  matchesRealtimeCollection,
+  recordLocalMutation,
+  wasRecentlyLocallyMutated,
+} from '@/lib/realtime-client';
 
 export type WithId<T> = T & { id: string; uid?: string };
 
@@ -110,13 +115,15 @@ async function fetchCollectionDeduped(collectionName: string, force = false): Pr
     return cached.items;
   }
 
-  const existingPromise = IN_FLIGHT_COLLECTIONS.get(collectionName);
-  if (existingPromise) {
-    return existingPromise;
+  if (!force) {
+    const existingPromise = IN_FLIGHT_COLLECTIONS.get(collectionName);
+    if (existingPromise) {
+      return existingPromise;
+    }
   }
 
   const promise = (async () => {
-    const response = await fetch(`/api/db/${collectionName}`);
+    const response = await fetch(`/api/db/${collectionName}`, { cache: 'no-store' });
     if (!response.ok) {
       throw new Error(`Failed to fetch ${collectionName}`);
     }
@@ -214,13 +221,9 @@ export function useCollection<T = any>(
       const normPath = path.toLowerCase().replace(/^\//, '');
       const normCol = collectionName.toLowerCase().replace(/^\//, '');
 
-      const pSegs = normPath.split('/').filter(Boolean);
-      const cSegs = normCol.split('/').filter(Boolean);
-
-      const pBase = (pSegs[0] || '').replace(/s$/, '');
-      const cBase = (cSegs[0] || '').replace(/s$/, '');
-
-      if (pBase === cBase) {
+      if (matchesRealtimeCollection(normPath, normCol)) {
+        const pSegs = normPath.split('/').filter(Boolean);
+        recordLocalMutation(collectionName);
         if (action === 'delete') {
           const deletedId = pSegs[pSegs.length - 1];
           setRawData(prev => {
@@ -258,13 +261,8 @@ export function useCollection<T = any>(
       const { collection: rtCol } = event.detail || {};
       if (!rtCol || !collectionName) return;
 
-      const normRt = String(rtCol).toLowerCase().replace(/^\//, '').replace(/\/$/, '');
-      const normCol = collectionName.toLowerCase().replace(/^\//, '').replace(/\/$/, '');
-
-      const rBase = (normRt.split('/').filter(Boolean)[0] || '').replace(/s$/, '');
-      const cBase = (normCol.split('/').filter(Boolean)[0] || '').replace(/s$/, '');
-
-      if (rBase && cBase && rBase === cBase) {
+      if (matchesRealtimeCollection(rtCol, collectionName)) {
+        if (wasRecentlyLocallyMutated(collectionName, 500)) return;
         COLLECTION_CACHE.delete(collectionName);
         load(true, true);
       }

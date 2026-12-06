@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { useRealtimeSubscription } from '@/lib/realtime-client';
 import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -32,21 +33,25 @@ export function DashboardScheduleCard() {
   const [data, setData] = useState<DailyScheduleResponse | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    let mounted = true;
-    fetch('/api/schedule/my-daily')
+  const loadDaily = useCallback(() => {
+    fetch('/api/schedule/my-daily', { cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : null))
       .then((json) => {
-        if (mounted && json) setData(json);
+        if (json) setData(json);
       })
       .catch(() => {})
       .finally(() => {
-        if (mounted) setLoading(false);
+        setLoading(false);
       });
-    return () => {
-      mounted = false;
-    };
   }, []);
+
+  useEffect(() => {
+    loadDaily();
+  }, [loadDaily]);
+
+  useRealtimeSubscription(['schedules', 'projects', 'amcs', 'troubleshooting', 'generalTasks', 'siteVisits', 'inspections', 'holidays'], () => {
+    loadDaily();
+  });
 
   if (loading) return null;
 

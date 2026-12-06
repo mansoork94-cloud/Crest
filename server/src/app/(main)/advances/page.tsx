@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useRealtimeSubscription } from '@/lib/realtime-client';
 import {
   Check,
   Clock,
@@ -93,10 +94,10 @@ export default function HrAdvancesPage() {
   const [formReason, setFormReason] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const loadData = useCallback(async () => {
-    setIsLoading(true);
+  const loadData = useCallback(async (silent = false) => {
+    if (!silent) setIsLoading(true);
     try {
-      const res = await fetch('/api/hr/advances');
+      const res = await fetch('/api/hr/advances', { cache: 'no-store' });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to load advances & deductions');
       setIsHrManager(Boolean(data.isHrManager));
@@ -104,15 +105,21 @@ export default function HrAdvancesPage() {
       setStaff(data.staff || []);
       setBranches(data.branches || []);
     } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Error', description: err?.message || 'Unable to load records.' });
+      if (!silent) {
+        toast({ variant: 'destructive', title: 'Error', description: err?.message || 'Unable to load records.' });
+      }
     } finally {
-      setIsLoading(false);
+      if (!silent) setIsLoading(false);
     }
   }, [toast]);
 
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  useRealtimeSubscription(['advances', 'users'], () => {
+    loadData(true);
+  });
 
   const handleCreate = async () => {
     if (isHrManager && !formUserId) {
@@ -242,7 +249,7 @@ export default function HrAdvancesPage() {
             <Button
               type="button"
               size="sm"
-              onClick={loadData}
+              onClick={() => loadData()}
               disabled={isLoading}
               className="rounded-xl px-3.5 h-9 text-xs font-bold bg-white text-[#1d442d] hover:bg-emerald-50"
             >

@@ -1,6 +1,7 @@
 'use client';
 
 import { apiAddDoc, apiSetDoc, apiUpdateDoc, apiDeleteDoc } from '@/lib/api-mutations';
+import { ensureRealtimeConnection, matchesRealtimeCollection } from '@/lib/realtime-client';
 
 export type Firestore = { _localFirestore: true };
 
@@ -345,22 +346,36 @@ export function onSnapshot(
   run();
 
   const handleMutation = (event: any) => {
-    const mutPath = String(event?.detail?.path || '').toLowerCase();
-    const baseCol = (path.split('/')[0] || '').toLowerCase().replace(/s$/, '');
-    const mutCol = (mutPath.split('/')[0] || '').replace(/s$/, '');
-    if (baseCol && mutCol && baseCol === mutCol) {
+    const mutPath = String(event?.detail?.path || '');
+    if (matchesRealtimeCollection(mutPath, path)) {
       run();
     }
   };
 
+  const handleRealtime = (event: any) => {
+    const rtCol = String(event?.detail?.collection || '');
+    if (matchesRealtimeCollection(rtCol, path)) {
+      run();
+    }
+  };
+
+  const handleRefresh = () => {
+    run();
+  };
+
   if (typeof window !== 'undefined') {
+    ensureRealtimeConnection();
     window.addEventListener('db-mutation', handleMutation);
+    window.addEventListener('db-realtime', handleRealtime);
+    window.addEventListener('db-realtime-refresh', handleRefresh);
   }
 
   return () => {
     active = false;
     if (typeof window !== 'undefined') {
       window.removeEventListener('db-mutation', handleMutation);
+      window.removeEventListener('db-realtime', handleRealtime);
+      window.removeEventListener('db-realtime-refresh', handleRefresh);
     }
   };
 }

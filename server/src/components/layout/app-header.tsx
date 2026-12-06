@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { SidebarTrigger, useSidebar } from '../ui/sidebar';
 import { useAuth } from '@/firebase/auth/auth-provider';
+import { closeRealtimeConnection } from '@/lib/realtime-client';
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
 import {
   DropdownMenu,
@@ -54,6 +55,7 @@ export default function AppHeader() {
     } catch (e) {
       console.error('Logout error:', e);
     } finally {
+      closeRealtimeConnection();
       setUser(null);
       setProfile(null);
       router.push('/login');

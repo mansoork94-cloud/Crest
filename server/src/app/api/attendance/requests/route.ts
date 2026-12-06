@@ -4,6 +4,7 @@ import { randomUUID } from 'crypto';
 import { verifySessionToken } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { sendFcmPushToUser } from '@/lib/fcm';
+import { publishRealtimeEvent } from '@/lib/realtime-bus';
 
 const VALID_REQUEST_TYPES = [
   'Leave',
@@ -234,6 +235,10 @@ export async function POST(request: Request) {
         }
       })
     );
+
+    publishRealtimeEvent('attendanceRequests', id, 'create');
+    publishRealtimeEvent('leaveRequests', id, 'create');
+    publishRealtimeEvent('appNotifications', undefined, 'create');
 
     return NextResponse.json(
       {

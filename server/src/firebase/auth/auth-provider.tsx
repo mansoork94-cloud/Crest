@@ -74,14 +74,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     };
 
+    const handleRealtime = (e: any) => {
+      const detail = e?.detail;
+      if (!user || !detail?.collection) return;
+      const col = String(detail.collection).toLowerCase();
+      if ((col === 'users' || col === 'userprofiles') && (!detail.id || detail.id === user.uid)) {
+        loadProfile();
+      }
+    };
+
     if (typeof window !== 'undefined') {
       window.addEventListener('db-mutation', handleMutation);
+      window.addEventListener('db-realtime', handleRealtime);
     }
 
     return () => {
       isMounted = false;
       if (typeof window !== 'undefined') {
         window.removeEventListener('db-mutation', handleMutation);
+        window.removeEventListener('db-realtime', handleRealtime);
       }
     };
   }, [user]);
