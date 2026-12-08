@@ -1,14 +1,11 @@
 package com.crestsolutions.field
 
 import android.Manifest
-import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
-import android.os.PowerManager
-import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -155,19 +152,6 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
         ActivityResultContracts.RequestPermission()
     ) { }
 
-    @SuppressLint("BatteryLife")
-    fun requestIgnoreBatteryOptimization() {
-        val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
-        if (!pm.isIgnoringBatteryOptimizations(context.packageName)) {
-            runCatching {
-                val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                    data = Uri.parse("package:${context.packageName}")
-                }
-                context.startActivity(intent)
-            }
-        }
-    }
-
     LaunchedEffect(state.user?.uid) {
         if (state.user != null) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -179,7 +163,6 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                     notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                 }
             }
-            requestIgnoreBatteryOptimization()
         }
     }
 
@@ -319,17 +302,29 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                         selectedTab = 3
                         fieldSubTab = 3
                     }
-                    NotificationDestination.SCHEDULE, NotificationDestination.BUSINESS -> {
+                    NotificationDestination.SITE_DETAILS -> {
+                        selectedTab = 3
+                        fieldSubTab = 4
+                    }
+                    NotificationDestination.SCHEDULE -> {
+                        selectedTab = 0
+                    }
+                    NotificationDestination.BUSINESS -> {
                         selectedTab = 4
                     }
                 }
             } else {
-                // Manager & Staff Tabs: 0=Hub/Home, 1=Team/Attend, 2=Projects, 3=Tasks(0=TS,1=General), 4=Field(0=PPM,1=Visits,2=Inspections,3=Tools)
+                // Manager & Staff Tabs: 0=Hub/Home, 1=Team/Attend, 2=Projects, 3=Tasks(0=TS,1=General), 4=Field(0=PPM,1=Visits,2=Inspections,3=Tools,4=SiteDetails)
                 when (target.destination) {
                     NotificationDestination.HOME,
                     NotificationDestination.SCHEDULE,
                     NotificationDestination.BUSINESS -> selectedTab = 0
-                    NotificationDestination.ATTENDANCE -> selectedTab = 1
+                    NotificationDestination.ATTENDANCE -> {
+                        selectedTab = 1
+                        if (isManagerMode && (url.contains("staff-request", ignoreCase = true) || url.contains("leave", ignoreCase = true))) {
+                            managerAttendSub = 1
+                        }
+                    }
                     NotificationDestination.PROJECTS -> selectedTab = 2
                     NotificationDestination.TROUBLESHOOTING -> {
                         selectedTab = 3
@@ -354,6 +349,10 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                     NotificationDestination.TOOLS -> {
                         selectedTab = 4
                         fieldSubTab = 3
+                    }
+                    NotificationDestination.SITE_DETAILS -> {
+                        selectedTab = 4
+                        fieldSubTab = 4
                     }
                 }
             }
@@ -634,6 +633,8 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                                 0 -> PpmScreen(
                                     amcs = state.amcs,
                                     isBusy = state.isActionBusy,
+                                    focusedAmcId = focusedItemId,
+                                    onFocusConsumed = { focusedItemId = null },
                                     onUpdatePpmVisit = { amcId, visitId, status, notes ->
                                         viewModel.updatePpmVisit(amcId, visitId, status, notes)
                                     }
@@ -641,6 +642,8 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                                 1 -> SiteVisitsScreen(
                                     visits = state.siteVisits,
                                     isBusy = state.isActionBusy,
+                                    focusedVisitId = focusedItemId,
+                                    onFocusConsumed = { focusedItemId = null },
                                     canRemind = isAdminMode || isManagerMode,
                                     onRemind = { id -> viewModel.remindModule("siteVisits", id) },
                                     canCreate = canCreateModules,
@@ -673,6 +676,8 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                                 else -> SiteDetailsScreen(
                                     siteDetails = state.siteDetails,
                                     isBusy = state.isActionBusy,
+                                    focusedSiteId = focusedItemId,
+                                    onFocusConsumed = { focusedItemId = null },
                                     onUpdateSiteDetail = { siteId, verificationStatus, operationalStatus, notes ->
                                         viewModel.updateSiteDetail(siteId, verificationStatus, operationalStatus, notes)
                                     },
@@ -941,6 +946,8 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                             0 -> PpmScreen(
                                 amcs = state.amcs,
                                 isBusy = state.isActionBusy,
+                                focusedAmcId = if (selectedTab == 4 && fieldSubTab == 0) focusedItemId else null,
+                                onFocusConsumed = { focusedItemId = null },
                                 onUpdatePpmVisit = { amcId, visitId, status, notes ->
                                     viewModel.updatePpmVisit(amcId, visitId, status, notes)
                                 }
@@ -948,6 +955,8 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                             1 -> SiteVisitsScreen(
                                 visits = state.siteVisits,
                                 isBusy = state.isActionBusy,
+                                focusedVisitId = if (selectedTab == 4 && fieldSubTab == 1) focusedItemId else null,
+                                onFocusConsumed = { focusedItemId = null },
                                 canRemind = isAdminMode || isManagerMode,
                                 onRemind = { id -> viewModel.remindModule("siteVisits", id) },
                                 canCreate = canCreateModules,
@@ -980,6 +989,8 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                             else -> SiteDetailsScreen(
                                 siteDetails = state.siteDetails,
                                 isBusy = state.isActionBusy,
+                                focusedSiteId = if (selectedTab == 4 && fieldSubTab == 4) focusedItemId else null,
+                                onFocusConsumed = { focusedItemId = null },
                                 onUpdateSiteDetail = { siteId, verificationStatus, operationalStatus, notes ->
                                     viewModel.updateSiteDetail(siteId, verificationStatus, operationalStatus, notes)
                                 },

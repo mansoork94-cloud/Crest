@@ -115,7 +115,7 @@ class CrestApiClient(context: Context) {
         persistSavedAccounts(updated)
     }
 
-    suspend fun switchAccount(account: SavedAccount): Result<UserSession> = runCatching {
+    suspend fun switchAccount(account: SavedAccount): Result<UserSession> = ioResult {
         val prevUrl = baseUrl
         val prevCookie = sessionCookie
         val prevUserId = savedUserId
@@ -140,6 +140,9 @@ class CrestApiClient(context: Context) {
     }
 
     private data class HttpResponse(val code: Int, val body: String)
+
+    private suspend inline fun <T> ioResult(crossinline block: suspend () -> T): Result<T> =
+        withContext(Dispatchers.IO) { runCatching { block() } }
 
     private suspend fun request(
         method: String,
@@ -198,7 +201,7 @@ class CrestApiClient(context: Context) {
         }
     }
 
-    suspend fun login(email: String, password: String): Result<UserSession> = runCatching {
+    suspend fun login(email: String, password: String): Result<UserSession> = ioResult {
         val deviceModel = listOf(Build.MANUFACTURER, Build.MODEL)
             .map { it.orEmpty().trim() }
             .filter { it.isNotEmpty() }
@@ -234,7 +237,7 @@ class CrestApiClient(context: Context) {
         email: String,
         phoneNumber: String,
         password: String
-    ): Result<String> = runCatching {
+    ): Result<String> = ioResult {
         val payload = JSONObject().apply {
             put("firstName", firstName.trim())
             put("lastName", lastName.trim())
@@ -243,7 +246,7 @@ class CrestApiClient(context: Context) {
             put("password", password)
         }
         val res = request("POST", "/api/auth/signup", payload)
-        val json = runCatching { JSONObject(res.body) }.getOrNull()
+        val json = ioResult { JSONObject(res.body) }.getOrNull()
         if (res.code !in 200..299) {
             val err = json?.optString("error")?.takeIf { it.isNotBlank() }
             throw Exception(err ?: "Sign up failed (${res.code})")
@@ -252,9 +255,9 @@ class CrestApiClient(context: Context) {
             ?: "Account created! Pending administrator approval."
     }
 
-    suspend fun checkSession(): UserSession? {
-        if (sessionCookie.isNullOrBlank()) return null
-        return runCatching {
+    suspend fun checkSession(): UserSession? = withContext(Dispatchers.IO) {
+        if (sessionCookie.isNullOrBlank()) return@withContext null
+        runCatching {
             val res = request("GET", "/api/auth/me")
             if (res.code !in 200..299) return@runCatching null
             val json = JSONObject(res.body.ifBlank { "{}" })
@@ -266,7 +269,7 @@ class CrestApiClient(context: Context) {
         }.getOrNull()
     }
 
-    suspend fun logout(fcmToken: String? = null) {
+    suspend fun logout(fcmToken: String? = null) = withContext(Dispatchers.IO) {
         val currentUid = savedUserId
         val payload = if (!fcmToken.isNullOrBlank()) JSONObject().put("fcmToken", fcmToken) else null
         runCatching { request("POST", "/api/auth/logout", payload) }
@@ -277,7 +280,7 @@ class CrestApiClient(context: Context) {
         savedUserId = null
     }
 
-    suspend fun getAttendances(userId: String): Result<List<AttendanceRecord>> = runCatching {
+    suspend fun getAttendances(userId: String): Result<List<AttendanceRecord>> = ioResult {
         val res = request("GET", "/api/db/timeAttendance")
         if (res.code !in 200..299) throw Exception("Failed to load attendance (${res.code})")
         val arr = extractDataArray(res.body)
@@ -303,7 +306,7 @@ class CrestApiClient(context: Context) {
         list.sortedByDescending { it.checkInTime }
     }
 
-    suspend fun checkIn(userId: String, lat: Double?, lng: Double?): Result<Unit> = runCatching {
+    suspend fun checkIn(userId: String, lat: Double?, lng: Double?): Result<Unit> = ioResult {
         val payload = JSONObject().apply {
             put("userId", userId)
             put("date", LocalDate.now().toString())
@@ -313,14 +316,14 @@ class CrestApiClient(context: Context) {
         }
         val res = request("POST", "/api/db/timeAttendance", payload)
         if (res.code !in 200..299) {
-            val serverError = runCatching { JSONObject(res.body).optString("error") }
+            val serverError = ioResult { JSONObject(res.body).optString("error") }
                 .getOrNull()
                 ?.takeIf { it.isNotBlank() }
             throw Exception(serverError ?: "Check-in failed (${res.code})")
         }
     }
 
-    suspend fun checkOut(recordId: String, lat: Double?, lng: Double?): Result<Unit> = runCatching {
+    suspend fun checkOut(recordId: String, lat: Double?, lng: Double?): Result<Unit> = ioResult {
         val payload = JSONObject().apply {
             put("checkOutTime", Instant.now().toString())
             if (lat != null) put("checkOutLatitude", lat)
@@ -328,14 +331,14 @@ class CrestApiClient(context: Context) {
         }
         val res = request("PATCH", "/api/db/timeAttendance/$recordId", payload)
         if (res.code !in 200..299) {
-            val serverError = runCatching { JSONObject(res.body).optString("error") }
+            val serverError = ioResult { JSONObject(res.body).optString("error") }
                 .getOrNull()
                 ?.takeIf { it.isNotBlank() }
             throw Exception(serverError ?: "Check-out failed (${res.code})")
         }
     }
 
-    suspend fun getProjects(userId: String, userRole: String = ""): Result<List<ProjectItem>> = runCatching {
+    suspend fun getProjects(userId: String, userRole: String = ""): Result<List<ProjectItem>> = ioResult {
         val res = request("GET", "/api/db/projects")
         if (res.code !in 200..299) throw Exception("Failed to load projects (${res.code})")
         val arr = extractDataArray(res.body)
@@ -501,7 +504,7 @@ class CrestApiClient(context: Context) {
         selectedStaff: List<StaffUser>,
         loggedTasks: List<DailyTaskLogEntry>,
         user: UserSession
-    ): Result<Unit> = runCatching {
+    ): Result<Unit> = ioResult {
         val getRes = request("GET", "/api/db/projects/$projectId")
         if (getRes.code !in 200..299) throw Exception("Failed to load project")
         val existingObj = JSONObject(getRes.body.ifBlank { "{}" }).let { it.optJSONObject("data") ?: it }
@@ -634,7 +637,7 @@ class CrestApiClient(context: Context) {
         if (patchRes.code !in 200..299) throw Exception("Failed to save daily task log (${patchRes.code})")
     }
 
-    suspend fun getSiteVisits(userId: String, userRole: String = ""): Result<List<SiteVisitItem>> = runCatching {
+    suspend fun getSiteVisits(userId: String, userRole: String = ""): Result<List<SiteVisitItem>> = ioResult {
         val res = request("GET", "/api/db/siteVisits")
         if (res.code !in 200..299) throw Exception("Failed to load site visits (${res.code})")
         val arr = extractDataArray(res.body)
@@ -662,13 +665,13 @@ class CrestApiClient(context: Context) {
         visits.sortedByDescending { it.date }
     }
 
-    suspend fun updateSiteVisitStatus(visitId: String, status: String): Result<Unit> = runCatching {
+    suspend fun updateSiteVisitStatus(visitId: String, status: String): Result<Unit> = ioResult {
         val payload = JSONObject().put("status", status)
         val res = request("PATCH", "/api/db/siteVisits/$visitId", payload)
         if (res.code !in 200..299) throw Exception("Failed to update site visit (${res.code})")
     }
 
-    suspend fun getInspections(userId: String, userRole: String = ""): Result<List<InspectionItemData>> = runCatching {
+    suspend fun getInspections(userId: String, userRole: String = ""): Result<List<InspectionItemData>> = ioResult {
         val res = request("GET", "/api/db/inspections")
         if (res.code !in 200..299) throw Exception("Failed to load inspections (${res.code})")
         val arr = extractDataArray(res.body)
@@ -702,7 +705,7 @@ class CrestApiClient(context: Context) {
     suspend fun updateInspection(
         inspectionId: String,
         updates: InspectionUpdatePayload
-    ): Result<Unit> = runCatching {
+    ): Result<Unit> = ioResult {
         val payload = JSONObject().apply {
             put("title", updates.title)
             put("siteId", updates.siteId.ifBlank { updates.title })
@@ -724,7 +727,7 @@ class CrestApiClient(context: Context) {
         if (res.code !in 200..299) throw Exception("Failed to update inspection (${res.code})")
     }
 
-    suspend fun getSiteDetails(): Result<List<SiteDetailItem>> = runCatching {
+    suspend fun getSiteDetails(): Result<List<SiteDetailItem>> = ioResult {
         val res = request("GET", "/api/db/siteDetails")
         if (res.code !in 200..299) throw Exception("Failed to load site details (${res.code})")
         val arr = extractDataArray(res.body)
@@ -868,7 +871,7 @@ class CrestApiClient(context: Context) {
         verificationStatus: String,
         operationalStatus: String,
         notes: String
-    ): Result<Unit> = runCatching {
+    ): Result<Unit> = ioResult {
         val payload = JSONObject().apply {
             put("verificationStatus", verificationStatus)
             put("operationalStatus", operationalStatus)
@@ -884,7 +887,7 @@ class CrestApiClient(context: Context) {
         deviceId: String,
         username: String,
         password: String
-    ): Result<Unit> = runCatching {
+    ): Result<Unit> = ioResult {
         val payload = JSONObject().apply {
             put("username", username)
             put("password", password)
@@ -893,7 +896,7 @@ class CrestApiClient(context: Context) {
         if (res.code !in 200..299) throw Exception("Failed to update credentials (${res.code})")
     }
 
-    suspend fun getNotifications(userId: String): Result<List<AppNotificationItem>> = runCatching {
+    suspend fun getNotifications(userId: String): Result<List<AppNotificationItem>> = ioResult {
         val res = request("GET", "/api/db/appNotifications")
         if (res.code !in 200..299) throw Exception("Failed to load notifications (${res.code})")
         val arr = extractDataArray(res.body)
@@ -920,7 +923,7 @@ class CrestApiClient(context: Context) {
     suspend fun getNotificationsForAccounts(
         accounts: List<SavedAccount>,
         activeUser: UserSession
-    ): Result<List<AppNotificationItem>> = runCatching {
+    ): Result<List<AppNotificationItem>> = ioResult {
         val nameByUid = mutableMapOf<String, String>()
         nameByUid[activeUser.uid] = activeUser.displayName.ifBlank { activeUser.email }
         accounts.forEach { acc ->
@@ -940,7 +943,7 @@ class CrestApiClient(context: Context) {
 
         val activeUids = nameByUid.keys
         for ((srvUrl, cookieOverride) in targetServers) {
-            val res = runCatching {
+            val res = ioResult {
                 request("GET", "/api/db/appNotifications", null, srvUrl, cookieOverride)
             }.getOrNull() ?: continue
             if (res.code !in 200..299) continue
@@ -969,7 +972,7 @@ class CrestApiClient(context: Context) {
     suspend fun markNotificationRead(
         notificationId: String,
         targetAccount: SavedAccount? = null
-    ): Result<Unit> = runCatching {
+    ): Result<Unit> = ioResult {
         val payload = JSONObject().put("read", true)
         val res = request(
             method = "PATCH",
@@ -981,12 +984,12 @@ class CrestApiClient(context: Context) {
         if (res.code !in 200..299) throw Exception("Failed to update notification (${res.code})")
     }
 
-    suspend fun clearNotifications(): Result<Unit> = runCatching {
+    suspend fun clearNotifications(): Result<Unit> = ioResult {
         val res = request("DELETE", "/api/notifications/clear")
         if (res.code !in 200..299) throw Exception("Failed to clear notifications (${res.code})")
     }
 
-    suspend fun clearNotificationsForAccounts(accounts: List<SavedAccount>): Result<Unit> = runCatching {
+    suspend fun clearNotificationsForAccounts(accounts: List<SavedAccount>): Result<Unit> = ioResult {
         val activeRes = request("DELETE", "/api/notifications/clear")
         if (activeRes.code !in 200..299) {
             throw Exception("Failed to clear notifications (${activeRes.code})")
@@ -1011,7 +1014,7 @@ class CrestApiClient(context: Context) {
         keepOtherAccounts: Boolean = true,
         overrideBaseUrl: String? = null,
         overrideCookie: String? = null
-    ): Result<Unit> = runCatching {
+    ): Result<Unit> = ioResult {
         val payload = JSONObject().apply {
             put("fcmToken", fcmToken)
             put("keepOtherAccounts", keepOtherAccounts)
@@ -1024,7 +1027,7 @@ class CrestApiClient(context: Context) {
         fcmToken: String,
         targetBaseUrl: String,
         targetCookie: String
-    ): Result<Unit> = runCatching {
+    ): Result<Unit> = ioResult {
         val payload = JSONObject().apply {
             put("fcmToken", fcmToken)
             put("remove", true)
@@ -1039,7 +1042,7 @@ class CrestApiClient(context: Context) {
         if (res.code !in 200..299) throw Exception("Failed to unregister FCM token (${res.code})")
     }
 
-    suspend fun registerFcmTokenForAllSavedAccounts(fcmToken: String) {
+    suspend fun registerFcmTokenForAllSavedAccounts(fcmToken: String) = withContext(Dispatchers.IO) {
         val accounts = getSavedAccounts()
         val activeCookie = sessionCookie
         val activeUid = savedUserId
@@ -1063,7 +1066,7 @@ class CrestApiClient(context: Context) {
         }
     }
 
-    suspend fun getGeneralTasks(userId: String, userRole: String): Result<List<GeneralTaskItem>> = runCatching {
+    suspend fun getGeneralTasks(userId: String, userRole: String): Result<List<GeneralTaskItem>> = ioResult {
         val res = request("GET", "/api/db/generalTasks")
         if (res.code !in 200..299) throw Exception("Failed to load general tasks (${res.code})")
         val arr = extractDataArray(res.body)
@@ -1125,7 +1128,7 @@ class CrestApiClient(context: Context) {
         description: String,
         assistanceStaff: List<StaffUser>,
         user: UserSession
-    ): Result<Unit> = runCatching {
+    ): Result<Unit> = ioResult {
         val assistUids = JSONArray(assistanceStaff.map { it.uid })
         val assistObjs = JSONArray().apply {
             assistanceStaff.forEach { st ->
@@ -1150,7 +1153,7 @@ class CrestApiClient(context: Context) {
         if (res.code !in 200..299) throw Exception("Failed to update general task (${res.code})")
     }
 
-    suspend fun getAmcs(userId: String, userRole: String): Result<List<AmcItem>> = runCatching {
+    suspend fun getAmcs(userId: String, userRole: String): Result<List<AmcItem>> = ioResult {
         val res = request("GET", "/api/db/amcs")
         if (res.code !in 200..299) throw Exception("Failed to load AMCs (${res.code})")
         val arr = extractDataArray(res.body)
@@ -1240,7 +1243,7 @@ class CrestApiClient(context: Context) {
         status: String,
         notes: String,
         userId: String
-    ): Result<Unit> = runCatching {
+    ): Result<Unit> = ioResult {
         val getRes = request("GET", "/api/db/amcs/$amcId")
         if (getRes.code !in 200..299) throw Exception("Failed to load AMC (${getRes.code})")
         val existingObj = JSONObject(getRes.body.ifBlank { "{}" }).let { it.optJSONObject("data") ?: it }
@@ -1276,7 +1279,7 @@ class CrestApiClient(context: Context) {
         if (patchRes.code !in 200..299) throw Exception("Failed to update PPM visit (${patchRes.code})")
     }
 
-    suspend fun getCompanyProfile(): Result<CompanyProfileInfo> = runCatching {
+    suspend fun getCompanyProfile(): Result<CompanyProfileInfo> = ioResult {
         val res = request("GET", "/api/db/companyProfile/main")
         if (res.code !in 200..299) throw Exception("Failed to load company profile (${res.code})")
         val root = JSONObject(res.body.ifBlank { "{}" })
@@ -1287,7 +1290,7 @@ class CrestApiClient(context: Context) {
         CompanyProfileInfo(name = name, logoUrl = logoUrl)
     }
 
-    suspend fun getMyDailySchedule(): Result<DailyScheduleSummary> = runCatching {
+    suspend fun getMyDailySchedule(): Result<DailyScheduleSummary> = ioResult {
         val res = request("GET", "/api/schedule/my-daily")
         if (res.code !in 200..299) throw Exception("Failed to load daily schedule (${res.code})")
         val obj = JSONObject(res.body.ifBlank { "{}" })
@@ -1332,7 +1335,7 @@ class CrestApiClient(context: Context) {
         )
     }
 
-    suspend fun getAnnouncements(): Result<List<AnnouncementItem>> = runCatching {
+    suspend fun getAnnouncements(): Result<List<AnnouncementItem>> = ioResult {
         val res = request("GET", "/api/announcements?limit=20")
         if (res.code !in 200..299) throw Exception("Failed to load announcements (${res.code})")
         val obj = JSONObject(res.body.ifBlank { "{}" })
@@ -1368,7 +1371,7 @@ class CrestApiClient(context: Context) {
         message: String,
         priority: String,
         targetRoles: List<String>
-    ): Result<Int> = runCatching {
+    ): Result<Int> = ioResult {
         val payload = JSONObject().apply {
             put("title", title.trim())
             put("message", message.trim())
@@ -1377,7 +1380,7 @@ class CrestApiClient(context: Context) {
         }
         val res = request("POST", "/api/announcements", payload)
         if (res.code !in 200..299) {
-            val serverError = runCatching { JSONObject(res.body).optString("error") }
+            val serverError = ioResult { JSONObject(res.body).optString("error") }
                 .getOrNull()
                 ?.takeIf { it.isNotBlank() }
             throw Exception(serverError ?: "Failed to publish announcement (${res.code})")
@@ -1385,12 +1388,12 @@ class CrestApiClient(context: Context) {
         runCatching { JSONObject(res.body).optInt("notifiedCount", 0) }.getOrDefault(0)
     }
 
-    suspend fun deleteAnnouncement(id: String): Result<Unit> = runCatching {
+    suspend fun deleteAnnouncement(id: String): Result<Unit> = ioResult {
         val res = request("DELETE", "/api/announcements?id=$id")
         if (res.code !in 200..299) throw Exception("Failed to delete announcement (${res.code})")
     }
 
-    suspend fun getMyAssetVerification(): Result<MonthlyAssetVerificationSummary> = runCatching {
+    suspend fun getMyAssetVerification(): Result<MonthlyAssetVerificationSummary> = ioResult {
         val res = request("GET", "/api/assets/verification")
         if (res.code !in 200..299) throw Exception("Failed to load asset verification (${res.code})")
         val obj = JSONObject(res.body.ifBlank { "{}" })
@@ -1431,7 +1434,7 @@ class CrestApiClient(context: Context) {
     suspend fun submitAssetVerification(
         month: String,
         items: List<AssignedAssetVerificationItem>
-    ): Result<Int> = runCatching {
+    ): Result<Int> = ioResult {
         val arr = JSONArray()
         items.forEach { item ->
             arr.put(
@@ -1450,7 +1453,7 @@ class CrestApiClient(context: Context) {
         }
         val res = request("POST", "/api/assets/verification", payload)
         if (res.code !in 200..299) {
-            val serverError = runCatching { JSONObject(res.body).optString("error") }
+            val serverError = ioResult { JSONObject(res.body).optString("error") }
                 .getOrNull()
                 ?.takeIf { it.isNotBlank() }
             throw Exception(serverError ?: "Asset verification failed (${res.code})")
@@ -1458,7 +1461,7 @@ class CrestApiClient(context: Context) {
         runCatching { JSONObject(res.body).optInt("verifiedCount", items.size) }.getOrDefault(items.size)
     }
 
-    suspend fun getMyLeaveBalance(): Result<LeaveBalanceSummary> = runCatching {
+    suspend fun getMyLeaveBalance(): Result<LeaveBalanceSummary> = ioResult {
         val res = request("GET", "/api/leave/my-balance")
         if (res.code !in 200..299) throw Exception("Failed to load leave balance (${res.code})")
         val obj = JSONObject(res.body.ifBlank { "{}" })
@@ -1471,7 +1474,7 @@ class CrestApiClient(context: Context) {
         )
     }
 
-    suspend fun getMyPoints(): Result<UserPointsSummary> = runCatching {
+    suspend fun getMyPoints(): Result<UserPointsSummary> = ioResult {
         val res = request("GET", "/api/points")
         if (res.code !in 200..299) throw Exception("Failed to load points (${res.code})")
         val obj = JSONObject(res.body.ifBlank { "{}" })
@@ -1482,7 +1485,7 @@ class CrestApiClient(context: Context) {
         )
     }
 
-    suspend fun getStaffUsers(): Result<List<StaffUser>> = runCatching {
+    suspend fun getStaffUsers(): Result<List<StaffUser>> = ioResult {
         val res = request("GET", "/api/db/users")
         if (res.code !in 200..299) throw Exception("Failed to load staff (${res.code})")
         val arr = extractDataArray(res.body)
@@ -1517,7 +1520,7 @@ class CrestApiClient(context: Context) {
         list.sortedBy { it.displayName.lowercase() }
     }
 
-    suspend fun getTroubleshooting(userId: String, userRole: String = ""): Result<List<TroubleshootingItem>> = runCatching {
+    suspend fun getTroubleshooting(userId: String, userRole: String = ""): Result<List<TroubleshootingItem>> = ioResult {
         val res = request("GET", "/api/db/troubleshooting")
         if (res.code !in 200..299) throw Exception("Failed to load troubleshooting (${res.code})")
         val arr = extractDataArray(res.body)
@@ -1577,7 +1580,7 @@ class CrestApiClient(context: Context) {
         timeOut: String?,
         resolvedSummary: String,
         assistanceUids: List<String>
-    ): Result<Unit> = runCatching {
+    ): Result<Unit> = ioResult {
         val payload = JSONObject().apply {
             put("status", status)
             put("timeIn", timeIn)
@@ -1589,38 +1592,38 @@ class CrestApiClient(context: Context) {
         if (res.code !in 200..299) throw Exception("Failed to update troubleshooting (${res.code})")
     }
 
-    suspend fun remindTroubleshooting(troubleshootingId: String? = null): Result<Pair<Int, Int>> = runCatching {
+    suspend fun remindTroubleshooting(troubleshootingId: String? = null): Result<Pair<Int, Int>> = ioResult {
         val payload = JSONObject().apply {
             if (!troubleshootingId.isNullOrBlank()) put("troubleshootingId", troubleshootingId)
         }
         val res = request("POST", "/api/troubleshooting/remind", payload)
         if (res.code !in 200..299) {
-            val err = runCatching { JSONObject(res.body).optString("error") }.getOrNull()
+            val err = ioResult { JSONObject(res.body).optString("error") }.getOrNull()
             throw Exception(err?.takeIf { it.isNotBlank() } ?: "Failed to send reminder (${res.code})")
         }
-        val obj = runCatching { JSONObject(res.body) }.getOrNull()
+        val obj = ioResult { JSONObject(res.body) }.getOrNull()
         val notified = obj?.optInt("notifiedUsers", 0) ?: 0
         val unresolved = obj?.optInt("unresolvedCount", 0) ?: 0
         Pair(notified, unresolved)
     }
 
-    suspend fun remindModule(module: String, itemId: String? = null): Result<Pair<Int, Int>> = runCatching {
+    suspend fun remindModule(module: String, itemId: String? = null): Result<Pair<Int, Int>> = ioResult {
         val payload = JSONObject().apply {
             put("module", module)
             if (!itemId.isNullOrBlank()) put("itemId", itemId)
         }
         val res = request("POST", "/api/reminders/send", payload)
         if (res.code !in 200..299) {
-            val err = runCatching { JSONObject(res.body).optString("error") }.getOrNull()
+            val err = ioResult { JSONObject(res.body).optString("error") }.getOrNull()
             throw Exception(err?.takeIf { it.isNotBlank() } ?: "Failed to send reminder (${res.code})")
         }
-        val obj = runCatching { JSONObject(res.body) }.getOrNull()
+        val obj = ioResult { JSONObject(res.body) }.getOrNull()
         val notified = obj?.optInt("notifiedUsers", 0) ?: 0
         val unresolved = obj?.optInt("unresolvedCount", 0) ?: 0
         Pair(notified, unresolved)
     }
 
-    suspend fun getMyProfile(): Result<UserProfileDetails> = runCatching {
+    suspend fun getMyProfile(): Result<UserProfileDetails> = ioResult {
         val res = request("GET", "/api/profile")
         if (res.code !in 200..299) throw Exception("Failed to load profile (${res.code})")
         val obj = JSONObject(res.body.ifBlank { "{}" }).optJSONObject("profile")
@@ -1635,7 +1638,7 @@ class CrestApiClient(context: Context) {
         emiratesId: String,
         dateOfBirth: String,
         gender: String
-    ): Result<UserProfileDetails> = runCatching {
+    ): Result<UserProfileDetails> = ioResult {
         val payload = JSONObject().apply {
             put("firstName", firstName)
             put("lastName", lastName)
@@ -1646,7 +1649,7 @@ class CrestApiClient(context: Context) {
         }
         val res = request("PATCH", "/api/profile", payload)
         if (res.code !in 200..299) {
-            val err = runCatching { JSONObject(res.body).optString("error") }.getOrNull()
+            val err = ioResult { JSONObject(res.body).optString("error") }.getOrNull()
             throw Exception(err?.takeIf { it.isNotBlank() } ?: "Failed to save profile (${res.code})")
         }
         val obj = JSONObject(res.body.ifBlank { "{}" }).optJSONObject("profile")
@@ -1654,25 +1657,25 @@ class CrestApiClient(context: Context) {
         parseUserProfile(obj)
     }
 
-    suspend fun changePassword(currentPassword: String, newPassword: String): Result<Unit> = runCatching {
+    suspend fun changePassword(currentPassword: String, newPassword: String): Result<Unit> = ioResult {
         val payload = JSONObject().apply {
             put("currentPassword", currentPassword)
             put("newPassword", newPassword)
         }
         val res = request("POST", "/api/auth/change-password", payload)
         if (res.code !in 200..299) {
-            val err = runCatching { JSONObject(res.body).optString("error") }.getOrNull()
+            val err = ioResult { JSONObject(res.body).optString("error") }.getOrNull()
             throw Exception(err?.takeIf { it.isNotBlank() } ?: "Failed to change password (${res.code})")
         }
     }
 
-    suspend fun updateProfilePhoto(photoDataUri: String): Result<UserProfileDetails> = runCatching {
+    suspend fun updateProfilePhoto(photoDataUri: String): Result<UserProfileDetails> = ioResult {
         val payload = JSONObject().apply {
             put("photoURL", photoDataUri)
         }
         val res = request("PATCH", "/api/profile", payload)
         if (res.code !in 200..299) {
-            val err = runCatching { JSONObject(res.body).optString("error") }.getOrNull()
+            val err = ioResult { JSONObject(res.body).optString("error") }.getOrNull()
             throw Exception(err?.takeIf { it.isNotBlank() } ?: "Failed to upload photo (${res.code})")
         }
         val obj = JSONObject(res.body.ifBlank { "{}" }).optJSONObject("profile")
@@ -1684,7 +1687,7 @@ class CrestApiClient(context: Context) {
         userId: String,
         role: String,
         assignedProjectIds: Set<String>
-    ): Result<List<ToolItem>> = runCatching {
+    ): Result<List<ToolItem>> = ioResult {
         val res = request("GET", "/api/db/generalTools")
         if (res.code !in 200..299) throw Exception("Failed to load tools (${res.code})")
         val arr = extractDataArray(res.body)
@@ -1734,10 +1737,10 @@ class CrestApiClient(context: Context) {
         note: String,
         isReturn: Boolean,
         actorName: String
-    ): Result<Unit> = runCatching {
+    ): Result<Unit> = ioResult {
         val nowIso = java.time.Instant.now().toString()
         val today = java.time.LocalDate.now().toString()
-        val prevHistory = runCatching { JSONArray(tool.historyJson) }.getOrElse { JSONArray() }
+        val prevHistory = ioResult { JSONArray(tool.historyJson) }.getOrElse { JSONArray() }
         val newEntry = JSONObject().apply {
             put("id", "log-${System.currentTimeMillis()}")
             put("action", if (isReturn) "Returned" else if (tool.projectId != null || tool.assignedToUid != null) "Transferred" else "Issued")
@@ -1781,7 +1784,7 @@ class CrestApiClient(context: Context) {
         if (res.code !in 200..299) throw Exception("Failed to update tool (${res.code})")
     }
 
-    suspend fun getAttendanceRequests(): Result<Pair<List<AttendanceRequestItem>, Boolean>> = runCatching {
+    suspend fun getAttendanceRequests(): Result<Pair<List<AttendanceRequestItem>, Boolean>> = ioResult {
         val res = request("GET", "/api/attendance/requests?scope=auto")
         if (res.code !in 200..299) throw Exception("Failed to load requests (${res.code})")
         val obj = JSONObject(res.body.ifBlank { "{}" })
@@ -1820,7 +1823,7 @@ class CrestApiClient(context: Context) {
         requestedTimeOut: String?,
         swapWithDate: String?,
         reason: String
-    ): Result<Int> = runCatching {
+    ): Result<Int> = ioResult {
         val payload = JSONObject().apply {
             put("requestType", requestType)
             put("startDate", startDate)
@@ -1832,7 +1835,7 @@ class CrestApiClient(context: Context) {
         }
         val res = request("POST", "/api/attendance/requests", payload)
         if (res.code !in 200..299) {
-            val err = runCatching { JSONObject(res.body).optString("error") }.getOrNull()
+            val err = ioResult { JSONObject(res.body).optString("error") }.getOrNull()
             throw Exception(err?.takeIf { it.isNotBlank() } ?: "Failed to submit request (${res.code})")
         }
         runCatching { JSONObject(res.body).optInt("notifiedAdmins", 0) }.getOrDefault(0)
@@ -1842,19 +1845,19 @@ class CrestApiClient(context: Context) {
         requestId: String,
         status: String,
         adminNote: String? = null
-    ): Result<Unit> = runCatching {
+    ): Result<Unit> = ioResult {
         val payload = JSONObject().apply {
             put("status", status)
             if (!adminNote.isNullOrBlank()) put("adminNote", adminNote)
         }
         val res = request("PATCH", "/api/attendance/requests/$requestId", payload)
         if (res.code !in 200..299) {
-            val err = runCatching { JSONObject(res.body).optString("error") }.getOrNull()
+            val err = ioResult { JSONObject(res.body).optString("error") }.getOrNull()
             throw Exception(err?.takeIf { it.isNotBlank() } ?: "Failed to update request (${res.code})")
         }
     }
 
-    suspend fun getAdminMobileSummary(): Result<AdminMobileSummary> = runCatching {
+    suspend fun getAdminMobileSummary(): Result<AdminMobileSummary> = ioResult {
         val res = request("GET", "/api/admin/mobile-summary")
         if (res.code !in 200..299) throw Exception("Failed to load admin summary (${res.code})")
         val o = JSONObject(res.body.ifBlank { "{}" })
@@ -1997,14 +2000,14 @@ class CrestApiClient(context: Context) {
         )
     }
 
-    suspend fun broadcastSchedulePush(date: String): Result<Int> = runCatching {
+    suspend fun broadcastSchedulePush(date: String): Result<Int> = ioResult {
         val payload = JSONObject().apply { put("date", date) }
         val res = request("POST", "/api/schedule/notify", payload)
         if (res.code !in 200..299) throw Exception("Failed to notify schedule (${res.code})")
         runCatching { JSONObject(res.body).optInt("notifiedCount", 0) }.getOrDefault(0)
     }
 
-    suspend fun getScheduleDraft(date: String): Result<ScheduleDraft> = runCatching {
+    suspend fun getScheduleDraft(date: String): Result<ScheduleDraft> = ioResult {
         val targetDate = date.trim().take(10)
         var isExisting = false
         var offDayUids = listOf<String>()
@@ -2017,7 +2020,7 @@ class CrestApiClient(context: Context) {
 
         val schedRes = request("GET", "/api/db/schedules/$targetDate")
         if (schedRes.code in 200..299) {
-            val dataObj = runCatching { JSONObject(schedRes.body).optJSONObject("data") }.getOrNull()
+            val dataObj = ioResult { JSONObject(schedRes.body).optJSONObject("data") }.getOrNull()
             if (dataObj != null) {
                 isExisting = true
                 offDayUids = parseStringList(dataObj.opt("offDayUids"))
@@ -2063,7 +2066,7 @@ class CrestApiClient(context: Context) {
         val approvedLeaveUidSet = linkedSetOf<String>()
         val leaveRes = request("GET", "/api/attendance/requests?scope=all&status=Approved")
         if (leaveRes.code in 200..299) {
-            val arr = runCatching { JSONObject(leaveRes.body).optJSONArray("data") }.getOrNull()
+            val arr = ioResult { JSONObject(leaveRes.body).optJSONArray("data") }.getOrNull()
             if (arr != null) {
                 for (i in 0 until arr.length()) {
                     val o = arr.optJSONObject(i) ?: continue
@@ -2098,7 +2101,7 @@ class CrestApiClient(context: Context) {
         createdByUid: String,
         createdByName: String,
         notifyStaff: Boolean
-    ): Result<Int?> = runCatching {
+    ): Result<Int?> = ioResult {
         val targetDate = draft.date.trim().take(10)
         val mergedOff = (draft.offDayUids + draft.approvedLeaveUids).distinct()
 
@@ -2177,7 +2180,7 @@ class CrestApiClient(context: Context) {
         return out
     }
 
-    suspend fun sendCheckInReminderPush(userIds: List<String>): Result<Int> = runCatching {
+    suspend fun sendCheckInReminderPush(userIds: List<String>): Result<Int> = ioResult {
         val payload = JSONObject().apply {
             put("action", "remind-checkin")
             put("userIds", JSONArray(userIds))
@@ -2187,7 +2190,7 @@ class CrestApiClient(context: Context) {
         runCatching { JSONObject(res.body).optInt("remindedCount", userIds.size) }.getOrDefault(userIds.size)
     }
 
-    suspend fun toggleUserStatus(uid: String, nextStatus: String): Result<Unit> = runCatching {
+    suspend fun toggleUserStatus(uid: String, nextStatus: String): Result<Unit> = ioResult {
         val payload = JSONObject().apply { put("status", nextStatus) }
         val res = request("PATCH", "/api/db/users/$uid", payload)
         if (res.code !in 200..299) throw Exception("Failed to update user (${res.code})")
@@ -2203,7 +2206,7 @@ class CrestApiClient(context: Context) {
         status: String,
         staffId: String = "",
         branch: String = ""
-    ): Result<Unit> = runCatching {
+    ): Result<Unit> = ioResult {
         val fullName = listOf(firstName.trim(), lastName.trim()).filter { it.isNotEmpty() }.joinToString(" ")
         val payload = JSONObject().apply {
             put("firstName", firstName.trim())
@@ -2219,7 +2222,7 @@ class CrestApiClient(context: Context) {
         }
         val res = request("POST", "/api/admin/users", payload)
         if (res.code !in 200..299) {
-            val errMsg = runCatching { JSONObject(res.body).optString("error") }.getOrNull()
+            val errMsg = ioResult { JSONObject(res.body).optString("error") }.getOrNull()
             throw Exception(errMsg?.takeIf { it.isNotBlank() } ?: "Failed to create user (${res.code})")
         }
     }
@@ -2234,7 +2237,7 @@ class CrestApiClient(context: Context) {
         newPassword: String?,
         staffId: String = "",
         branch: String = ""
-    ): Result<Unit> = runCatching {
+    ): Result<Unit> = ioResult {
         val fullName = listOf(firstName.trim(), lastName.trim()).filter { it.isNotEmpty() }.joinToString(" ")
         val payload = JSONObject().apply {
             put("uid", uid)
@@ -2250,7 +2253,7 @@ class CrestApiClient(context: Context) {
         }
         val res = request("PATCH", "/api/admin/users", payload)
         if (res.code !in 200..299) {
-            val errMsg = runCatching { JSONObject(res.body).optString("error") }.getOrNull()
+            val errMsg = ioResult { JSONObject(res.body).optString("error") }.getOrNull()
             throw Exception(errMsg?.takeIf { it.isNotBlank() } ?: "Failed to update user (${res.code})")
         }
     }
@@ -2268,7 +2271,7 @@ class CrestApiClient(context: Context) {
         assignedStaff: List<StaffUser>,
         createdByUid: String,
         createdByName: String
-    ): Result<Unit> = runCatching {
+    ): Result<Unit> = ioResult {
         val nowIso = Instant.now().toString()
         val membersArr = JSONArray()
         val memberUidsArr = JSONArray()
@@ -2314,7 +2317,7 @@ class CrestApiClient(context: Context) {
         assistanceStaff: List<StaffUser>,
         createdByUid: String,
         createdByName: String
-    ): Result<Unit> = runCatching {
+    ): Result<Unit> = ioResult {
         val nowIso = Instant.now().toString()
         val assignedArr = JSONArray()
         val assignedUidsArr = JSONArray()
@@ -2366,7 +2369,7 @@ class CrestApiClient(context: Context) {
         assignedStaff: List<StaffUser>,
         createdByUid: String,
         createdByName: String
-    ): Result<Unit> = runCatching {
+    ): Result<Unit> = ioResult {
         val nowIso = Instant.now().toString()
         val membersArr = JSONArray()
         val memberUidsArr = JSONArray()
@@ -2408,7 +2411,7 @@ class CrestApiClient(context: Context) {
         inspectors: List<StaffUser>,
         createdByUid: String,
         createdByName: String
-    ): Result<Unit> = runCatching {
+    ): Result<Unit> = ioResult {
         val nowIso = Instant.now().toString()
         val inspArr = JSONArray()
         val inspUidsArr = JSONArray()

@@ -34,6 +34,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,6 +57,8 @@ import com.crestsolutions.field.ui.theme.CrestMintBg
 fun PpmScreen(
     amcs: List<AmcItem>,
     isBusy: Boolean,
+    focusedAmcId: String? = null,
+    onFocusConsumed: () -> Unit = {},
     onUpdatePpmVisit: (amcId: String, visitId: String, status: String, notes: String) -> Unit
 ) {
     var search by remember { mutableStateOf("") }
@@ -69,6 +72,21 @@ fun PpmScreen(
                 .filter { it.isAssignedToMe }
                 .map { visit -> amc to visit }
         }.sortedBy { (_, visit) -> visit.scheduledDate }
+    }
+
+    LaunchedEffect(focusedAmcId, amcs) {
+        if (!focusedAmcId.isNullOrBlank()) {
+            val match = assignedPpms.firstOrNull { (amc, visit) ->
+                amc.id == focusedAmcId || visit.id == focusedAmcId
+            } ?: amcs.firstOrNull { it.id == focusedAmcId }?.let { amc ->
+                amc.ppmVisits.firstOrNull()?.let { v -> amc to v }
+            }
+            if (match != null) {
+                filter = "All"
+                editingVisit = match
+                onFocusConsumed()
+            }
+        }
     }
 
     val filtered = remember(assignedPpms, search, filter) {

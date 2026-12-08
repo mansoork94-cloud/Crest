@@ -34,6 +34,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,6 +63,8 @@ import com.crestsolutions.field.ui.theme.CrestMintBg
 fun SiteVisitsScreen(
     visits: List<SiteVisitItem>,
     isBusy: Boolean,
+    focusedVisitId: String? = null,
+    onFocusConsumed: () -> Unit = {},
     canRemind: Boolean = false,
     onRemind: (visitId: String?) -> Unit = {},
     canCreate: Boolean = false,
@@ -71,6 +74,17 @@ fun SiteVisitsScreen(
     val context = LocalContext.current
     var search by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf("planned") }
+
+    LaunchedEffect(focusedVisitId, visits) {
+        if (!focusedVisitId.isNullOrBlank()) {
+            val match = visits.firstOrNull { it.id == focusedVisitId }
+            if (match != null) {
+                filter = "all"
+                search = match.title
+                onFocusConsumed()
+            }
+        }
+    }
 
     val filtered = remember(visits, search, filter) {
         visits.filter { v ->

@@ -130,6 +130,9 @@ async function pollDatabaseChanges(): Promise<void> {
 }
 
 export function startRealtimeDbWatcher(): void {
+  void import('@/lib/missed-checkout-notifier')
+    .then((m) => m.ensureMissedCheckoutMonitorStarted())
+    .catch(() => {});
   const state = getWatcherState();
   if (state.running) return;
   state.running = true;

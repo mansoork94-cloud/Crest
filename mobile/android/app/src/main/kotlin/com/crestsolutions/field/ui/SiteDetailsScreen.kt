@@ -50,6 +50,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -81,6 +82,8 @@ private fun copyToClipboard(context: Context, label: String, value: String) {
 fun SiteDetailsScreen(
     siteDetails: List<SiteDetailItem>,
     isBusy: Boolean,
+    focusedSiteId: String? = null,
+    onFocusConsumed: () -> Unit = {},
     onUpdateSiteDetail: (siteId: String, verificationStatus: String, operationalStatus: String, notes: String) -> Unit,
     onUpdateDeviceCredentials: (siteId: String, subcollection: String, deviceId: String, username: String, password: String) -> Unit
 ) {
@@ -88,6 +91,16 @@ fun SiteDetailsScreen(
     var search by remember { mutableStateOf("") }
     var typeFilter by remember { mutableStateOf("All") }
     var selectedSiteId by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(focusedSiteId, siteDetails) {
+        if (!focusedSiteId.isNullOrBlank()) {
+            val match = siteDetails.firstOrNull { it.id == focusedSiteId }
+            if (match != null) {
+                selectedSiteId = match.id
+                onFocusConsumed()
+            }
+        }
+    }
 
     val filtered = remember(siteDetails, search, typeFilter) {
         val q = search.trim().lowercase()

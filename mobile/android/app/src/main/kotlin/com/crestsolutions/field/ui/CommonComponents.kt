@@ -122,6 +122,21 @@ private object AvatarBitmapCache {
     }
 }
 
+private fun decodeSampledBitmap(bytes: ByteArray, maxDim: Int = 256): ImageBitmap? {
+    if (bytes.isEmpty()) return null
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+    var sampleSize = 1
+    while (bounds.outWidth / sampleSize > maxDim || bounds.outHeight / sampleSize > maxDim) {
+        sampleSize *= 2
+    }
+    val opts = BitmapFactory.Options().apply {
+        inSampleSize = sampleSize
+        inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
+    }
+    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)?.asImageBitmap()
+}
+
 private suspend fun decodeUserPhotoBitmap(
     rawUrl: String,
     serverBaseUrl: String
@@ -136,7 +151,7 @@ private suspend fun decodeUserPhotoBitmap(
             val base64Part = trimmed.substringAfter("base64,", "")
             if (base64Part.isBlank()) return@runCatching null
             val bytes = Base64.decode(base64Part, Base64.DEFAULT)
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+            decodeSampledBitmap(bytes)
         } else {
             val fullUrl = when {
                 trimmed.startsWith("http://", true) || trimmed.startsWith("https://", true) -> trimmed
@@ -150,9 +165,8 @@ private suspend fun decodeUserPhotoBitmap(
             }
             try {
                 if (conn.responseCode in 200..299) {
-                    conn.inputStream.use { stream ->
-                        BitmapFactory.decodeStream(stream)?.asImageBitmap()
-                    }
+                    val bytes = conn.inputStream.use { it.readBytes() }
+                    decodeSampledBitmap(bytes)
                 } else {
                     null
                 }

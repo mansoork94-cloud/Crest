@@ -14,6 +14,7 @@ enum class NotificationDestination {
     SITE_VISITS,
     INSPECTIONS,
     TOOLS,
+    SITE_DETAILS,
     SCHEDULE,
     BUSINESS
 }
@@ -65,10 +66,11 @@ object NotificationRouter {
                 text.contains("troubleshoot") -> NotificationDestination.TROUBLESHOOTING
                 text.contains("general task") || text.contains("task ") -> NotificationDestination.GENERAL_TASKS
                 text.contains("site visit") -> NotificationDestination.SITE_VISITS
+                text.contains("site detail") -> NotificationDestination.SITE_DETAILS
                 text.contains("inspection") -> NotificationDestination.INSPECTIONS
                 text.contains("ppm") || text.contains("amc") -> NotificationDestination.PPM
                 text.contains("tool") -> NotificationDestination.TOOLS
-                text.contains("leave") || text.contains("attendance") || text.contains("check-in") || text.contains("check in") || text.contains("overtime") ->
+                text.contains("leave") || text.contains("staff request") || text.contains("attendance") || text.contains("check-in") || text.contains("check in") || text.contains("overtime") ->
                     NotificationDestination.ATTENDANCE
                 text.contains("schedule") || text.contains("daily plan") -> NotificationDestination.SCHEDULE
                 text.contains("project") -> NotificationDestination.PROJECTS
@@ -87,7 +89,10 @@ object NotificationRouter {
         }
 
         val dest = when {
-            section.startsWith("attendance") || section.startsWith("hr-leave") || section.startsWith("leave") ->
+            section.startsWith("attendance") ||
+                section.startsWith("staff-request") ||
+                section.startsWith("hr-leave") ||
+                section.startsWith("leave") ->
                 NotificationDestination.ATTENDANCE
             section.startsWith("project") ->
                 NotificationDestination.PROJECTS
@@ -99,12 +104,16 @@ object NotificationRouter {
                 NotificationDestination.PPM
             section.startsWith("site-visit") || section.startsWith("sitevisit") ->
                 NotificationDestination.SITE_VISITS
+            section.startsWith("site-detail") || section.startsWith("sitedetail") ->
+                NotificationDestination.SITE_DETAILS
             section.startsWith("inspection") ->
                 NotificationDestination.INSPECTIONS
             section.startsWith("general-tool") || section.startsWith("tool") ->
                 NotificationDestination.TOOLS
             section.startsWith("schedule") ->
                 NotificationDestination.SCHEDULE
+            section.startsWith("announcement") ->
+                NotificationDestination.HOME
             section.startsWith("ticket") ||
                 section.startsWith("meeting") ||
                 section.startsWith("appointment") ||

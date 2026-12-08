@@ -379,7 +379,7 @@ export async function notifyAdminsOnUserLogin(params: {
   const admins = await db.user
     .findMany({
       where: {
-        role: { in: ['admin', 'administrator'] },
+        role: { in: ['admin', 'administrator', 'manager'] },
         status: { notIn: ['inactive', 'disabled'] },
       },
       select: { id: true },
