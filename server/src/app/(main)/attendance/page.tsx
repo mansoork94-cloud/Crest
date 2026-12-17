@@ -56,6 +56,7 @@ import {
   Timer,
   CalendarCheck,
   CalendarDays,
+  Settings,
   X,
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
@@ -87,6 +88,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn, formatTime12h } from '@/lib/utils';
 import { PageHeroBanner, MatrixKpiCard, MatrixKpiGrid } from '@/components/layout/page-hero-banner';
+import { DEFAULT_ATTENDANCE_POLICY, type AttendancePolicy } from '@/lib/attendance-policy';
+import { OtManagementTab } from '@/components/attendance/ot-management-tab';
+import { AttendanceSettingsTab } from '@/components/attendance/attendance-settings-tab';
 
 const REQUEST_TYPES: AttendanceRequestType[] = [
   'Leave',
@@ -206,6 +210,12 @@ function AttendancePageInner() {
   const [requests, setRequests] = useState<LeaveRequest[]>([]);
   const [isRequestsLoading, setIsRequestsLoading] = useState(true);
   const [publicHolidays, setPublicHolidays] = useState<Array<{ id: string; date: string; name: string; type: string }>>([]);
+  const [attendancePolicy, setAttendancePolicy] = useState<AttendancePolicy>(DEFAULT_ATTENDANCE_POLICY);
+  const [policyMeta, setPolicyMeta] = useState<{ updatedAt?: string | null; updatedBy?: string | null; canEdit: boolean }>({
+    updatedAt: null,
+    updatedBy: null,
+    canEdit: false,
+  });
   const [reqStatusFilter, setReqStatusFilter] = useState<string>('all');
   const [reqTypeFilter, setReqTypeFilter] = useState<string>('all');
   const [reqSearch, setReqSearch] = useState('');
@@ -286,6 +296,27 @@ function AttendancePageInner() {
     loadHolidays();
   }, [loadHolidays]);
 
+  const loadAttendancePolicy = useCallback(async () => {
+    try {
+      const res = await fetch('/api/attendance/settings', { cache: 'no-store' });
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.policy) setAttendancePolicy(json.policy);
+        setPolicyMeta({
+          updatedAt: json?.updatedAt || null,
+          updatedBy: json?.updatedBy || null,
+          canEdit: Boolean(json?.canEdit),
+        });
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadAttendancePolicy();
+  }, [loadAttendancePolicy]);
+
   useRealtimeSubscription(['attendanceRequests', 'leaveRequests'], () => {
     loadRequests(true);
   });
@@ -320,6 +351,12 @@ function AttendancePageInner() {
 
   const latestAttendance = useMemo(() => {
     if (!myAttendances || myAttendances.length === 0) return null;
+    const openShifts = myAttendances.filter((att) => !att.checkOutTime);
+    if (openShifts.length > 0) {
+      return [...openShifts].sort(
+        (a, b) => new Date(b.checkInTime).getTime() - new Date(a.checkInTime).getTime()
+      )[0];
+    }
     const todayAttendance = myAttendances.filter((att) => att.date === todayStr);
     if (todayAttendance.length === 0) return null;
     return [...todayAttendance].sort(
@@ -387,10 +424,13 @@ function AttendancePageInner() {
 
   useEffect(() => {
     if (!canDoAttendance) return;
+    const minShiftMs = (attendancePolicy.minShiftMinutesBeforeCheckout ?? 60) * 60 * 1000;
+    const cooldownMs = (attendancePolicy.reCheckInCooldownMinutes ?? 15) * 60 * 1000;
+
     if (isCheckedIn && latestAttendance) {
       const checkInTime = new Date(latestAttendance.checkInTime);
-      const oneHourLater = new Date(checkInTime.getTime() + 60 * 60 * 1000);
-      setCanCheckOut(now >= oneHourLater);
+      const unlockTime = new Date(checkInTime.getTime() + minShiftMs);
+      setCanCheckOut(now >= unlockTime);
     } else {
       setCanCheckOut(false);
     }
@@ -398,9 +438,9 @@ function AttendancePageInner() {
     if (!isCheckedIn) {
       if (lastCheckoutRecord && lastCheckoutRecord.checkOutTime) {
         const lastCheckoutTime = new Date(lastCheckoutRecord.checkOutTime);
-        const fifteenMinutesLater = new Date(lastCheckoutTime.getTime() + 15 * 60 * 1000);
-        setCheckInAvailableTime(fifteenMinutesLater);
-        setCanCheckIn(now >= fifteenMinutesLater);
+        const cooldownEnd = new Date(lastCheckoutTime.getTime() + cooldownMs);
+        setCheckInAvailableTime(cooldownEnd);
+        setCanCheckIn(now >= cooldownEnd);
       } else {
         setCanCheckIn(true);
         setCheckInAvailableTime(null);
@@ -408,7 +448,7 @@ function AttendancePageInner() {
     } else {
       setCanCheckIn(false);
     }
-  }, [now, isCheckedIn, lastCheckoutRecord, latestAttendance, canDoAttendance]);
+  }, [now, isCheckedIn, lastCheckoutRecord, latestAttendance, canDoAttendance, attendancePolicy]);
 
   const handleCheckIn = () => {
     if (!firestore || !profile || !canDoAttendance) return;
@@ -1127,6 +1167,16 @@ function AttendancePageInner() {
             <TabsTrigger value="my-logs" className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 py-2 gap-1.5 transition-all">
               <FileText className="h-3.5 w-3.5" />
               My Attendance
+            </TabsTrigger>
+          )}
+          <TabsTrigger value="ot" className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 py-2 gap-1.5 transition-all">
+            <Timer className="h-3.5 w-3.5" />
+            OT Management
+          </TabsTrigger>
+          {isSystemAdmin && (
+            <TabsTrigger value="settings" className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 py-2 gap-1.5 transition-all">
+              <Settings className="h-3.5 w-3.5" />
+              Attendance Rules
             </TabsTrigger>
           )}
         </TabsList>
@@ -1905,6 +1955,34 @@ function AttendancePageInner() {
                 </Table>
               </CardContent>
             </Card>
+          </TabsContent>
+        )}
+
+        {/* TAB: OT MANAGEMENT */}
+        <TabsContent value="ot" className="space-y-4">
+          <OtManagementTab
+            profile={profile}
+            isPrivileged={isPrivileged}
+            staffUsers={(users || []).filter((u) => u.role !== 'client' && u.status !== 'inactive' && u.status !== 'disabled')}
+            allAttendances={isPrivileged ? (allAttendances || []) : (myAttendances || [])}
+            publicHolidays={publicHolidays}
+            policy={attendancePolicy}
+          />
+        </TabsContent>
+
+        {/* TAB: ATTENDANCE RULES & SETTINGS */}
+        {isSystemAdmin && (
+          <TabsContent value="settings" className="space-y-4">
+            <AttendanceSettingsTab
+              policy={attendancePolicy}
+              updatedAt={policyMeta.updatedAt}
+              updatedBy={policyMeta.updatedBy}
+              canEdit={policyMeta.canEdit || isSystemAdmin}
+              onPolicySaved={(next, updatedAt, updatedBy) => {
+                setAttendancePolicy(next);
+                setPolicyMeta((prev) => ({ ...prev, updatedAt, updatedBy }));
+              }}
+            />
           </TabsContent>
         )}
       </Tabs>

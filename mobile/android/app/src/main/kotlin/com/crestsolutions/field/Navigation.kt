@@ -141,12 +141,6 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
     var showNotificationsDialog by remember { mutableStateOf(false) }
-    var splashMinElapsed by remember { mutableStateOf(false) }
-
-    LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(1_750)
-        splashMinElapsed = true
-    }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -174,7 +168,7 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
         }
     }
 
-    val showLaunchSplash = state.isBooting || !splashMinElapsed
+    val showLaunchSplash = state.isBooting
     if (showLaunchSplash) {
         CrestLaunchSplash(
             companyName = state.companyProfile.name,

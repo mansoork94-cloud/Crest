@@ -32,6 +32,9 @@ import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import SiteAttachments from '@/components/site-details/site-attachments';
 import { SiteDetailsImportDialog } from '@/components/site-details/site-details-import-dialog';
+import { AddNvrDialog } from '@/components/site-details/add-nvr-dialog';
+import { AddCameraDialog } from '@/components/site-details/add-camera-dialog';
+import { AddOtherDeviceDialog } from '@/components/site-details/add-other-device-dialog';
 import { PageHeroBanner, MatrixKpiCard, MatrixKpiGrid } from '@/components/layout/page-hero-banner';
 
 const SITE_DETAILS_LAST_TAB_KEY = 'siteDetailsLastTab';
@@ -439,6 +442,9 @@ function SiteDetailContent() {
 
     const isVerified = siteDetail?.verificationStatus === 'Verified';
     const [showImportDialog, setShowImportDialog] = useState(false);
+    const [showAddNvrDialog, setShowAddNvrDialog] = useState(false);
+    const [showAddCameraDialog, setShowAddCameraDialog] = useState(false);
+    const [addDeviceMode, setAddDeviceMode] = useState<'network' | 'other' | null>(null);
 
     if (isSiteDetailLoading) {
         return (
@@ -649,8 +655,12 @@ function SiteDetailContent() {
                                                     <Upload className="mr-1.5 h-3.5 w-3.5 text-[#52ab76]" /> Import Word / Excel
                                                 </Link>
                                             </Button>
-                                            <Button asChild className="bg-[#52ab76] hover:bg-[#439663] text-white rounded-lg h-8 px-3 text-xs font-semibold shadow-xs">
-                                                <Link href={`/site-details/${siteDetailId}/nvrs/new`}><Plus className="mr-1.5 h-3.5 w-3.5" /> Add NVR</Link>
+                                            <Button
+                                                type="button"
+                                                onClick={() => setShowAddNvrDialog(true)}
+                                                className="bg-[#52ab76] hover:bg-[#439663] text-white rounded-lg h-8 px-3 text-xs font-semibold shadow-xs"
+                                            >
+                                                <Plus className="mr-1.5 h-3.5 w-3.5" /> Add NVR
                                             </Button>
                                         </div>
                                     )}
@@ -661,21 +671,31 @@ function SiteDetailContent() {
                                                     <Upload className="mr-1.5 h-3.5 w-3.5 text-[#52ab76]" /> Import Word / Excel
                                                 </Link>
                                             </Button>
-                                            <Button asChild className="bg-[#52ab76] hover:bg-[#439663] text-white rounded-lg h-8 px-3 text-xs font-semibold shadow-xs">
-                                                <Link href={`/site-details/${siteDetailId}/cameras/new`}>
-                                                    <Plus className="mr-1.5 h-3.5 w-3.5" /> Add Camera
-                                                </Link>
+                                            <Button
+                                                type="button"
+                                                onClick={() => setShowAddCameraDialog(true)}
+                                                className="bg-[#52ab76] hover:bg-[#439663] text-white rounded-lg h-8 px-3 text-xs font-semibold shadow-xs"
+                                            >
+                                                <Plus className="mr-1.5 h-3.5 w-3.5" /> Add Camera
                                             </Button>
                                         </div>
                                     )}
                                     {activeTab === 'network-devices' && (
-                                        <Button asChild className="bg-[#52ab76] hover:bg-[#439663] text-white rounded-lg h-8 px-3 text-xs font-semibold shadow-xs">
-                                            <Link href={`/site-details/${siteDetailId}/other-devices/new?type=network`}><Plus className="mr-1.5 h-3.5 w-3.5" /> Add Network Device</Link>
+                                        <Button
+                                            type="button"
+                                            onClick={() => setAddDeviceMode('network')}
+                                            className="bg-[#52ab76] hover:bg-[#439663] text-white rounded-lg h-8 px-3 text-xs font-semibold shadow-xs"
+                                        >
+                                            <Plus className="mr-1.5 h-3.5 w-3.5" /> Add Network Device
                                         </Button>
                                     )}
                                     {activeTab === 'other-devices' && (
-                                        <Button asChild className="bg-[#52ab76] hover:bg-[#439663] text-white rounded-lg h-8 px-3 text-xs font-semibold shadow-xs">
-                                            <Link href={`/site-details/${siteDetailId}/other-devices/new?type=other`}><Plus className="mr-1.5 h-3.5 w-3.5" /> Add Other Device</Link>
+                                        <Button
+                                            type="button"
+                                            onClick={() => setAddDeviceMode('other')}
+                                            className="bg-[#52ab76] hover:bg-[#439663] text-white rounded-lg h-8 px-3 text-xs font-semibold shadow-xs"
+                                        >
+                                            <Plus className="mr-1.5 h-3.5 w-3.5" /> Add Other Device
                                         </Button>
                                     )}
                                 </div>
@@ -1051,6 +1071,25 @@ function SiteDetailContent() {
                 targetSiteDetailId={siteDetail.id}
                 targetSiteName={siteDetail.name}
                 onImported={() => window.location.reload()}
+            />
+
+            <AddNvrDialog
+                open={showAddNvrDialog}
+                onOpenChange={setShowAddNvrDialog}
+                siteDetailId={siteDetailId}
+            />
+
+            <AddCameraDialog
+                open={showAddCameraDialog}
+                onOpenChange={setShowAddCameraDialog}
+                siteDetailId={siteDetailId}
+            />
+
+            <AddOtherDeviceDialog
+                open={addDeviceMode !== null}
+                onOpenChange={(open) => { if (!open) setAddDeviceMode(null); }}
+                siteDetailId={siteDetailId}
+                mode={addDeviceMode || 'other'}
             />
         </div>
     );

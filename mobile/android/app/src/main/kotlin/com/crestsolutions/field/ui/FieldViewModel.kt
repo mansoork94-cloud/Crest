@@ -95,23 +95,37 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         CrestNotificationHelper.ensureChannel(appContext)
-        // Always ensure default production server URL is used when not set
         val hasSession = api.hasSavedSession()
+        val cachedUser = if (hasSession) api.getCachedActiveUser() else null
         if (!hasSession) {
-            // Open Login screen immediately on fresh install (zero network wait)
             _uiState.update { it.copy(isBooting = false, serverUrl = api.baseUrl) }
             viewModelScope.launch {
                 api.getCompanyProfile().onSuccess { company ->
                     _uiState.update { it.copy(companyProfile = company) }
                 }
             }
-        } else {
+        } else if (cachedUser != null) {
+            // Open Dashboard immediately from cached account — zero welcome splash wait
+            _uiState.update {
+                it.copy(
+                    isBooting = false,
+                    user = cachedUser,
+                    serverUrl = api.baseUrl,
+                    savedAccounts = api.getSavedAccounts()
+                )
+            }
+            startNotifications(cachedUser.uid)
+            refreshAll()
             viewModelScope.launch {
-                launch {
-                    api.getCompanyProfile().onSuccess { company ->
-                        _uiState.update { it.copy(companyProfile = company) }
+                val verified = api.checkSession()
+                if (verified != null) {
+                    _uiState.update {
+                        it.copy(user = verified, savedAccounts = api.getSavedAccounts())
                     }
                 }
+            }
+        } else {
+            viewModelScope.launch {
                 val existingUser = api.checkSession()
                 _uiState.update {
                     it.copy(
@@ -135,11 +149,11 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
         CrestNotificationHelper.cancelBackgroundPolling(appContext)
         registerDeviceFcmToken()
 
-        // Real-time background sync every 15s (non-overlapping, atomic UI update) while app is open
+        // Lightweight background sync every 45s while app is open (FCM pushes alerts immediately)
         pollJob?.cancel()
         pollJob = viewModelScope.launch {
             while (isActive) {
-                delay(15_000)
+                delay(45_000)
                 refreshSilentlyAwait()
             }
         }
@@ -178,41 +192,12 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
                 val notifDef = async { api.getNotificationsForAccounts(accounts, currentUser) }
                 val attDef = async { api.getAttendances(currentUser.uid) }
                 val reqDef = async { api.getAttendanceRequests() }
-                val projDef = async { api.getProjects(currentUser.uid, currentUser.role) }
-                val visitDef = async { api.getSiteVisits(currentUser.uid, currentUser.role) }
-                val siteDef = async { api.getSiteDetails() }
-                val inspDef = async { api.getInspections(currentUser.uid, currentUser.role) }
-                val tsDef = async { api.getTroubleshooting(currentUser.uid, currentUser.role) }
-                val amcDef = async { api.getAmcs(currentUser.uid, currentUser.role) }
-                val gtDef = async { api.getGeneralTasks(currentUser.uid, currentUser.role) }
-                val staffDef = async { api.getStaffUsers() }
-                val compDef = async { api.getCompanyProfile() }
-                val ptsDef = async { api.getMyPoints() }
-                val leaveDef = async { api.getMyLeaveBalance() }
-                val annDef = async { api.getAnnouncements() }
-                val assetDef = async { api.getMyAssetVerification() }
                 val adminDef = if (isPriv) async { api.getAdminMobileSummary() } else null
-
-                val loadedProjects = projDef.await().getOrElse { _uiState.value.projects }
-                val toolsDef = async { api.getTools(currentUser.uid, currentUser.role, loadedProjects.map { it.id }.toSet()) }
 
                 val dailyRes = dailyDef.await()
                 val notifRes = notifDef.await()
                 val attRes = attDef.await()
                 val reqRes = reqDef.await()
-                val visitRes = visitDef.await()
-                val siteRes = siteDef.await()
-                val inspRes = inspDef.await()
-                val tsRes = tsDef.await()
-                val amcRes = amcDef.await()
-                val gtRes = gtDef.await()
-                val staffRes = staffDef.await()
-                val compRes = compDef.await()
-                val ptsRes = ptsDef.await()
-                val leaveRes = leaveDef.await()
-                val annRes = annDef.await()
-                val assetRes = assetDef.await()
-                val toolsRes = toolsDef.await()
                 val adminRes = adminDef?.await()
 
                 _uiState.update { state ->
@@ -222,20 +207,6 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
                         attendances = attRes.getOrElse { state.attendances },
                         attendanceRequests = reqRes.getOrNull()?.first ?: state.attendanceRequests,
                         canApproveRequests = reqRes.getOrNull()?.second ?: state.canApproveRequests,
-                        projects = loadedProjects,
-                        siteVisits = visitRes.getOrElse { state.siteVisits },
-                        siteDetails = siteRes.getOrElse { state.siteDetails },
-                        inspections = inspRes.getOrElse { state.inspections },
-                        troubleshootingList = tsRes.getOrElse { state.troubleshootingList },
-                        amcs = amcRes.getOrElse { state.amcs },
-                        generalTasks = gtRes.getOrElse { state.generalTasks },
-                        tools = toolsRes.getOrElse { state.tools },
-                        staffUsers = staffRes.getOrElse { state.staffUsers },
-                        companyProfile = compRes.getOrElse { state.companyProfile },
-                        points = ptsRes.getOrElse { state.points },
-                        leaveBalance = leaveRes.getOrElse { state.leaveBalance },
-                        announcements = annRes.getOrElse { state.announcements },
-                        assetVerification = assetRes.getOrElse { state.assetVerification },
                         adminSummary = adminRes?.getOrElse { state.adminSummary } ?: state.adminSummary
                     )
                 }
@@ -513,54 +484,25 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
     fun refreshAll() {
         val currentUser = _uiState.value.user ?: return
         registerDeviceFcmToken()
+        val isPriv = currentUser.role.lowercase() in setOf("admin", "administrator", "manager", "office-staff")
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+
+            // Stage 1: Fast Dashboard Essentials (small payloads -> renders immediately)
             coroutineScope {
                 val attDef = async { api.getAttendances(currentUser.uid) }
-                val projDef = async { api.getProjects(currentUser.uid, currentUser.role) }
-                val visitDef = async { api.getSiteVisits(currentUser.uid, currentUser.role) }
-                val siteDetailsDef = async { api.getSiteDetails() }
-                val inspDef = async { api.getInspections(currentUser.uid, currentUser.role) }
-                val tsDef = async { api.getTroubleshooting(currentUser.uid, currentUser.role) }
-                val amcDef = async { api.getAmcs(currentUser.uid, currentUser.role) }
-                val gtDef = async { api.getGeneralTasks(currentUser.uid, currentUser.role) }
-                val staffDef = async { api.getStaffUsers() }
-                val companyDef = async { api.getCompanyProfile() }
-                val pointsDef = async { api.getMyPoints() }
                 val scheduleDef = async { api.getMyDailySchedule() }
-                val leaveBalDef = async { api.getMyLeaveBalance() }
-                val assetVerifDef = async { api.getMyAssetVerification() }
-                val announcementsDef = async { api.getAnnouncements() }
                 val notifDef = async { api.getNotificationsForAccounts(api.getSavedAccounts(), currentUser) }
+                val pointsDef = async { api.getMyPoints() }
+                val leaveBalDef = async { api.getMyLeaveBalance() }
+                val adminDef = if (isPriv) async { api.getAdminMobileSummary() } else null
 
                 val attResult = attDef.await()
-                val projResult = projDef.await()
-                val visitResult = visitDef.await()
-                val siteDetailsResult = siteDetailsDef.await()
-                val inspResult = inspDef.await()
-                val tsResult = tsDef.await()
-                val amcResult = amcDef.await()
-                val gtResult = gtDef.await()
-                val staffResult = staffDef.await()
-                val companyResult = companyDef.await()
-                val pointsResult = pointsDef.await()
                 val scheduleResult = scheduleDef.await()
-                val leaveBalResult = leaveBalDef.await()
-                val assetVerifResult = assetVerifDef.await()
-                val announcementsResult = announcementsDef.await()
                 val notifResult = notifDef.await()
-                val loadedProjects = projResult.getOrElse { _uiState.value.projects }
-                val toolsResult = api.getTools(currentUser.uid, currentUser.role, loadedProjects.map { it.id }.toSet())
-
-                val firstError = listOfNotNull(
-                    attResult.exceptionOrNull()?.message,
-                    projResult.exceptionOrNull()?.message,
-                    visitResult.exceptionOrNull()?.message,
-                    inspResult.exceptionOrNull()?.message,
-                    tsResult.exceptionOrNull()?.message,
-                    amcResult.exceptionOrNull()?.message,
-                    gtResult.exceptionOrNull()?.message
-                ).firstOrNull()
+                val pointsResult = pointsDef.await()
+                val leaveBalResult = leaveBalDef.await()
+                val adminResult = adminDef?.await()
 
                 val loadedNotifications = notifResult.getOrElse { _uiState.value.notifications }
                 dispatchNewSystemNotifications(loadedNotifications)
@@ -569,23 +511,69 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
                     state.copy(
                         isLoading = false,
                         attendances = attResult.getOrElse { state.attendances },
-                        projects = projResult.getOrElse { state.projects },
+                        dailySchedule = scheduleResult.getOrElse { state.dailySchedule },
+                        notifications = loadedNotifications,
+                        points = pointsResult.getOrElse { state.points },
+                        leaveBalance = leaveBalResult.getOrElse { state.leaveBalance },
+                        adminSummary = adminResult?.getOrElse { state.adminSummary } ?: state.adminSummary
+                    )
+                }
+            }
+
+            // Stage 2: Core Work Modules
+            val loadedProjects = coroutineScope {
+                val projDef = async { api.getProjects(currentUser.uid, currentUser.role) }
+                val visitDef = async { api.getSiteVisits(currentUser.uid, currentUser.role) }
+                val inspDef = async { api.getInspections(currentUser.uid, currentUser.role) }
+                val tsDef = async { api.getTroubleshooting(currentUser.uid, currentUser.role) }
+                val amcDef = async { api.getAmcs(currentUser.uid, currentUser.role) }
+                val gtDef = async { api.getGeneralTasks(currentUser.uid, currentUser.role) }
+
+                val projResult = projDef.await()
+                val visitResult = visitDef.await()
+                val inspResult = inspDef.await()
+                val tsResult = tsDef.await()
+                val amcResult = amcDef.await()
+                val gtResult = gtDef.await()
+
+                val projectsList = projResult.getOrElse { _uiState.value.projects }
+                _uiState.update { state ->
+                    state.copy(
+                        projects = projectsList,
                         siteVisits = visitResult.getOrElse { state.siteVisits },
-                        siteDetails = siteDetailsResult.getOrElse { state.siteDetails },
                         inspections = inspResult.getOrElse { state.inspections },
                         troubleshootingList = tsResult.getOrElse { state.troubleshootingList },
                         amcs = amcResult.getOrElse { state.amcs },
-                        generalTasks = gtResult.getOrElse { state.generalTasks },
+                        generalTasks = gtResult.getOrElse { state.generalTasks }
+                    )
+                }
+                projectsList
+            }
+
+            // Stage 3: Heavy / Catalog Data in background
+            coroutineScope {
+                val siteDetailsDef = async { api.getSiteDetails() }
+                val toolsDef = async { api.getTools(currentUser.uid, currentUser.role, loadedProjects.map { it.id }.toSet()) }
+                val staffDef = async { api.getStaffUsers() }
+                val companyDef = async { api.getCompanyProfile() }
+                val assetVerifDef = async { api.getMyAssetVerification() }
+                val announcementsDef = async { api.getAnnouncements() }
+
+                val siteDetailsResult = siteDetailsDef.await()
+                val toolsResult = toolsDef.await()
+                val staffResult = staffDef.await()
+                val companyResult = companyDef.await()
+                val assetVerifResult = assetVerifDef.await()
+                val announcementsResult = announcementsDef.await()
+
+                _uiState.update { state ->
+                    state.copy(
+                        siteDetails = siteDetailsResult.getOrElse { state.siteDetails },
                         tools = toolsResult.getOrElse { state.tools },
                         staffUsers = staffResult.getOrElse { state.staffUsers },
                         companyProfile = companyResult.getOrElse { state.companyProfile },
-                        points = pointsResult.getOrElse { state.points },
-                        dailySchedule = scheduleResult.getOrElse { state.dailySchedule },
-                        leaveBalance = leaveBalResult.getOrElse { state.leaveBalance },
                         assetVerification = assetVerifResult.getOrElse { state.assetVerification },
-                        announcements = announcementsResult.getOrElse { state.announcements },
-                        notifications = loadedNotifications,
-                        errorMessage = firstError
+                        announcements = announcementsResult.getOrElse { state.announcements }
                     )
                 }
             }

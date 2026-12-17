@@ -109,11 +109,18 @@ fun DashboardScreen(
     onOpenInspection: (inspectionId: String?) -> Unit
 ) {
     val today = remember { LocalDate.now().toString() }
-    val todayAttendance = remember(attendances, today) {
-        attendances.firstOrNull { it.date == today }
+    val activeOpenAttendance = remember(attendances) {
+        attendances
+            .filter { it.checkOutTime.isNullOrBlank() }
+            .maxByOrNull { it.checkInTime }
     }
-    val isCheckedIn = todayAttendance != null && todayAttendance.checkOutTime.isNullOrBlank()
-    val isCheckedOutToday = todayAttendance != null && !todayAttendance.checkOutTime.isNullOrBlank()
+    val todayAttendance = remember(attendances, today, activeOpenAttendance) {
+        activeOpenAttendance ?: attendances
+            .filter { it.date == today }
+            .maxByOrNull { it.checkInTime }
+    }
+    val isCheckedIn = activeOpenAttendance != null
+    val isCheckedOutToday = !isCheckedIn && todayAttendance != null && !todayAttendance.checkOutTime.isNullOrBlank()
 
     var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(isCheckedIn, todayAttendance?.checkInTime) {

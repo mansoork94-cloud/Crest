@@ -2,8 +2,7 @@
 
 import { useState } from 'react';
 import type { SiteDetail, SiteAttachment } from '@/lib/types';
-import { useFirestore, updateDocumentNonBlocking } from '@/firebase';
-import { doc } from 'firebase/firestore';
+import { apiUpdateDoc } from '@/lib/api-mutations';
 import { Button } from '@/components/ui/button';
 import { File, Paperclip, Download, Trash2, FileText, Image as ImageIcon, FileArchive, Loader2, Plus } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
@@ -16,7 +15,6 @@ interface SiteAttachmentsProps {
 }
 
 export default function SiteAttachments({ siteDetail, canManage }: SiteAttachmentsProps) {
-  const firestore = useFirestore();
   const { toast } = useToast();
   const [isUploading, setIsSaving] = useState(false);
 
@@ -48,35 +46,58 @@ export default function SiteAttachments({ siteDetail, canManage }: SiteAttachmen
 
     setIsSaving(true);
     const reader = new FileReader();
-    reader.onloadend = () => {
-      if (typeof reader.result === 'string') {
-        const newAttachment: SiteAttachment = {
-          id: `att-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
-          name: file.name,
-          url: reader.result,
-          type: file.type,
-          size: file.size,
-          createdAt: new Date().toISOString(),
-        };
+    reader.onloadend = async () => {
+      try {
+        if (typeof reader.result === 'string') {
+          const newAttachment: SiteAttachment = {
+            id: `att-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
+            name: file.name,
+            url: reader.result,
+            type: file.type,
+            size: file.size,
+            createdAt: new Date().toISOString(),
+          };
 
-        const updatedAttachments = [...attachmentsList, newAttachment];
-        const siteRef = doc(firestore, 'siteDetails', siteDetail.id);
-        
-        updateDocumentNonBlocking(siteRef, { attachments: updatedAttachments });
-        
-        toast({ title: 'File Attached', description: `Successfully added ${file.name}` });
+          const updatedAttachments = [...attachmentsList, newAttachment];
+          await apiUpdateDoc(`siteDetails/${siteDetail.id}`, { attachments: updatedAttachments });
+          toast({ title: 'File Attached', description: `Successfully added ${file.name}` });
+        }
+      } catch (err: any) {
+        toast({
+          variant: 'destructive',
+          title: 'Upload Failed',
+          description: err?.message || 'Could not save attachment. Try a smaller file.',
+        });
+      } finally {
+        e.target.value = '';
+        setIsSaving(false);
       }
+    };
+    reader.onerror = () => {
+      toast({
+        variant: 'destructive',
+        title: 'Read Failed',
+        description: 'Could not read the selected file.',
+      });
+      e.target.value = '';
       setIsSaving(false);
     };
     reader.readAsDataURL(file);
   };
 
-  const handleDeleteAttachment = (id: string) => {
+  const handleDeleteAttachment = async (id: string) => {
     if (!canManage) return;
-    const updatedAttachments = attachmentsList.filter(a => a.id !== id);
-    const siteRef = doc(firestore, 'siteDetails', siteDetail.id);
-    updateDocumentNonBlocking(siteRef, { attachments: updatedAttachments });
-    toast({ title: 'Attachment Removed' });
+    try {
+      const updatedAttachments = attachmentsList.filter(a => a.id !== id);
+      await apiUpdateDoc(`siteDetails/${siteDetail.id}`, { attachments: updatedAttachments });
+      toast({ title: 'Attachment Removed' });
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Delete Failed',
+        description: err?.message || 'Could not remove attachment.',
+      });
+    }
   };
 
   const formatFileSize = (bytes: number) => {

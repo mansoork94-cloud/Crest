@@ -138,10 +138,18 @@ fun AttendanceScreen(
 ) {
     val context = LocalContext.current
     val today = remember { LocalDate.now().toString() }
-    val todayRecord = remember(attendances, today) {
-        attendances.firstOrNull { it.date == today }
+    val activeOpenRecord = remember(attendances) {
+        attendances
+            .filter { it.checkOutTime.isNullOrBlank() }
+            .maxByOrNull { it.checkInTime }
     }
-    val isCheckedIn = todayRecord != null && todayRecord.checkOutTime.isNullOrBlank()
+    val todayRecord = remember(attendances, today) {
+        attendances
+            .filter { it.date == today }
+            .maxByOrNull { it.checkInTime }
+    }
+    val displayRecord = activeOpenRecord ?: todayRecord
+    val isCheckedIn = activeOpenRecord != null
     var pendingAction by remember { mutableStateOf<String?>(null) }
     var subTab by remember { mutableIntStateOf(0) } // 0 = Check-In, 1 = Requests
 
@@ -168,7 +176,7 @@ fun AttendanceScreen(
         val loc = getBestLastKnownLocation(context)
         when (pendingAction) {
             "in" -> onCheckIn(loc?.latitude, loc?.longitude)
-            "out" -> todayRecord?.let { onCheckOut(it.id, loc?.latitude, loc?.longitude) }
+            "out" -> activeOpenRecord?.let { onCheckOut(it.id, loc?.latitude, loc?.longitude) }
         }
         pendingAction = null
     }
@@ -179,7 +187,7 @@ fun AttendanceScreen(
         if (hasFine || hasCoarse) {
             val loc = getBestLastKnownLocation(context)
             if (action == "in") onCheckIn(loc?.latitude, loc?.longitude)
-            else todayRecord?.let { onCheckOut(it.id, loc?.latitude, loc?.longitude) }
+            else activeOpenRecord?.let { onCheckOut(it.id, loc?.latitude, loc?.longitude) }
         } else {
             pendingAction = action
             permissionLauncher.launch(
@@ -250,7 +258,11 @@ fun AttendanceScreen(
                                 ) {
                                     Column {
                                         Text(
-                                            text = "TODAY • $today",
+                                            text = if (activeOpenRecord != null && activeOpenRecord.date != today) {
+                                                "ACTIVE SHIFT • ${activeOpenRecord.date}"
+                                            } else {
+                                                "TODAY • $today"
+                                            },
                                             color = Color.White.copy(alpha = 0.85f),
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold
@@ -262,10 +274,10 @@ fun AttendanceScreen(
                                             fontSize = 20.sp,
                                             fontWeight = FontWeight.ExtraBold
                                         )
-                                        if (todayRecord != null) {
+                                        if (displayRecord != null) {
                                             Text(
-                                                text = "In: ${formatIsoTime(todayRecord.checkInTime)}" +
-                                                    if (!todayRecord.checkOutTime.isNullOrBlank()) "  •  Out: ${formatIsoTime(todayRecord.checkOutTime)}" else "",
+                                                text = "In: ${formatIsoTime(displayRecord.checkInTime)}" +
+                                                    if (!displayRecord.checkOutTime.isNullOrBlank()) "  •  Out: ${formatIsoTime(displayRecord.checkOutTime)}" else "",
                                                 color = Color.White.copy(alpha = 0.9f),
                                                 fontSize = 12.sp
                                             )

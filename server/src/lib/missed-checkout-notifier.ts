@@ -2,6 +2,7 @@ import { db } from '@/lib/db';
 import { sendFcmPushToUser } from '@/lib/fcm';
 import { DataService } from '@/services/data-service';
 import { publishRealtimeEvent } from '@/lib/realtime-bus';
+import { getAttendancePolicy } from '@/lib/attendance-policy-server';
 
 const CHECK_INTERVAL_MS = 60_000;
 const REMINDER_TITLE = 'Missed Check-Out Reminder';
@@ -91,8 +92,14 @@ export async function checkAndNotifyMissedCheckouts(now = new Date()): Promise<n
     state.lastClearedDate = dubaiNow.dateStr;
   }
 
-  const dutyEndMinutes = DUTY_END_HOUR * 60 + DUTY_END_MINUTE;
-  const triggerMinutes = dutyEndMinutes + REMINDER_DELAY_MINUTES;
+  const policy = await getAttendancePolicy();
+  const [policyEndHour, policyEndMin] = String(policy.dutyEndTime || '18:00').split(':').map(Number);
+  const dutyEndHour = !Number.isNaN(policyEndHour) ? policyEndHour : DUTY_END_HOUR;
+  const dutyEndMinute = !Number.isNaN(policyEndMin) ? policyEndMin : DUTY_END_MINUTE;
+  const reminderDelayMinutes = policy.missedCheckoutReminderMinutes ?? REMINDER_DELAY_MINUTES;
+
+  const dutyEndMinutes = dutyEndHour * 60 + dutyEndMinute;
+  const triggerMinutes = dutyEndMinutes + reminderDelayMinutes;
   if (dubaiNow.minutesSinceMidnight < triggerMinutes) {
     return 0;
   }
@@ -168,7 +175,7 @@ export async function checkAndNotifyMissedCheckouts(now = new Date()): Promise<n
         .map((u) => u.id)
     );
     const alreadyNotifiedUserIds = new Set(existingTodayAlerts.map((n) => n.userId));
-    const dutyEndLabel = formatDutyEndLabel(DUTY_END_HOUR, DUTY_END_MINUTE);
+    const dutyEndLabel = formatDutyEndLabel(dutyEndHour, dutyEndMinute);
     const body = `Your duty time ended at ${dutyEndLabel} and you have not checked out yet. Please check out now or submit a Missed Check-Out request.`;
 
     for (const att of candidates) {

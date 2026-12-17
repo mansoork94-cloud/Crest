@@ -48,6 +48,24 @@ class CrestApiClient(context: Context) {
 
     fun hasSavedSession(): Boolean = !sessionCookie.isNullOrBlank()
 
+    fun getCachedActiveUser(): UserSession? {
+        val cookie = sessionCookie
+        if (cookie.isNullOrBlank()) return null
+        val accounts = getSavedAccounts()
+        val match = accounts.firstOrNull { it.uid == savedUserId }
+            ?: accounts.firstOrNull { it.sessionCookie == cookie }
+            ?: accounts.firstOrNull()
+            ?: return null
+        return UserSession(
+            uid = match.uid,
+            email = match.email,
+            displayName = match.displayName,
+            role = match.role,
+            status = "active",
+            photoURL = match.photoURL
+        )
+    }
+
     fun getSavedAccounts(): List<SavedAccount> {
         val raw = prefs.getString("saved_accounts_json", null) ?: return emptyList()
         return runCatching {
