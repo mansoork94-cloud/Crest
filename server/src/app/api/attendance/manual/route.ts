@@ -89,6 +89,7 @@ export async function POST(request: Request) {
     // Action 2: Manual Attendance Entry / Regularization by Admin/Manager
     const targetUserId = String(body.userId || '').trim();
     const date = String(body.date || '').trim();
+    const checkOutDate = String(body.checkOutDate || '').trim() || date;
     const checkInTimeRaw = body.checkInTime ? String(body.checkInTime).trim() : null;
     const checkOutTimeRaw = body.checkOutTime ? String(body.checkOutTime).trim() : null;
     const attendanceId = body.attendanceId ? String(body.attendanceId).trim() : null;
@@ -96,15 +97,24 @@ export async function POST(request: Request) {
 
     if (!targetUserId || !date || !checkInTimeRaw) {
       return NextResponse.json(
-        { error: 'Staff member, date, and check-in time are required.' },
+        { error: 'Staff member, check-in date, and check-in time are required.' },
         { status: 400 }
       );
     }
 
     const checkInIso = combineDateAndTimeIso(date, checkInTimeRaw);
-    const checkOutIso = checkOutTimeRaw ? combineDateAndTimeIso(date, checkOutTimeRaw) : null;
+    const checkOutIso = checkOutTimeRaw ? combineDateAndTimeIso(checkOutDate, checkOutTimeRaw) : null;
     if (!checkInIso) {
-      return NextResponse.json({ error: 'Invalid check-in time format.' }, { status: 400 });
+      return NextResponse.json({ error: 'Invalid check-in date or time format.' }, { status: 400 });
+    }
+    if (checkOutTimeRaw && !checkOutIso) {
+      return NextResponse.json({ error: 'Invalid check-out date or time format.' }, { status: 400 });
+    }
+    if (checkOutIso && new Date(checkOutIso).getTime() < new Date(checkInIso).getTime()) {
+      return NextResponse.json(
+        { error: 'Check-out date & time cannot be earlier than check-in date & time.' },
+        { status: 400 }
+      );
     }
 
     let record;
@@ -130,7 +140,12 @@ export async function POST(request: Request) {
 
     if (notifyStaff && targetUserId !== user.id) {
       const title = 'Attendance Updated by Admin';
-      const notifBody = `Your attendance for ${date} was ${attendanceId ? 'updated' : 'recorded'} (${checkInTimeRaw}${checkOutTimeRaw ? ` - ${checkOutTimeRaw}` : ''}) by ${actorName}.`;
+      const outDisplay = checkOutTimeRaw
+        ? checkOutDate !== date
+          ? `${checkOutDate} ${checkOutTimeRaw}`
+          : checkOutTimeRaw
+        : '';
+      const notifBody = `Your attendance for ${date} was ${attendanceId ? 'updated' : 'recorded'} (${checkInTimeRaw}${outDisplay ? ` - ${outDisplay}` : ''}) by ${actorName}.`;
       const url = '/attendance';
       try {
         await db.appNotification.create({

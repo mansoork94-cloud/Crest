@@ -243,6 +243,7 @@ function AttendancePageInner() {
   const [showManualModal, setShowManualModal] = useState(false);
   const [manualUserId, setManualUserId] = useState('');
   const [manualDate, setManualDate] = useState(todayStr);
+  const [manualCheckOutDate, setManualCheckOutDate] = useState(todayStr);
   const [manualTimeIn, setManualTimeIn] = useState('09:00');
   const [manualTimeOut, setManualTimeOut] = useState('');
   const [manualAttId, setManualAttId] = useState<string | null>(null);
@@ -650,8 +651,21 @@ function AttendancePageInner() {
 
   const handleSaveManualPunch = async () => {
     if (!manualUserId || !manualDate || !manualTimeIn) {
-      toast({ variant: 'destructive', title: 'Missing Fields', description: 'Select staff, date, and check-in time.' });
+      toast({ variant: 'destructive', title: 'Missing Fields', description: 'Select staff, check-in date, and check-in time.' });
       return;
+    }
+    const effectiveCheckOutDate = manualCheckOutDate || manualDate;
+    if (manualTimeOut) {
+      const inMs = new Date(`${manualDate}T${manualTimeIn}`).getTime();
+      const outMs = new Date(`${effectiveCheckOutDate}T${manualTimeOut}`).getTime();
+      if (!isNaN(inMs) && !isNaN(outMs) && outMs < inMs) {
+        toast({
+          variant: 'destructive',
+          title: 'Invalid Check-Out',
+          description: 'Check-out date & time cannot be earlier than check-in date & time.',
+        });
+        return;
+      }
     }
     setIsSavingManual(true);
     try {
@@ -663,6 +677,7 @@ function AttendancePageInner() {
           attendanceId: manualAttId,
           userId: manualUserId,
           date: manualDate,
+          checkOutDate: manualTimeOut ? effectiveCheckOutDate : null,
           checkInTime: manualTimeIn,
           checkOutTime: manualTimeOut || null,
           notifyStaff: true,
@@ -1004,6 +1019,7 @@ function AttendancePageInner() {
               onClick={() => {
                 setManualAttId(null);
                 setManualDate(todayStr);
+                setManualCheckOutDate(todayStr);
                 setManualTimeIn('09:00');
                 setManualTimeOut('');
                 setShowManualModal(true);
@@ -1275,9 +1291,12 @@ function AttendancePageInner() {
                                   variant="ghost"
                                   className="h-7 text-xs"
                                   onClick={() => {
+                                    const inDate = att.checkInTime ? format(new Date(att.checkInTime), 'yyyy-MM-dd') : att.date;
+                                    const outDate = att.checkOutTime ? format(new Date(att.checkOutTime), 'yyyy-MM-dd') : inDate;
                                     setManualAttId(att.id);
                                     setManualUserId(att.userId);
-                                    setManualDate(att.date);
+                                    setManualDate(inDate);
+                                    setManualCheckOutDate(outDate);
                                     setManualTimeIn(format(new Date(att.checkInTime), 'HH:mm'));
                                     setManualTimeOut(
                                       att.checkOutTime ? format(new Date(att.checkOutTime), 'HH:mm') : ''
@@ -1403,6 +1422,7 @@ function AttendancePageInner() {
                               setManualAttId(null);
                               setManualUserId(u.uid);
                               setManualDate(todayStr);
+                              setManualCheckOutDate(todayStr);
                               setManualTimeIn('09:00');
                               setManualTimeOut('');
                               setShowManualModal(true);
@@ -1828,9 +1848,12 @@ function AttendancePageInner() {
                               className="h-7 px-2 text-xs"
                               title="Edit attendance log"
                               onClick={() => {
+                                const inDate = att.checkInTime ? format(new Date(att.checkInTime), 'yyyy-MM-dd') : att.date;
+                                const outDate = att.checkOutTime ? format(new Date(att.checkOutTime), 'yyyy-MM-dd') : inDate;
                                 setManualAttId(att.id);
                                 setManualUserId(att.userId);
-                                setManualDate(att.date);
+                                setManualDate(inDate);
+                                setManualCheckOutDate(outDate);
                                 setManualTimeIn(format(new Date(att.checkInTime), 'HH:mm'));
                                 setManualTimeOut(att.checkOutTime ? format(new Date(att.checkOutTime), 'HH:mm') : '');
                                 setShowManualModal(true);
@@ -2325,20 +2348,60 @@ function AttendancePageInner() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-1.5">
-              <Label>Date</Label>
-              <Input type="date" value={manualDate} onChange={(e) => setManualDate(e.target.value)} />
-            </div>
             <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label>Check-In Date</Label>
+                <Input
+                  type="date"
+                  value={manualDate}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setManualDate(next);
+                    if (!manualCheckOutDate || manualCheckOutDate === manualDate || manualCheckOutDate < next) {
+                      setManualCheckOutDate(next);
+                    }
+                  }}
+                />
+              </div>
               <div className="space-y-1.5">
                 <Label>Check-In Time</Label>
                 <Input type="time" value={manualTimeIn} onChange={(e) => setManualTimeIn(e.target.value)} />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label>Check-Out Date</Label>
+                <Input
+                  type="date"
+                  value={manualCheckOutDate}
+                  min={manualDate || undefined}
+                  onChange={(e) => setManualCheckOutDate(e.target.value)}
+                />
               </div>
               <div className="space-y-1.5">
                 <Label>Check-Out Time (Optional)</Label>
                 <Input type="time" value={manualTimeOut} onChange={(e) => setManualTimeOut(e.target.value)} />
               </div>
             </div>
+            {manualDate && manualTimeIn && manualTimeOut && (() => {
+              const inMs = new Date(`${manualDate}T${manualTimeIn}`).getTime();
+              const outMs = new Date(`${manualCheckOutDate || manualDate}T${manualTimeOut}`).getTime();
+              if (isNaN(inMs) || isNaN(outMs)) return null;
+              const diffMs = outMs - inMs;
+              if (diffMs < 0) {
+                return (
+                  <p className="text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-3 py-1.5">
+                    Check-out is earlier than check-in — select the next day for overnight shifts.
+                  </p>
+                );
+              }
+              return (
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#edf6f0] text-[#1d442d] text-xs font-semibold">
+                  <Clock className="h-3.5 w-3.5 text-[#2e5b3e]" />
+                  Duration: {formatDurationMs(diffMs)}
+                </div>
+              );
+            })()}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowManualModal(false)}>
