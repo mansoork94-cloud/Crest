@@ -71,6 +71,13 @@ import {
   UserX,
 } from 'lucide-react';
 import { PageHeroBanner } from '@/components/layout/page-hero-banner';
+import {
+  DEFAULT_USER_NOTIFICATION_PREFS,
+  getUserNotificationPreferences,
+  mergeUserNotificationPreferencesIntoDashboardSettings,
+  type UserNotificationPreferences,
+} from '@/lib/user-notification-prefs';
+import { UserNotificationSwitches } from '@/components/users/user-notification-controls';
 
 const ROLES: UserRole[] = [
   'admin',
@@ -170,6 +177,7 @@ export default function EditUserPage() {
   const [dutyStatus, setDutyStatus] = useState<UserDutyStatus>('on-duty');
   const [clientIds, setClientIds] = useState<string[]>([]);
   const [projectIds, setProjectIds] = useState<string[]>([]);
+  const [notifPrefs, setNotifPrefs] = useState<UserNotificationPreferences>(DEFAULT_USER_NOTIFICATION_PREFS);
 
   const [isSaving, setIsSaving] = useState(false);
   const [isSendingTest, setIsSendingTest] = useState(false);
@@ -216,6 +224,7 @@ export default function EditUserPage() {
     setProjectIds(parseStringArray(userToEdit.projectIds));
     const parsedClients = parseStringArray(userToEdit.clientIds);
     setClientIds(parsedClients.length > 0 ? parsedClients : userToEdit.clientId ? [userToEdit.clientId] : []);
+    setNotifPrefs(getUserNotificationPreferences((userToEdit as any).dashboardSettings, userToEdit.role));
   }, [userToEdit]);
 
   const isDirty = useMemo(() => {
@@ -390,6 +399,11 @@ export default function EditUserPage() {
         clientId: role === 'client' ? clientIds[0] || '' : '',
         clientIds: role === 'client' ? clientIds : [],
         projectIds: role === 'client' ? projectIds : [],
+        dashboardSettings: mergeUserNotificationPreferencesIntoDashboardSettings(
+          (userToEdit as any).dashboardSettings,
+          notifPrefs,
+          role
+        ),
         updatedAt: new Date().toISOString(),
       });
 
@@ -621,6 +635,13 @@ export default function EditUserPage() {
               >
                 <KeyRound className="h-3.5 w-3.5" />
                 Password &amp; Offboarding
+              </TabsTrigger>
+              <TabsTrigger
+                value="notifications"
+                className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 py-2 gap-1.5 transition-all"
+              >
+                <BellRing className="h-3.5 w-3.5" />
+                Notifications
               </TabsTrigger>
             </TabsList>
           </CardHeader>
@@ -1006,6 +1027,19 @@ export default function EditUserPage() {
                 </Button>
               </div>
             </div>
+          </TabsContent>
+
+          {/* TAB 5: NOTIFICATION CONTROLS */}
+          <TabsContent value="notifications" className="p-5 sm:p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+              <div>
+                <h3 className="text-sm font-bold text-gray-900">User Notification Controls</h3>
+                <p className="text-xs text-gray-500">
+                  Enable or mute specific FCM push and system alert categories for {displayName}. Click &quot;Save User Changes&quot; to apply.
+                </p>
+              </div>
+            </div>
+            <UserNotificationSwitches prefs={notifPrefs} onChange={setNotifPrefs} userRole={role} />
           </TabsContent>
         </Tabs>
       </Card>

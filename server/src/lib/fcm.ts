@@ -4,6 +4,7 @@ import { initializeApp, getApps, deleteApp, cert } from 'firebase-admin/app';
 import { getMessaging } from 'firebase-admin/messaging';
 import { db } from '@/lib/db';
 import { DataService } from '@/services/data-service';
+import { shouldSendNotificationToUser } from '@/lib/user-notification-prefs';
 
 function findServiceAccountPath(): string | null {
   const cwd = process.cwd();
@@ -239,8 +240,13 @@ export async function sendFcmPushToUser(
   try {
     const user = await db.user.findUnique({
       where: { id: userId },
-      select: { fcmToken: true, displayName: true, email: true },
+      select: { fcmToken: true, displayName: true, email: true, role: true, dashboardSettings: true },
     });
+
+    if (!shouldSendNotificationToUser(user?.dashboardSettings, title, url, undefined, user?.role)) {
+      console.log(`[FCM] Skipped push for user ${userId} (disabled by user notification settings)`);
+      return;
+    }
 
     const tokens = parseStoredPushTokens(user?.fcmToken).filter(
       (t) => !t.startsWith('ExponentPushToken[') && !t.startsWith('ExpoPushToken[')

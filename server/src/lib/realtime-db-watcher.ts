@@ -33,6 +33,18 @@ const FINGERPRINT_SQL = `
   SELECT 'handovers' AS col, CONCAT(COUNT(*), ':', COALESCE(MAX(requestedAt), ''), ':', COALESCE(SUM(LENGTH(COALESCE(status, ''))), 0)) AS fp FROM \`ProjectHandover\`
   UNION ALL
   SELECT 'generalTools' AS col, CONCAT(COUNT(*), ':', COALESCE(MAX(createdAt), ''), ':', COALESCE(SUM(LENGTH(COALESCE(status, '')) + LENGTH(COALESCE(assignedToUid, ''))), 0)) AS fp FROM \`GeneralTool\`
+  UNION ALL
+  SELECT 'siteDetails' AS col, CONCAT(COUNT(*), ':', COALESCE(MAX(createdAt), ''), ':', COALESCE(SUM(LENGTH(COALESCE(attachments, '')) + LENGTH(COALESCE(verificationStatus, ''))), 0)) AS fp FROM \`SiteDetail\`
+  UNION ALL
+  SELECT 'nvrs' AS col, CONCAT(COUNT(*), ':', COALESCE(MAX(createdAt), '')) AS fp FROM \`NVR\`
+  UNION ALL
+  SELECT 'cameras' AS col, CONCAT(COUNT(*), ':', COALESCE(MAX(createdAt), '')) AS fp FROM \`Camera\`
+  UNION ALL
+  SELECT 'otherDevices' AS col, CONCAT(COUNT(*), ':', COALESCE(MAX(createdAt), '')) AS fp FROM \`OtherDevice\`
+  UNION ALL
+  SELECT 'clients' AS col, CONCAT(COUNT(*), ':', COALESCE(MAX(createdAt), '')) AS fp FROM \`Client\`
+  UNION ALL
+  SELECT 'appointments' AS col, CONCAT(COUNT(*), ':', COALESCE(MAX(createdAt), '')) AS fp FROM \`Appointment\`
 `;
 
 interface WatcherState {

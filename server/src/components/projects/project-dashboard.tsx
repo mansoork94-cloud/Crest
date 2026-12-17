@@ -33,6 +33,7 @@ import ProjectMembers from './project-members';
 import Link from 'next/link';
 import GroupTaskHistory from './group-task-history';
 import HandoverDialog from './handover-dialog';
+import { DailyTaskEntryDialog } from './daily-task-entry-dialog';
 import { collection, query, where } from 'firebase/firestore';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -76,6 +77,7 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
   const { profile } = useAuth();
   const { toast } = useToast();
   const [showHandoverDialog, setShowHandoverDialog] = useState(false);
+  const [showDailyTaskDialog, setShowDailyTaskDialog] = useState(false);
   const [siteToDelete, setSiteToDelete] = useState<ProjectSite | null>(null);
   const [isDeletingSite, setIsDeletingSite] = useState(false);
   const firestore = useFirestore();
@@ -243,15 +245,14 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
             )}
             {!project.allowMultipleSites && canLogDailyTasks && (
               <Button
-                asChild
+                type="button"
                 size="sm"
                 disabled={isHandoverAccepted}
+                onClick={() => setShowDailyTaskDialog(true)}
                 className="rounded-xl px-4 h-9 text-xs font-bold bg-white text-[#1d442d] hover:bg-emerald-50 shadow-xs"
               >
-                <Link href={`/projects/${project.id}/group-tasks`}>
-                  <Plus className="mr-1.5 h-3.5 w-3.5" />
-                  Daily Task
-                </Link>
+                <Plus className="mr-1.5 h-3.5 w-3.5" />
+                Daily Task
               </Button>
             )}
           </>
@@ -337,7 +338,8 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
                     const allSiteTasks = siteScopes.flatMap(ws => (ws && Array.isArray(ws.tasks)) ? ws.tasks : []);
                     const siteTotalQty = allSiteTasks.reduce((acc, t) => acc + (t?.quantity || 0), 0);
                     const siteDoneQty = allSiteTasks.reduce((acc, t) => acc + (t?.quantityDone || 0), 0);
-                    const siteProgress = siteTotalQty > 0 ? Math.round((siteDoneQty / siteTotalQty) * 100) : (allSiteTasks.length > 0 && allSiteTasks.every(t => t?.status === 'Done') ? 100 : 0);
+                    const rawSiteProgress = siteTotalQty > 0 ? (siteDoneQty / siteTotalQty) * 100 : (allSiteTasks.length > 0 && allSiteTasks.every(t => t?.status === 'Done') ? 100 : 0);
+                    const siteProgress = rawSiteProgress >= 100 ? 100 : Math.min(99, Math.floor(rawSiteProgress));
 
                     return (
                       <Card key={site.id} className="hover:border-primary/40 transition-all cursor-pointer group shadow-sm bg-card relative overflow-hidden rounded-2xl">
@@ -415,7 +417,10 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
               </div>
             )}
 
-            <GroupTaskHistory project={project} />
+            <GroupTaskHistory
+              project={project}
+              onAddDailyTask={!project.allowMultipleSites && canLogDailyTasks && !isHandoverAccepted ? () => setShowDailyTaskDialog(true) : undefined}
+            />
           </div>
 
           {/* Right Sidebar: Project Team */}
@@ -466,6 +471,16 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      <DailyTaskEntryDialog
+        open={showDailyTaskDialog}
+        onOpenChange={setShowDailyTaskDialog}
+        project={project}
+        title="Daily Task Entry"
+        subtitle={project.name}
+        onSave={async (updatedProject) => {
+          await updateProject(updatedProject);
+        }}
+      />
     </div>
   );
 }

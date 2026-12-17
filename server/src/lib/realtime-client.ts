@@ -37,11 +37,23 @@ const COLLECTION_ALIASES: Record<string, string> = {
   announcement: 'announcement',
   payroll: 'payroll',
   zkteco: 'zkteco',
+  nvr: 'nvr',
+  nvrs: 'nvr',
+  camera: 'camera',
+  cameras: 'camera',
+  otherdevice: 'otherdevice',
+  otherdevices: 'otherdevice',
+  overtimerecord: 'overtimerecord',
+  attendancesetting: 'attendancesetting',
 };
 
 export function normalizeRealtimeCollection(name?: string | null): string {
   if (!name) return '';
-  const seg = String(name).trim().toLowerCase().replace(/^\/+/, '').split('/')[0] || '';
+  const segs = String(name).trim().toLowerCase().replace(/^\/+/, '').split('/').filter(Boolean);
+  if (segs.length === 0) return '';
+  // For subcollections like siteDetails/{id}/nvrs or siteDetails/{id}/nvrs/{nvrId},
+  // use the subcollection segment (index 2) rather than collapsing everything to 'sitedetail'.
+  const seg = segs.length >= 3 ? segs[2] : segs[0];
   const compact = seg.replace(/[-_]/g, '');
   const singular = compact.endsWith('ies')
     ? `${compact.slice(0, -3)}y`
@@ -62,7 +74,10 @@ const globalForClientRealtime = globalThis as typeof globalThis & {
   __crestRealtimeEventSource?: EventSource | null;
   __crestRealtimeChannel?: BroadcastChannel | null;
   __crestRealtimeReconnectTimer?: ReturnType<typeof setTimeout> | null;
+  __crestRealtimeWatchdogTimer?: ReturnType<typeof setInterval> | null;
   __crestRealtimeHadDrop?: boolean;
+  __crestRealtimeLastEventAt?: number;
+  __crestRealtimeLastFocusRefreshAt?: number;
   __crestLocalMutationTimestamps?: Map<string, number>;
 };
 
@@ -139,13 +154,19 @@ function openEventSource(): void {
     globalForClientRealtime.__crestRealtimeEventSource = es;
 
     es.addEventListener('connected', () => {
+      globalForClientRealtime.__crestRealtimeLastEventAt = Date.now();
       if (globalForClientRealtime.__crestRealtimeHadDrop) {
         globalForClientRealtime.__crestRealtimeHadDrop = false;
         window.dispatchEvent(new CustomEvent('db-realtime-refresh'));
       }
     });
 
+    es.addEventListener('ping', () => {
+      globalForClientRealtime.__crestRealtimeLastEventAt = Date.now();
+    });
+
     es.addEventListener('db-change', (ev) => {
+      globalForClientRealtime.__crestRealtimeLastEventAt = Date.now();
       try {
         const detail = JSON.parse((ev as MessageEvent).data) as RealtimeClientEvent;
         if (detail?.collection) {
@@ -197,17 +218,48 @@ export function ensureRealtimeConnection(): void {
       }
     }
 
-    // Only reconnect & catch up on visibility return if SSE actually dropped/closed
+    const triggerFocusRefresh = () => {
+      const now = Date.now();
+      const last = globalForClientRealtime.__crestRealtimeLastFocusRefreshAt || 0;
+      if (now - last < 4_000) return;
+      globalForClientRealtime.__crestRealtimeLastFocusRefreshAt = now;
+      const es = globalForClientRealtime.__crestRealtimeEventSource;
+      if (!es || es.readyState !== EventSource.OPEN) {
+        globalForClientRealtime.__crestRealtimeHadDrop = true;
+        closeRealtimeConnection();
+        openEventSource();
+      }
+      window.dispatchEvent(new CustomEvent('db-realtime-refresh'));
+    };
+
+    // Always catch up when returning to the tab or window focus
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
+        triggerFocusRefresh();
+      }
+    });
+
+    window.addEventListener('focus', () => {
+      if (document.visibilityState === 'visible') {
+        triggerFocusRefresh();
+      }
+    });
+
+    // Proxy-safe watchdog: if SSE silently stalls or closes while tab is active, reconnect & refresh
+    if (!globalForClientRealtime.__crestRealtimeWatchdogTimer) {
+      globalForClientRealtime.__crestRealtimeWatchdogTimer = setInterval(() => {
+        if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
         const es = globalForClientRealtime.__crestRealtimeEventSource;
-        if (!es || es.readyState !== EventSource.OPEN) {
+        const lastEv = globalForClientRealtime.__crestRealtimeLastEventAt || 0;
+        const stalled = lastEv > 0 && Date.now() - lastEv > 30_000;
+        if (!es || es.readyState !== EventSource.OPEN || stalled) {
           globalForClientRealtime.__crestRealtimeHadDrop = true;
           closeRealtimeConnection();
           openEventSource();
+          window.dispatchEvent(new CustomEvent('db-realtime-refresh'));
         }
-      }
-    });
+      }, 15_000);
+    }
 
     window.addEventListener('online', () => {
       globalForClientRealtime.__crestRealtimeHadDrop = true;

@@ -9,7 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button, buttonVariants } from '@/components/ui/button';
 import Link from 'next/link';
-import { ArrowLeft, Edit, MapPin, Plus, PlusCircle, Search, Trash2, X, Columns, ArrowUp, ArrowDown, Upload, CheckCircle2, CircleAlert, HardDrive, Video, Package, Lock, Eye, Paperclip, Wifi, Ban, FolderKanban, Building2, Compass, Layers, ShieldCheck, Filter } from 'lucide-react';
+import { ArrowLeft, Edit, MapPin, Plus, PlusCircle, Search, Trash2, X, Columns, ArrowUp, ArrowDown, Upload, Download, Loader2, CheckCircle2, CircleAlert, HardDrive, Video, Package, Lock, Eye, Paperclip, Wifi, Ban, FolderKanban, Building2, Compass, Layers, ShieldCheck, Filter } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import {
   AlertDialog,
@@ -21,7 +21,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { useState, useEffect, useMemo, useCallback, Suspense } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef, Suspense } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -31,7 +31,6 @@ import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuIte
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import SiteAttachments from '@/components/site-details/site-attachments';
-import { SiteDetailsImportDialog } from '@/components/site-details/site-details-import-dialog';
 import { AddNvrDialog } from '@/components/site-details/add-nvr-dialog';
 import { AddCameraDialog } from '@/components/site-details/add-camera-dialog';
 import { AddOtherDeviceDialog } from '@/components/site-details/add-other-device-dialog';
@@ -441,10 +440,152 @@ function SiteDetailContent() {
     const areOtherDevicesIndeterminate = numSelectedOtherDevices > 0 && !allOtherDevicesSelected;
 
     const isVerified = siteDetail?.verificationStatus === 'Verified';
-    const [showImportDialog, setShowImportDialog] = useState(false);
     const [showAddNvrDialog, setShowAddNvrDialog] = useState(false);
+    const [editingNvr, setEditingNvr] = useState<NVR | null>(null);
     const [showAddCameraDialog, setShowAddCameraDialog] = useState(false);
+    const [editingCamera, setEditingCamera] = useState<Camera | null>(null);
     const [addDeviceMode, setAddDeviceMode] = useState<'network' | 'other' | null>(null);
+    const [editingDevice, setEditingDevice] = useState<OtherDevice | null>(null);
+    const [importingMode, setImportingMode] = useState<'nvrs' | 'cameras' | null>(null);
+    const nvrExcelInputRef = useRef<HTMLInputElement | null>(null);
+    const cameraExcelInputRef = useRef<HTMLInputElement | null>(null);
+
+    const handleDirectExcelImport = async (
+        mode: 'nvrs' | 'cameras',
+        e: React.ChangeEvent<HTMLInputElement>
+    ) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        if (!/\.(xlsx|xls)$/i.test(file.name)) {
+            toast({
+                variant: 'destructive',
+                title: 'Excel File Required',
+                description: 'Only Excel files (.xlsx or .xls) are supported. Use Download Template first if needed.',
+            });
+            e.target.value = '';
+            return;
+        }
+
+        setImportingMode(mode);
+        try {
+            const fd = new FormData();
+            fd.append('file', file);
+            fd.append('mode', mode);
+
+            const parseRes = await fetch('/api/site-details/import', {
+                method: 'POST',
+                body: fd,
+            });
+            const parseJson = await parseRes.json().catch(() => ({}));
+            if (!parseRes.ok) {
+                throw new Error(parseJson?.error || 'Could not parse the selected Excel file.');
+            }
+
+            const parsedItems = mode === 'nvrs'
+                ? (Array.isArray(parseJson?.nvrs) ? parseJson.nvrs : [])
+                : (Array.isArray(parseJson?.cameras) ? parseJson.cameras : []);
+
+            if (parsedItems.length === 0) {
+                toast({
+                    variant: 'destructive',
+                    title: mode === 'nvrs' ? 'No NVRs Found' : 'No Cameras Found',
+                    description:
+                        mode === 'nvrs'
+                            ? 'No NVR rows detected in this Excel file. Please use the NVR Excel template.'
+                            : 'No camera rows detected in this Excel file. Please use the Camera Excel template.',
+                });
+                return;
+            }
+
+            const commitRes = await fetch('/api/site-details/import', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    action: 'commit',
+                    targetSiteDetailId: siteDetailId,
+                    sites: [
+                        {
+                            name: siteDetail?.name || 'Site',
+                            clientName: siteDetail?.clientName || '',
+                            nvrs: mode === 'nvrs' ? parsedItems : [],
+                            cameras: mode === 'cameras' ? parsedItems : [],
+                            otherDevices: [],
+                        },
+                    ],
+                }),
+            });
+            const commitJson = await commitRes.json().catch(() => ({}));
+            if (!commitRes.ok) {
+                throw new Error(commitJson?.error || `Failed to import ${mode}.`);
+            }
+
+            const importedCount =
+                mode === 'nvrs'
+                    ? (commitJson?.importedNvrs ?? parsedItems.length)
+                    : (commitJson?.importedCameras ?? parsedItems.length);
+            const skippedCount = Math.max(0, parsedItems.length - importedCount);
+
+            if (typeof window !== 'undefined') {
+                window.dispatchEvent(
+                    new CustomEvent('db-mutation', {
+                        detail: { path: `siteDetails/${siteDetailId}/${mode}`, action: 'add' },
+                    })
+                );
+                window.dispatchEvent(
+                    new CustomEvent('db-mutation', {
+                        detail: { path: `siteDetails/${siteDetailId}`, action: 'update' },
+                    })
+                );
+            }
+
+            if (importedCount === 0) {
+                toast({
+                    variant: 'destructive',
+                    title: 'Import Skipped',
+                    description: `All ${parsedItems.length} ${mode === 'nvrs' ? 'NVR' : 'camera'}(s) in ${file.name} already exist at this site.`,
+                });
+            } else {
+                const label = mode === 'nvrs' ? 'NVR' : 'camera';
+                const skippedNote = skippedCount > 0 ? ` (${skippedCount} duplicate${skippedCount === 1 ? '' : 's'} skipped)` : '';
+                toast({
+                    title: mode === 'nvrs' ? 'NVRs Imported' : 'Cameras Imported',
+                    description: `Imported ${importedCount} ${label}${importedCount === 1 ? '' : 's'} from ${file.name}${skippedNote}.`,
+                });
+            }
+        } catch (err: any) {
+            toast({
+                variant: 'destructive',
+                title: 'Excel Import Failed',
+                description: err?.message || 'Could not import Excel file.',
+            });
+        } finally {
+            setImportingMode(null);
+            e.target.value = '';
+        }
+    };
+
+    const handleDownloadExcelTemplate = async (template: 'nvrs-xlsx' | 'cameras-xlsx', filename: string) => {
+        try {
+            const res = await fetch(`/api/site-details/import?template=${template}`);
+            if (!res.ok) throw new Error('Failed to download Excel template');
+            const blob = await res.blob();
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+        } catch (err: any) {
+            toast({
+                variant: 'destructive',
+                title: 'Template Download Failed',
+                description: err?.message || 'Could not download Excel template.',
+            });
+        }
+    };
 
     if (isSiteDetailLoading) {
         return (
@@ -477,15 +618,6 @@ function SiteDetailContent() {
                         >
                             <ArrowLeft className="h-3.5 w-3.5" />
                             Back
-                        </Button>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => setShowImportDialog(true)}
-                            className="bg-white/10 hover:bg-white/20 text-white border-white/20 rounded-xl h-9 px-3.5 text-xs font-bold gap-1.5"
-                        >
-                            <Upload className="h-3.5 w-3.5" />
-                            Import Word / Excel
                         </Button>
                         <Button asChild className="bg-white text-[#1d442d] hover:bg-emerald-50 rounded-xl h-9 px-4 text-xs font-bold shadow-xs transition-all">
                             <Link href={`/site-details/${siteDetail.id}/edit`}>
@@ -649,15 +781,39 @@ function SiteDetailContent() {
                             {!isVerified && (
                                 <div className="flex items-center gap-2 self-end sm:self-auto">
                                     {activeTab === 'nvrs' && (
-                                        <div className="flex items-center gap-2">
-                                            <Button asChild variant="outline" className="h-8 text-xs font-semibold border-gray-200 hover:bg-emerald-50 rounded-lg">
-                                                <Link href={`/site-details/${siteDetailId}/nvrs/import`}>
-                                                    <Upload className="mr-1.5 h-3.5 w-3.5 text-[#52ab76]" /> Import Word / Excel
-                                                </Link>
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <input
+                                                ref={nvrExcelInputRef}
+                                                type="file"
+                                                accept=".xlsx,.xls"
+                                                onChange={(e) => handleDirectExcelImport('nvrs', e)}
+                                                className="hidden"
+                                            />
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                onClick={() => handleDownloadExcelTemplate('nvrs-xlsx', 'crest-nvrs-template.xlsx')}
+                                                className="h-8 text-xs font-semibold border-gray-200 hover:bg-emerald-50 hover:text-[#1d442d] rounded-lg"
+                                            >
+                                                <Download className="mr-1.5 h-3.5 w-3.5 text-[#52ab76]" /> Download Template
                                             </Button>
                                             <Button
                                                 type="button"
-                                                onClick={() => setShowAddNvrDialog(true)}
+                                                variant="outline"
+                                                disabled={importingMode !== null}
+                                                onClick={() => nvrExcelInputRef.current?.click()}
+                                                className="h-8 text-xs font-semibold border-gray-200 hover:bg-emerald-50 hover:text-[#1d442d] rounded-lg"
+                                            >
+                                                {importingMode === 'nvrs' ? (
+                                                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin text-[#52ab76]" />
+                                                ) : (
+                                                    <Upload className="mr-1.5 h-3.5 w-3.5 text-[#52ab76]" />
+                                                )}
+                                                {importingMode === 'nvrs' ? 'Importing...' : 'Import Excel'}
+                                            </Button>
+                                            <Button
+                                                type="button"
+                                                onClick={() => { setEditingNvr(null); setShowAddNvrDialog(true); }}
                                                 className="bg-[#52ab76] hover:bg-[#439663] text-white rounded-lg h-8 px-3 text-xs font-semibold shadow-xs"
                                             >
                                                 <Plus className="mr-1.5 h-3.5 w-3.5" /> Add NVR
@@ -665,15 +821,39 @@ function SiteDetailContent() {
                                         </div>
                                     )}
                                     {activeTab === 'cameras' && (
-                                        <div className="flex items-center gap-2">
-                                            <Button asChild variant="outline" className="h-8 text-xs font-semibold border-gray-200 hover:bg-emerald-50 rounded-lg">
-                                                <Link href={`/site-details/${siteDetailId}/cameras/import`}>
-                                                    <Upload className="mr-1.5 h-3.5 w-3.5 text-[#52ab76]" /> Import Word / Excel
-                                                </Link>
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <input
+                                                ref={cameraExcelInputRef}
+                                                type="file"
+                                                accept=".xlsx,.xls"
+                                                onChange={(e) => handleDirectExcelImport('cameras', e)}
+                                                className="hidden"
+                                            />
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                onClick={() => handleDownloadExcelTemplate('cameras-xlsx', 'crest-cameras-template.xlsx')}
+                                                className="h-8 text-xs font-semibold border-gray-200 hover:bg-emerald-50 hover:text-[#1d442d] rounded-lg"
+                                            >
+                                                <Download className="mr-1.5 h-3.5 w-3.5 text-[#52ab76]" /> Download Template
                                             </Button>
                                             <Button
                                                 type="button"
-                                                onClick={() => setShowAddCameraDialog(true)}
+                                                variant="outline"
+                                                disabled={importingMode !== null}
+                                                onClick={() => cameraExcelInputRef.current?.click()}
+                                                className="h-8 text-xs font-semibold border-gray-200 hover:bg-emerald-50 hover:text-[#1d442d] rounded-lg"
+                                            >
+                                                {importingMode === 'cameras' ? (
+                                                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin text-[#52ab76]" />
+                                                ) : (
+                                                    <Upload className="mr-1.5 h-3.5 w-3.5 text-[#52ab76]" />
+                                                )}
+                                                {importingMode === 'cameras' ? 'Importing...' : 'Import Excel'}
+                                            </Button>
+                                            <Button
+                                                type="button"
+                                                onClick={() => { setEditingCamera(null); setShowAddCameraDialog(true); }}
                                                 className="bg-[#52ab76] hover:bg-[#439663] text-white rounded-lg h-8 px-3 text-xs font-semibold shadow-xs"
                                             >
                                                 <Plus className="mr-1.5 h-3.5 w-3.5" /> Add Camera
@@ -683,7 +863,7 @@ function SiteDetailContent() {
                                     {activeTab === 'network-devices' && (
                                         <Button
                                             type="button"
-                                            onClick={() => setAddDeviceMode('network')}
+                                            onClick={() => { setEditingDevice(null); setAddDeviceMode('network'); }}
                                             className="bg-[#52ab76] hover:bg-[#439663] text-white rounded-lg h-8 px-3 text-xs font-semibold shadow-xs"
                                         >
                                             <Plus className="mr-1.5 h-3.5 w-3.5" /> Add Network Device
@@ -692,7 +872,7 @@ function SiteDetailContent() {
                                     {activeTab === 'other-devices' && (
                                         <Button
                                             type="button"
-                                            onClick={() => setAddDeviceMode('other')}
+                                            onClick={() => { setEditingDevice(null); setAddDeviceMode('other'); }}
                                             className="bg-[#52ab76] hover:bg-[#439663] text-white rounded-lg h-8 px-3 text-xs font-semibold shadow-xs"
                                         >
                                             <Plus className="mr-1.5 h-3.5 w-3.5" /> Add Other Device
@@ -760,10 +940,15 @@ function SiteDetailContent() {
                                                     {nvrColumnVisibility.username && <TableCell className="py-3 text-xs text-gray-500">{nvr.username || 'N/A'}</TableCell>}
                                                     {nvrColumnVisibility.password && <TableCell className="py-3 text-xs text-gray-500">{nvr.password || 'N/A'}</TableCell>}
                                                     <TableCell className="py-3 text-right">
-                                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-gray-500 hover:text-[#52ab76] hover:bg-emerald-50 rounded-lg" asChild>
-                                                            <Link href={`/site-details/${siteDetailId}/nvrs/${nvr.id}/edit`}>
-                                                                {isVerified ? <Eye className="h-4 w-4" /> : <Edit className="h-4 w-4" />}
-                                                            </Link>
+                                                        <Button
+                                                            type="button"
+                                                            variant="ghost"
+                                                            size="icon"
+                                                            onClick={() => { setEditingNvr(nvr); setShowAddNvrDialog(true); }}
+                                                            title={isVerified ? 'View NVR' : 'Edit NVR'}
+                                                            className="h-8 w-8 text-gray-500 hover:text-[#52ab76] hover:bg-emerald-50 rounded-lg"
+                                                        >
+                                                            {isVerified ? <Eye className="h-4 w-4" /> : <Edit className="h-4 w-4" />}
                                                         </Button>
                                                     </TableCell>
                                                 </TableRow>
@@ -874,10 +1059,15 @@ function SiteDetailContent() {
                                                     {cameraColumnVisibility.username && <TableCell className="py-3 text-xs text-gray-500">{camera.username || 'N/A'}</TableCell>}
                                                     {cameraColumnVisibility.password && <TableCell className="py-3 text-xs text-gray-500">{camera.password || 'N/A'}</TableCell>}
                                                     <TableCell className="py-3 text-right">
-                                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-gray-500 hover:text-[#52ab76] hover:bg-emerald-50 rounded-lg" asChild>
-                                                            <Link href={`/site-details/${siteDetailId}/cameras/${camera.id}/edit`}>
-                                                                {isVerified ? <Eye className="h-4 w-4" /> : <Edit className="h-4 w-4" />}
-                                                            </Link>
+                                                        <Button
+                                                            type="button"
+                                                            variant="ghost"
+                                                            size="icon"
+                                                            onClick={() => { setEditingCamera(camera); setShowAddCameraDialog(true); }}
+                                                            title={isVerified ? 'View Camera' : 'Edit Camera'}
+                                                            className="h-8 w-8 text-gray-500 hover:text-[#52ab76] hover:bg-emerald-50 rounded-lg"
+                                                        >
+                                                            {isVerified ? <Eye className="h-4 w-4" /> : <Edit className="h-4 w-4" />}
                                                         </Button>
                                                     </TableCell>
                                                 </TableRow>
@@ -940,10 +1130,15 @@ function SiteDetailContent() {
                                                     {otherDeviceColumnVisibility.username && <TableCell className="py-3 text-xs text-gray-500">{device.username || 'N/A'}</TableCell>}
                                                     {otherDeviceColumnVisibility.password && <TableCell className="py-3 text-xs text-gray-500">{device.password || 'N/A'}</TableCell>}
                                                     <TableCell className="py-3 text-right">
-                                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-gray-500 hover:text-[#52ab76] hover:bg-emerald-50 rounded-lg" asChild>
-                                                            <Link href={`/site-details/${siteDetailId}/other-devices/${device.id}/edit`}>
-                                                                {isVerified ? <Eye className="h-4 w-4" /> : <Edit className="h-4 w-4" />}
-                                                            </Link>
+                                                        <Button
+                                                            type="button"
+                                                            variant="ghost"
+                                                            size="icon"
+                                                            onClick={() => { setEditingDevice(device); setAddDeviceMode('network'); }}
+                                                            title={isVerified ? 'View Network Device' : 'Edit Network Device'}
+                                                            className="h-8 w-8 text-gray-500 hover:text-[#52ab76] hover:bg-emerald-50 rounded-lg"
+                                                        >
+                                                            {isVerified ? <Eye className="h-4 w-4" /> : <Edit className="h-4 w-4" />}
                                                         </Button>
                                                     </TableCell>
                                                 </TableRow>
@@ -1006,10 +1201,15 @@ function SiteDetailContent() {
                                                     {otherDeviceColumnVisibility.username && <TableCell className="py-3 text-xs text-gray-500">{device.username || 'N/A'}</TableCell>}
                                                     {otherDeviceColumnVisibility.password && <TableCell className="py-3 text-xs text-gray-500">{device.password || 'N/A'}</TableCell>}
                                                     <TableCell className="py-3 text-right">
-                                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-gray-500 hover:text-[#52ab76] hover:bg-emerald-50 rounded-lg" asChild>
-                                                            <Link href={`/site-details/${siteDetailId}/other-devices/${device.id}/edit`}>
-                                                                {isVerified ? <Eye className="h-4 w-4" /> : <Edit className="h-4 w-4" />}
-                                                            </Link>
+                                                        <Button
+                                                            type="button"
+                                                            variant="ghost"
+                                                            size="icon"
+                                                            onClick={() => { setEditingDevice(device); setAddDeviceMode('other'); }}
+                                                            title={isVerified ? 'View Device' : 'Edit Device'}
+                                                            className="h-8 w-8 text-gray-500 hover:text-[#52ab76] hover:bg-emerald-50 rounded-lg"
+                                                        >
+                                                            {isVerified ? <Eye className="h-4 w-4" /> : <Edit className="h-4 w-4" />}
                                                         </Button>
                                                     </TableCell>
                                                 </TableRow>
@@ -1065,31 +1265,40 @@ function SiteDetailContent() {
                 </AlertDialogContent>
             </AlertDialog>
 
-            <SiteDetailsImportDialog
-                open={showImportDialog}
-                onOpenChange={setShowImportDialog}
-                targetSiteDetailId={siteDetail.id}
-                targetSiteName={siteDetail.name}
-                onImported={() => window.location.reload()}
-            />
-
             <AddNvrDialog
                 open={showAddNvrDialog}
-                onOpenChange={setShowAddNvrDialog}
+                onOpenChange={(open) => {
+                    setShowAddNvrDialog(open);
+                    if (!open) setEditingNvr(null);
+                }}
                 siteDetailId={siteDetailId}
+                editingNvr={editingNvr}
+                readOnly={isVerified}
             />
 
             <AddCameraDialog
                 open={showAddCameraDialog}
-                onOpenChange={setShowAddCameraDialog}
+                onOpenChange={(open) => {
+                    setShowAddCameraDialog(open);
+                    if (!open) setEditingCamera(null);
+                }}
                 siteDetailId={siteDetailId}
+                editingCamera={editingCamera}
+                readOnly={isVerified}
             />
 
             <AddOtherDeviceDialog
                 open={addDeviceMode !== null}
-                onOpenChange={(open) => { if (!open) setAddDeviceMode(null); }}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setAddDeviceMode(null);
+                        setEditingDevice(null);
+                    }
+                }}
                 siteDetailId={siteDetailId}
                 mode={addDeviceMode || 'other'}
+                editingDevice={editingDevice}
+                readOnly={isVerified}
             />
         </div>
     );

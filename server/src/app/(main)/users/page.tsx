@@ -42,8 +42,10 @@ import {
   Smartphone,
   Monitor,
   Globe,
-  Mail
+  Mail,
+  BellRing
 } from 'lucide-react';
+import { UserNotificationDialog } from '@/components/users/user-notification-controls';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useToast } from '@/hooks/use-toast';
@@ -119,6 +121,9 @@ export default function UsersPage() {
   const [emailTargetUser, setEmailTargetUser] = useState<UserProfile | null>(null);
   const [newUserEmail, setNewUserEmail] = useState('');
   const [isUpdatingEmail, setIsUpdatingEmail] = useState(false);
+
+  // Per-user Notification Controls modal state
+  const [notifTargetUser, setNotifTargetUser] = useState<UserProfile | null>(null);
 
   // Device & Login Activity state
   type DeviceLoginRecord = {
@@ -834,6 +839,15 @@ export default function UsersPage() {
                   <Button
                     variant="ghost"
                     size="icon"
+                    className="h-8 w-8 rounded-xl opacity-80 group-hover:opacity-100 hover:bg-purple-500/10 hover:text-purple-700 transition-all"
+                    onClick={() => setNotifTargetUser(user)}
+                    title="Notification Controls"
+                  >
+                    <BellRing className="h-3.5 w-3.5" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
                     className="h-8 w-8 rounded-xl opacity-80 group-hover:opacity-100 hover:bg-emerald-500/10 hover:text-emerald-700 transition-all"
                     onClick={() => openEmailDialog(user)}
                     title="Change Email"
@@ -1353,6 +1367,11 @@ export default function UsersPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <UserNotificationDialog
+        user={notifTargetUser}
+        onClose={() => setNotifTargetUser(null)}
+      />
 
       {/* Batch Delete Confirmation Dialog */}
       <AlertDialog open={showBatchDeleteConfirm} onOpenChange={setShowBatchDeleteConfirm}>

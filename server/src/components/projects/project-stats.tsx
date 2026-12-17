@@ -51,6 +51,11 @@ export default function ProjectStats({ project }: { project: Project }) {
     }
   }, [project.allowMultipleSites, project.projectSites, allTasks, totalTasks]);
 
+  const displayCompletionPercentage = useMemo(() => {
+    if (completionPercentage >= 100) return 100;
+    return Math.min(99, Math.floor(completionPercentage));
+  }, [completionPercentage]);
+
   const [overdueTasks, setOverdueTasks] = useState(0);
 
   useEffect(() => {
@@ -95,10 +100,10 @@ export default function ProjectStats({ project }: { project: Project }) {
           </div>
         </div>
         <div className="flex items-baseline justify-between gap-2">
-          <div className="text-lg font-bold font-headline leading-none">{completionPercentage.toFixed(0)}%</div>
+          <div className="text-lg font-bold font-headline leading-none">{displayCompletionPercentage}%</div>
           <span className="text-[9px] text-muted-foreground truncate">site completion</span>
         </div>
-        <Progress value={completionPercentage} className="mt-1.5 h-1 rounded-full" />
+        <Progress value={displayCompletionPercentage} className="mt-1.5 h-1 rounded-full" />
       </Card>
 
       {/* Quantity Progress */}

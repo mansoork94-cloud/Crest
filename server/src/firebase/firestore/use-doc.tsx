@@ -23,7 +23,7 @@ interface DocCacheEntry {
 
 const DOC_CACHE = new Map<string, DocCacheEntry>();
 const IN_FLIGHT_DOCS = new Map<string, Promise<WithId<any> | null>>();
-const DOC_CACHE_TTL_MS = 5_000;
+const DOC_CACHE_TTL_MS = 1_500;
 
 function extractDocPath(ref: any): string {
   if (!ref) return '';

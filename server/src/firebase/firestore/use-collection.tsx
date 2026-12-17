@@ -23,7 +23,7 @@ interface CacheEntry {
 
 const COLLECTION_CACHE = new Map<string, CacheEntry>();
 const IN_FLIGHT_COLLECTIONS = new Map<string, Promise<WithId<any>[]>>();
-const CACHE_TTL_MS = 5_000;
+const CACHE_TTL_MS = 1_500;
 
 function extractCollectionName(target: any): string {
   if (!target) return '';
@@ -218,11 +218,18 @@ export function useCollection<T = any>(
       const { path, action, data: mutData } = event.detail || {};
       if (!path || !collectionName) return;
 
-      const normPath = path.toLowerCase().replace(/^\//, '');
-      const normCol = collectionName.toLowerCase().replace(/^\//, '');
+      const normPath = path.toLowerCase().replace(/^\//, '').replace(/\/$/, '');
+      const normCol = collectionName.toLowerCase().replace(/^\//, '').replace(/\/$/, '');
+      const pSegs = normPath.split('/').filter(Boolean);
+      const cSegs = normCol.split('/').filter(Boolean);
 
-      if (matchesRealtimeCollection(normPath, normCol)) {
-        const pSegs = normPath.split('/').filter(Boolean);
+      // Exact subcollection matching (e.g. siteDetails/{id}/nvrs must not mutate siteDetails/{id}/cameras)
+      const isSubCol = cSegs.length >= 3;
+      const isMatch = isSubCol
+        ? normPath === normCol || normPath.startsWith(`${normCol}/`)
+        : pSegs.length <= 2 && matchesRealtimeCollection(normPath, normCol);
+
+      if (isMatch) {
         recordLocalMutation(collectionName);
         if (action === 'delete') {
           const deletedId = pSegs[pSegs.length - 1];

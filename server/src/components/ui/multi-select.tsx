@@ -128,7 +128,10 @@ function MultiSelect({
                     onSelect={() => {
                       handleToggle(option.value);
                     }}
-                    className="cursor-pointer flex items-center justify-between"
+                    className={cn(
+                      'cursor-pointer flex items-center justify-between',
+                      isSelected && 'bg-emerald-50 text-[#1d442d] font-medium dark:bg-emerald-950/50 dark:text-emerald-100'
+                    )}
                   >
                     <div className="flex items-center gap-2">
                       <Check

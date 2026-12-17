@@ -5,6 +5,7 @@ import { sendFcmPushToUser } from '@/lib/fcm';
 import { DataService } from '@/services/data-service';
 import { getRoleModulePermission, mergeWithDefaultMatrix } from '@/lib/permissions';
 import { publishRealtimeEvent } from '@/lib/realtime-bus';
+import { shouldSendNotificationToUser } from '@/lib/user-notification-prefs';
 
 const IGNORED_COLLECTIONS = new Set([
   'appnotifications',
@@ -282,7 +283,7 @@ export async function notifyAdminsOnUserModuleChange(params: {
     where: {
       status: { notIn: ['inactive', 'disabled'] },
     },
-    select: { id: true, role: true },
+    select: { id: true, role: true, dashboardSettings: true },
   });
 
   const isTroubleshooting = colKey === 'troubleshooting' || colKey === 'troubleshootings';
@@ -309,13 +310,21 @@ export async function notifyAdminsOnUserModuleChange(params: {
     targetIds = recipients
       .filter((u) => {
         if (u.id === actor.id) return false;
+        if (!shouldSendNotificationToUser(u.dashboardSettings, undefined, undefined, 'moduleUpdates', u.role)) {
+          return false;
+        }
         const perm = getRoleModulePermission(matrix, u.role, 'troubleshooting_alerts');
         return perm !== 'none';
       })
       .map((u) => u.id);
   } else {
     targetIds = recipients
-      .filter((u) => u.id !== actor.id && isAdminOrManagerRole(u.role))
+      .filter(
+        (u) =>
+          u.id !== actor.id &&
+          isAdminOrManagerRole(u.role) &&
+          shouldSendNotificationToUser(u.dashboardSettings, undefined, undefined, 'moduleUpdates', u.role)
+      )
       .map((u) => u.id);
   }
 
@@ -382,11 +391,13 @@ export async function notifyAdminsOnUserLogin(params: {
         role: { in: ['admin', 'administrator', 'manager'] },
         status: { notIn: ['inactive', 'disabled'] },
       },
-      select: { id: true },
+      select: { id: true, role: true, dashboardSettings: true },
     })
     .catch(() => []);
 
-  const targetIds = admins.map((a) => a.id).filter((id) => id !== userId);
+  const targetIds = admins
+    .filter((a) => a.id !== userId && shouldSendNotificationToUser(a.dashboardSettings, undefined, undefined, 'loginAlerts', a.role))
+    .map((a) => a.id);
   if (targetIds.length === 0) return;
 
   const isMobile = platform === 'Android' || platform === 'iOS';

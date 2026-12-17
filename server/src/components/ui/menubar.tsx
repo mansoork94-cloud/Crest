@@ -75,7 +75,7 @@ const MenubarSubTrigger = React.forwardRef<
   <MenubarPrimitive.SubTrigger
     ref={ref}
     className={cn(
-      "flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-accent focus:text-accent-foreground data-[state=open]:bg-accent data-[state=open]:text-accent-foreground",
+      "flex cursor-pointer select-none items-center rounded-md px-2 py-1.5 text-sm outline-none transition-colors hover:bg-emerald-100 hover:text-[#1d442d] focus:bg-emerald-100 focus:text-[#1d442d] data-[highlighted]:bg-emerald-100 data-[highlighted]:text-[#1d442d] data-[state=open]:bg-emerald-100 data-[state=open]:text-[#1d442d] dark:hover:bg-emerald-900/50 dark:hover:text-emerald-100 dark:focus:bg-emerald-900/50 dark:focus:text-emerald-100 dark:data-[state=open]:bg-emerald-900/50",
       inset && "pl-8",
       className
     )}
@@ -136,7 +136,7 @@ const MenubarItem = React.forwardRef<
   <MenubarPrimitive.Item
     ref={ref}
     className={cn(
-      "relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+      "relative flex cursor-pointer select-none items-center rounded-md px-2 py-1.5 text-sm outline-none transition-colors focus:bg-emerald-100 focus:text-[#1d442d] dark:focus:bg-emerald-900/50 dark:focus:text-emerald-100 data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
       inset && "pl-8",
       className
     )}
@@ -152,7 +152,7 @@ const MenubarCheckboxItem = React.forwardRef<
   <MenubarPrimitive.CheckboxItem
     ref={ref}
     className={cn(
-      "relative flex cursor-default select-none items-center rounded-sm py-1.5 pl-8 pr-2 text-sm outline-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+      "relative flex cursor-pointer select-none items-center rounded-md py-1.5 pl-8 pr-2 text-sm outline-none transition-colors hover:bg-emerald-100 hover:text-[#1d442d] focus:bg-emerald-100 focus:text-[#1d442d] data-[highlighted]:bg-emerald-100 data-[highlighted]:text-[#1d442d] dark:hover:bg-emerald-900/50 dark:hover:text-emerald-100 dark:focus:bg-emerald-900/50 dark:focus:text-emerald-100 dark:data-[highlighted]:bg-emerald-900/50 dark:data-[highlighted]:text-emerald-100 data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
       className
     )}
     checked={checked}
@@ -175,7 +175,7 @@ const MenubarRadioItem = React.forwardRef<
   <MenubarPrimitive.RadioItem
     ref={ref}
     className={cn(
-      "relative flex cursor-default select-none items-center rounded-sm py-1.5 pl-8 pr-2 text-sm outline-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+      "relative flex cursor-pointer select-none items-center rounded-md py-1.5 pl-8 pr-2 text-sm outline-none transition-colors hover:bg-emerald-100 hover:text-[#1d442d] focus:bg-emerald-100 focus:text-[#1d442d] data-[highlighted]:bg-emerald-100 data-[highlighted]:text-[#1d442d] dark:hover:bg-emerald-900/50 dark:hover:text-emerald-100 dark:focus:bg-emerald-900/50 dark:focus:text-emerald-100 dark:data-[highlighted]:bg-emerald-900/50 dark:data-[highlighted]:text-emerald-100 data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
       className
     )}
     {...props}

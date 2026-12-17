@@ -40,9 +40,36 @@ export default function ImportCamerasPage() {
   }, [firestore, siteDetailId]);
   const { data: existingCameras } = useCollection<Camera>(camerasCollectionRef);
 
+  const handleDownloadTemplate = async () => {
+    try {
+      const res = await fetch('/api/site-details/import?template=cameras-xlsx');
+      if (!res.ok) throw new Error('Failed to download template');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'crest-cameras-template.xlsx';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Template Download Failed',
+        description: err?.message || 'Could not download Cameras Excel template.',
+      });
+    }
+  };
+
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!/\.(xlsx|xls)$/i.test(file.name)) {
+      setError('Only Excel files (.xlsx or .xls) are supported. Please download and use the Excel template.');
+      e.target.value = '';
+      return;
+    }
 
     setFileName(file.name);
     setError(null);
@@ -63,7 +90,7 @@ export default function ImportCamerasPage() {
       }
       const cams: ParsedCameraImport[] = Array.isArray(json.cameras) ? json.cameras : [];
       if (cams.length === 0) {
-        setError('No camera rows found. Ensure your Excel/Word/CSV table includes Name and IP Address columns.');
+        setError('No camera rows found. Ensure your Excel sheet includes Name and IP Address columns.');
       } else {
         setParsedCameras(cams);
       }
@@ -156,8 +183,8 @@ export default function ImportCamerasPage() {
     <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
       <PageHeroBanner
         title="Import Cameras"
-        subtitle={`Upload a Word (.docx), Excel (.xlsx / .xls), or CSV (.csv) file to add cameras to ${siteDetail?.name || 'this site'}.`}
-        badge={parsedCameras.length > 0 ? `${parsedCameras.length} Detected` : (siteDetail?.name || 'Word / Excel')}
+        subtitle={`Upload an Excel (.xlsx / .xls) file to add cameras to ${siteDetail?.name || 'this site'}.`}
+        badge={parsedCameras.length > 0 ? `${parsedCameras.length} Detected` : (siteDetail?.name || 'Excel Only')}
         icon={<Upload className="h-5 w-5" />}
         actions={
           <>
@@ -172,9 +199,7 @@ export default function ImportCamerasPage() {
             <Button
               type="button"
               className="bg-white text-[#1d442d] hover:bg-emerald-50 rounded-xl h-9 px-3.5 text-xs font-bold shadow-xs gap-1.5"
-              onClick={() => {
-                window.location.href = '/api/site-details/import?template=cameras-xlsx';
-              }}
+              onClick={handleDownloadTemplate}
             >
               <Download className="h-3.5 w-3.5" />
               Download Excel Template
@@ -188,7 +213,7 @@ export default function ImportCamerasPage() {
           <div>
             <CardTitle className="flex items-center gap-2 text-base font-bold text-[#1d442d]">
               <FileSpreadsheet className="h-4 w-4 text-[#52ab76]" />
-              Upload Camera Schedule (Word, Excel &amp; CSV)
+              Upload Camera Schedule (Excel Only)
             </CardTitle>
             <CardDescription className="text-xs mt-1">
               Supported columns for <strong>{siteDetail?.name || 'this site'}</strong>: Name, IP Address, Level, Drawing Number, Brand, Model, NVR, Frame Rate, Bitrate, Encoding, Resolution, Location, Username, Password.
@@ -201,18 +226,29 @@ export default function ImportCamerasPage() {
             <div className="flex flex-col items-center gap-2">
               <FileSpreadsheet className="h-9 w-9 text-[#52ab76]" />
               <p className="text-sm font-semibold text-gray-800">
-                Select a Word (.docx), Excel (.xlsx / .xls), or CSV (.csv) file
+                Select an Excel (.xlsx / .xls) file
               </p>
               <p className="text-xs text-gray-500">
                 Columns: Name, IP Address, Level, Drawing Number, Brand, Model, NVR, Frame Rate, Bitrate, Encoding, Resolution, Location, Username, Password
               </p>
-              <Input
-                type="file"
-                accept=".xlsx,.xls,.csv,.docx"
-                onChange={handleFileUpload}
-                disabled={parsing || importing}
-                className="max-w-xs mt-2 bg-white text-xs cursor-pointer"
-              />
+              <div className="flex flex-wrap items-center justify-center gap-2 mt-2">
+                <Input
+                  type="file"
+                  accept=".xlsx,.xls"
+                  onChange={handleFileUpload}
+                  disabled={parsing || importing}
+                  className="max-w-xs bg-white text-xs cursor-pointer"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleDownloadTemplate}
+                  className="h-10 border-emerald-200 bg-white text-[#1d442d] hover:bg-emerald-50 text-xs font-semibold gap-1.5"
+                >
+                  <Download className="h-3.5 w-3.5 text-[#52ab76]" />
+                  Download Template
+                </Button>
+              </div>
               {fileName && (
                 <p className="text-xs text-gray-600 flex items-center gap-1 mt-1">
                   <FileText className="h-3.5 w-3.5" /> {fileName}
@@ -298,7 +334,7 @@ export default function ImportCamerasPage() {
 
         <CardFooter className="bg-gray-50/70 border-t p-4 flex flex-col items-start gap-1.5">
           <p className="text-[11px] font-bold uppercase tracking-wider text-gray-500">
-            Supported Columns (Excel / Word Table / CSV):
+            Supported Columns (Excel .xlsx / .xls):
           </p>
           <code className="text-xs bg-white p-2 rounded-lg block w-full border border-gray-200 text-gray-700">
             Name, IP Address, Level, Drawing Number, Brand, Model, NVR, Frame Rate, Bitrate, Encoding, Resolution, Location, Username, Password

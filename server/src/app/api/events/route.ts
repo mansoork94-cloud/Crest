@@ -81,8 +81,8 @@ export async function GET(request: Request) {
       startRealtimeDbWatcher();
 
       const heartbeat = setInterval(() => {
-        safeEnqueue(': ping\n\n');
-      }, 20000);
+        safeEnqueue(`event: ping\ndata: ${JSON.stringify({ ts: Date.now() })}\n\n`);
+      }, 15000);
 
       cleanup = () => {
         unsubscribe();

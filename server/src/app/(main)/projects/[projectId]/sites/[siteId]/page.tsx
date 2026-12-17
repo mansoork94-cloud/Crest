@@ -11,6 +11,7 @@ import Link from 'next/link';
 import { useAuth } from '@/firebase';
 import WorkScopeList from '@/components/work-scopes/work-scope-list';
 import GroupTaskHistory from '@/components/projects/group-task-history';
+import { DailyTaskEntryDialog } from '@/components/projects/daily-task-entry-dialog';
 import ProjectStats from '@/components/projects/project-stats';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
@@ -36,6 +37,7 @@ export default function ProjectSiteDashboardPage() {
   const router = useRouter();
   const { toast } = useToast();
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [showDailyTaskDialog, setShowDailyTaskDialog] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
 
   const project = useMemo(() => projects.find(p => p.id === projectId), [projects, projectId]);
@@ -240,14 +242,13 @@ export default function ProjectSiteDashboardPage() {
             )}
             {canLogWork && (
               <Button
-                asChild
+                type="button"
                 size="sm"
+                onClick={() => setShowDailyTaskDialog(true)}
                 className="rounded-xl px-4 h-9 text-xs font-bold bg-white text-[#1d442d] hover:bg-emerald-50 shadow-xs gap-1.5"
               >
-                <Link href={`/projects/${projectId}/sites/${siteId}/group-tasks`}>
-                  <PlusCircle className="h-3.5 w-3.5" />
-                  Daily Task Entry
-                </Link>
+                <PlusCircle className="h-3.5 w-3.5" />
+                Daily Task Entry
               </Button>
             )}
           </>
@@ -334,11 +335,23 @@ export default function ProjectSiteDashboardPage() {
           <GroupTaskHistory
             project={siteAsProject as any}
             onUpdate={handleUpdateSiteAsProject}
+            onAddDailyTask={canLogWork ? () => setShowDailyTaskDialog(true) : undefined}
           />
         </CardContent>
       </Card>
 
       <ProjectStats project={siteAsProject as any} />
+
+      <DailyTaskEntryDialog
+        open={showDailyTaskDialog}
+        onOpenChange={setShowDailyTaskDialog}
+        project={siteAsProject as any}
+        title="Daily Task Entry"
+        subtitle={`${project.name} • ${site.name}`}
+        onSave={async (updatedSiteAsProject) => {
+          await handleUpdateSiteAsProject(updatedSiteAsProject);
+        }}
+      />
     </div>
   );
 }

@@ -9,7 +9,7 @@ import { useFirestore, useDoc, useMemoFirebase, useCollection } from '@/firebase
 import { apiAddDoc, apiUpdateDoc } from '@/lib/api-mutations';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
-import type { OtherDeviceBrand, SiteDetail, OtherDeviceType } from '@/lib/types';
+import type { OtherDevice, OtherDeviceBrand, SiteDetail, OtherDeviceType } from '@/lib/types';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -21,7 +21,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
   Command,
   CommandEmpty,
@@ -70,6 +70,8 @@ interface AddOtherDeviceDialogProps {
   onOpenChange: (open: boolean) => void;
   siteDetailId: string;
   mode: 'network' | 'other';
+  editingDevice?: OtherDevice | null;
+  readOnly?: boolean;
   onCreated?: () => void;
 }
 
@@ -78,11 +80,14 @@ export function AddOtherDeviceDialog({
   onOpenChange,
   siteDetailId,
   mode,
+  editingDevice,
+  readOnly = false,
   onCreated,
 }: AddOtherDeviceDialogProps) {
   const firestore = useFirestore();
   const { toast } = useToast();
   const isNetworkMode = mode === 'network';
+  const isEditing = Boolean(editingDevice);
 
   const [openDevicePopover, setOpenDevicePopover] = useState(false);
   const [openBrandPopover, setOpenBrandPopover] = useState(false);
@@ -118,10 +123,21 @@ export function AddOtherDeviceDialog({
   });
 
   useEffect(() => {
-    if (open) {
+    if (!open) return;
+    if (editingDevice) {
+      form.reset({
+        device: editingDevice.device || '',
+        brand: editingDevice.brand || '',
+        quantity: editingDevice.device === 'VMS' ? undefined : (editingDevice.quantity ?? 1),
+        model: editingDevice.model || '',
+        firmware: editingDevice.firmware || '',
+        username: editingDevice.username || '',
+        password: editingDevice.password || '',
+      });
+    } else {
       form.reset(DEFAULT_VALUES);
     }
-  }, [open, mode, form]);
+  }, [open, editingDevice, mode, form]);
 
   const watchedDevice = form.watch('device');
   const watchedBrand = form.watch('brand');
@@ -254,35 +270,50 @@ export function AddOtherDeviceDialog({
   };
 
   async function onSubmit(values: z.infer<typeof otherDeviceSchema>) {
-    if (!siteDetailId || siteDetail?.verificationStatus === 'Verified') return;
+    if (!siteDetailId || readOnly || siteDetail?.verificationStatus === 'Verified') return;
 
     const dataToSubmit: Record<string, any> = {
       device: values.device,
-      createdAt: new Date().toISOString(),
+      ...(isEditing ? {} : { createdAt: new Date().toISOString() }),
     };
     if (values.brand) dataToSubmit.brand = values.brand;
+    else if (isEditing) dataToSubmit.brand = null;
     if (values.model) dataToSubmit.model = values.model;
+    else if (isEditing) dataToSubmit.model = null;
     if (values.firmware) dataToSubmit.firmware = values.firmware;
+    else if (isEditing) dataToSubmit.firmware = null;
     if (values.username) dataToSubmit.username = values.username;
+    else if (isEditing) dataToSubmit.username = null;
     if (values.password) dataToSubmit.password = values.password;
+    else if (isEditing) dataToSubmit.password = null;
     if (values.device !== 'VMS') {
       dataToSubmit.quantity = values.quantity ?? 1;
+    } else if (isEditing) {
+      dataToSubmit.quantity = null;
     }
 
     try {
-      await apiAddDoc(`siteDetails/${siteDetailId}/otherDevices`, dataToSubmit);
-      toast({
-        title: 'Device Added',
-        description: `A new ${isNetworkMode ? 'network device' : 'device'} has been added to the site.`,
-      });
+      if (editingDevice?.id) {
+        await apiUpdateDoc(`siteDetails/${siteDetailId}/otherDevices/${editingDevice.id}`, dataToSubmit);
+        toast({
+          title: 'Device Updated',
+          description: `${values.device} has been updated.`,
+        });
+      } else {
+        await apiAddDoc(`siteDetails/${siteDetailId}/otherDevices`, dataToSubmit);
+        toast({
+          title: 'Device Added',
+          description: `A new ${isNetworkMode ? 'network device' : 'device'} has been added to the site.`,
+        });
+      }
       form.reset(DEFAULT_VALUES);
       onOpenChange(false);
       onCreated?.();
     } catch (err: any) {
       toast({
         variant: 'destructive',
-        title: 'Error adding device',
-        description: err.message || 'Could not add device.',
+        title: isEditing ? 'Error updating device' : 'Error adding device',
+        description: err.message || (isEditing ? 'Could not update device.' : 'Could not add device.'),
       });
     }
   }
@@ -292,15 +323,19 @@ export function AddOtherDeviceDialog({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-2xl rounded-2xl p-0 overflow-hidden border-0 shadow-2xl bg-white [&>button]:text-white [&>button]:bg-white/15 [&>button]:hover:bg-white/25 [&>button]:rounded-full [&>button]:h-7 [&>button]:w-7 [&>button]:top-3 [&>button]:right-4 [&>button]:flex [&>button]:items-center [&>button]:justify-center [&>button]:opacity-100">
-          <DialogHeader className="mx-0 mt-0 mb-0 bg-gradient-to-r from-[#1c4b2f] via-[#27603e] to-[#3f8a5b] text-white px-5 py-3 text-left">
+        <DialogContent className="max-w-2xl rounded-2xl p-0 overflow-visible border-0 shadow-2xl bg-white [&>button]:text-white [&>button]:bg-white/15 [&>button]:hover:bg-white/25 [&>button]:rounded-full [&>button]:h-7 [&>button]:w-7 [&>button]:top-3 [&>button]:right-4 [&>button]:flex [&>button]:items-center [&>button]:justify-center [&>button]:opacity-100">
+          <DialogHeader className="mx-0 mt-0 mb-0 rounded-t-2xl bg-gradient-to-r from-[#1c4b2f] via-[#27603e] to-[#3f8a5b] text-white px-5 py-3 text-left">
             <div className="flex items-center gap-2.5 pr-9">
               <div className="p-1.5 rounded-lg bg-white/15 text-white shrink-0">
                 {isNetworkMode ? <Server className="h-4 w-4" /> : <Box className="h-4 w-4" />}
               </div>
               <div className="min-w-0">
                 <DialogTitle className="text-sm font-bold text-white truncate">
-                  Add New {isNetworkMode ? 'Network Device' : 'Other Device'}
+                  {readOnly
+                    ? `${isNetworkMode ? 'Network Device' : 'Other Device'} Details`
+                    : isEditing
+                      ? `Edit ${editingDevice?.device || (isNetworkMode ? 'Network Device' : 'Other Device')}`
+                      : `Add New ${isNetworkMode ? 'Network Device' : 'Other Device'}`}
                   {siteDetail?.name ? ` — ${siteDetail.name}` : ''}
                 </DialogTitle>
                 <DialogDescription className="text-[11px] text-emerald-100/90">
@@ -310,7 +345,7 @@ export function AddOtherDeviceDialog({
             </div>
           </DialogHeader>
 
-          <div className="p-4 bg-white">
+          <div className="p-4 bg-white rounded-b-2xl">
             {isLoading ? (
               <div className="space-y-3">
                 <Skeleton className="h-9 w-full rounded-lg" />
@@ -353,7 +388,8 @@ export function AddOtherDeviceDialog({
                                   </FormControl>
                                 </PopoverTrigger>
                                 <PopoverContent
-                                  className="w-[--radix-popover-trigger-width] p-0 text-xs rounded-xl"
+                                  portalled={false}
+                                  className="w-[--radix-popover-trigger-width] min-w-[200px] p-0 text-xs rounded-xl"
                                   align="start"
                                 >
                                   <Command>
@@ -466,29 +502,31 @@ export function AddOtherDeviceDialog({
                             <FormLabel className="text-[11px] font-semibold text-gray-700">Brand</FormLabel>
                             <div className="flex items-center gap-1">
                               <Popover open={openBrandPopover} onOpenChange={setOpenBrandPopover}>
-                                <PopoverTrigger asChild>
-                                  <FormControl>
-                                    <div className="relative w-full">
+                                <PopoverAnchor asChild>
+                                  <div className="relative w-full">
+                                    <FormControl>
                                       <Input
                                         placeholder="e.g. Cisco / APC"
                                         value={field.value ?? ''}
                                         onChange={(e) => field.onChange(e.target.value)}
                                         className="h-8 text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500 bg-white pl-2.5 pr-7"
                                       />
+                                    </FormControl>
+                                    <PopoverTrigger asChild>
                                       <Button
                                         type="button"
                                         variant="ghost"
                                         size="sm"
-                                        onClick={() => setOpenBrandPopover(!openBrandPopover)}
                                         className="absolute right-0 top-0 h-8 w-7 p-0 text-gray-400 hover:text-gray-600"
                                       >
                                         <ChevronsUpDown className="h-3 w-3" />
                                       </Button>
-                                    </div>
-                                  </FormControl>
-                                </PopoverTrigger>
+                                    </PopoverTrigger>
+                                  </div>
+                                </PopoverAnchor>
                                 <PopoverContent
-                                  className="w-[--radix-popover-trigger-width] p-0 text-xs rounded-xl"
+                                  portalled={false}
+                                  className="w-[--radix-popover-trigger-width] min-w-[180px] p-0 text-xs rounded-xl"
                                   align="start"
                                 >
                                   <Command>
@@ -547,29 +585,31 @@ export function AddOtherDeviceDialog({
                             <FormLabel className="text-[11px] font-semibold text-gray-700">Model</FormLabel>
                             <div className="flex items-center gap-1">
                               <Popover open={openModelPopover} onOpenChange={setOpenModelPopover}>
-                                <PopoverTrigger asChild>
-                                  <FormControl>
-                                    <div className="relative w-full">
+                                <PopoverAnchor asChild>
+                                  <div className="relative w-full">
+                                    <FormControl>
                                       <Input
                                         placeholder="Model number"
                                         value={field.value ?? ''}
                                         onChange={(e) => field.onChange(e.target.value)}
                                         className="h-8 text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500 bg-white pl-2.5 pr-7"
                                       />
+                                    </FormControl>
+                                    <PopoverTrigger asChild>
                                       <Button
                                         type="button"
                                         variant="ghost"
                                         size="sm"
-                                        onClick={() => setOpenModelPopover(!openModelPopover)}
                                         className="absolute right-0 top-0 h-8 w-7 p-0 text-gray-400 hover:text-gray-600"
                                       >
                                         <ChevronsUpDown className="h-3 w-3" />
                                       </Button>
-                                    </div>
-                                  </FormControl>
-                                </PopoverTrigger>
+                                    </PopoverTrigger>
+                                  </div>
+                                </PopoverAnchor>
                                 <PopoverContent
-                                  className="w-[--radix-popover-trigger-width] p-0 text-xs rounded-xl"
+                                  portalled={false}
+                                  className="w-[--radix-popover-trigger-width] min-w-[180px] p-0 text-xs rounded-xl"
                                   align="start"
                                 >
                                   <Command>
@@ -668,19 +708,25 @@ export function AddOtherDeviceDialog({
                       onClick={() => onOpenChange(false)}
                       className="h-8 text-xs font-semibold rounded-lg border-gray-200 hover:bg-gray-50 px-4"
                     >
-                      Cancel
+                      {readOnly ? 'Close' : 'Cancel'}
                     </Button>
-                    <Button
-                      type="submit"
-                      disabled={form.formState.isSubmitting}
-                      className="bg-[#52ab76] hover:bg-[#439663] text-white rounded-lg h-8 px-5 text-xs font-bold shadow-xs transition-colors"
-                    >
-                      {form.formState.isSubmitting
-                        ? 'Adding...'
-                        : isNetworkMode
-                          ? 'Add Network Device'
-                          : 'Add Device'}
-                    </Button>
+                    {!readOnly && (
+                      <Button
+                        type="submit"
+                        disabled={form.formState.isSubmitting}
+                        className="bg-[#1d442d] hover:bg-[#163623] text-white rounded-lg h-8 px-5 text-xs font-bold shadow-xs transition-colors"
+                      >
+                        {form.formState.isSubmitting
+                          ? isEditing
+                            ? 'Saving...'
+                            : 'Adding...'
+                          : isEditing
+                            ? 'Save Changes'
+                            : isNetworkMode
+                              ? 'Add Network Device'
+                              : 'Add Device'}
+                      </Button>
+                    )}
                   </div>
                 </form>
               </Form>

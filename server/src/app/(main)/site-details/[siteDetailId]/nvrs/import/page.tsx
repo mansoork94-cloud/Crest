@@ -104,6 +104,15 @@ export default function ImportNvrsPage() {
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!/\.(xlsx|xls)$/i.test(file.name)) {
+      toast({
+        variant: 'destructive',
+        title: 'Excel File Required',
+        description: 'Only Excel files (.xlsx or .xls) are supported. Please download and use the Excel template.',
+      });
+      e.target.value = '';
+      return;
+    }
     setFileName(file.name);
     setIsParsing(true);
     setParsedNvrs([]);
@@ -232,8 +241,8 @@ export default function ImportNvrsPage() {
     <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
       <PageHeroBanner
         title="Import NVRs"
-        subtitle={`${siteDetail?.name || 'Site Details'} • Upload Word (.docx), Excel (.xlsx / .xls), or CSV (.csv)`}
-        badge={parsedNvrs.length > 0 ? `${selectedIndices.length} of ${parsedNvrs.length} Selected` : (siteDetail?.name || 'Word / Excel')}
+        subtitle={`${siteDetail?.name || 'Site Details'} • Upload Excel (.xlsx / .xls)`}
+        badge={parsedNvrs.length > 0 ? `${selectedIndices.length} of ${parsedNvrs.length} Selected` : (siteDetail?.name || 'Excel Only')}
         icon={<Upload className="h-5 w-5" />}
         actions={
           <>
@@ -266,15 +275,15 @@ export default function ImportNvrsPage() {
             Select NVR Schedule File
           </CardTitle>
           <CardDescription className="text-xs">
-            Supports Excel tables (.xlsx, .xls, .csv) and Word documents (.docx) with NVR Number, IP Address, Brand,
-            Model, Channels, Firmware, Username, Password, and HDDs columns.
+            Supports Excel files (.xlsx, .xls) with NVR Number, IP Address, Brand, Model, Channels, Firmware, Username,
+            Password, and HDDs columns.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4 p-5">
           <input
             ref={fileInputRef}
             type="file"
-            accept=".xlsx,.xls,.csv,.docx"
+            accept=".xlsx,.xls"
             onChange={handleFileChange}
             className="hidden"
           />
@@ -286,7 +295,16 @@ export default function ImportNvrsPage() {
               className="bg-[#52ab76] hover:bg-[#439663] text-white gap-2"
             >
               {isParsing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-              {isParsing ? 'Parsing File...' : 'Choose Word / Excel File'}
+              {isParsing ? 'Parsing Excel...' : 'Choose Excel File'}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleDownloadTemplate}
+              className="border-emerald-200 text-[#1d442d] hover:bg-emerald-50 gap-2"
+            >
+              <Download className="h-4 w-4 text-[#52ab76]" />
+              Download Excel Template
             </Button>
             {fileName && <span className="text-sm text-gray-700 font-medium">{fileName}</span>}
           </div>

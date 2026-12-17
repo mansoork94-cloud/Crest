@@ -33,10 +33,12 @@ import { Checkbox } from '../ui/checkbox';
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
+import { DailyTaskEntryDialog } from '@/components/projects/daily-task-entry-dialog';
 
 interface GroupTaskHistoryProps {
   project: Project;
   onUpdate?: (updatedProject: Project) => void;
+  onAddDailyTask?: () => void;
 }
 
 function parseSafeArray(val: any): any[] {
@@ -53,11 +55,12 @@ function parseSafeArray(val: any): any[] {
   return [];
 }
 
-export default function GroupTaskHistory({ project, onUpdate }: GroupTaskHistoryProps) {
+export default function GroupTaskHistory({ project, onUpdate, onAddDailyTask }: GroupTaskHistoryProps) {
   const { updateProject } = useProjects();
   const { profile } = useAuth();
   const firestore = useFirestore();
   const [logToDelete, setLogToDelete] = useState<GroupWorkLog | null>(null);
+  const [editingLog, setEditingLog] = useState<(GroupWorkLog & { siteId?: string; siteName?: string }) | null>(null);
   const [selectedLogIds, setSelectedLogIds] = useState<string[]>([]);
   const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
   const router = useRouter();
@@ -327,11 +330,22 @@ function getSafeWorkScopes(wsData: any): any[] {
                 </div>
                 <p className="text-sm font-semibold text-foreground">No Daily Task Entries Yet</p>
                 <p className="text-xs text-muted-foreground">Record daily progress, logged hours, and assigned technical staff for tasks in this project.</p>
-                <Button asChild size="sm" className="rounded-xl text-xs font-semibold h-9 px-5 bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm mt-2">
-                  <Link href={`/projects/${projectUrlId}/group-tasks`}>
+                {onAddDailyTask ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={onAddDailyTask}
+                    className="rounded-xl text-xs font-semibold h-9 px-5 bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm mt-2"
+                  >
                     <Plus className="mr-1.5 h-3.5 w-3.5" /> Log First Daily Task
-                  </Link>
-                </Button>
+                  </Button>
+                ) : (
+                  <Button asChild size="sm" className="rounded-xl text-xs font-semibold h-9 px-5 bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm mt-2">
+                    <Link href={`/projects/${projectUrlId}/group-tasks`}>
+                      <Plus className="mr-1.5 h-3.5 w-3.5" /> Log First Daily Task
+                    </Link>
+                  </Button>
+                )}
               </div>
             </div>
           ) : (
@@ -391,8 +405,11 @@ function getSafeWorkScopes(wsData: any): any[] {
                         data-state={selectedLogIds.includes(log.id) ? "selected" : ""}
                         onClick={() => {
                             if (!canClickLog) return;
-                            const siteQuery = log.siteId ? `?siteId=${log.siteId}` : ((project as any).parentProjectId ? `?siteId=${project.id}` : '');
-                            router.push(`/projects/${projectUrlId}/group-tasks/${log.id}/edit${siteQuery}`);
+                            setEditingLog({
+                              ...log,
+                              loggedTasks: parsedLoggedTasks,
+                              users: parsedUsers,
+                            });
                         }}
                         className={cn("border-b border-border/40 hover:bg-muted/40 transition-colors", canClickLog && "cursor-pointer")}
                     >
@@ -490,6 +507,55 @@ function getSafeWorkScopes(wsData: any): any[] {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {(() => {
+        const matchedSite =
+          editingLog?.siteId && Array.isArray(project.projectSites)
+            ? project.projectSites.find((s) => s.id === editingLog.siteId)
+            : null;
+        const dialogProject: Project | null = !editingLog
+          ? null
+          : matchedSite
+            ? {
+                ...project,
+                workScopes: matchedSite.workScopes || [],
+                groupWorkLogs: matchedSite.groupWorkLogs || [],
+              }
+            : project;
+
+        return (
+          <DailyTaskEntryDialog
+            open={Boolean(editingLog)}
+            onOpenChange={(open) => {
+              if (!open) setEditingLog(null);
+            }}
+            project={dialogProject}
+            groupWorkLog={editingLog || undefined}
+            subtitle={matchedSite ? `${project.name} • ${matchedSite.name}` : project.name}
+            onSave={async (updatedProject) => {
+              if (matchedSite && Array.isArray(project.projectSites)) {
+                const merged: Project = {
+                  ...project,
+                  projectSites: project.projectSites.map((s) =>
+                    s.id === matchedSite.id
+                      ? {
+                          ...s,
+                          workScopes: updatedProject.workScopes,
+                          groupWorkLogs: updatedProject.groupWorkLogs,
+                        }
+                      : s
+                  ),
+                  updatedAt: new Date().toISOString(),
+                };
+                await Promise.resolve(handleUpdate(merged));
+              } else {
+                await Promise.resolve(handleUpdate(updatedProject));
+              }
+              setEditingLog(null);
+            }}
+          />
+        );
+      })()}
     </>
   );
 }

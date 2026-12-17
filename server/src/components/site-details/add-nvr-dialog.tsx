@@ -22,7 +22,7 @@ import {
   FormMessage,
   FormDescription,
 } from '@/components/ui/form';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
   Command,
   CommandEmpty,
@@ -45,8 +45,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Check, ChevronsUpDown, Plus, Trash2, HardDrive } from 'lucide-react';
 
 const hddSchema = z.object({
-  size: z.string().min(1, 'Size is required'),
-  count: z.coerce.number().min(1, 'Count must be at least 1'),
+  size: z.string().optional(),
+  count: z.coerce.number().min(1, 'Count must be at least 1').optional(),
 });
 
 const nvrSchema = z.object({
@@ -65,6 +65,8 @@ interface AddNvrDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   siteDetailId: string;
+  editingNvr?: NVR | null;
+  readOnly?: boolean;
   onCreated?: () => void;
 }
 
@@ -80,7 +82,8 @@ const DEFAULT_VALUES: z.infer<typeof nvrSchema> = {
   hdds: [{ size: '', count: 1 }],
 };
 
-export function AddNvrDialog({ open, onOpenChange, siteDetailId, onCreated }: AddNvrDialogProps) {
+export function AddNvrDialog({ open, onOpenChange, siteDetailId, editingNvr, readOnly = false, onCreated }: AddNvrDialogProps) {
+  const isEditing = Boolean(editingNvr);
   const firestore = useFirestore();
   const { toast } = useToast();
   const [openNvrNumberPopover, setOpenNvrNumberPopover] = useState(false);
@@ -110,16 +113,24 @@ export function AddNvrDialog({ open, onOpenChange, siteDetailId, onCreated }: Ad
   const { data: nvrBrands, isLoading: areBrandsLoading } = useCollection<NVRBrand>(brandsCollectionRef);
 
   const nvrOptions = useMemo(() => {
-    if (!siteDetail?.totalNvrs || siteDetail.totalNvrs <= 0) {
-      return [];
-    }
+    const usedNvrs =
+      existingNvrs
+        ?.filter((nvr) => !editingNvr || nvr.id !== editingNvr.id)
+        .map((nvr) => nvr.nvrNumber) || [];
+    const totalSlots =
+      siteDetail?.totalNvrs && siteDetail.totalNvrs > 0
+        ? siteDetail.totalNvrs
+        : Math.max(10, usedNvrs.length + 1);
     const allPossibleNvrs = Array.from(
-      { length: siteDetail.totalNvrs },
+      { length: totalSlots },
       (_, i) => `NVR${(i + 1).toString().padStart(2, '0')}`
     );
-    const usedNvrs = existingNvrs?.map((nvr) => nvr.nvrNumber) || [];
-    return allPossibleNvrs.filter((nvr) => !usedNvrs.includes(nvr));
-  }, [siteDetail?.totalNvrs, existingNvrs]);
+    const available = allPossibleNvrs.filter((nvr) => !usedNvrs.includes(nvr));
+    if (editingNvr?.nvrNumber && !available.includes(editingNvr.nvrNumber)) {
+      return [editingNvr.nvrNumber, ...available];
+    }
+    return available;
+  }, [siteDetail?.totalNvrs, existingNvrs, editingNvr]);
 
   const form = useForm<z.infer<typeof nvrSchema>>({
     resolver: zodResolver(nvrSchema),
@@ -132,10 +143,36 @@ export function AddNvrDialog({ open, onOpenChange, siteDetailId, onCreated }: Ad
   });
 
   useEffect(() => {
-    if (open) {
+    if (!open) return;
+    if (editingNvr) {
+      let parsedHdds: Array<{ size: string; count: number }> = [];
+      if (Array.isArray(editingNvr.hdds)) {
+        parsedHdds = editingNvr.hdds.map((h) => ({ size: String(h.size || ''), count: Number(h.count) || 1 }));
+      } else if (typeof editingNvr.hdds === 'string') {
+        try {
+          const arr = JSON.parse(editingNvr.hdds);
+          if (Array.isArray(arr)) {
+            parsedHdds = arr.map((h: any) => ({ size: String(h?.size || ''), count: Number(h?.count) || 1 }));
+          }
+        } catch {}
+      }
+      prevBrandRef.current = (editingNvr.brand || '').trim().toLowerCase();
+      form.reset({
+        nvrNumber: editingNvr.nvrNumber || '',
+        brand: editingNvr.brand || '',
+        model: editingNvr.model || '',
+        firmwareVersion: editingNvr.firmwareVersion || '',
+        ipAddress: editingNvr.ipAddress || '',
+        username: editingNvr.username || '',
+        password: editingNvr.password || '',
+        totalChannels: editingNvr.totalChannels ?? 0,
+        hdds: parsedHdds.length > 0 ? parsedHdds : [{ size: '', count: 1 }],
+      });
+    } else {
+      prevBrandRef.current = '';
       form.reset(DEFAULT_VALUES);
     }
-  }, [open, form]);
+  }, [open, editingNvr, form]);
 
   const selectedBrandName = form.watch('brand');
   const modelsForSelectedBrand = useMemo(() => {
@@ -238,11 +275,16 @@ export function AddNvrDialog({ open, onOpenChange, siteDetailId, onCreated }: Ad
   };
 
   async function onSubmit(values: z.infer<typeof nvrSchema>) {
-    if (!siteDetailId || siteDetail?.verificationStatus === 'Verified') return;
+    if (!siteDetailId || readOnly || siteDetail?.verificationStatus === 'Verified') return;
+
+    const cleanedHdds = (values.hdds || [])
+      .filter((h) => h.size && h.size.trim().length > 0)
+      .map((h) => ({ size: h.size!.trim(), count: Number(h.count) || 1 }));
 
     const dataToSubmit = {
       ...values,
       totalChannels: values.totalChannels ?? 0,
+      hdds: cleanedHdds,
     };
 
     try {
@@ -269,20 +311,27 @@ export function AddNvrDialog({ open, onOpenChange, siteDetailId, onCreated }: Ad
         }
       }
 
-      await apiAddDoc(`siteDetails/${siteDetailId}/nvrs`, dataToSubmit);
-
-      toast({
-        title: 'NVR Added',
-        description: 'A new NVR has been added to the site.',
-      });
+      if (editingNvr?.id) {
+        await apiUpdateDoc(`siteDetails/${siteDetailId}/nvrs/${editingNvr.id}`, dataToSubmit);
+        toast({
+          title: 'NVR Updated',
+          description: `${values.nvrNumber} has been updated.`,
+        });
+      } else {
+        await apiAddDoc(`siteDetails/${siteDetailId}/nvrs`, dataToSubmit);
+        toast({
+          title: 'NVR Added',
+          description: 'A new NVR has been added to the site.',
+        });
+      }
       form.reset(DEFAULT_VALUES);
       onOpenChange(false);
       onCreated?.();
     } catch (err: any) {
       toast({
         variant: 'destructive',
-        title: 'Error adding NVR',
-        description: err.message || 'Could not add NVR.',
+        title: isEditing ? 'Error updating NVR' : 'Error adding NVR',
+        description: err.message || (isEditing ? 'Could not update NVR.' : 'Could not add NVR.'),
       });
     }
   }
@@ -292,15 +341,16 @@ export function AddNvrDialog({ open, onOpenChange, siteDetailId, onCreated }: Ad
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-3xl rounded-2xl p-0 overflow-hidden border-0 shadow-2xl bg-white [&>button]:text-white [&>button]:bg-white/15 [&>button]:hover:bg-white/25 [&>button]:rounded-full [&>button]:h-7 [&>button]:w-7 [&>button]:top-3 [&>button]:right-4 [&>button]:flex [&>button]:items-center [&>button]:justify-center [&>button]:opacity-100">
-          <DialogHeader className="mx-0 mt-0 mb-0 bg-gradient-to-r from-[#1c4b2f] via-[#27603e] to-[#3f8a5b] text-white px-5 py-3 text-left">
+        <DialogContent className="max-w-3xl rounded-2xl p-0 overflow-visible border-0 shadow-2xl bg-white [&>button]:text-white [&>button]:bg-white/15 [&>button]:hover:bg-white/25 [&>button]:rounded-full [&>button]:h-7 [&>button]:w-7 [&>button]:top-3 [&>button]:right-4 [&>button]:flex [&>button]:items-center [&>button]:justify-center [&>button]:opacity-100">
+          <DialogHeader className="mx-0 mt-0 mb-0 rounded-t-2xl bg-gradient-to-r from-[#1c4b2f] via-[#27603e] to-[#3f8a5b] text-white px-5 py-3 text-left">
             <div className="flex items-center gap-2.5 pr-9">
               <div className="p-1.5 rounded-lg bg-white/15 text-white shrink-0">
                 <HardDrive className="h-4 w-4" />
               </div>
               <div className="min-w-0">
                 <DialogTitle className="text-sm font-bold text-white truncate">
-                  Add New NVR{siteDetail?.name ? ` — ${siteDetail.name}` : ''}
+                  {readOnly ? 'NVR Details' : isEditing ? `Edit ${editingNvr?.nvrNumber || 'NVR'}` : 'Add New NVR'}
+                  {siteDetail?.name ? ` — ${siteDetail.name}` : ''}
                 </DialogTitle>
                 <DialogDescription className="text-[11px] text-emerald-100/90">
                   Configure NVR number, network, brand/model, storage, and credentials.
@@ -309,7 +359,7 @@ export function AddNvrDialog({ open, onOpenChange, siteDetailId, onCreated }: Ad
             </div>
           </DialogHeader>
 
-          <div className="p-4 bg-white">
+          <div className="p-4 bg-white rounded-b-2xl">
             {isLoading ? (
               <div className="space-y-3">
                 <Skeleton className="h-9 w-full rounded-lg" />
@@ -354,7 +404,7 @@ export function AddNvrDialog({ open, onOpenChange, siteDetailId, onCreated }: Ad
                                   </Button>
                                 </FormControl>
                               </PopoverTrigger>
-                              <PopoverContent className="w-[--radix-popover-trigger-width] p-0 text-xs rounded-xl">
+                              <PopoverContent portalled={false} align="start" className="w-[--radix-popover-trigger-width] min-w-[160px] p-0 text-xs rounded-xl">
                                 <Command>
                                   <CommandInput placeholder="Search NVR..." className="text-xs" />
                                   <CommandList>
@@ -469,29 +519,31 @@ export function AddNvrDialog({ open, onOpenChange, siteDetailId, onCreated }: Ad
                             <FormLabel className="text-[11px] font-semibold text-gray-700">Brand</FormLabel>
                             <div className="flex items-center gap-1">
                               <Popover open={openBrandPopover} onOpenChange={setOpenBrandPopover}>
-                                <PopoverTrigger asChild>
-                                  <FormControl>
-                                    <div className="relative w-full">
+                                <PopoverAnchor asChild>
+                                  <div className="relative w-full">
+                                    <FormControl>
                                       <Input
                                         placeholder="Hikvision"
                                         value={field.value ?? ''}
                                         onChange={(e) => field.onChange(e.target.value)}
                                         className="h-8 text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500 bg-white pl-2.5 pr-7"
                                       />
+                                    </FormControl>
+                                    <PopoverTrigger asChild>
                                       <Button
                                         type="button"
                                         variant="ghost"
                                         size="sm"
-                                        onClick={() => setOpenBrandPopover(!openBrandPopover)}
                                         className="absolute right-0 top-0 h-8 w-7 p-0 text-gray-400 hover:text-gray-600"
                                       >
                                         <ChevronsUpDown className="h-3 w-3" />
                                       </Button>
-                                    </div>
-                                  </FormControl>
-                                </PopoverTrigger>
+                                    </PopoverTrigger>
+                                  </div>
+                                </PopoverAnchor>
                                 <PopoverContent
-                                  className="w-[--radix-popover-trigger-width] p-0 text-xs rounded-xl"
+                                  portalled={false}
+                                  className="w-[--radix-popover-trigger-width] min-w-[180px] p-0 text-xs rounded-xl"
                                   align="start"
                                 >
                                   <Command>
@@ -551,29 +603,31 @@ export function AddNvrDialog({ open, onOpenChange, siteDetailId, onCreated }: Ad
                             <FormLabel className="text-[11px] font-semibold text-gray-700">Model</FormLabel>
                             <div className="flex items-center gap-1">
                               <Popover open={openModelPopover} onOpenChange={setOpenModelPopover}>
-                                <PopoverTrigger asChild>
-                                  <FormControl>
-                                    <div className="relative w-full">
+                                <PopoverAnchor asChild>
+                                  <div className="relative w-full">
+                                    <FormControl>
                                       <Input
                                         placeholder="DS-7608NI-K2"
                                         value={field.value ?? ''}
                                         onChange={(e) => field.onChange(e.target.value)}
                                         className="h-8 text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500 bg-white pl-2.5 pr-7"
                                       />
+                                    </FormControl>
+                                    <PopoverTrigger asChild>
                                       <Button
                                         type="button"
                                         variant="ghost"
                                         size="sm"
-                                        onClick={() => setOpenModelPopover(!openModelPopover)}
                                         className="absolute right-0 top-0 h-8 w-7 p-0 text-gray-400 hover:text-gray-600"
                                       >
                                         <ChevronsUpDown className="h-3 w-3" />
                                       </Button>
-                                    </div>
-                                  </FormControl>
-                                </PopoverTrigger>
+                                    </PopoverTrigger>
+                                  </div>
+                                </PopoverAnchor>
                                 <PopoverContent
-                                  className="w-[--radix-popover-trigger-width] p-0 text-xs rounded-xl"
+                                  portalled={false}
+                                  className="w-[--radix-popover-trigger-width] min-w-[200px] p-0 text-xs rounded-xl"
                                   align="start"
                                 >
                                   <Command>
@@ -680,11 +734,15 @@ export function AddNvrDialog({ open, onOpenChange, siteDetailId, onCreated }: Ad
                           <div className="flex items-center gap-2.5 text-[11px] bg-[#fafcfb] px-2.5 py-0.5 rounded-md border border-gray-100">
                             <span className="font-bold text-gray-800">
                               Total:{' '}
-                              {fields.reduce((acc, _, index) => {
-                                const size = form.watch(`hdds.${index}.size`) || '';
-                                const count = form.watch(`hdds.${index}.count`) || 0;
-                                return acc + (parseInt(size) || 0) * count;
-                              }, 0)}{' '}
+                              {Number(
+                                fields
+                                  .reduce((acc, _, index) => {
+                                    const size = form.watch(`hdds.${index}.size`) || '';
+                                    const count = Number(form.watch(`hdds.${index}.count`)) || 0;
+                                    return acc + (parseFloat(size) || 0) * count;
+                                  }, 0)
+                                  .toFixed(2)
+                              )}{' '}
                               TB
                             </span>
                             <span className="font-bold text-[#52ab76]">
@@ -692,8 +750,8 @@ export function AddNvrDialog({ open, onOpenChange, siteDetailId, onCreated }: Ad
                               {(
                                 fields.reduce((acc, _, index) => {
                                   const size = form.watch(`hdds.${index}.size`) || '';
-                                  const count = form.watch(`hdds.${index}.count`) || 0;
-                                  return acc + (parseInt(size) || 0) * count;
+                                  const count = Number(form.watch(`hdds.${index}.count`)) || 0;
+                                  return acc + (parseFloat(size) || 0) * count;
                                 }, 0) * 0.9
                               ).toFixed(2)}{' '}
                               TB
@@ -736,8 +794,8 @@ export function AddNvrDialog({ open, onOpenChange, siteDetailId, onCreated }: Ad
                           <TableBody>
                             {fields.map((field, index) => {
                               const size = form.watch(`hdds.${index}.size`) || '';
-                              const count = form.watch(`hdds.${index}.count`) || 0;
-                              const rowTotal = (parseInt(size) || 0) * count;
+                              const count = Number(form.watch(`hdds.${index}.count`)) || 0;
+                              const rowTotal = Number(((parseFloat(size) || 0) * count).toFixed(2));
                               const usableTotal = rowTotal * 0.9;
                               return (
                                 <TableRow
@@ -819,15 +877,23 @@ export function AddNvrDialog({ open, onOpenChange, siteDetailId, onCreated }: Ad
                       onClick={() => onOpenChange(false)}
                       className="h-8 text-xs font-semibold rounded-lg border-gray-200 hover:bg-gray-50 px-4"
                     >
-                      Cancel
+                      {readOnly ? 'Close' : 'Cancel'}
                     </Button>
-                    <Button
-                      type="submit"
-                      disabled={form.formState.isSubmitting}
-                      className="bg-[#52ab76] hover:bg-[#439663] text-white rounded-lg h-8 px-5 text-xs font-bold shadow-xs transition-colors"
-                    >
-                      {form.formState.isSubmitting ? 'Creating...' : 'Add NVR'}
-                    </Button>
+                    {!readOnly && (
+                      <Button
+                        type="submit"
+                        disabled={form.formState.isSubmitting}
+                        className="bg-[#1d442d] hover:bg-[#163623] text-white rounded-lg h-8 px-5 text-xs font-bold shadow-xs transition-colors"
+                      >
+                        {form.formState.isSubmitting
+                          ? isEditing
+                            ? 'Saving...'
+                            : 'Creating...'
+                          : isEditing
+                            ? 'Save Changes'
+                            : 'Add NVR'}
+                      </Button>
+                    )}
                   </div>
                 </form>
               </Form>

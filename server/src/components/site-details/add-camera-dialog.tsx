@@ -21,7 +21,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
   Command,
   CommandEmpty,
@@ -87,10 +87,13 @@ interface AddCameraDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   siteDetailId: string;
+  editingCamera?: CameraType | null;
+  readOnly?: boolean;
   onCreated?: () => void;
 }
 
-export function AddCameraDialog({ open, onOpenChange, siteDetailId, onCreated }: AddCameraDialogProps) {
+export function AddCameraDialog({ open, onOpenChange, siteDetailId, editingCamera, readOnly = false, onCreated }: AddCameraDialogProps) {
+  const isEditing = Boolean(editingCamera);
   const firestore = useFirestore();
   const { toast } = useToast();
   const [openLevelPopover, setOpenLevelPopover] = useState(false);
@@ -123,8 +126,8 @@ export function AddCameraDialog({ open, onOpenChange, siteDetailId, onCreated }:
   const { data: existingCameras, isLoading: areCamerasLoading } = useCollection<CameraType>(camerasCollectionRef);
 
   const nvrOptions = useMemo(() => {
-    if (!siteDetail?.totalNvrs || siteDetail.totalNvrs <= 0) return [];
-    return Array.from({ length: siteDetail.totalNvrs }, (_, i) => `NVR${(i + 1).toString().padStart(2, '0')}`);
+    const count = siteDetail?.totalNvrs && siteDetail.totalNvrs > 0 ? siteDetail.totalNvrs : 10;
+    return Array.from({ length: count }, (_, i) => `NVR${(i + 1).toString().padStart(2, '0')}`);
   }, [siteDetail?.totalNvrs]);
 
   const form = useForm<z.infer<typeof cameraSchema>>({
@@ -133,10 +136,30 @@ export function AddCameraDialog({ open, onOpenChange, siteDetailId, onCreated }:
   });
 
   useEffect(() => {
-    if (open) {
+    if (!open) return;
+    if (editingCamera) {
+      prevBrandRef.current = (editingCamera.brand || '').trim().toLowerCase();
+      form.reset({
+        name: editingCamera.name || '',
+        ipAddress: editingCamera.ipAddress || '',
+        drawingNumber: editingCamera.drawingNumber || '',
+        brand: editingCamera.brand || '',
+        level: editingCamera.level || '',
+        model: editingCamera.model || '',
+        nvr: editingCamera.nvr || '',
+        encoding: editingCamera.encoding || '',
+        resolution: editingCamera.resolution || '',
+        location: editingCamera.location || '',
+        username: editingCamera.username || '',
+        password: editingCamera.password || '',
+        frameRate: editingCamera.frameRate ?? undefined,
+        bitrate: editingCamera.bitrate ?? undefined,
+      });
+    } else {
+      prevBrandRef.current = '';
       form.reset(DEFAULT_VALUES);
     }
-  }, [open, form]);
+  }, [open, editingCamera, form]);
 
   const selectedBrandName = form.watch('brand');
   const modelsForSelectedBrand = useMemo(() => {
@@ -239,9 +262,13 @@ export function AddCameraDialog({ open, onOpenChange, siteDetailId, onCreated }:
   };
 
   async function onSubmit(values: z.infer<typeof cameraSchema>) {
-    if (!siteDetailId || siteDetail?.verificationStatus === 'Verified') return;
+    if (!siteDetailId || readOnly || siteDetail?.verificationStatus === 'Verified') return;
 
-    if (existingCameras?.some((c) => c.name.toLowerCase() === values.name.toLowerCase())) {
+    if (
+      existingCameras?.some(
+        (c) => (!editingCamera || c.id !== editingCamera.id) && c.name.toLowerCase() === values.name.toLowerCase()
+      )
+    ) {
       toast({
         variant: 'destructive',
         title: 'Duplicate Name',
@@ -250,7 +277,11 @@ export function AddCameraDialog({ open, onOpenChange, siteDetailId, onCreated }:
       return;
     }
 
-    if (existingCameras?.some((c) => c.ipAddress === values.ipAddress)) {
+    if (
+      existingCameras?.some(
+        (c) => (!editingCamera || c.id !== editingCamera.id) && c.ipAddress === values.ipAddress
+      )
+    ) {
       toast({
         variant: 'destructive',
         title: 'Duplicate IP Address',
@@ -295,20 +326,27 @@ export function AddCameraDialog({ open, onOpenChange, siteDetailId, onCreated }:
         }
       }
 
-      await apiAddDoc(`siteDetails/${siteDetailId}/cameras`, dataToSubmit);
-
-      toast({
-        title: 'Camera Added',
-        description: 'A new camera has been added to the site.',
-      });
+      if (editingCamera?.id) {
+        await apiUpdateDoc(`siteDetails/${siteDetailId}/cameras/${editingCamera.id}`, dataToSubmit);
+        toast({
+          title: 'Camera Updated',
+          description: `${values.name} has been updated.`,
+        });
+      } else {
+        await apiAddDoc(`siteDetails/${siteDetailId}/cameras`, dataToSubmit);
+        toast({
+          title: 'Camera Added',
+          description: 'A new camera has been added to the site.',
+        });
+      }
       form.reset(DEFAULT_VALUES);
       onOpenChange(false);
       onCreated?.();
     } catch (error: any) {
       toast({
         variant: 'destructive',
-        title: 'Error adding camera',
-        description: error.message || 'Could not add camera.',
+        title: isEditing ? 'Error updating camera' : 'Error adding camera',
+        description: error.message || (isEditing ? 'Could not update camera.' : 'Could not add camera.'),
       });
     }
   }
@@ -318,15 +356,16 @@ export function AddCameraDialog({ open, onOpenChange, siteDetailId, onCreated }:
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-3xl rounded-2xl p-0 overflow-hidden border-0 shadow-2xl bg-white [&>button]:text-white [&>button]:bg-white/15 [&>button]:hover:bg-white/25 [&>button]:rounded-full [&>button]:h-7 [&>button]:w-7 [&>button]:top-3 [&>button]:right-4 [&>button]:flex [&>button]:items-center [&>button]:justify-center [&>button]:opacity-100">
-          <DialogHeader className="mx-0 mt-0 mb-0 bg-gradient-to-r from-[#1c4b2f] via-[#27603e] to-[#3f8a5b] text-white px-5 py-3 text-left">
+        <DialogContent className="max-w-3xl rounded-2xl p-0 overflow-visible border-0 shadow-2xl bg-white [&>button]:text-white [&>button]:bg-white/15 [&>button]:hover:bg-white/25 [&>button]:rounded-full [&>button]:h-7 [&>button]:w-7 [&>button]:top-3 [&>button]:right-4 [&>button]:flex [&>button]:items-center [&>button]:justify-center [&>button]:opacity-100">
+          <DialogHeader className="mx-0 mt-0 mb-0 rounded-t-2xl bg-gradient-to-r from-[#1c4b2f] via-[#27603e] to-[#3f8a5b] text-white px-5 py-3 text-left">
             <div className="flex items-center gap-2.5 pr-9">
               <div className="p-1.5 rounded-lg bg-white/15 text-white shrink-0">
                 <Camera className="h-4 w-4" />
               </div>
               <div className="min-w-0">
                 <DialogTitle className="text-sm font-bold text-white truncate">
-                  Add New Camera{siteDetail?.name ? ` — ${siteDetail.name}` : ''}
+                  {readOnly ? 'Camera Details' : isEditing ? `Edit ${editingCamera?.name || 'Camera'}` : 'Add New Camera'}
+                  {siteDetail?.name ? ` — ${siteDetail.name}` : ''}
                 </DialogTitle>
                 <DialogDescription className="text-[11px] text-emerald-100/90">
                   Configure camera identity, hardware, stream specs, and credentials.
@@ -335,7 +374,7 @@ export function AddCameraDialog({ open, onOpenChange, siteDetailId, onCreated }:
             </div>
           </DialogHeader>
 
-          <div className="p-4 bg-white">
+          <div className="p-4 bg-white rounded-b-2xl">
             {isLoading ? (
               <div className="space-y-3">
                 <Skeleton className="h-9 w-full rounded-lg" />
@@ -413,7 +452,7 @@ export function AddCameraDialog({ open, onOpenChange, siteDetailId, onCreated }:
                                   </Button>
                                 </FormControl>
                               </PopoverTrigger>
-                              <PopoverContent className="w-[150px] p-0 text-xs rounded-xl" align="start">
+                              <PopoverContent portalled={false} className="w-[150px] p-0 text-xs rounded-xl" align="start">
                                 <Command>
                                   <CommandInput placeholder="Search..." className="text-xs" />
                                   <CommandList>
@@ -491,7 +530,7 @@ export function AddCameraDialog({ open, onOpenChange, siteDetailId, onCreated }:
                                   </Button>
                                 </FormControl>
                               </PopoverTrigger>
-                              <PopoverContent className="w-[180px] p-0 text-xs rounded-xl" align="end">
+                              <PopoverContent portalled={false} className="w-[180px] p-0 text-xs rounded-xl" align="end">
                                 <Command>
                                   <CommandList>
                                     <CommandGroup>
@@ -544,29 +583,31 @@ export function AddCameraDialog({ open, onOpenChange, siteDetailId, onCreated }:
                             <FormLabel className="text-[11px] font-semibold text-gray-700">Brand</FormLabel>
                             <div className="flex items-center gap-1">
                               <Popover open={openBrandPopover} onOpenChange={setOpenBrandPopover}>
-                                <PopoverTrigger asChild>
-                                  <FormControl>
-                                    <div className="relative w-full">
+                                <PopoverAnchor asChild>
+                                  <div className="relative w-full">
+                                    <FormControl>
                                       <Input
                                         placeholder="Hikvision"
                                         value={field.value ?? ''}
                                         onChange={(e) => field.onChange(e.target.value)}
                                         className="h-8 text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500 bg-white pl-2.5 pr-7"
                                       />
+                                    </FormControl>
+                                    <PopoverTrigger asChild>
                                       <Button
                                         type="button"
                                         variant="ghost"
                                         size="sm"
-                                        onClick={() => setOpenBrandPopover(!openBrandPopover)}
                                         className="absolute right-0 top-0 h-8 w-7 p-0 text-gray-400 hover:text-gray-600"
                                       >
                                         <ChevronsUpDown className="h-3 w-3" />
                                       </Button>
-                                    </div>
-                                  </FormControl>
-                                </PopoverTrigger>
+                                    </PopoverTrigger>
+                                  </div>
+                                </PopoverAnchor>
                                 <PopoverContent
-                                  className="w-[--radix-popover-trigger-width] p-0 text-xs rounded-xl"
+                                  portalled={false}
+                                  className="w-[--radix-popover-trigger-width] min-w-[180px] p-0 text-xs rounded-xl"
                                   align="start"
                                 >
                                   <Command>
@@ -626,29 +667,31 @@ export function AddCameraDialog({ open, onOpenChange, siteDetailId, onCreated }:
                             <FormLabel className="text-[11px] font-semibold text-gray-700">Model</FormLabel>
                             <div className="flex items-center gap-1">
                               <Popover open={openModelPopover} onOpenChange={setOpenModelPopover}>
-                                <PopoverTrigger asChild>
-                                  <FormControl>
-                                    <div className="relative w-full">
+                                <PopoverAnchor asChild>
+                                  <div className="relative w-full">
+                                    <FormControl>
                                       <Input
                                         placeholder="DS-2CD2143G2-I"
                                         value={field.value ?? ''}
                                         onChange={(e) => field.onChange(e.target.value)}
                                         className="h-8 text-xs rounded-lg border-gray-200 focus-visible:ring-emerald-500 bg-white pl-2.5 pr-7"
                                       />
+                                    </FormControl>
+                                    <PopoverTrigger asChild>
                                       <Button
                                         type="button"
                                         variant="ghost"
                                         size="sm"
-                                        onClick={() => setOpenModelPopover(!openModelPopover)}
                                         className="absolute right-0 top-0 h-8 w-7 p-0 text-gray-400 hover:text-gray-600"
                                       >
                                         <ChevronsUpDown className="h-3 w-3" />
                                       </Button>
-                                    </div>
-                                  </FormControl>
-                                </PopoverTrigger>
+                                    </PopoverTrigger>
+                                  </div>
+                                </PopoverAnchor>
                                 <PopoverContent
-                                  className="w-[--radix-popover-trigger-width] p-0 text-xs rounded-xl"
+                                  portalled={false}
+                                  className="w-[--radix-popover-trigger-width] min-w-[200px] p-0 text-xs rounded-xl"
                                   align="start"
                                 >
                                   <Command>
@@ -753,7 +796,7 @@ export function AddCameraDialog({ open, onOpenChange, siteDetailId, onCreated }:
                                   </Button>
                                 </FormControl>
                               </PopoverTrigger>
-                              <PopoverContent className="w-[120px] p-0 text-xs rounded-xl" align="start">
+                              <PopoverContent portalled={false} className="w-[120px] p-0 text-xs rounded-xl" align="start">
                                 <Command>
                                   <CommandList>
                                     <CommandGroup>
@@ -810,7 +853,7 @@ export function AddCameraDialog({ open, onOpenChange, siteDetailId, onCreated }:
                                   </Button>
                                 </FormControl>
                               </PopoverTrigger>
-                              <PopoverContent className="w-[150px] p-0 text-xs rounded-xl" align="start">
+                              <PopoverContent portalled={false} className="w-[150px] p-0 text-xs rounded-xl" align="start">
                                 <Command>
                                   <CommandList>
                                     <CommandGroup>
@@ -934,15 +977,23 @@ export function AddCameraDialog({ open, onOpenChange, siteDetailId, onCreated }:
                       onClick={() => onOpenChange(false)}
                       className="h-8 text-xs font-semibold rounded-lg border-gray-200 hover:bg-gray-50 px-4"
                     >
-                      Cancel
+                      {readOnly ? 'Close' : 'Cancel'}
                     </Button>
-                    <Button
-                      type="submit"
-                      disabled={form.formState.isSubmitting}
-                      className="bg-[#52ab76] hover:bg-[#439663] text-white rounded-lg h-8 px-5 text-xs font-bold shadow-xs transition-colors"
-                    >
-                      {form.formState.isSubmitting ? 'Creating...' : 'Add Camera'}
-                    </Button>
+                    {!readOnly && (
+                      <Button
+                        type="submit"
+                        disabled={form.formState.isSubmitting}
+                        className="bg-[#1d442d] hover:bg-[#163623] text-white rounded-lg h-8 px-5 text-xs font-bold shadow-xs transition-colors"
+                      >
+                        {form.formState.isSubmitting
+                          ? isEditing
+                            ? 'Saving...'
+                            : 'Creating...'
+                          : isEditing
+                            ? 'Save Changes'
+                            : 'Add Camera'}
+                      </Button>
+                    )}
                   </div>
                 </form>
               </Form>
