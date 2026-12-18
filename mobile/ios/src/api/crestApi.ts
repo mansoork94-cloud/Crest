@@ -1199,6 +1199,48 @@ export class CrestApiClient {
     if (!res.ok) throw new Error(res.json?.error || 'Failed to update credentials');
   }
 
+  async saveSiteDevice(
+    siteId: string,
+    subcollection: 'nvrs' | 'cameras' | 'otherDevices',
+    deviceId: string | null,
+    payload: Record<string, any>
+  ): Promise<void> {
+    const method = deviceId ? 'PATCH' : 'POST';
+    const path = deviceId
+      ? `/api/db/siteDetails/${siteId}/${subcollection}/${deviceId}`
+      : `/api/db/siteDetails/${siteId}/${subcollection}`;
+    const res = await this.request(method, path, payload);
+    if (!res.ok) throw new Error(res.json?.error || 'Failed to save device');
+  }
+
+  async registerPushTokenForAccounts(
+    pushToken: string,
+    accounts: SavedAccount[],
+    activeUid?: string
+  ): Promise<void> {
+    const clean = pushToken.trim();
+    if (!clean) return;
+    // Register for active session
+    await this.request('POST', '/api/push/register', {
+      fcmToken: clean,
+      keepOtherAccounts: true,
+    }).catch(() => {});
+
+    // Also register for any other saved accounts on this device
+    for (const acc of accounts) {
+      if (activeUid && acc.uid === activeUid) continue;
+      if (!acc.sessionCookie) continue;
+      await this.request(
+        'POST',
+        '/api/push/register',
+        { fcmToken: clean, keepOtherAccounts: true },
+        12000,
+        acc.serverUrl,
+        acc.sessionCookie
+      ).catch(() => {});
+    }
+  }
+
   async getNotifications(userId: string): Promise<AppNotificationItem[]> {
     const res = await this.request('GET', '/api/db/appNotifications');
     if (!res.ok) return [];

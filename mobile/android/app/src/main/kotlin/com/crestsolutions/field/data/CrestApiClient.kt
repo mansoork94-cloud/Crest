@@ -914,6 +914,22 @@ class CrestApiClient(context: Context) {
         if (res.code !in 200..299) throw Exception("Failed to update credentials (${res.code})")
     }
 
+    suspend fun saveSiteDevice(
+        siteId: String,
+        subcollection: String,
+        deviceId: String?,
+        payload: JSONObject
+    ): Result<Unit> = ioResult {
+        val res = if (deviceId.isNullOrBlank()) {
+            request("POST", "/api/db/siteDetails/$siteId/$subcollection", payload)
+        } else {
+            request("PATCH", "/api/db/siteDetails/$siteId/$subcollection/$deviceId", payload)
+        }
+        if (res.code !in 200..299) {
+            throw Exception("Failed to save device (${res.code})")
+        }
+    }
+
     suspend fun getNotifications(userId: String): Result<List<AppNotificationItem>> = ioResult {
         val res = request("GET", "/api/db/appNotifications")
         if (res.code !in 200..299) throw Exception("Failed to load notifications (${res.code})")

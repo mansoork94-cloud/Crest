@@ -22,6 +22,7 @@ import com.crestsolutions.field.data.InspectionItemData
 import com.crestsolutions.field.data.ProjectItem
 import com.crestsolutions.field.data.SiteVisitItem
 import com.crestsolutions.field.data.ScheduleDraft
+import org.json.JSONObject
 import com.crestsolutions.field.data.SiteDetailItem
 import com.crestsolutions.field.data.StaffUser
 import com.crestsolutions.field.data.ToolItem
@@ -794,6 +795,32 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
                             isActionBusy = false,
                             siteDetails = siteDetails,
                             statusMessage = "Credentials updated"
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(isActionBusy = false, errorMessage = err.message) }
+                }
+        }
+    }
+
+    fun saveSiteDevice(
+        siteId: String,
+        subcollection: String,
+        deviceId: String?,
+        payload: JSONObject,
+        successLabel: String
+    ) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isActionBusy = true, errorMessage = null) }
+            api.saveSiteDevice(siteId, subcollection, deviceId, payload)
+                .onSuccess {
+                    val siteDetails = api.getSiteDetails().getOrElse { _uiState.value.siteDetails }
+                    _uiState.update {
+                        it.copy(
+                            isActionBusy = false,
+                            siteDetails = siteDetails,
+                            statusMessage = successLabel
                         )
                     }
                 }

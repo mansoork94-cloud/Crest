@@ -29,11 +29,8 @@ export async function POST(request: Request) {
     }
 
     const cleanToken = fcmToken.trim();
-    if (
-      cleanToken.startsWith('ExponentPushToken[') ||
-      cleanToken.startsWith('ExpoPushToken[')
-    ) {
-      return NextResponse.json({ error: 'Only Firebase FCM tokens are accepted' }, { status: 400 });
+    if (!cleanToken) {
+      return NextResponse.json({ error: 'fcmToken is required' }, { status: 400 });
     }
 
     const currentUser = await db.user.findUnique({

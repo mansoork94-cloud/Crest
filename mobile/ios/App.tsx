@@ -14,7 +14,19 @@ import {
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import * as Notifications from 'expo-notifications';
 import { crestApi, DEFAULT_SERVER_URL } from './src/api/crestApi';
+
+const EAS_PROJECT_ID = 'e4f0c30f-3f75-4851-aafe-88cc39622285';
+
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: true,
+    shouldSetBadge: true,
+  }),
+});
 import { Colors } from './src/theme';
 import { CompanyLogo, CrestModalFooter, CrestModalShell, EmptyStateCard, LaunchSplashOverlay, UserAvatar } from './src/components/Common';
 import { LoginScreen } from './src/screens/LoginScreen';
@@ -624,6 +636,73 @@ function CrestAppRoot() {
       loadAllData(user, true).catch(() => { });
     }
   };
+
+  // Register iOS APNs / Expo Push Token for active + saved accounts whenever logged in
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const perm = await Notifications.getPermissionsAsync();
+        let finalStatus = perm.status;
+        if (finalStatus !== 'granted') {
+          const req = await Notifications.requestPermissionsAsync();
+          finalStatus = req.status;
+        }
+        if (finalStatus !== 'granted' || cancelled) return;
+
+        const tokenResp = await Notifications.getExpoPushTokenAsync({
+          projectId: EAS_PROJECT_ID,
+        });
+        const pushToken = tokenResp?.data?.trim();
+        if (pushToken && !cancelled) {
+          await crestApi.registerPushTokenForAccounts(pushToken, savedAccounts, user.uid);
+        }
+      } catch {
+        // Ignore on simulators or if APNs token is temporarily unavailable
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.uid, savedAccounts.length]);
+
+  // Handle tapping a system push notification (background or cold launch)
+  useEffect(() => {
+    if (!user) return;
+
+    const handlePushResponse = async (response: Notifications.NotificationResponse | null) => {
+      if (!response) return;
+      const content = response.notification.request.content;
+      const data = (content.data || {}) as Record<string, any>;
+      const url = typeof data.url === 'string' ? data.url : undefined;
+      const targetUid = typeof data.targetUid === 'string' ? data.targetUid : undefined;
+      const title = String(content.title || data.title || '');
+      const body = String(content.body || data.body || '');
+
+      if (targetUid && targetUid !== user.uid) {
+        const targetAcc = savedAccounts.find((a) => a.uid === targetUid);
+        if (targetAcc) {
+          await handleSwitchAccount(targetAcc);
+        }
+      }
+      routeByNotification(url, `${title} ${body}`);
+    };
+
+    const sub = Notifications.addNotificationResponseReceivedListener((response) => {
+      handlePushResponse(response).catch(() => {});
+    });
+
+    Notifications.getLastNotificationResponseAsync()
+      .then((last) => {
+        if (last) handlePushResponse(last).catch(() => {});
+      })
+      .catch(() => {});
+
+    return () => {
+      sub.remove();
+    };
+  }, [user?.uid, savedAccounts]);
 
   const handleClearNotifications = async () => {
     try {
@@ -1479,6 +1558,18 @@ function CrestAppRoot() {
                 await crestApi.updateSiteDeviceCredentials(siteId, subcollection, deviceId, username, password);
                 await loadAllData(user, true);
                 showToast('Credentials updated');
+              } finally {
+                setIsBusy(false);
+              }
+            }}
+            onSaveSiteDevice={async (siteId, subcollection, deviceId, payload, successLabel) => {
+              setIsBusy(true);
+              try {
+                await crestApi.saveSiteDevice(siteId, subcollection, deviceId, payload);
+                await loadAllData(user, true);
+                showToast(successLabel);
+              } catch (err: any) {
+                showToast(err?.message || 'Failed to save device');
               } finally {
                 setIsBusy(false);
               }

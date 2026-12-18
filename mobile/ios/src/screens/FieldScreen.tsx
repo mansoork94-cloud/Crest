@@ -19,7 +19,10 @@ import {
   InspectionUpdatePayload,
   PpmVisitItem,
   ProjectItem,
+  SiteCameraItem,
   SiteDetailItem,
+  SiteNvrItem,
+  SiteOtherDeviceItem,
   SiteVisitItem,
   StaffUser,
   ToolItem,
@@ -63,6 +66,7 @@ export function FieldScreen({
   onUpdateTool,
   onUpdateSiteDetail,
   onUpdateSiteDeviceCredentials,
+  onSaveSiteDevice,
 }: {
   amcs: AmcItem[];
   siteVisits: SiteVisitItem[];
@@ -121,6 +125,13 @@ export function FieldScreen({
     deviceId: string,
     username: string,
     password: string
+  ) => Promise<void>;
+  onSaveSiteDevice?: (
+    siteId: string,
+    subcollection: 'nvrs' | 'cameras' | 'otherDevices',
+    deviceId: string | null,
+    payload: Record<string, any>,
+    successLabel: string
   ) => Promise<void>;
 }) {
   const [subTab, setSubTab] = useState<FieldSubTab>(initialSubTab);
@@ -1003,6 +1014,11 @@ export function FieldScreen({
               );
             }
           }}
+          onSaveDevice={async (subcollection, deviceId, payload, label) => {
+            if (onSaveSiteDevice) {
+              await onSaveSiteDevice(editingSite.id, subcollection, deviceId, payload, label);
+            }
+          }}
         />
       )}
 
@@ -1708,6 +1724,7 @@ function SiteDetailModal({
   onClose,
   onSave,
   onUpdateCredentials,
+  onSaveDevice,
 }: {
   site: SiteDetailItem;
   isBusy: boolean;
@@ -1723,6 +1740,12 @@ function SiteDetailModal({
     username: string,
     password: string
   ) => Promise<void>;
+  onSaveDevice: (
+    subcollection: 'nvrs' | 'cameras' | 'otherDevices',
+    deviceId: string | null,
+    payload: Record<string, any>,
+    successLabel: string
+  ) => Promise<void>;
 }) {
   const [detailTab, setDetailTab] = useState<'overview' | 'nvrs' | 'cameras' | 'devices' | 'status'>('overview');
   const [showPasswords, setShowPasswords] = useState(true);
@@ -1737,6 +1760,13 @@ function SiteDetailModal({
     site.operationalStatus || 'Open'
   );
   const [notes, setNotes] = useState(site.notes || '');
+  const isSiteVerified = (site.verificationStatus || '').toLowerCase() === 'verified';
+  const [showNvrModal, setShowNvrModal] = useState(false);
+  const [editingNvr, setEditingNvr] = useState<SiteNvrItem | null>(null);
+  const [showCameraModal, setShowCameraModal] = useState(false);
+  const [editingCamera, setEditingCamera] = useState<SiteCameraItem | null>(null);
+  const [showOtherDeviceModal, setShowOtherDeviceModal] = useState(false);
+  const [editingOtherDevice, setEditingOtherDevice] = useState<SiteOtherDeviceItem | null>(null);
 
   const filteredCams = useMemo(() => {
     const q = camSearch.trim().toLowerCase();
@@ -2049,6 +2079,26 @@ function SiteDetailModal({
 
       {detailTab === 'nvrs' && (
         <>
+          {!isSiteVerified && (
+            <TouchableOpacity
+              onPress={() => {
+                setEditingNvr(null);
+                setShowNvrModal(true);
+              }}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 6,
+                backgroundColor: Colors.forest,
+                borderRadius: 10,
+                paddingVertical: 10,
+              }}
+            >
+              <Ionicons name="add" size={16} color="#FFFFFF" />
+              <Text style={{ fontSize: 12, fontWeight: '800', color: '#FFFFFF' }}>Add NVR</Text>
+            </TouchableOpacity>
+          )}
           {renderPasswordToggle()}
           {site.nvrs.length === 0 ? (
             <EmptyStateCard title="No NVRs" subtitle="No NVRs recorded for this site." />
@@ -2057,11 +2107,35 @@ function SiteDetailModal({
               const credKey = `nvrs:${nvr.id}`;
               return (
               <View key={nvr.id} style={styles.overviewCard}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
                   <Text style={{ fontSize: 14, fontWeight: '800', color: Colors.text, flex: 1 }}>
                     {nvr.nvrNumber || 'NVR'}
                   </Text>
-                  {renderCredEditChip(credKey, nvr.username, nvr.password)}
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    {!isSiteVerified && (
+                      <TouchableOpacity
+                        onPress={() => {
+                          setEditingNvr(nvr);
+                          setShowNvrModal(true);
+                        }}
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 3,
+                          backgroundColor: '#ECFDF5',
+                          borderWidth: 1,
+                          borderColor: '#A7F3D0',
+                          borderRadius: 8,
+                          paddingHorizontal: 8,
+                          paddingVertical: 4,
+                        }}
+                      >
+                        <Ionicons name="create-outline" size={12} color={Colors.forest} />
+                        <Text style={{ fontSize: 10, fontWeight: '800', color: Colors.forest }}>Edit</Text>
+                      </TouchableOpacity>
+                    )}
+                    {renderCredEditChip(credKey, nvr.username, nvr.password)}
+                  </View>
                 </View>
                 <Text style={styles.infoText}>
                   {[
@@ -2096,6 +2170,26 @@ function SiteDetailModal({
 
       {detailTab === 'cameras' && (
         <>
+          {!isSiteVerified && (
+            <TouchableOpacity
+              onPress={() => {
+                setEditingCamera(null);
+                setShowCameraModal(true);
+              }}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 6,
+                backgroundColor: Colors.forest,
+                borderRadius: 10,
+                paddingVertical: 10,
+              }}
+            >
+              <Ionicons name="add" size={16} color="#FFFFFF" />
+              <Text style={{ fontSize: 12, fontWeight: '800', color: '#FFFFFF' }}>Add Camera</Text>
+            </TouchableOpacity>
+          )}
           {renderPasswordToggle()}
           <TextInput
             style={styles.input}
@@ -2111,11 +2205,35 @@ function SiteDetailModal({
               const credKey = `cameras:${cam.id}`;
               return (
               <View key={cam.id} style={styles.overviewCard}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
                   <Text style={{ fontSize: 13, fontWeight: '800', color: Colors.text, flex: 1 }}>
                     {cam.name}
                   </Text>
-                  {renderCredEditChip(credKey, cam.username, cam.password)}
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    {!isSiteVerified && (
+                      <TouchableOpacity
+                        onPress={() => {
+                          setEditingCamera(cam);
+                          setShowCameraModal(true);
+                        }}
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 3,
+                          backgroundColor: '#ECFDF5',
+                          borderWidth: 1,
+                          borderColor: '#A7F3D0',
+                          borderRadius: 8,
+                          paddingHorizontal: 8,
+                          paddingVertical: 4,
+                        }}
+                      >
+                        <Ionicons name="create-outline" size={12} color={Colors.forest} />
+                        <Text style={{ fontSize: 10, fontWeight: '800', color: Colors.forest }}>Edit</Text>
+                      </TouchableOpacity>
+                    )}
+                    {renderCredEditChip(credKey, cam.username, cam.password)}
+                  </View>
                 </View>
                 <Text style={styles.infoText}>
                   {[
@@ -2160,6 +2278,26 @@ function SiteDetailModal({
 
       {detailTab === 'devices' && (
         <>
+          {!isSiteVerified && (
+            <TouchableOpacity
+              onPress={() => {
+                setEditingOtherDevice(null);
+                setShowOtherDeviceModal(true);
+              }}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 6,
+                backgroundColor: Colors.forest,
+                borderRadius: 10,
+                paddingVertical: 10,
+              }}
+            >
+              <Ionicons name="add" size={16} color="#FFFFFF" />
+              <Text style={{ fontSize: 12, fontWeight: '800', color: '#FFFFFF' }}>Add Device</Text>
+            </TouchableOpacity>
+          )}
           {renderPasswordToggle()}
           {site.otherDevices.length === 0 ? (
             <EmptyStateCard title="No Other Devices" subtitle="No other devices recorded for this site." />
@@ -2168,11 +2306,35 @@ function SiteDetailModal({
               const credKey = `otherDevices:${dev.id}`;
               return (
               <View key={dev.id} style={styles.overviewCard}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
                   <Text style={{ fontSize: 13, fontWeight: '800', color: Colors.text, flex: 1 }}>
                     {dev.name}
                   </Text>
-                  {renderCredEditChip(credKey, dev.username, dev.password)}
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    {!isSiteVerified && (
+                      <TouchableOpacity
+                        onPress={() => {
+                          setEditingOtherDevice(dev);
+                          setShowOtherDeviceModal(true);
+                        }}
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 3,
+                          backgroundColor: '#ECFDF5',
+                          borderWidth: 1,
+                          borderColor: '#A7F3D0',
+                          borderRadius: 8,
+                          paddingHorizontal: 8,
+                          paddingVertical: 4,
+                        }}
+                      >
+                        <Ionicons name="create-outline" size={12} color={Colors.forest} />
+                        <Text style={{ fontSize: 10, fontWeight: '800', color: Colors.forest }}>Edit</Text>
+                      </TouchableOpacity>
+                    )}
+                    {renderCredEditChip(credKey, dev.username, dev.password)}
+                  </View>
                 </View>
                 <Text style={styles.infoText}>
                   {[
@@ -2252,6 +2414,865 @@ function SiteDetailModal({
           />
         </>
       )}
+      {showNvrModal && (
+        <SiteNvrModal
+          site={site}
+          editingNvr={editingNvr}
+          isBusy={isBusy}
+          onClose={() => {
+            setShowNvrModal(false);
+            setEditingNvr(null);
+          }}
+          onSubmit={async (payload, label) => {
+            await onSaveDevice('nvrs', editingNvr?.id || null, payload, label);
+            setShowNvrModal(false);
+            setEditingNvr(null);
+          }}
+        />
+      )}
+
+      {showCameraModal && (
+        <SiteCameraModal
+          site={site}
+          editingCamera={editingCamera}
+          isBusy={isBusy}
+          onClose={() => {
+            setShowCameraModal(false);
+            setEditingCamera(null);
+          }}
+          onSubmit={async (payload, label) => {
+            await onSaveDevice('cameras', editingCamera?.id || null, payload, label);
+            setShowCameraModal(false);
+            setEditingCamera(null);
+          }}
+        />
+      )}
+
+      {showOtherDeviceModal && (
+        <SiteOtherDeviceModal
+          site={site}
+          editingDevice={editingOtherDevice}
+          isBusy={isBusy}
+          onClose={() => {
+            setShowOtherDeviceModal(false);
+            setEditingOtherDevice(null);
+          }}
+          onSubmit={async (payload, label) => {
+            await onSaveDevice('otherDevices', editingOtherDevice?.id || null, payload, label);
+            setShowOtherDeviceModal(false);
+            setEditingOtherDevice(null);
+          }}
+        />
+      )}
+    </CrestModalShell>
+  );
+}
+
+function SectionBadgeHeading({ num, title }: { num: number; title: string }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 }}>
+      <View
+        style={{
+          width: 20,
+          height: 20,
+          borderRadius: 10,
+          backgroundColor: '#DCFCE7',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <Text style={{ fontSize: 11, fontWeight: '800', color: Colors.forest }}>{num}</Text>
+      </View>
+      <Text style={{ fontSize: 11, fontWeight: '800', color: Colors.forest, letterSpacing: 0.4 }}>
+        {title.toUpperCase()}
+      </Text>
+    </View>
+  );
+}
+
+function InlinePickerField({
+  label,
+  value,
+  placeholder,
+  options,
+  onSelect,
+}: {
+  label: string;
+  value: string;
+  placeholder: string;
+  options: string[];
+  onSelect: (v: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={{ gap: 4 }}>
+      <Text style={{ fontSize: 11, fontWeight: '700', color: '#374151' }}>{label}</Text>
+      <TouchableOpacity
+        onPress={() => setOpen((v) => !v)}
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          backgroundColor: '#F8FBF9',
+          borderWidth: 1,
+          borderColor: '#A7F3D0',
+          borderRadius: 10,
+          paddingHorizontal: 10,
+          paddingVertical: 10,
+        }}
+      >
+        <Text
+          style={{ fontSize: 12, color: value ? '#111827' : '#9CA3AF', flex: 1 }}
+          numberOfLines={1}
+        >
+          {value || placeholder}
+        </Text>
+        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={15} color={Colors.forest} />
+      </TouchableOpacity>
+      {open && (
+        <View
+          style={{
+            backgroundColor: '#FFFFFF',
+            borderWidth: 1,
+            borderColor: '#A7F3D0',
+            borderRadius: 10,
+            maxHeight: 160,
+            overflow: 'hidden',
+          }}
+        >
+          <ScrollView nestedScrollEnabled>
+            {options.map((opt) => {
+              const active = opt === value;
+              return (
+                <TouchableOpacity
+                  key={opt}
+                  onPress={() => {
+                    onSelect(opt);
+                    setOpen(false);
+                  }}
+                  style={{
+                    paddingHorizontal: 12,
+                    paddingVertical: 9,
+                    backgroundColor: active ? '#ECFDF5' : '#FFFFFF',
+                    borderBottomWidth: 1,
+                    borderBottomColor: '#F3F4F6',
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      fontWeight: active ? '800' : '500',
+                      color: active ? Colors.forest : '#111827',
+                    }}
+                  >
+                    {opt}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        </View>
+      )}
+    </View>
+  );
+}
+
+function SiteNvrModal({
+  site,
+  editingNvr,
+  isBusy,
+  onClose,
+  onSubmit,
+}: {
+  site: SiteDetailItem;
+  editingNvr: SiteNvrItem | null;
+  isBusy: boolean;
+  onClose: () => void;
+  onSubmit: (payload: Record<string, any>, label: string) => Promise<void>;
+}) {
+  const isEditing = Boolean(editingNvr);
+  const availableNvrOptions = useMemo(() => {
+    const used = site.nvrs
+      .filter((n) => !editingNvr || n.id !== editingNvr.id)
+      .map((n) => n.nvrNumber);
+    const totalSlots = site.totalNvrs > 0 ? site.totalNvrs : Math.max(10, used.length + 1);
+    const slots = Array.from({ length: totalSlots }, (_, i) => `NVR${String(i + 1).padStart(2, '0')}`).filter(
+      (s) => !used.includes(s)
+    );
+    if (editingNvr?.nvrNumber && !slots.includes(editingNvr.nvrNumber)) {
+      return [editingNvr.nvrNumber, ...slots];
+    }
+    return slots.length > 0 ? slots : ['NVR01'];
+  }, [site.nvrs, site.totalNvrs, editingNvr]);
+
+  const [nvrNumber, setNvrNumber] = useState(editingNvr?.nvrNumber || availableNvrOptions[0] || '');
+  const [totalChannels, setTotalChannels] = useState(String(editingNvr?.totalChannels ?? 0));
+  const [ipAddress, setIpAddress] = useState(editingNvr?.ipAddress || '');
+  const [firmwareVersion, setFirmwareVersion] = useState(editingNvr?.firmwareVersion || '');
+  const [brand, setBrand] = useState(editingNvr?.brand || '');
+  const [model, setModel] = useState(editingNvr?.model || '');
+  const [username, setUsername] = useState(editingNvr?.username || '');
+  const [password, setPassword] = useState(editingNvr?.password || '');
+  const [hdds, setHdds] = useState<Array<{ size: string; count: string }>>(() => {
+    const existing = editingNvr?.hdds || [];
+    return existing.length > 0
+      ? existing.map((h) => ({ size: String(h.size || ''), count: String(h.count || 1) }))
+      : [{ size: '', count: '1' }];
+  });
+
+  const totalTb = hdds.reduce((sum, row) => {
+    const sz = parseFloat(row.size.replace(/[^0-9.]/g, '')) || 0;
+    const cnt = Math.max(1, parseInt(row.count, 10) || 1);
+    return sum + sz * cnt;
+  }, 0);
+  const usableTb = totalTb * 0.9;
+
+  return (
+    <CrestModalShell
+      visible
+      onClose={onClose}
+      title={isEditing ? `Edit NVR — ${site.name}` : `Add New NVR — ${site.name}`}
+      subtitle="Configure NVR number, network, brand/model, storage, and credentials."
+      icon="hardware-chip-outline"
+      footer={
+        <CrestModalFooter
+          cancelLabel="Cancel"
+          onCancel={onClose}
+          confirmLabel={isBusy ? 'Saving...' : isEditing ? 'Save Changes' : 'Add NVR'}
+          confirmDisabled={isBusy || !nvrNumber.trim() || !ipAddress.trim()}
+          onConfirm={() => {
+            const cleanedHdds = hdds
+              .filter((h) => h.size.trim().length > 0)
+              .map((h) => ({ size: h.size.trim(), count: Math.max(1, parseInt(h.count, 10) || 1) }));
+            onSubmit(
+              {
+                nvrNumber: nvrNumber.trim(),
+                totalChannels: parseInt(totalChannels, 10) || 0,
+                ipAddress: ipAddress.trim(),
+                firmwareVersion: firmwareVersion.trim(),
+                brand: brand.trim(),
+                model: model.trim(),
+                username: username.trim(),
+                password,
+                hdds: cleanedHdds,
+              },
+              isEditing ? 'NVR updated' : 'NVR added'
+            );
+          }}
+        />
+      }
+    >
+      <SectionBadgeHeading num={1} title="General & Network" />
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flex: 1.2 }}>
+          <InlinePickerField
+            label="NVR Number *"
+            value={nvrNumber}
+            placeholder="Select NVR"
+            options={availableNvrOptions}
+            onSelect={setNvrNumber}
+          />
+        </View>
+        <View style={{ flex: 0.8, gap: 4 }}>
+          <Text style={{ fontSize: 11, fontWeight: '700', color: '#374151' }}>Cameras</Text>
+          <TextInput
+            style={styles.input}
+            value={totalChannels}
+            onChangeText={(t) => setTotalChannels(t.replace(/[^0-9]/g, ''))}
+            keyboardType="number-pad"
+            placeholder="0"
+            placeholderTextColor={Colors.textMuted}
+          />
+        </View>
+      </View>
+
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flex: 1.2, gap: 4 }}>
+          <Text style={{ fontSize: 11, fontWeight: '700', color: '#374151' }}>IP Address *</Text>
+          <TextInput
+            style={styles.input}
+            value={ipAddress}
+            onChangeText={setIpAddress}
+            placeholder="192.168.1.100"
+            placeholderTextColor={Colors.textMuted}
+            autoCapitalize="none"
+          />
+        </View>
+        <View style={{ flex: 0.8, gap: 4 }}>
+          <Text style={{ fontSize: 11, fontWeight: '700', color: '#374151' }}>Firmware</Text>
+          <TextInput
+            style={styles.input}
+            value={firmwareVersion}
+            onChangeText={setFirmwareVersion}
+            placeholder="v4.2.1"
+            placeholderTextColor={Colors.textMuted}
+            autoCapitalize="none"
+          />
+        </View>
+      </View>
+
+      <SectionBadgeHeading num={2} title="Brand, Model & Credentials" />
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={{ fontSize: 11, fontWeight: '700', color: '#374151' }}>Brand</Text>
+          <TextInput
+            style={styles.input}
+            value={brand}
+            onChangeText={setBrand}
+            placeholder="Hikvision"
+            placeholderTextColor={Colors.textMuted}
+          />
+        </View>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={{ fontSize: 11, fontWeight: '700', color: '#374151' }}>Model</Text>
+          <TextInput
+            style={styles.input}
+            value={model}
+            onChangeText={setModel}
+            placeholder="DS-7608NI-K2"
+            placeholderTextColor={Colors.textMuted}
+          />
+        </View>
+      </View>
+
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={{ fontSize: 11, fontWeight: '700', color: '#374151' }}>Username</Text>
+          <TextInput
+            style={styles.input}
+            value={username}
+            onChangeText={setUsername}
+            placeholder="admin"
+            placeholderTextColor={Colors.textMuted}
+            autoCapitalize="none"
+          />
+        </View>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={{ fontSize: 11, fontWeight: '700', color: '#374151' }}>Password</Text>
+          <TextInput
+            style={styles.input}
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+            placeholder="••••••••"
+            placeholderTextColor={Colors.textMuted}
+            autoCapitalize="none"
+          />
+        </View>
+      </View>
+
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 }}>
+        <SectionBadgeHeading num={3} title="Storage (HDDs)" />
+        <TouchableOpacity
+          onPress={() => setHdds((prev) => [...prev, { size: '', count: '1' }])}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 4,
+            borderWidth: 1,
+            borderColor: '#A7F3D0',
+            backgroundColor: '#ECFDF5',
+            borderRadius: 8,
+            paddingHorizontal: 10,
+            paddingVertical: 5,
+          }}
+        >
+          <Ionicons name="add" size={14} color={Colors.forest} />
+          <Text style={{ fontSize: 11, fontWeight: '800', color: Colors.forest }}>Add HDD</Text>
+        </TouchableOpacity>
+      </View>
+
+      <View
+        style={{
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          backgroundColor: '#F0FDF4',
+          borderWidth: 1,
+          borderColor: '#BBF7D0',
+          borderRadius: 8,
+          paddingHorizontal: 10,
+          paddingVertical: 6,
+        }}
+      >
+        <Text style={{ fontSize: 11, fontWeight: '800', color: '#111827' }}>
+          Total: {totalTb.toFixed(1)} TB
+        </Text>
+        <Text style={{ fontSize: 11, fontWeight: '800', color: Colors.green }}>
+          Usable (90%): {usableTb.toFixed(2)} TB
+        </Text>
+      </View>
+
+      {hdds.map((row, idx) => {
+        const rowSz = parseFloat(row.size.replace(/[^0-9.]/g, '')) || 0;
+        const rowCnt = Math.max(1, parseInt(row.count, 10) || 1);
+        const rowTotal = rowSz * rowCnt;
+        return (
+          <View key={idx} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <TextInput
+              style={[styles.input, { flex: 1 }]}
+              value={row.size}
+              onChangeText={(t) =>
+                setHdds((prev) => prev.map((r, i) => (i === idx ? { ...r, size: t } : r)))
+              }
+              keyboardType="decimal-pad"
+              placeholder="Size (TB)"
+              placeholderTextColor={Colors.textMuted}
+            />
+            <TextInput
+              style={[styles.input, { width: 58 }]}
+              value={row.count}
+              onChangeText={(t) =>
+                setHdds((prev) =>
+                  prev.map((r, i) => (i === idx ? { ...r, count: t.replace(/[^0-9]/g, '') } : r))
+                )
+              }
+              keyboardType="number-pad"
+              placeholder="Qty"
+              placeholderTextColor={Colors.textMuted}
+            />
+            <View style={{ width: 66, alignItems: 'flex-end' }}>
+              <Text style={{ fontSize: 11, fontWeight: '800', color: '#111827' }}>
+                {rowTotal.toFixed(1)} TB
+              </Text>
+              <Text style={{ fontSize: 10, fontWeight: '700', color: Colors.green }}>
+                {(rowTotal * 0.9).toFixed(2)} TB
+              </Text>
+            </View>
+            <TouchableOpacity
+              onPress={() =>
+                setHdds((prev) =>
+                  prev.length > 1 ? prev.filter((_, i) => i !== idx) : [{ size: '', count: '1' }]
+                )
+              }
+              style={{ padding: 6 }}
+            >
+              <Ionicons name="trash-outline" size={16} color="#DC2626" />
+            </TouchableOpacity>
+          </View>
+        );
+      })}
+    </CrestModalShell>
+  );
+}
+
+function SiteCameraModal({
+  site,
+  editingCamera,
+  isBusy,
+  onClose,
+  onSubmit,
+}: {
+  site: SiteDetailItem;
+  editingCamera: SiteCameraItem | null;
+  isBusy: boolean;
+  onClose: () => void;
+  onSubmit: (payload: Record<string, any>, label: string) => Promise<void>;
+}) {
+  const isEditing = Boolean(editingCamera);
+  const nvrOptions = useMemo(() => {
+    const count = site.totalNvrs > 0 ? site.totalNvrs : Math.max(10, site.nvrs.length);
+    return Array.from({ length: count }, (_, i) => `NVR${String(i + 1).padStart(2, '0')}`);
+  }, [site.totalNvrs, site.nvrs.length]);
+
+  const [name, setName] = useState(editingCamera?.name || '');
+  const [ipAddress, setIpAddress] = useState(editingCamera?.ipAddress || '');
+  const [nvr, setNvr] = useState(editingCamera?.nvr || '');
+  const [drawingNumber, setDrawingNumber] = useState(editingCamera?.drawingNumber || '');
+  const [level, setLevel] = useState(editingCamera?.level || '');
+  const [location, setLocation] = useState(editingCamera?.location || '');
+  const [brand, setBrand] = useState(editingCamera?.brand || '');
+  const [model, setModel] = useState(editingCamera?.model || '');
+  const [resolution, setResolution] = useState(editingCamera?.resolution || '');
+  const [encoding, setEncoding] = useState(editingCamera?.encoding || '');
+  const [frameRate, setFrameRate] = useState(
+    editingCamera?.frameRate != null ? String(editingCamera.frameRate) : ''
+  );
+  const [bitrate, setBitrate] = useState(
+    editingCamera?.bitrate != null ? String(editingCamera.bitrate) : ''
+  );
+  const [username, setUsername] = useState(editingCamera?.username || '');
+  const [password, setPassword] = useState(editingCamera?.password || '');
+
+  return (
+    <CrestModalShell
+      visible
+      onClose={onClose}
+      title={isEditing ? `Edit Camera — ${site.name}` : `Add New Camera — ${site.name}`}
+      subtitle="Configure camera identity, hardware, stream specs, and credentials."
+      icon="videocam-outline"
+      footer={
+        <CrestModalFooter
+          cancelLabel="Cancel"
+          onCancel={onClose}
+          confirmLabel={isBusy ? 'Saving...' : isEditing ? 'Save Changes' : 'Add Camera'}
+          confirmDisabled={isBusy || !name.trim() || !ipAddress.trim()}
+          onConfirm={() => {
+            const cleanName = name.trim();
+            const cleanIp = ipAddress.trim();
+            if (
+              site.cameras.some(
+                (c) =>
+                  (!editingCamera || c.id !== editingCamera.id) &&
+                  (c.name || '').toLowerCase() === cleanName.toLowerCase()
+              )
+            ) {
+              Alert.alert('Duplicate Name', 'A camera with this name already exists for this site.');
+              return;
+            }
+            if (
+              site.cameras.some(
+                (c) => (!editingCamera || c.id !== editingCamera.id) && c.ipAddress === cleanIp
+              )
+            ) {
+              Alert.alert('Duplicate IP', 'A camera with this IP address already exists for this site.');
+              return;
+            }
+            onSubmit(
+              {
+                name: cleanName,
+                ipAddress: cleanIp,
+                nvr: nvr.trim(),
+                drawingNumber: drawingNumber.trim(),
+                level: level.trim(),
+                location: location.trim(),
+                brand: brand.trim(),
+                model: model.trim(),
+                resolution: resolution.trim(),
+                encoding: encoding.trim(),
+                frameRate: frameRate.trim() ? parseInt(frameRate, 10) : null,
+                bitrate: bitrate.trim() ? parseInt(bitrate, 10) : null,
+                username: username.trim(),
+                password,
+              },
+              isEditing ? 'Camera updated' : 'Camera added'
+            );
+          }}
+        />
+      }
+    >
+      <SectionBadgeHeading num={1} title="Identity & Network" />
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={{ fontSize: 11, fontWeight: '700', color: '#374151' }}>Camera Name *</Text>
+          <TextInput
+            style={styles.input}
+            value={name}
+            onChangeText={setName}
+            placeholder="CAM-01"
+            placeholderTextColor={Colors.textMuted}
+          />
+        </View>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={{ fontSize: 11, fontWeight: '700', color: '#374151' }}>IP Address *</Text>
+          <TextInput
+            style={styles.input}
+            value={ipAddress}
+            onChangeText={setIpAddress}
+            placeholder="192.168.1.101"
+            placeholderTextColor={Colors.textMuted}
+            autoCapitalize="none"
+          />
+        </View>
+      </View>
+
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flex: 1 }}>
+          <InlinePickerField
+            label="NVR"
+            value={nvr}
+            placeholder="Select NVR"
+            options={nvrOptions}
+            onSelect={setNvr}
+          />
+        </View>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={{ fontSize: 11, fontWeight: '700', color: '#374151' }}>Drawing No.</Text>
+          <TextInput
+            style={styles.input}
+            value={drawingNumber}
+            onChangeText={setDrawingNumber}
+            placeholder="DWG-01"
+            placeholderTextColor={Colors.textMuted}
+          />
+        </View>
+      </View>
+
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flex: 1 }}>
+          <InlinePickerField
+            label="Level"
+            value={level}
+            placeholder="Select Level"
+            options={['Identification', 'Recognition', 'Detection', 'Vehicle view', 'Client purpose']}
+            onSelect={setLevel}
+          />
+        </View>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={{ fontSize: 11, fontWeight: '700', color: '#374151' }}>Location</Text>
+          <TextInput
+            style={styles.input}
+            value={location}
+            onChangeText={setLocation}
+            placeholder="Main Entrance"
+            placeholderTextColor={Colors.textMuted}
+          />
+        </View>
+      </View>
+
+      <SectionBadgeHeading num={2} title="Hardware & Stream Specs" />
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={{ fontSize: 11, fontWeight: '700', color: '#374151' }}>Brand</Text>
+          <TextInput
+            style={styles.input}
+            value={brand}
+            onChangeText={setBrand}
+            placeholder="Hikvision"
+            placeholderTextColor={Colors.textMuted}
+          />
+        </View>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={{ fontSize: 11, fontWeight: '700', color: '#374151' }}>Model</Text>
+          <TextInput
+            style={styles.input}
+            value={model}
+            onChangeText={setModel}
+            placeholder="Model"
+            placeholderTextColor={Colors.textMuted}
+          />
+        </View>
+      </View>
+
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flex: 1 }}>
+          <InlinePickerField
+            label="Resolution"
+            value={resolution}
+            placeholder="Select"
+            options={['1280x720', '1920x1080', '2560x1440', '3840x2160']}
+            onSelect={setResolution}
+          />
+        </View>
+        <View style={{ flex: 1 }}>
+          <InlinePickerField
+            label="Encoding"
+            value={encoding}
+            placeholder="Select"
+            options={['H.264', 'H.265']}
+            onSelect={setEncoding}
+          />
+        </View>
+      </View>
+
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={{ fontSize: 11, fontWeight: '700', color: '#374151' }}>Frame Rate (FPS)</Text>
+          <TextInput
+            style={styles.input}
+            value={frameRate}
+            onChangeText={(t) => setFrameRate(t.replace(/[^0-9]/g, ''))}
+            keyboardType="number-pad"
+            placeholder="25"
+            placeholderTextColor={Colors.textMuted}
+          />
+        </View>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={{ fontSize: 11, fontWeight: '700', color: '#374151' }}>Bitrate (kbps)</Text>
+          <TextInput
+            style={styles.input}
+            value={bitrate}
+            onChangeText={(t) => setBitrate(t.replace(/[^0-9]/g, ''))}
+            keyboardType="number-pad"
+            placeholder="4096"
+            placeholderTextColor={Colors.textMuted}
+          />
+        </View>
+      </View>
+
+      <SectionBadgeHeading num={3} title="Credentials" />
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={{ fontSize: 11, fontWeight: '700', color: '#374151' }}>Username</Text>
+          <TextInput
+            style={styles.input}
+            value={username}
+            onChangeText={setUsername}
+            placeholder="admin"
+            placeholderTextColor={Colors.textMuted}
+            autoCapitalize="none"
+          />
+        </View>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={{ fontSize: 11, fontWeight: '700', color: '#374151' }}>Password</Text>
+          <TextInput
+            style={styles.input}
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+            placeholder="••••••••"
+            placeholderTextColor={Colors.textMuted}
+            autoCapitalize="none"
+          />
+        </View>
+      </View>
+    </CrestModalShell>
+  );
+}
+
+function SiteOtherDeviceModal({
+  site,
+  editingDevice,
+  isBusy,
+  onClose,
+  onSubmit,
+}: {
+  site: SiteDetailItem;
+  editingDevice: SiteOtherDeviceItem | null;
+  isBusy: boolean;
+  onClose: () => void;
+  onSubmit: (payload: Record<string, any>, label: string) => Promise<void>;
+}) {
+  const isEditing = Boolean(editingDevice);
+  const [device, setDevice] = useState(
+    editingDevice?.deviceType || editingDevice?.name || ''
+  );
+  const [quantity, setQuantity] = useState(String(editingDevice?.quantity ?? 1));
+  const [firmware, setFirmware] = useState(editingDevice?.firmware || '');
+  const [brand, setBrand] = useState(editingDevice?.brand || '');
+  const [model, setModel] = useState(editingDevice?.model || '');
+  const [username, setUsername] = useState(editingDevice?.username || '');
+  const [password, setPassword] = useState(editingDevice?.password || '');
+
+  const isVms = device.trim().toUpperCase() === 'VMS';
+
+  return (
+    <CrestModalShell
+      visible
+      onClose={onClose}
+      title={isEditing ? `Edit Device — ${site.name}` : `Add New Device — ${site.name}`}
+      subtitle="Configure device type, brand/model, quantity, firmware, and credentials."
+      icon="cube-outline"
+      footer={
+        <CrestModalFooter
+          cancelLabel="Cancel"
+          onCancel={onClose}
+          confirmLabel={isBusy ? 'Saving...' : isEditing ? 'Save Changes' : 'Add Device'}
+          confirmDisabled={isBusy || !device.trim()}
+          onConfirm={() => {
+            const cleanDevice = device.trim();
+            const payload: Record<string, any> = {
+              device: cleanDevice,
+              brand: brand.trim() || null,
+              model: model.trim() || null,
+              firmware: firmware.trim() || null,
+              username: username.trim() || null,
+              password: password || null,
+            };
+            if (!isVms) {
+              payload.quantity = Math.max(1, parseInt(quantity, 10) || 1);
+            } else if (isEditing) {
+              payload.quantity = null;
+            }
+            onSubmit(payload, isEditing ? 'Device updated' : 'Device added');
+          }}
+        />
+      }
+    >
+      <SectionBadgeHeading num={1} title="Device & Quantity" />
+      <InlinePickerField
+        label="Device Type / Name *"
+        value={device}
+        placeholder="Select or type below..."
+        options={['Core Switch', 'Distribution Switch', 'Edge Switch', 'UPS', 'Rack', 'Screen', 'VMS']}
+        onSelect={setDevice}
+      />
+      <View style={{ gap: 4 }}>
+        <Text style={{ fontSize: 11, fontWeight: '700', color: '#374151' }}>Custom Device Name</Text>
+        <TextInput
+          style={styles.input}
+          value={device}
+          onChangeText={setDevice}
+          placeholder="e.g. Core Switch, UPS, VMS"
+          placeholderTextColor={Colors.textMuted}
+        />
+      </View>
+
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        {!isVms && (
+          <View style={{ flex: 0.7, gap: 4 }}>
+            <Text style={{ fontSize: 11, fontWeight: '700', color: '#374151' }}>Quantity</Text>
+            <TextInput
+              style={styles.input}
+              value={quantity}
+              onChangeText={(t) => setQuantity(t.replace(/[^0-9]/g, ''))}
+              keyboardType="number-pad"
+              placeholder="1"
+              placeholderTextColor={Colors.textMuted}
+            />
+          </View>
+        )}
+        <View style={{ flex: 1.3, gap: 4 }}>
+          <Text style={{ fontSize: 11, fontWeight: '700', color: '#374151' }}>Firmware</Text>
+          <TextInput
+            style={styles.input}
+            value={firmware}
+            onChangeText={setFirmware}
+            placeholder="v1.0.0"
+            placeholderTextColor={Colors.textMuted}
+            autoCapitalize="none"
+          />
+        </View>
+      </View>
+
+      <SectionBadgeHeading num={2} title="Brand, Model & Credentials" />
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={{ fontSize: 11, fontWeight: '700', color: '#374151' }}>Brand</Text>
+          <TextInput
+            style={styles.input}
+            value={brand}
+            onChangeText={setBrand}
+            placeholder="Cisco / APC"
+            placeholderTextColor={Colors.textMuted}
+          />
+        </View>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={{ fontSize: 11, fontWeight: '700', color: '#374151' }}>Model</Text>
+          <TextInput
+            style={styles.input}
+            value={model}
+            onChangeText={setModel}
+            placeholder="Model"
+            placeholderTextColor={Colors.textMuted}
+          />
+        </View>
+      </View>
+
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={{ fontSize: 11, fontWeight: '700', color: '#374151' }}>Username</Text>
+          <TextInput
+            style={styles.input}
+            value={username}
+            onChangeText={setUsername}
+            placeholder="admin"
+            placeholderTextColor={Colors.textMuted}
+            autoCapitalize="none"
+          />
+        </View>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={{ fontSize: 11, fontWeight: '700', color: '#374151' }}>Password</Text>
+          <TextInput
+            style={styles.input}
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+            placeholder="••••••••"
+            placeholderTextColor={Colors.textMuted}
+            autoCapitalize="none"
+          />
+        </View>
+      </View>
     </CrestModalShell>
   );
 }

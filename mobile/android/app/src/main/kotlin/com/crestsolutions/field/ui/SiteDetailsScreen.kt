@@ -24,10 +24,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Apartment
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DevicesOther
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.LocationOn
@@ -41,6 +47,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -53,6 +61,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -63,14 +72,22 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.crestsolutions.field.data.SiteCameraItem
 import com.crestsolutions.field.data.SiteDetailItem
+import com.crestsolutions.field.data.SiteNvrItem
+import com.crestsolutions.field.data.SiteOtherDeviceItem
 import com.crestsolutions.field.ui.theme.CrestCardBorder
 import com.crestsolutions.field.ui.theme.CrestForest
 import com.crestsolutions.field.ui.theme.CrestGreen
 import com.crestsolutions.field.ui.theme.CrestMintBg
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.Locale
 
 private fun copyToClipboard(context: Context, label: String, value: String) {
     val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
@@ -85,7 +102,8 @@ fun SiteDetailsScreen(
     focusedSiteId: String? = null,
     onFocusConsumed: () -> Unit = {},
     onUpdateSiteDetail: (siteId: String, verificationStatus: String, operationalStatus: String, notes: String) -> Unit,
-    onUpdateDeviceCredentials: (siteId: String, subcollection: String, deviceId: String, username: String, password: String) -> Unit
+    onUpdateDeviceCredentials: (siteId: String, subcollection: String, deviceId: String, username: String, password: String) -> Unit,
+    onSaveSiteDevice: (siteId: String, subcollection: String, deviceId: String?, payload: JSONObject, successLabel: String) -> Unit = { _, _, _, _, _ -> }
 ) {
     val context = LocalContext.current
     var search by remember { mutableStateOf("") }
@@ -311,6 +329,13 @@ fun SiteDetailsScreen(
         var verificationStatus by remember(site.id) { mutableStateOf(site.verificationStatus) }
         var operationalStatus by remember(site.id) { mutableStateOf(site.operationalStatus) }
         var notes by remember(site.id) { mutableStateOf(site.notes) }
+        val isSiteVerified = site.verificationStatus.equals("Verified", ignoreCase = true)
+        var showNvrDialog by remember(site.id) { mutableStateOf(false) }
+        var editingNvr by remember(site.id) { mutableStateOf<SiteNvrItem?>(null) }
+        var showCameraDialog by remember(site.id) { mutableStateOf(false) }
+        var editingCamera by remember(site.id) { mutableStateOf<SiteCameraItem?>(null) }
+        var showOtherDeviceDialog by remember(site.id) { mutableStateOf(false) }
+        var editingOtherDevice by remember(site.id) { mutableStateOf<SiteOtherDeviceItem?>(null) }
 
         CrestModalDialog(
             title = site.name,
@@ -442,6 +467,20 @@ fun SiteDetailsScreen(
 
                 1 -> {
                     // NVRs & Credentials
+                    if (!isSiteVerified) {
+                        Button(
+                            onClick = {
+                                editingNvr = null
+                                showNvrDialog = true
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = CrestForest),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Text(" Add NVR", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
                     PasswordToggleBar(showPasswords = showPasswords, onToggle = { showPasswords = !showPasswords })
                     if (site.nvrs.isEmpty()) {
                         EmptySiteSection("No NVRs recorded for this site.")
@@ -475,10 +514,18 @@ fun SiteDetailsScreen(
                                             color = Color(0xFF111827)
                                         )
                                     }
-                                    EditCredChip {
-                                        editingCredKey = nvrCredKey
-                                        editUsername = nvr.username
-                                        editPassword = nvr.password
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        if (!isSiteVerified) {
+                                            SiteDeviceEditChip(label = "Edit") {
+                                                editingNvr = nvr
+                                                showNvrDialog = true
+                                            }
+                                        }
+                                        EditCredChip {
+                                            editingCredKey = nvrCredKey
+                                            editUsername = nvr.username
+                                            editPassword = nvr.password
+                                        }
                                     }
                                 }
                                 val specs = listOfNotNull(
@@ -525,6 +572,20 @@ fun SiteDetailsScreen(
 
                 2 -> {
                     // Cameras
+                    if (!isSiteVerified) {
+                        Button(
+                            onClick = {
+                                editingCamera = null
+                                showCameraDialog = true
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = CrestForest),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Text(" Add Camera", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
                     PasswordToggleBar(showPasswords = showPasswords, onToggle = { showPasswords = !showPasswords })
                     OutlinedTextField(
                         value = camSearch,
@@ -571,10 +632,18 @@ fun SiteDetailsScreen(
                                         Icon(Icons.Default.Videocam, contentDescription = null, tint = CrestForest, modifier = Modifier.size(15.dp))
                                         Text(cam.name.ifBlank { "Camera" }, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF111827))
                                     }
-                                    EditCredChip {
-                                        editingCredKey = camCredKey
-                                        editUsername = cam.username
-                                        editPassword = cam.password
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        if (!isSiteVerified) {
+                                            SiteDeviceEditChip(label = "Edit") {
+                                                editingCamera = cam
+                                                showCameraDialog = true
+                                            }
+                                        }
+                                        EditCredChip {
+                                            editingCredKey = camCredKey
+                                            editUsername = cam.username
+                                            editPassword = cam.password
+                                        }
                                     }
                                 }
                                 val meta = listOfNotNull(
@@ -628,6 +697,20 @@ fun SiteDetailsScreen(
 
                 3 -> {
                     // Other Devices
+                    if (!isSiteVerified) {
+                        Button(
+                            onClick = {
+                                editingOtherDevice = null
+                                showOtherDeviceDialog = true
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = CrestForest),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Text(" Add Device", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
                     PasswordToggleBar(showPasswords = showPasswords, onToggle = { showPasswords = !showPasswords })
                     if (site.otherDevices.isEmpty()) {
                         EmptySiteSection("No other devices recorded for this site.")
@@ -655,10 +738,18 @@ fun SiteDetailsScreen(
                                         color = Color(0xFF111827),
                                         modifier = Modifier.weight(1f)
                                     )
-                                    EditCredChip {
-                                        editingCredKey = devCredKey
-                                        editUsername = dev.username
-                                        editPassword = dev.password
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        if (!isSiteVerified) {
+                                            SiteDeviceEditChip(label = "Edit") {
+                                                editingOtherDevice = dev
+                                                showOtherDeviceDialog = true
+                                            }
+                                        }
+                                        EditCredChip {
+                                            editingCredKey = devCredKey
+                                            editUsername = dev.username
+                                            editPassword = dev.password
+                                        }
                                     }
                                 }
                                 val meta = listOfNotNull(
@@ -734,6 +825,57 @@ fun SiteDetailsScreen(
                     )
                 }
             }
+        }
+
+        if (showNvrDialog) {
+            SiteNvrModalDialog(
+                site = site,
+                editingNvr = editingNvr,
+                isBusy = isBusy,
+                onDismiss = {
+                    showNvrDialog = false
+                    editingNvr = null
+                },
+                onSubmit = { payload, label ->
+                    onSaveSiteDevice(site.id, "nvrs", editingNvr?.id, payload, label)
+                    showNvrDialog = false
+                    editingNvr = null
+                }
+            )
+        }
+
+        if (showCameraDialog) {
+            SiteCameraModalDialog(
+                site = site,
+                editingCamera = editingCamera,
+                isBusy = isBusy,
+                onDismiss = {
+                    showCameraDialog = false
+                    editingCamera = null
+                },
+                onSubmit = { payload, label ->
+                    onSaveSiteDevice(site.id, "cameras", editingCamera?.id, payload, label)
+                    showCameraDialog = false
+                    editingCamera = null
+                }
+            )
+        }
+
+        if (showOtherDeviceDialog) {
+            SiteOtherDeviceModalDialog(
+                site = site,
+                editingDevice = editingOtherDevice,
+                isBusy = isBusy,
+                onDismiss = {
+                    showOtherDeviceDialog = false
+                    editingOtherDevice = null
+                },
+                onSubmit = { payload, label ->
+                    onSaveSiteDevice(site.id, "otherDevices", editingOtherDevice?.id, payload, label)
+                    showOtherDeviceDialog = false
+                    editingOtherDevice = null
+                }
+            )
         }
     }
 }
@@ -960,5 +1102,719 @@ private fun SiteTagChip(text: String, bg: Color, fg: Color) {
             .padding(horizontal = 8.dp, vertical = 3.dp)
     ) {
         Text(text = text, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = fg)
+    }
+}
+
+@Composable
+private fun SiteDeviceEditChip(label: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(Color(0xFFECFDF5))
+            .border(1.dp, Color(0xFFA7F3D0), RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        Icon(Icons.Default.Edit, contentDescription = null, tint = CrestForest, modifier = Modifier.size(12.dp))
+        Text(label, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = CrestForest)
+    }
+}
+
+@Composable
+private fun NumberedSectionHeader(number: Int, title: String) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(top = 4.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(20.dp)
+                .clip(CircleShape)
+                .background(Color(0xFFDCFCE7)),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = number.toString(),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = CrestForest
+            )
+        }
+        Text(
+            text = title.uppercase(),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = CrestForest,
+            letterSpacing = 0.5.sp
+        )
+    }
+}
+
+@Composable
+private fun SiteDropdownPickerField(
+    label: String,
+    value: String,
+    placeholder: String,
+    options: List<String>,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box(modifier = modifier) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF374151))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color(0xFFF8FBF9))
+                    .border(1.dp, Color(0xFFA7F3D0), RoundedCornerShape(10.dp))
+                    .clickable { expanded = true }
+                    .padding(horizontal = 10.dp, vertical = 11.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = value.ifBlank { placeholder },
+                    fontSize = 12.sp,
+                    color = if (value.isBlank()) Color(0xFF9CA3AF) else Color(0xFF111827),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = CrestForest, modifier = Modifier.size(18.dp))
+            }
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            options.forEach { opt ->
+                DropdownMenuItem(
+                    text = { Text(opt, fontSize = 12.sp) },
+                    onClick = {
+                        onSelect(opt)
+                        expanded = false
+                    }
+                )
+            }
+        }
+    }
+}
+
+private data class EditableHddRow(val size: String = "", val count: String = "1")
+
+@Composable
+private fun SiteNvrModalDialog(
+    site: SiteDetailItem,
+    editingNvr: SiteNvrItem?,
+    isBusy: Boolean,
+    onDismiss: () -> Unit,
+    onSubmit: (JSONObject, String) -> Unit
+) {
+    val context = LocalContext.current
+    val isEditing = editingNvr != null
+    val availableNvrOptions = remember(site.nvrs, site.totalNvrs, editingNvr) {
+        val used = site.nvrs.filter { editingNvr == null || it.id != editingNvr.id }.map { it.nvrNumber }
+        val totalSlots = if (site.totalNvrs > 0) site.totalNvrs else maxOf(10, used.size + 1)
+        val slots = (1..totalSlots).map { "NVR" + it.toString().padStart(2, '0') }.filter { it !in used }
+        if (editingNvr != null && editingNvr.nvrNumber.isNotBlank() && editingNvr.nvrNumber !in slots) {
+            listOf(editingNvr.nvrNumber) + slots
+        } else {
+            slots
+        }
+    }
+
+    var nvrNumber by remember(editingNvr) { mutableStateOf(editingNvr?.nvrNumber ?: availableNvrOptions.firstOrNull().orEmpty()) }
+    var totalChannels by remember(editingNvr) { mutableStateOf((editingNvr?.totalChannels ?: 0).toString()) }
+    var ipAddress by remember(editingNvr) { mutableStateOf(editingNvr?.ipAddress ?: "") }
+    var firmwareVersion by remember(editingNvr) { mutableStateOf(editingNvr?.firmwareVersion ?: "") }
+    var brand by remember(editingNvr) { mutableStateOf(editingNvr?.brand ?: "") }
+    var model by remember(editingNvr) { mutableStateOf(editingNvr?.model ?: "") }
+    var username by remember(editingNvr) { mutableStateOf(editingNvr?.username ?: "") }
+    var password by remember(editingNvr) { mutableStateOf(editingNvr?.password ?: "") }
+    val hdds = remember(editingNvr) {
+        mutableStateListOf<EditableHddRow>().apply {
+            val existing = editingNvr?.hdds.orEmpty()
+            if (existing.isNotEmpty()) {
+                existing.forEach { add(EditableHddRow(it.size, it.count.toString())) }
+            } else {
+                add(EditableHddRow("", "1"))
+            }
+        }
+    }
+
+    val totalTb = hdds.sumOf { row ->
+        val sz = row.size.replace(Regex("[^0-9.]"), "").toDoubleOrNull() ?: 0.0
+        val cnt = row.count.toIntOrNull()?.coerceAtLeast(1) ?: 1
+        sz * cnt
+    }
+    val usableTb = totalTb * 0.9
+
+    CrestModalDialog(
+        title = if (isEditing) "Edit NVR — ${site.name}" else "Add New NVR — ${site.name}",
+        subtitle = "Configure NVR number, network, brand/model, storage, and credentials.",
+        icon = Icons.Default.Router,
+        onDismiss = onDismiss,
+        footer = {
+            CrestDialogFooter(
+                confirmText = if (isEditing) "Save Changes" else "Add NVR",
+                confirmEnabled = !isBusy && nvrNumber.isNotBlank() && ipAddress.isNotBlank(),
+                onCancel = onDismiss,
+                onConfirm = {
+                    if (nvrNumber.isBlank() || ipAddress.isBlank()) {
+                        Toast.makeText(context, "NVR Number and IP Address are required", Toast.LENGTH_SHORT).show()
+                        return@CrestDialogFooter
+                    }
+                    val hddArr = JSONArray()
+                    hdds.forEach { row ->
+                        val sz = row.size.trim()
+                        if (sz.isNotEmpty()) {
+                            hddArr.put(JSONObject().apply {
+                                put("size", sz)
+                                put("count", row.count.toIntOrNull()?.coerceAtLeast(1) ?: 1)
+                            })
+                        }
+                    }
+                    val payload = JSONObject().apply {
+                        put("nvrNumber", nvrNumber.trim())
+                        put("totalChannels", totalChannels.toIntOrNull() ?: 0)
+                        put("ipAddress", ipAddress.trim())
+                        put("firmwareVersion", firmwareVersion.trim())
+                        put("brand", brand.trim())
+                        put("model", model.trim())
+                        put("username", username.trim())
+                        put("password", password)
+                        put("hdds", hddArr)
+                    }
+                    onSubmit(payload, if (isEditing) "NVR updated" else "NVR added")
+                }
+            )
+        }
+    ) {
+        NumberedSectionHeader(1, "General & Network")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            SiteDropdownPickerField(
+                label = "NVR Number *",
+                value = nvrNumber,
+                placeholder = "Select NVR",
+                options = availableNvrOptions.ifEmpty { listOf("NVR01") },
+                onSelect = { nvrNumber = it },
+                modifier = Modifier.weight(1.2f)
+            )
+            OutlinedTextField(
+                value = totalChannels,
+                onValueChange = { totalChannels = it.filter { ch -> ch.isDigit() } },
+                label = { Text("Cameras", fontSize = 11.sp) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.weight(0.8f)
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            OutlinedTextField(
+                value = ipAddress,
+                onValueChange = { ipAddress = it },
+                label = { Text("IP Address *", fontSize = 11.sp) },
+                placeholder = { Text("192.168.1.100", fontSize = 11.sp) },
+                singleLine = true,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.weight(1.2f)
+            )
+            OutlinedTextField(
+                value = firmwareVersion,
+                onValueChange = { firmwareVersion = it },
+                label = { Text("Firmware", fontSize = 11.sp) },
+                placeholder = { Text("v4.2.1", fontSize = 11.sp) },
+                singleLine = true,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.weight(0.8f)
+            )
+        }
+
+        NumberedSectionHeader(2, "Brand, Model & Credentials")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            OutlinedTextField(
+                value = brand,
+                onValueChange = { brand = it },
+                label = { Text("Brand", fontSize = 11.sp) },
+                placeholder = { Text("Hikvision", fontSize = 11.sp) },
+                singleLine = true,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.weight(1f)
+            )
+            OutlinedTextField(
+                value = model,
+                onValueChange = { model = it },
+                label = { Text("Model", fontSize = 11.sp) },
+                placeholder = { Text("DS-7608NI-K2", fontSize = 11.sp) },
+                singleLine = true,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            OutlinedTextField(
+                value = username,
+                onValueChange = { username = it },
+                label = { Text("Username", fontSize = 11.sp) },
+                placeholder = { Text("admin", fontSize = 11.sp) },
+                singleLine = true,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.weight(1f)
+            )
+            OutlinedTextField(
+                value = password,
+                onValueChange = { password = it },
+                label = { Text("Password", fontSize = 11.sp) },
+                visualTransformation = PasswordVisualTransformation(),
+                singleLine = true,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            NumberedSectionHeader(3, "Storage (HDDs)")
+            OutlinedButton(
+                onClick = { hdds.add(EditableHddRow("", "1")) },
+                shape = RoundedCornerShape(8.dp),
+                border = BorderStroke(1.dp, Color(0xFFA7F3D0))
+            ) {
+                Icon(Icons.Default.Add, contentDescription = null, tint = CrestForest, modifier = Modifier.size(14.dp))
+                Text(" Add HDD", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = CrestForest)
+            }
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(8.dp))
+                .background(Color(0xFFF0FDF4))
+                .border(1.dp, Color(0xFFBBF7D0), RoundedCornerShape(8.dp))
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = "Total: ${String.format(Locale.US, "%.1f", totalTb)} TB",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF111827)
+            )
+            Text(
+                text = "Usable (90%): ${String.format(Locale.US, "%.2f", usableTb)} TB",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = CrestGreen
+            )
+        }
+        hdds.forEachIndexed { idx, row ->
+            val rowSz = row.size.replace(Regex("[^0-9.]"), "").toDoubleOrNull() ?: 0.0
+            val rowCnt = row.count.toIntOrNull()?.coerceAtLeast(1) ?: 1
+            val rowTotal = rowSz * rowCnt
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedTextField(
+                    value = row.size,
+                    onValueChange = { hdds[idx] = row.copy(size = it) },
+                    label = { Text("Size (TB)", fontSize = 10.sp) },
+                    placeholder = { Text("e.g. 4", fontSize = 10.sp) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.weight(1f)
+                )
+                OutlinedTextField(
+                    value = row.count,
+                    onValueChange = { hdds[idx] = row.copy(count = it.filter { ch -> ch.isDigit() }) },
+                    label = { Text("Count", fontSize = 10.sp) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.weight(0.65f)
+                )
+                Column(horizontalAlignment = Alignment.End, modifier = Modifier.weight(0.75f)) {
+                    Text("${String.format(Locale.US, "%.1f", rowTotal)} TB", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF111827))
+                    Text("${String.format(Locale.US, "%.2f", rowTotal * 0.9)} TB", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = CrestGreen)
+                }
+                IconButton(
+                    onClick = { if (hdds.size > 1) hdds.removeAt(idx) else hdds[0] = EditableHddRow("", "1") },
+                    modifier = Modifier.size(32.dp)
+                ) {
+                    Icon(Icons.Default.Delete, contentDescription = "Remove HDD", tint = Color(0xFFDC2626), modifier = Modifier.size(16.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SiteCameraModalDialog(
+    site: SiteDetailItem,
+    editingCamera: SiteCameraItem?,
+    isBusy: Boolean,
+    onDismiss: () -> Unit,
+    onSubmit: (JSONObject, String) -> Unit
+) {
+    val context = LocalContext.current
+    val isEditing = editingCamera != null
+    val nvrOptions = remember(site.totalNvrs, site.nvrs) {
+        val count = if (site.totalNvrs > 0) site.totalNvrs else maxOf(10, site.nvrs.size)
+        (1..count).map { "NVR" + it.toString().padStart(2, '0') }
+    }
+    val levelOptions = listOf("Identification", "Recognition", "Detection", "Vehicle view", "Client purpose")
+    val encodingOptions = listOf("H.264", "H.265")
+    val resolutionOptions = listOf("1280x720", "1920x1080", "2560x1440", "3840x2160")
+
+    var name by remember(editingCamera) { mutableStateOf(editingCamera?.name ?: "") }
+    var ipAddress by remember(editingCamera) { mutableStateOf(editingCamera?.ipAddress ?: "") }
+    var nvr by remember(editingCamera) { mutableStateOf(editingCamera?.nvr ?: "") }
+    var drawingNumber by remember(editingCamera) { mutableStateOf(editingCamera?.drawingNumber ?: "") }
+    var level by remember(editingCamera) { mutableStateOf(editingCamera?.level ?: "") }
+    var location by remember(editingCamera) { mutableStateOf(editingCamera?.location ?: "") }
+    var brand by remember(editingCamera) { mutableStateOf(editingCamera?.brand ?: "") }
+    var model by remember(editingCamera) { mutableStateOf(editingCamera?.model ?: "") }
+    var resolution by remember(editingCamera) { mutableStateOf(editingCamera?.resolution ?: "") }
+    var encoding by remember(editingCamera) { mutableStateOf(editingCamera?.encoding ?: "") }
+    var frameRate by remember(editingCamera) { mutableStateOf(editingCamera?.frameRate?.toString() ?: "") }
+    var bitrate by remember(editingCamera) { mutableStateOf(editingCamera?.bitrate?.toString() ?: "") }
+    var username by remember(editingCamera) { mutableStateOf(editingCamera?.username ?: "") }
+    var password by remember(editingCamera) { mutableStateOf(editingCamera?.password ?: "") }
+
+    CrestModalDialog(
+        title = if (isEditing) "Edit Camera — ${site.name}" else "Add New Camera — ${site.name}",
+        subtitle = "Configure camera identity, hardware, stream specs, and credentials.",
+        icon = Icons.Default.Videocam,
+        onDismiss = onDismiss,
+        footer = {
+            CrestDialogFooter(
+                confirmText = if (isEditing) "Save Changes" else "Add Camera",
+                confirmEnabled = !isBusy && name.isNotBlank() && ipAddress.isNotBlank(),
+                onCancel = onDismiss,
+                onConfirm = {
+                    val cleanName = name.trim()
+                    val cleanIp = ipAddress.trim()
+                    if (site.cameras.any { (editingCamera == null || it.id != editingCamera.id) && it.name.equals(cleanName, ignoreCase = true) }) {
+                        Toast.makeText(context, "A camera with this name already exists.", Toast.LENGTH_SHORT).show()
+                        return@CrestDialogFooter
+                    }
+                    if (site.cameras.any { (editingCamera == null || it.id != editingCamera.id) && it.ipAddress == cleanIp }) {
+                        Toast.makeText(context, "A camera with this IP address already exists.", Toast.LENGTH_SHORT).show()
+                        return@CrestDialogFooter
+                    }
+                    val payload = JSONObject().apply {
+                        put("name", cleanName)
+                        put("ipAddress", cleanIp)
+                        put("nvr", nvr.trim())
+                        put("drawingNumber", drawingNumber.trim())
+                        put("level", level.trim())
+                        put("location", location.trim())
+                        put("brand", brand.trim())
+                        put("model", model.trim())
+                        put("resolution", resolution.trim())
+                        put("encoding", encoding.trim())
+                        frameRate.toIntOrNull()?.let { put("frameRate", it) } ?: put("frameRate", JSONObject.NULL)
+                        bitrate.toIntOrNull()?.let { put("bitrate", it) } ?: put("bitrate", JSONObject.NULL)
+                        put("username", username.trim())
+                        put("password", password)
+                    }
+                    onSubmit(payload, if (isEditing) "Camera updated" else "Camera added")
+                }
+            )
+        }
+    ) {
+        NumberedSectionHeader(1, "Identity & Network")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text("Camera Name *", fontSize = 11.sp) },
+                placeholder = { Text("CAM-01", fontSize = 11.sp) },
+                singleLine = true,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.weight(1f)
+            )
+            OutlinedTextField(
+                value = ipAddress,
+                onValueChange = { ipAddress = it },
+                label = { Text("IP Address *", fontSize = 11.sp) },
+                placeholder = { Text("192.168.1.101", fontSize = 11.sp) },
+                singleLine = true,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            SiteDropdownPickerField(
+                label = "NVR",
+                value = nvr,
+                placeholder = "Select NVR",
+                options = nvrOptions,
+                onSelect = { nvr = it },
+                modifier = Modifier.weight(1f)
+            )
+            OutlinedTextField(
+                value = drawingNumber,
+                onValueChange = { drawingNumber = it },
+                label = { Text("Drawing No.", fontSize = 11.sp) },
+                singleLine = true,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            SiteDropdownPickerField(
+                label = "Level",
+                value = level,
+                placeholder = "Select Level",
+                options = levelOptions,
+                onSelect = { level = it },
+                modifier = Modifier.weight(1f)
+            )
+            OutlinedTextField(
+                value = location,
+                onValueChange = { location = it },
+                label = { Text("Location", fontSize = 11.sp) },
+                placeholder = { Text("Main Entrance", fontSize = 11.sp) },
+                singleLine = true,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        NumberedSectionHeader(2, "Hardware & Stream Specs")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            OutlinedTextField(
+                value = brand,
+                onValueChange = { brand = it },
+                label = { Text("Brand", fontSize = 11.sp) },
+                placeholder = { Text("Hikvision", fontSize = 11.sp) },
+                singleLine = true,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.weight(1f)
+            )
+            OutlinedTextField(
+                value = model,
+                onValueChange = { model = it },
+                label = { Text("Model", fontSize = 11.sp) },
+                singleLine = true,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            SiteDropdownPickerField(
+                label = "Resolution",
+                value = resolution,
+                placeholder = "Select",
+                options = resolutionOptions,
+                onSelect = { resolution = it },
+                modifier = Modifier.weight(1f)
+            )
+            SiteDropdownPickerField(
+                label = "Encoding",
+                value = encoding,
+                placeholder = "Select",
+                options = encodingOptions,
+                onSelect = { encoding = it },
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            OutlinedTextField(
+                value = frameRate,
+                onValueChange = { frameRate = it.filter { ch -> ch.isDigit() } },
+                label = { Text("Frame Rate (FPS)", fontSize = 11.sp) },
+                placeholder = { Text("25", fontSize = 11.sp) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.weight(1f)
+            )
+            OutlinedTextField(
+                value = bitrate,
+                onValueChange = { bitrate = it.filter { ch -> ch.isDigit() } },
+                label = { Text("Bitrate (kbps)", fontSize = 11.sp) },
+                placeholder = { Text("4096", fontSize = 11.sp) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        NumberedSectionHeader(3, "Credentials")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            OutlinedTextField(
+                value = username,
+                onValueChange = { username = it },
+                label = { Text("Username", fontSize = 11.sp) },
+                placeholder = { Text("admin", fontSize = 11.sp) },
+                singleLine = true,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.weight(1f)
+            )
+            OutlinedTextField(
+                value = password,
+                onValueChange = { password = it },
+                label = { Text("Password", fontSize = 11.sp) },
+                visualTransformation = PasswordVisualTransformation(),
+                singleLine = true,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun SiteOtherDeviceModalDialog(
+    site: SiteDetailItem,
+    editingDevice: SiteOtherDeviceItem?,
+    isBusy: Boolean,
+    onDismiss: () -> Unit,
+    onSubmit: (JSONObject, String) -> Unit
+) {
+    val isEditing = editingDevice != null
+    val deviceTypeOptions = listOf(
+        "Core Switch",
+        "Distribution Switch",
+        "Edge Switch",
+        "UPS",
+        "Rack",
+        "Screen",
+        "VMS"
+    )
+
+    var device by remember(editingDevice) {
+        mutableStateOf(
+            editingDevice?.deviceType?.ifBlank { editingDevice.name } ?: ""
+        )
+    }
+    var quantity by remember(editingDevice) { mutableStateOf((editingDevice?.quantity ?: 1).toString()) }
+    var firmware by remember(editingDevice) { mutableStateOf(editingDevice?.firmware ?: "") }
+    var brand by remember(editingDevice) { mutableStateOf(editingDevice?.brand ?: "") }
+    var model by remember(editingDevice) { mutableStateOf(editingDevice?.model ?: "") }
+    var username by remember(editingDevice) { mutableStateOf(editingDevice?.username ?: "") }
+    var password by remember(editingDevice) { mutableStateOf(editingDevice?.password ?: "") }
+
+    CrestModalDialog(
+        title = if (isEditing) "Edit Device — ${site.name}" else "Add New Device — ${site.name}",
+        subtitle = "Configure device type, brand/model, quantity, firmware, and credentials.",
+        icon = Icons.Default.DevicesOther,
+        onDismiss = onDismiss,
+        footer = {
+            CrestDialogFooter(
+                confirmText = if (isEditing) "Save Changes" else "Add Device",
+                confirmEnabled = !isBusy && device.isNotBlank(),
+                onCancel = onDismiss,
+                onConfirm = {
+                    val cleanDevice = device.trim()
+                    val payload = JSONObject().apply {
+                        put("device", cleanDevice)
+                        put("brand", brand.trim().ifBlank { JSONObject.NULL })
+                        put("model", model.trim().ifBlank { JSONObject.NULL })
+                        put("firmware", firmware.trim().ifBlank { JSONObject.NULL })
+                        put("username", username.trim().ifBlank { JSONObject.NULL })
+                        put("password", password.ifBlank { JSONObject.NULL })
+                        if (!cleanDevice.equals("VMS", ignoreCase = true)) {
+                            put("quantity", quantity.toIntOrNull()?.coerceAtLeast(1) ?: 1)
+                        } else if (isEditing) {
+                            put("quantity", JSONObject.NULL)
+                        }
+                    }
+                    onSubmit(payload, if (isEditing) "Device updated" else "Device added")
+                }
+            )
+        }
+    ) {
+        NumberedSectionHeader(1, "Device & Quantity")
+        SiteDropdownPickerField(
+            label = "Device Type / Name *",
+            value = device,
+            placeholder = "Select or type below...",
+            options = deviceTypeOptions,
+            onSelect = { device = it },
+            modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = device,
+            onValueChange = { device = it },
+            label = { Text("Custom Device Name", fontSize = 11.sp) },
+            placeholder = { Text("e.g. Core Switch, UPS, VMS", fontSize = 11.sp) },
+            singleLine = true,
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier.fillMaxWidth()
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            if (!device.trim().equals("VMS", ignoreCase = true)) {
+                OutlinedTextField(
+                    value = quantity,
+                    onValueChange = { quantity = it.filter { ch -> ch.isDigit() } },
+                    label = { Text("Quantity", fontSize = 11.sp) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.weight(0.7f)
+                )
+            }
+            OutlinedTextField(
+                value = firmware,
+                onValueChange = { firmware = it },
+                label = { Text("Firmware", fontSize = 11.sp) },
+                placeholder = { Text("v1.0.0", fontSize = 11.sp) },
+                singleLine = true,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.weight(1.3f)
+            )
+        }
+
+        NumberedSectionHeader(2, "Brand, Model & Credentials")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            OutlinedTextField(
+                value = brand,
+                onValueChange = { brand = it },
+                label = { Text("Brand", fontSize = 11.sp) },
+                placeholder = { Text("Cisco / APC", fontSize = 11.sp) },
+                singleLine = true,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.weight(1f)
+            )
+            OutlinedTextField(
+                value = model,
+                onValueChange = { model = it },
+                label = { Text("Model", fontSize = 11.sp) },
+                singleLine = true,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            OutlinedTextField(
+                value = username,
+                onValueChange = { username = it },
+                label = { Text("Username", fontSize = 11.sp) },
+                placeholder = { Text("admin", fontSize = 11.sp) },
+                singleLine = true,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.weight(1f)
+            )
+            OutlinedTextField(
+                value = password,
+                onValueChange = { password = it },
+                label = { Text("Password", fontSize = 11.sp) },
+                visualTransformation = PasswordVisualTransformation(),
+                singleLine = true,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.weight(1f)
+            )
+        }
     }
 }

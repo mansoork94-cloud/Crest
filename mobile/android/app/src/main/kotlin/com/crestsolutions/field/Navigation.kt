@@ -677,6 +677,9 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                                     },
                                     onUpdateDeviceCredentials = { siteId, subcollection, deviceId, username, password ->
                                         viewModel.updateSiteDeviceCredentials(siteId, subcollection, deviceId, username, password)
+                                    },
+                                    onSaveSiteDevice = { siteId, subcollection, deviceId, payload, label ->
+                                        viewModel.saveSiteDevice(siteId, subcollection, deviceId, payload, label)
                                     }
                                 )
                             }
@@ -990,6 +993,9 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                                 },
                                 onUpdateDeviceCredentials = { siteId, subcollection, deviceId, username, password ->
                                     viewModel.updateSiteDeviceCredentials(siteId, subcollection, deviceId, username, password)
+                                },
+                                onSaveSiteDevice = { siteId, subcollection, deviceId, payload, label ->
+                                    viewModel.saveSiteDevice(siteId, subcollection, deviceId, payload, label)
                                 }
                             )
                         }

@@ -56,6 +56,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
+import { ClientFormDialog } from '@/components/clients/client-form-dialog';
 
 export default function ClientsPage() {
   const firestore = useFirestore();
@@ -64,6 +65,8 @@ export default function ClientsPage() {
   const { profile, isLoading: isAuthLoading } = useAuth();
   const [selectedClientIds, setSelectedClientIds] = useState<string[]>([]);
   const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
+  const [showClientDialog, setShowClientDialog] = useState(false);
+  const [editingClient, setEditingClient] = useState<Client | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const { projects, isLoading: isProjectsLoading } = useProjects();
   
@@ -321,11 +324,16 @@ export default function ClientsPage() {
         icon={<Users className="h-5 w-5" />}
         actions={
           canManage ? (
-            <Button asChild className="rounded-xl px-4 h-9 text-xs font-bold bg-white text-[#1d442d] hover:bg-emerald-50 shadow-xs transition-all">
-              <Link href="/clients/new">
-                <Plus className="mr-1.5 h-3.5 w-3.5" />
-                Add Client
-              </Link>
+            <Button
+              type="button"
+              onClick={() => {
+                setEditingClient(null);
+                setShowClientDialog(true);
+              }}
+              className="rounded-xl px-4 h-9 text-xs font-bold bg-white text-[#1d442d] hover:bg-emerald-50 shadow-xs transition-all"
+            >
+              <Plus className="mr-1.5 h-3.5 w-3.5" />
+              Add Client
             </Button>
           ) : undefined
         }
@@ -534,7 +542,10 @@ export default function ClientsPage() {
                       <TableRow 
                         key={client.id} 
                         data-state={selectedClientIds.includes(client.id) ? "selected" : ""}
-                        onClick={() => router.push(`/clients/${client.id}/edit`)}
+                        onClick={() => {
+                          setEditingClient(client);
+                          setShowClientDialog(true);
+                        }}
                         className="cursor-pointer hover:bg-[#f8fbf9] transition-colors border-b border-gray-100/80 group"
                       >
                         {canManage && (
@@ -645,7 +656,10 @@ export default function ClientsPage() {
                             variant="ghost" 
                             size="icon" 
                             className="h-7.5 w-7.5 rounded-md text-gray-500 hover:bg-emerald-50 hover:text-[#52ab76] transition-all"
-                            onClick={() => router.push(`/clients/${client.id}/edit`)}
+                            onClick={() => {
+                              setEditingClient(client);
+                              setShowClientDialog(true);
+                            }}
                             title="Edit Client"
                           >
                             <Pencil className="h-3.5 w-3.5" />
@@ -668,10 +682,16 @@ export default function ClientsPage() {
                           </p>
                         </div>
                         {!searchTerm && (
-                          <Button asChild size="sm" className="rounded-lg text-xs mt-1 bg-[#52ab76] hover:bg-[#439663] text-white">
-                            <Link href="/clients/new">
-                              <Plus className="mr-1 h-3.5 w-3.5" /> Add Client
-                            </Link>
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => {
+                              setEditingClient(null);
+                              setShowClientDialog(true);
+                            }}
+                            className="rounded-lg text-xs mt-1 bg-[#52ab76] hover:bg-[#439663] text-white"
+                          >
+                            <Plus className="mr-1 h-3.5 w-3.5" /> Add Client
                           </Button>
                         )}
                       </div>
@@ -684,6 +704,16 @@ export default function ClientsPage() {
         </CardContent>
       </Card>
       
+      {/* Add / Edit Client Sub-Window */}
+      <ClientFormDialog
+        open={showClientDialog}
+        onOpenChange={(open) => {
+          setShowClientDialog(open);
+          if (!open) setEditingClient(null);
+        }}
+        editingClient={editingClient}
+      />
+
       {/* Batch Delete Dialog */}
       <AlertDialog open={showBatchDeleteConfirm} onOpenChange={setShowBatchDeleteConfirm}>
         <AlertDialogContent className="rounded-xl">

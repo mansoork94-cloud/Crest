@@ -235,7 +235,6 @@ export async function sendFcmPushToUser(
   url?: string | null
 ) {
   if (!userId) return;
-  if (!(await ensureFirebaseAdmin())) return;
 
   try {
     const user = await db.user.findUnique({
@@ -248,20 +247,25 @@ export async function sendFcmPushToUser(
       return;
     }
 
-    const tokens = parseStoredPushTokens(user?.fcmToken).filter(
-      (t) => !t.startsWith('ExponentPushToken[') && !t.startsWith('ExpoPushToken[')
-    );
-    if (tokens.length === 0) {
-      console.log(`[FCM] No fcmToken registered for user ${userId}`);
+    const allTokens = parseStoredPushTokens(user?.fcmToken);
+    if (allTokens.length === 0) {
+      console.log(`[FCM] No push token registered for user ${userId}`);
       return;
     }
+
+    const expoTokens = allTokens.filter(
+      (t) => t.startsWith('ExponentPushToken[') || t.startsWith('ExpoPushToken[')
+    );
+    const fcmTokens = allTokens.filter(
+      (t) => !t.startsWith('ExponentPushToken[') && !t.startsWith('ExpoPushToken[')
+    );
 
     const accountLabel = (user?.displayName || user?.email || '').trim();
     const otherTokenUsers = await db.user
       .findMany({
         where: {
           id: { not: userId },
-          OR: tokens.map((t) => ({ fcmToken: { contains: t } })),
+          OR: allTokens.map((t) => ({ fcmToken: { contains: t } })),
         },
         select: { fcmToken: true },
       })
@@ -270,27 +274,26 @@ export async function sendFcmPushToUser(
     const sharedTokens = new Set<string>();
     for (const other of otherTokenUsers) {
       for (const otherTok of parseStoredPushTokens(other.fcmToken)) {
-        if (tokens.includes(otherTok)) sharedTokens.add(otherTok);
+        if (allTokens.includes(otherTok)) sharedTokens.add(otherTok);
       }
     }
 
     const deadTokens = new Set<string>();
+    const baseTitle = title || 'CREST Update';
 
-    await Promise.all(
-      tokens.map(async (token) => {
-        const isMultiAccountDevice = sharedTokens.has(token) && accountLabel.length > 0;
-        const baseTitle = title || 'CREST Update';
-        const displayTitle = isMultiAccountDevice
-          ? `[${accountLabel}] ${baseTitle}`
-          : baseTitle;
-
-        try {
-          const messageId = await getMessaging().send({
-            token,
-            notification: {
-              title: displayTitle,
-              body: body || '',
-            },
+    // 1. Send to iOS / Expo Push Tokens via Expo Push API (APNs)
+    if (expoTokens.length > 0) {
+      try {
+        const messages = expoTokens.map((token) => {
+          const isMultiAccountDevice = sharedTokens.has(token) && accountLabel.length > 0;
+          return {
+            to: token,
+            sound: 'default',
+            title: baseTitle,
+            ...(isMultiAccountDevice ? { subtitle: accountLabel } : {}),
+            body: body || '',
+            badge: 1,
+            priority: 'high',
             data: {
               title: baseTitle,
               body: body || '',
@@ -298,45 +301,93 @@ export async function sendFcmPushToUser(
               targetUid: userId,
               targetName: accountLabel,
             },
-            android: {
-              priority: 'high',
+          };
+        });
+        const expoRes = await fetch('https://exp.host/--/api/v2/push/send', {
+          method: 'POST',
+          headers: {
+            Accept: 'application/json',
+            'Accept-Encoding': 'gzip, deflate',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(messages),
+        });
+        const expoJson: any = await expoRes.json().catch(() => null);
+        const tickets: any[] = Array.isArray(expoJson?.data) ? expoJson.data : [];
+        tickets.forEach((ticket, idx) => {
+          if (ticket?.status === 'error' && ticket?.details?.error === 'DeviceNotRegistered') {
+            if (expoTokens[idx]) deadTokens.add(expoTokens[idx]);
+          }
+        });
+        console.log(`[ExpoPush] Sent ${expoTokens.length} iOS push(es) to user ${userId}`);
+      } catch (err: any) {
+        console.warn('[ExpoPush] Push send error:', err?.message || err);
+      }
+    }
+
+    // 2. Send to Android / Web FCM tokens via Firebase Admin
+    if (fcmTokens.length > 0 && (await ensureFirebaseAdmin())) {
+      await Promise.all(
+        fcmTokens.map(async (token) => {
+          const isMultiAccountDevice = sharedTokens.has(token) && accountLabel.length > 0;
+          const displayTitle = isMultiAccountDevice
+            ? `[${accountLabel}] ${baseTitle}`
+            : baseTitle;
+
+          try {
+            const messageId = await getMessaging().send({
+              token,
               notification: {
-                channelId: 'crest_field_alerts',
-                sound: 'default',
-                priority: 'max',
-                visibility: 'public',
+                title: displayTitle,
+                body: body || '',
               },
-            },
-            apns: {
-              headers: {
-                'apns-priority': '10',
+              data: {
+                title: baseTitle,
+                body: body || '',
+                url: url || '/',
+                targetUid: userId,
+                targetName: accountLabel,
               },
-              payload: {
-                aps: {
-                  alert: {
-                    title: baseTitle,
-                    ...(isMultiAccountDevice ? { subtitle: accountLabel } : {}),
-                    body: body || '',
-                  },
+              android: {
+                priority: 'high',
+                notification: {
+                  channelId: 'crest_field_alerts',
                   sound: 'default',
-                  badge: 1,
+                  priority: 'max',
+                  visibility: 'public',
                 },
               },
-            },
-          });
-          console.log(`[FCM] Push sent to user ${userId}: ${messageId}`);
-        } catch (err: any) {
-          const code = err?.errorInfo?.code || err?.code || '';
-          console.warn('[FCM] Push send error:', code, err?.message || err);
-          if (code === 'messaging/registration-token-not-registered') {
-            deadTokens.add(token);
+              apns: {
+                headers: {
+                  'apns-priority': '10',
+                },
+                payload: {
+                  aps: {
+                    alert: {
+                      title: baseTitle,
+                      ...(isMultiAccountDevice ? { subtitle: accountLabel } : {}),
+                      body: body || '',
+                    },
+                    sound: 'default',
+                    badge: 1,
+                  },
+                },
+              },
+            });
+            console.log(`[FCM] Push sent to user ${userId}: ${messageId}`);
+          } catch (err: any) {
+            const code = err?.errorInfo?.code || err?.code || '';
+            console.warn('[FCM] Push send error:', code, err?.message || err);
+            if (code === 'messaging/registration-token-not-registered') {
+              deadTokens.add(token);
+            }
           }
-        }
-      })
-    );
+        })
+      );
+    }
 
     if (deadTokens.size > 0) {
-      const remaining = tokens.filter((t) => !deadTokens.has(t));
+      const remaining = allTokens.filter((t) => !deadTokens.has(t));
       await db.user
         .update({
           where: { id: userId },
