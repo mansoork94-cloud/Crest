@@ -1,19 +1,20 @@
 {
   "expo": {
-    "name": "CREST",
+    "name": "Infratech SM",
     "slug": "crest-field-ios",
-    "version": "4.7.0",
+    "version": "1.0.1",
     "orientation": "portrait",
+    "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.crestsolutions.field",
+      "bundleIdentifier": "com.infratech.sm",
       "buildNumber": "35",
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "CREST uses your location to record GPS coordinates during attendance check-in and check-out.",
-        "NSAppTransportSecurity": {
-          "NSAllowsArbitraryLoads": true
-        }
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSLocationWhenInUseUsageDescription": "Infratech SM uses your location to record GPS coordinates during attendance check-in and check-out.",
+        "NSCameraUsageDescription": "Infratech SM uses your camera to capture photos for site inspections, troubleshooting, and field reports.",
+        "NSPhotoLibraryUsageDescription": "Infratech SM accesses your photo library so you can attach images to inspections, troubleshooting, and reports."
       }
     },
     "android": {

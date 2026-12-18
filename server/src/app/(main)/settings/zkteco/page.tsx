@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { useRealtimeSubscription } from '@/lib/realtime-client';
 import Link from 'next/link';
 import {
@@ -11,15 +11,14 @@ import {
   Users,
   CheckCircle2,
   AlertTriangle,
-  Send,
   Copy,
-  Clock,
-  UserPlus,
   Download,
+  Upload,
   Trash2,
   Terminal,
   Pencil,
   MapPin,
+  Activity,
 } from 'lucide-react';
 import {
   Dialog,
@@ -87,6 +86,7 @@ interface StaffOption {
   email: string;
   staffId: string | null;
   role: string;
+  branch?: string | null;
 }
 
 export default function ZktecoSettingsPage() {
@@ -100,20 +100,24 @@ export default function ZktecoSettingsPage() {
   const [staffWithId, setStaffWithId] = useState(0);
   const [totalActiveStaff, setTotalActiveStaff] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
-  const [testPin, setTestPin] = useState('');
-  const [testStatus, setTestStatus] = useState('0');
-  const [isSendingTest, setIsSendingTest] = useState(false);
   const [originHost, setOriginHost] = useState('');
   const [originPort, setOriginPort] = useState('443');
 
-  // Push user & device user management state
+  // Device user management state
   const [selectedDeviceSn, setSelectedDeviceSn] = useState('');
-  const [pushPin, setPushPin] = useState('');
-  const [pushName, setPushName] = useState('');
-  const [pushCard, setPushCard] = useState('');
-  const [pushPrivilege, setPushPrivilege] = useState('0');
-  const [isPushingUser, setIsPushingUser] = useState(false);
   const [isDownloadingUsers, setIsDownloadingUsers] = useState(false);
+  const [isSyncingLatestUsers, setIsSyncingLatestUsers] = useState(false);
+  const [isSyncingToMachine, setIsSyncingToMachine] = useState(false);
+  const [checkingHeartbeatSn, setCheckingHeartbeatSn] = useState<string | null>(null);
+  const syncPollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const heartbeatPollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (syncPollTimerRef.current) clearInterval(syncPollTimerRef.current);
+      if (heartbeatPollTimerRef.current) clearInterval(heartbeatPollTimerRef.current);
+    };
+  }, []);
 
   // Edit device name, branch & location dialog state
   const [editingDevice, setEditingDevice] = useState<ZktecoDeviceInfo | null>(null);
@@ -166,82 +170,12 @@ export default function ZktecoSettingsPage() {
     loadStatus(true);
   });
 
-  const handleSimulatePunch = async () => {
-    if (!testPin.trim()) {
-      toast({ variant: 'destructive', title: 'Enter a Staff ID / PIN to test.' });
-      return;
-    }
-    setIsSendingTest(true);
-    try {
-      const res = await fetch('/api/zkteco/status', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pin: testPin.trim(), statusCode: testStatus }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Simulation failed');
-      toast({ title: 'Test Punch Processed', description: `Recorded punch for PIN "${testPin.trim()}" at ${data.punchTime}.` });
-      await loadStatus();
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Test Failed', description: err?.message || 'Could not simulate punch.' });
-    } finally {
-      setIsSendingTest(false);
-    }
-  };
-
   const copyText = (label: string, value: string) => {
     navigator.clipboard?.writeText(value);
     toast({ title: 'Copied', description: `${label} copied to clipboard.` });
   };
 
-  const handleSelectStaffToPush = (staffIdValue: string) => {
-    const found = staffList.find((s) => s.id === staffIdValue);
-    if (!found) return;
-    setPushPin(found.staffId || '');
-    setPushName((found.displayName || found.email || '').slice(0, 24));
-  };
-
-  const handlePushUserToDevice = async () => {
-    if (!selectedDeviceSn) {
-      toast({ variant: 'destructive', title: 'Select a target ZKTeco device first.' });
-      return;
-    }
-    if (!pushPin.trim() || !pushName.trim()) {
-      toast({ variant: 'destructive', title: 'PIN and Name are required.' });
-      return;
-    }
-    setIsPushingUser(true);
-    try {
-      const res = await fetch('/api/zkteco/status', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'push-user',
-          sn: selectedDeviceSn,
-          pin: pushPin.trim(),
-          name: pushName.trim(),
-          card: pushCard.trim(),
-          privilege: pushPrivilege,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to queue push user command');
-      toast({
-        title: 'User Push Queued',
-        description: `User ${pushPin.trim()} (${pushName.trim()}) will be added to ${selectedDeviceSn} on its next heartbeat (~10s).`,
-      });
-      setPushPin('');
-      setPushName('');
-      setPushCard('');
-      await loadStatus();
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Push Failed', description: err?.message || 'Could not queue command.' });
-    } finally {
-      setIsPushingUser(false);
-    }
-  };
-
-  const handleDownloadUsersFromDevice = async (snOverride?: string) => {
+  const handleDownloadUsersFromDevice = async (snOverride?: string, replaceExisting = true) => {
     const targetSn = snOverride || selectedDeviceSn;
     if (!targetSn) {
       toast({ variant: 'destructive', title: 'Select a ZKTeco device first.' });
@@ -252,19 +186,170 @@ export default function ZktecoSettingsPage() {
       const res = await fetch('/api/zkteco/status', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'download-users', sn: targetSn }),
+        body: JSON.stringify({
+          action: replaceExisting ? 'sync-latest-users' : 'download-users',
+          sn: targetSn,
+          replace: replaceExisting,
+        }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to queue download users command');
+      if (!res.ok) throw new Error(data.error || 'Failed to queue user sync command');
       toast({
-        title: 'Download Users Queued',
-        description: `Requested user list from ${targetSn}. Wait 10–20 seconds and click Refresh.`,
+        title: replaceExisting ? 'Updating Latest Machine Users' : 'Download Users Queued',
+        description: replaceExisting
+          ? `Cleared stale cache and requested the latest user list from ${targetSn}. Auto-refreshing as the device responds...`
+          : `Requested user list from ${targetSn}. Wait 10–20 seconds and click Refresh.`,
       });
-      await loadStatus();
+      await loadStatus(true);
+
+      // Auto-poll every 3s for up to 30s so the latest users appear automatically once the machine uploads them
+      if (syncPollTimerRef.current) clearInterval(syncPollTimerRef.current);
+      setIsSyncingLatestUsers(true);
+      let ticks = 0;
+      syncPollTimerRef.current = setInterval(async () => {
+        ticks += 1;
+        await loadStatus(true);
+        if (ticks >= 10) {
+          if (syncPollTimerRef.current) {
+            clearInterval(syncPollTimerRef.current);
+            syncPollTimerRef.current = null;
+          }
+          setIsSyncingLatestUsers(false);
+        }
+      }, 3000);
     } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Download Failed', description: err?.message || 'Could not queue command.' });
+      toast({ variant: 'destructive', title: 'Sync Failed', description: err?.message || 'Could not queue command.' });
     } finally {
       setIsDownloadingUsers(false);
+    }
+  };
+
+  const handleSyncBranchToMachine = async (snOverride?: string) => {
+    const targetSn = snOverride || selectedDeviceSn;
+    if (!targetSn) {
+      toast({ variant: 'destructive', title: 'Select a ZKTeco device first.' });
+      return;
+    }
+    setIsSyncingToMachine(true);
+    try {
+      const res = await fetch('/api/zkteco/status', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'sync-branch-to-device', sn: targetSn }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to sync branch staff to machine');
+      if (data.queuedCount === 0) {
+        toast({
+          title: `No Staff Queued (${data.branch})`,
+          description:
+            data.totalBranchStaff === 0
+              ? `No active CREST staff are assigned to branch "${data.branch}".`
+              : `All ${data.totalBranchStaff} staff in "${data.branch}" are missing a Staff ID.`,
+        });
+      } else {
+        const skippedNote =
+          data.skippedNoStaffId > 0
+            ? ` (${data.skippedNoStaffId} skipped without Staff ID)`
+            : '';
+        toast({
+          title: 'Update to Machine Queued',
+          description: `Queued ${data.queuedCount} staff from "${data.branch}" to ${targetSn}${skippedNote}. The machine will receive them on its next heartbeat.`,
+        });
+      }
+      await loadStatus(true);
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Sync to Machine Failed',
+        description: err?.message || 'Could not queue branch staff sync.',
+      });
+    } finally {
+      setIsSyncingToMachine(false);
+    }
+  };
+
+  const handleCheckHeartbeat = async (sn: string) => {
+    if (!sn) return;
+    if (heartbeatPollTimerRef.current) {
+      clearInterval(heartbeatPollTimerRef.current);
+      heartbeatPollTimerRef.current = null;
+    }
+    setCheckingHeartbeatSn(sn);
+    const startedMs = Date.now();
+    try {
+      const res = await fetch('/api/zkteco/status', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'check-heartbeat', sn }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to queue heartbeat check');
+
+      const cmdId: string | undefined = data.command?.id;
+      const requestedAtMs = data.requestedAt ? new Date(data.requestedAt).getTime() : startedMs;
+
+      toast({
+        title: 'Checking Heartbeat...',
+        description: `Sent live heartbeat ping to ${sn}. Waiting for device response (up to 20s)...`,
+      });
+
+      let ticks = 0;
+      heartbeatPollTimerRef.current = setInterval(async () => {
+        ticks += 1;
+        try {
+          const pollRes = await fetch('/api/zkteco/status', { cache: 'no-store' });
+          if (pollRes.ok) {
+            const pollData = await pollRes.json();
+            const polledDevices: ZktecoDeviceInfo[] = pollData.devices || [];
+            const polledCommands: ZktecoCommand[] = pollData.commands || [];
+            setDevices(polledDevices);
+            setLogs(pollData.logs || []);
+            setCommands(polledCommands);
+            setDeviceUsersMap(pollData.deviceUsers || {});
+
+            const dev = polledDevices.find((d) => d.sn === sn);
+            const cmd = cmdId ? polledCommands.find((c) => c.id === cmdId) : null;
+            const devSeenMs = dev?.lastSeenAt ? new Date(dev.lastSeenAt).getTime() : 0;
+
+            if (cmd?.status === 'ok' || devSeenMs > requestedAtMs) {
+              if (heartbeatPollTimerRef.current) {
+                clearInterval(heartbeatPollTimerRef.current);
+                heartbeatPollTimerRef.current = null;
+              }
+              setCheckingHeartbeatSn(null);
+              const elapsedSec = Math.max(1, Math.round((Date.now() - startedMs) / 1000));
+              toast({
+                title: 'Heartbeat Confirmed',
+                description: `${sn} is online and responded in ${elapsedSec}s.`,
+              });
+              return;
+            }
+          }
+        } catch {
+          // ignore transient poll error
+        }
+
+        if (ticks >= 10) {
+          if (heartbeatPollTimerRef.current) {
+            clearInterval(heartbeatPollTimerRef.current);
+            heartbeatPollTimerRef.current = null;
+          }
+          setCheckingHeartbeatSn(null);
+          toast({
+            variant: 'destructive',
+            title: 'No Heartbeat Response',
+            description: `${sn} did not respond within 20 seconds. Check the device network or ADMS server settings.`,
+          });
+        }
+      }, 2000);
+    } catch (err: any) {
+      setCheckingHeartbeatSn(null);
+      toast({
+        variant: 'destructive',
+        title: 'Heartbeat Check Failed',
+        description: err?.message || 'Could not queue heartbeat check.',
+      });
     }
   };
 
@@ -369,6 +454,7 @@ export default function ZktecoSettingsPage() {
     }
   };
 
+  const selectedDevice = devices.find((d) => d.sn === selectedDeviceSn) || null;
   const selectedDeviceUsers = selectedDeviceSn ? deviceUsersMap[selectedDeviceSn] || [] : [];
 
   const matchedCount = logs.filter((l) => l.action === 'check-in' || l.action === 'check-out').length;
@@ -429,83 +515,6 @@ export default function ZktecoSettingsPage() {
         />
       </MatrixKpiGrid>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <Card className="lg:col-span-7 rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
-          <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3 px-4 sm:px-5">
-            <CardTitle className="text-sm font-bold text-gray-900">ZKTeco Machine Setup (ADMS / Cloud Server)</CardTitle>
-            <CardDescription className="text-xs">
-              On your ZKTeco device, open <strong>Menu → Comm. → Cloud Server Settings</strong> and enter:
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="p-4 sm:p-5 space-y-3 text-xs">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="p-3 rounded-xl bg-emerald-50/50 border border-emerald-100 flex items-center justify-between gap-2">
-                <div>
-                  <p className="text-[10px] font-bold uppercase text-gray-500">Server Address / Domain</p>
-                  <p className="font-mono font-bold text-gray-900 mt-0.5">{originHost || 'your-server-ip'}</p>
-                </div>
-                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => copyText('Server Address', originHost)}>
-                  <Copy className="h-3.5 w-3.5 text-[#2e5b3e]" />
-                </Button>
-              </div>
-              <div className="p-3 rounded-xl bg-emerald-50/50 border border-emerald-100 flex items-center justify-between gap-2">
-                <div>
-                  <p className="text-[10px] font-bold uppercase text-gray-500">Server Port</p>
-                  <p className="font-mono font-bold text-gray-900 mt-0.5">{originPort}</p>
-                </div>
-                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => copyText('Server Port', originPort)}>
-                  <Copy className="h-3.5 w-3.5 text-[#2e5b3e]" />
-                </Button>
-              </div>
-            </div>
-            <div className="p-3 rounded-xl bg-gray-50 border border-gray-100 space-y-1 text-gray-600">
-              <p><strong>ADMS Endpoint:</strong> <code className="font-mono text-[#2e5b3e]">/iclock/cdata</code> (automatic on ZKTeco devices)</p>
-              <p><strong>Employee Matching:</strong> Set each employee&apos;s <strong>Staff ID</strong> in <em>Users</em> to match their User ID / PIN on the ZKTeco machine.</p>
-              <p><strong>Check-In / Check-Out:</strong> First punch of the day logs Check-In; later punches (or Check-Out state) update Check-Out automatically.</p>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="lg:col-span-5 rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
-          <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3 px-4 sm:px-5">
-            <CardTitle className="text-sm font-bold text-gray-900">Test Simulated Punch</CardTitle>
-            <CardDescription className="text-xs">
-              Send a test ADMS punch to verify Staff ID matching and Attendance recording.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="p-4 sm:p-5 space-y-3">
-            <div className="space-y-2">
-              <Input
-                value={testPin}
-                onChange={(e) => setTestPin(e.target.value)}
-                placeholder="Enter Staff ID / ZKTeco PIN (e.g. 101)"
-                className="h-9 text-xs rounded-lg"
-              />
-              <div className="flex items-center gap-2">
-                <Select value={testStatus} onValueChange={setTestStatus}>
-                  <SelectTrigger className="h-9 text-xs rounded-lg flex-1">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="0" className="text-xs">0 — Check-In</SelectItem>
-                    <SelectItem value="1" className="text-xs">1 — Check-Out</SelectItem>
-                  </SelectContent>
-                </Select>
-                <Button
-                  type="button"
-                  onClick={handleSimulatePunch}
-                  disabled={isSendingTest || !testPin.trim()}
-                  className="h-9 px-4 text-xs font-bold rounded-lg bg-[#52ab76] hover:bg-[#439663] text-white"
-                >
-                  <Send className="h-3.5 w-3.5 mr-1.5" />
-                  {isSendingTest ? 'Sending...' : 'Send Test'}
-                </Button>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
       <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
         <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3 px-4 sm:px-5">
           <CardTitle className="text-sm font-bold text-gray-900">Connected ZKTeco Devices</CardTitle>
@@ -516,13 +525,13 @@ export default function ZktecoSettingsPage() {
             <Table>
               <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
                 <TableRow className="hover:bg-transparent border-none">
-                  <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Serial Number (SN)</TableHead>
-                  <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Device Name &amp; Location</TableHead>
-                  <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">IP Address</TableHead>
-                  <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Last Event</TableHead>
-                  <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Total Punches</TableHead>
-                  <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Last Seen</TableHead>
-                  <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 text-right">Actions &amp; Status</TableHead>
+                  <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 whitespace-nowrap">Branch</TableHead>
+                  <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 whitespace-nowrap">Device Name &amp; Location</TableHead>
+                  <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 whitespace-nowrap">IP Address</TableHead>
+                  <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 whitespace-nowrap">Last Event</TableHead>
+                  <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 whitespace-nowrap text-center">Punches</TableHead>
+                  <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 whitespace-nowrap">Last Seen</TableHead>
+                  <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 whitespace-nowrap text-right">Actions &amp; Status</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -539,43 +548,55 @@ export default function ZktecoSettingsPage() {
                     const isOnline = lastSeenMs > 0 && Date.now() - lastSeenMs < 5 * 60 * 1000;
                     return (
                       <TableRow key={dev.sn} className="text-xs">
-                        <TableCell className="font-mono font-bold text-gray-900">{dev.sn}</TableCell>
-                        <TableCell>
-                          {dev.name || dev.branch || dev.location ? (
-                            <div className="space-y-0.5">
-                              <div className="font-semibold text-gray-900 flex items-center gap-1.5 flex-wrap">
-                                <span>{dev.name || 'Unnamed Device'}</span>
-                                {dev.branch && (
-                                  <Badge className="bg-emerald-50 text-[#2e5b3e] border border-emerald-200 text-[10px] font-semibold">
-                                    {dev.branch}
-                                  </Badge>
-                                )}
-                              </div>
-                              {dev.location && (
-                                <div className="text-[11px] text-gray-500 flex items-center gap-1">
-                                  <MapPin className="h-3 w-3 text-[#2e5b3e]" />
-                                  {dev.location}
-                                </div>
-                              )}
-                            </div>
+                        <TableCell className="font-bold text-gray-900 whitespace-nowrap">
+                          {dev.branch ? (
+                            dev.branch
                           ) : (
                             <button
                               type="button"
                               onClick={() => openEditDevice(dev)}
                               className="text-[11px] text-[#2e5b3e] hover:underline font-medium"
                             >
-                              + Assign Branch &amp; Name
+                              + Assign Branch
                             </button>
                           )}
                         </TableCell>
-                        <TableCell className="font-mono text-gray-600">{dev.ip || '—'}</TableCell>
-                        <TableCell className="text-gray-600">{dev.lastTable || 'Heartbeat'}</TableCell>
-                        <TableCell className="font-mono font-bold text-gray-800">{dev.totalPunches ?? 0}</TableCell>
-                        <TableCell className="font-mono text-gray-600">
+                        <TableCell>
+                          <div className="space-y-0.5">
+                            <div className="font-semibold text-gray-900 flex items-center gap-1.5 flex-wrap">
+                              <span>{dev.name || 'Unnamed Device'}</span>
+                              <Badge className="bg-emerald-50 text-[#2e5b3e] border border-emerald-200 text-[10px] font-mono font-semibold">
+                                {dev.sn}
+                              </Badge>
+                            </div>
+                            {dev.location && (
+                              <div className="text-[11px] text-gray-500 flex items-center gap-1">
+                                <MapPin className="h-3 w-3 text-[#2e5b3e]" />
+                                {dev.location}
+                              </div>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell className="font-mono text-gray-600 whitespace-nowrap">{dev.ip || '—'}</TableCell>
+                        <TableCell className="text-gray-600 whitespace-nowrap">{dev.lastTable || 'Heartbeat'}</TableCell>
+                        <TableCell className="font-mono font-bold text-gray-800 text-center whitespace-nowrap">{dev.totalPunches ?? 0}</TableCell>
+                        <TableCell className="font-mono text-gray-600 whitespace-nowrap">
                           {dev.lastSeenAt ? new Date(dev.lastSeenAt).toLocaleString() : '—'}
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="inline-flex items-center gap-1.5">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleCheckHeartbeat(dev.sn)}
+                              disabled={checkingHeartbeatSn !== null}
+                              title={`Send a live heartbeat ping to ${dev.sn}`}
+                              className="h-7 px-2.5 text-[11px] font-semibold rounded-lg border-emerald-200 text-[#2e5b3e] hover:bg-emerald-50"
+                            >
+                              <Activity className={`h-3 w-3 mr-1 ${checkingHeartbeatSn === dev.sn ? 'animate-pulse' : ''}`} />
+                              {checkingHeartbeatSn === dev.sn ? 'Checking...' : 'Check Heartbeat'}
+                            </Button>
                             <Button
                               type="button"
                               variant="outline"
@@ -627,112 +648,72 @@ export default function ZktecoSettingsPage() {
         </CardContent>
       </Card>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <Card className="lg:col-span-5 rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
-          <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3 px-4 sm:px-5">
-            <CardTitle className="text-sm font-bold text-gray-900 flex items-center gap-2">
-              <UserPlus className="h-4 w-4 text-[#2e5b3e]" />
-              Push / Add User to Device
-            </CardTitle>
-            <CardDescription className="text-xs">
-              Send a new or updated user directly to your ZKTeco terminal over ADMS.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="p-4 sm:p-5 space-y-3">
-            <div className="space-y-2">
-              <Select value={selectedDeviceSn} onValueChange={setSelectedDeviceSn}>
-                <SelectTrigger className="h-9 text-xs rounded-lg">
-                  <SelectValue placeholder="Select target ZKTeco device..." />
-                </SelectTrigger>
-                <SelectContent>
-                  {devices.map((d) => (
-                    <SelectItem key={d.sn} value={d.sn} className="text-xs">
-                      {d.name ? `${d.name}${d.location ? ` — ${d.location}` : ''} (${d.sn})` : `${d.sn} (${d.ip || 'device'})`}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-
-              <Select onValueChange={handleSelectStaffToPush}>
-                <SelectTrigger className="h-9 text-xs rounded-lg">
-                  <SelectValue placeholder="Pick CREST staff to auto-fill (optional)..." />
-                </SelectTrigger>
-                <SelectContent>
-                  {staffList.map((s) => (
-                    <SelectItem key={s.id} value={s.id} className="text-xs">
-                      {s.displayName || s.email} {s.staffId ? `(ID: ${s.staffId})` : '(No Staff ID)'}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-
-              <div className="grid grid-cols-2 gap-2">
-                <Input
-                  value={pushPin}
-                  onChange={(e) => setPushPin(e.target.value)}
-                  placeholder="PIN / Staff ID *"
-                  className="h-9 text-xs rounded-lg font-mono"
-                />
-                <Input
-                  value={pushName}
-                  onChange={(e) => setPushName(e.target.value)}
-                  placeholder="User Name *"
-                  className="h-9 text-xs rounded-lg"
-                />
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        <Card className={`${commands.length > 0 ? 'lg:col-span-7' : 'lg:col-span-12'} rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white flex flex-col`}>
+          <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3 px-4 sm:px-5 space-y-2.5">
+            <div className="flex flex-row flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
+                <CardTitle className="text-sm font-bold text-gray-900 flex items-center gap-2 flex-wrap">
+                  <span>
+                    Device Users {selectedDevice?.branch ? `(${selectedDevice.branch})` : ''}
+                  </span>
+                  {selectedDeviceSn && (
+                    <Badge className="bg-emerald-50 text-[#2e5b3e] border border-emerald-200 text-[10px] font-mono font-semibold">
+                      {selectedDeviceSn}
+                    </Badge>
+                  )}
+                </CardTitle>
+                <CardDescription className="text-xs mt-0.5">
+                  {isSyncingLatestUsers
+                    ? `Waiting for ${selectedDeviceSn} to upload its latest users (${selectedDeviceUsers.length} received so far)...`
+                    : `Users synced from the selected ZKTeco terminal (${selectedDeviceUsers.length} in machine).`}
+                </CardDescription>
               </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <Input
-                  value={pushCard}
-                  onChange={(e) => setPushCard(e.target.value)}
-                  placeholder="Card Number (optional)"
-                  className="h-9 text-xs rounded-lg font-mono"
-                />
-                <Select value={pushPrivilege} onValueChange={setPushPrivilege}>
-                  <SelectTrigger className="h-9 text-xs rounded-lg">
-                    <SelectValue />
+              {devices.length > 0 && (
+                <Select value={selectedDeviceSn} onValueChange={setSelectedDeviceSn}>
+                  <SelectTrigger className="h-8 w-full sm:w-[210px] text-xs rounded-lg bg-white border-emerald-200/80 shrink-0">
+                    <SelectValue placeholder="Select branch..." />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="0" className="text-xs">Normal User</SelectItem>
-                    <SelectItem value="14" className="text-xs">Device Admin</SelectItem>
+                    {devices.map((d) => (
+                      <SelectItem key={d.sn} value={d.sn} className="text-xs">
+                        {d.branch
+                          ? `${d.branch} (${d.sn})`
+                          : d.name
+                            ? `${d.name} (${d.sn})`
+                            : d.sn}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
-              </div>
-
+              )}
+            </div>
+            <div className="flex items-center flex-wrap gap-2">
               <Button
                 type="button"
-                onClick={handlePushUserToDevice}
-                disabled={isPushingUser || !selectedDeviceSn || !pushPin.trim() || !pushName.trim()}
-                className="w-full h-9 text-xs font-bold rounded-lg bg-[#2e5b3e] hover:bg-[#234730] text-white"
+                size="sm"
+                onClick={() => handleDownloadUsersFromDevice(undefined, true)}
+                disabled={isDownloadingUsers || !selectedDeviceSn}
+                className="h-7 px-2.5 text-[11px] font-bold rounded-lg bg-[#2e5b3e] hover:bg-[#234730] text-white"
               >
-                <UserPlus className="h-3.5 w-3.5 mr-1.5" />
-                {isPushingUser ? 'Queueing...' : 'Push User to Device'}
+                <RefreshCw className={`h-3 w-3 mr-1.5 ${(isDownloadingUsers || isSyncingLatestUsers) ? 'animate-spin' : ''}`} />
+                {isDownloadingUsers ? 'Requesting...' : isSyncingLatestUsers ? 'Updating...' : 'Update from Machine'}
               </Button>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="lg:col-span-7 rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
-          <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3 px-4 sm:px-5 flex flex-row items-center justify-between gap-2">
-            <div>
-              <CardTitle className="text-sm font-bold text-gray-900">
-                Device Users {selectedDeviceSn ? `(${selectedDeviceSn})` : ''}
-              </CardTitle>
-              <CardDescription className="text-xs">
-                Users downloaded from the selected ZKTeco terminal ({selectedDeviceUsers.length} synced).
-              </CardDescription>
-            </div>
-            <div className="flex items-center gap-2">
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => handleDownloadUsersFromDevice()}
-                disabled={isDownloadingUsers || !selectedDeviceSn}
-                className="h-8 px-3 text-xs font-semibold rounded-lg"
+                onClick={() => handleSyncBranchToMachine()}
+                disabled={isSyncingToMachine || !selectedDeviceSn}
+                title={
+                  selectedDevice?.branch
+                    ? `Push all active CREST staff in "${selectedDevice.branch}" to ${selectedDeviceSn}`
+                    : 'Assign a branch to this device first to sync branch staff'
+                }
+                className="h-7 px-2.5 text-[11px] font-bold rounded-lg border-emerald-200 text-[#2e5b3e] hover:bg-emerald-50"
               >
-                <Download className="h-3.5 w-3.5 mr-1.5" />
-                {isDownloadingUsers ? 'Requesting...' : 'Download from Device'}
+                <Upload className={`h-3 w-3 mr-1.5 ${isSyncingToMachine ? 'animate-pulse' : ''}`} />
+                {isSyncingToMachine ? 'Syncing...' : 'Update to Machine'}
               </Button>
               {selectedDeviceUsers.length > 0 && (
                 <Button
@@ -740,30 +721,34 @@ export default function ZktecoSettingsPage() {
                   variant="outline"
                   size="sm"
                   onClick={handleExportDeviceUsersCsv}
-                  className="h-8 px-3 text-xs font-semibold rounded-lg"
+                  className="h-7 px-2.5 text-[11px] font-semibold rounded-lg"
                 >
                   Export CSV
                 </Button>
               )}
             </div>
           </CardHeader>
-          <CardContent className="p-0">
-            <div className="overflow-x-auto max-h-80">
+          <CardContent className="p-0 flex-1">
+            <div className="overflow-auto h-[360px]">
               <Table>
-                <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
+                <TableHeader className="sticky top-0 z-10 bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
                   <TableRow className="hover:bg-transparent border-none">
-                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">PIN</TableHead>
-                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Device Name</TableHead>
-                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Role</TableHead>
-                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Matched CREST Staff</TableHead>
-                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 text-right">Action</TableHead>
+                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 whitespace-nowrap">PIN</TableHead>
+                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 whitespace-nowrap">Device Name</TableHead>
+                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 whitespace-nowrap">Role</TableHead>
+                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 whitespace-nowrap">Matched Staff</TableHead>
+                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 whitespace-nowrap text-right">Action</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {selectedDeviceUsers.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={5} className="text-center py-8 text-xs text-gray-400">
-                        Click <strong>Download from Device</strong> above, wait 10–20 seconds, then click <strong>Refresh</strong>.
+                        {isSyncingLatestUsers ? (
+                          <>Waiting for <strong>{selectedDeviceSn}</strong> to upload its latest users (usually 10–20 seconds)...</>
+                        ) : (
+                          <>Click <strong>Update from Machine</strong> above to fetch the latest users directly from this ZKTeco terminal.</>
+                        )}
                       </TableCell>
                     </TableRow>
                   ) : (
@@ -810,44 +795,54 @@ export default function ZktecoSettingsPage() {
             </div>
           </CardContent>
         </Card>
-      </div>
 
       {commands.length > 0 && (
-        <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
+        <Card className="lg:col-span-5 rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white flex flex-col">
           <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3 px-4 sm:px-5">
-            <CardTitle className="text-sm font-bold text-gray-900 flex items-center gap-2">
-              <Terminal className="h-4 w-4 text-[#2e5b3e]" />
-              Recent Device Commands
-            </CardTitle>
-            <CardDescription className="text-xs">
-              ADMS commands queued for your ZKTeco terminals (picked up automatically on heartbeat).
+            <div className="flex items-center justify-between gap-2">
+              <CardTitle className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                <Terminal className="h-4 w-4 text-[#2e5b3e]" />
+                Recent Device Commands
+              </CardTitle>
+              <Badge variant="secondary" className="text-[10px] font-semibold">
+                {commands.length} recent
+              </Badge>
+            </div>
+            <CardDescription className="text-xs mt-0.5">
+              ADMS commands queued for your ZKTeco terminals (picked up on heartbeat).
             </CardDescription>
           </CardHeader>
-          <CardContent className="p-0">
-            <div className="overflow-x-auto max-h-60">
+          <CardContent className="p-0 flex-1">
+            <div className="overflow-auto h-[396px]">
               <Table>
-                <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
+                <TableHeader className="sticky top-0 z-10 bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
                   <TableRow className="hover:bg-transparent border-none">
-                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Cmd ID</TableHead>
-                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Device SN</TableHead>
-                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Action</TableHead>
-                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Queued At</TableHead>
-                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 text-right">Status</TableHead>
+                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Action &amp; Device</TableHead>
+                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 whitespace-nowrap">Time</TableHead>
+                    <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 text-right whitespace-nowrap">Status</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {commands.slice(0, 15).map((cmd) => (
                     <TableRow key={cmd.id} className="text-xs">
-                      <TableCell className="font-mono text-gray-500">{cmd.id}</TableCell>
-                      <TableCell className="font-mono font-bold text-gray-800">{cmd.sn}</TableCell>
-                      <TableCell className="text-gray-800">{cmd.label}</TableCell>
-                      <TableCell className="font-mono text-gray-500">{new Date(cmd.createdAt).toLocaleString()}</TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="py-2.5">
+                        <div className="font-medium text-gray-800 leading-snug">{cmd.label}</div>
+                        <div className="text-[10px] font-mono text-gray-400 mt-0.5">
+                          {cmd.sn} • #{cmd.id}
+                        </div>
+                      </TableCell>
+                      <TableCell className="font-mono text-[11px] text-gray-500 whitespace-nowrap py-2.5">
+                        {new Date(cmd.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                        <div className="text-[10px] text-gray-400">
+                          {new Date(cmd.createdAt).toLocaleDateString()}
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-right whitespace-nowrap py-2.5">
                         {cmd.status === 'ok' && (
                           <Badge className="bg-emerald-50 text-[#2e5b3e] border border-emerald-200 text-[10px]">Completed</Badge>
                         )}
                         {cmd.status === 'sent' && (
-                          <Badge className="bg-blue-50 text-blue-700 border border-blue-200 text-[10px]">Sent to Device</Badge>
+                          <Badge className="bg-blue-50 text-blue-700 border border-blue-200 text-[10px]">Sent</Badge>
                         )}
                         {cmd.status === 'pending' && (
                           <Badge className="bg-amber-50 text-amber-800 border border-amber-200 text-[10px]">Pending</Badge>
@@ -866,58 +861,40 @@ export default function ZktecoSettingsPage() {
           </CardContent>
         </Card>
       )}
+      </div>
 
       <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
         <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3 px-4 sm:px-5">
-          <CardTitle className="text-sm font-bold text-gray-900">Recent ZKTeco Punch Logs</CardTitle>
-          <CardDescription className="text-xs">Live punches received from connected ZKTeco ADMS terminals.</CardDescription>
+          <CardTitle className="text-sm font-bold text-gray-900">ZKTeco Machine Setup (ADMS / Cloud Server)</CardTitle>
+          <CardDescription className="text-xs">
+            On your ZKTeco device, open <strong>Menu → Comm. → Cloud Server Settings</strong> and enter:
+          </CardDescription>
         </CardHeader>
-        <CardContent className="p-0">
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
-                <TableRow className="hover:bg-transparent border-none">
-                  <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Device SN</TableHead>
-                  <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">PIN / Staff ID</TableHead>
-                  <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Matched Staff</TableHead>
-                  <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Punch Time</TableHead>
-                  <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 text-right">Result</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {logs.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={5} className="text-center py-8 text-xs text-gray-400">
-                      <Clock className="h-5 w-5 mx-auto mb-1.5 opacity-40" />
-                      No ZKTeco punches received yet. Configure your device or click Send Test above.
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  logs.map((log) => (
-                    <TableRow key={log.id} className="text-xs">
-                      <TableCell className="font-mono text-gray-600">{log.sn}</TableCell>
-                      <TableCell className="font-mono font-bold text-gray-900">{log.pin}</TableCell>
-                      <TableCell className="font-medium text-gray-800">{log.matchedUserName || '—'}</TableCell>
-                      <TableCell className="font-mono text-gray-600">{log.punchTime}</TableCell>
-                      <TableCell className="text-right">
-                        {log.action === 'check-in' && (
-                          <Badge className="bg-emerald-50 text-[#2e5b3e] border border-emerald-200 text-[10px]">Check-In</Badge>
-                        )}
-                        {log.action === 'check-out' && (
-                          <Badge className="bg-blue-50 text-blue-700 border border-blue-200 text-[10px]">Check-Out</Badge>
-                        )}
-                        {log.action === 'ignored-duplicate' && (
-                          <Badge variant="secondary" className="text-[10px]">Duplicate Ignored</Badge>
-                        )}
-                        {log.action === 'unmatched-pin' && (
-                          <Badge className="bg-amber-50 text-amber-800 border border-amber-200 text-[10px]">Unmatched PIN</Badge>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
+        <CardContent className="p-4 sm:p-5 space-y-3 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="p-3 rounded-xl bg-emerald-50/50 border border-emerald-100 flex items-center justify-between gap-2">
+              <div>
+                <p className="text-[10px] font-bold uppercase text-gray-500">Server Address / Domain</p>
+                <p className="font-mono font-bold text-gray-900 mt-0.5">{originHost || 'your-server-ip'}</p>
+              </div>
+              <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => copyText('Server Address', originHost)}>
+                <Copy className="h-3.5 w-3.5 text-[#2e5b3e]" />
+              </Button>
+            </div>
+            <div className="p-3 rounded-xl bg-emerald-50/50 border border-emerald-100 flex items-center justify-between gap-2">
+              <div>
+                <p className="text-[10px] font-bold uppercase text-gray-500">Server Port</p>
+                <p className="font-mono font-bold text-gray-900 mt-0.5">{originPort}</p>
+              </div>
+              <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => copyText('Server Port', originPort)}>
+                <Copy className="h-3.5 w-3.5 text-[#2e5b3e]" />
+              </Button>
+            </div>
+          </div>
+          <div className="p-3 rounded-xl bg-gray-50 border border-gray-100 space-y-1 text-gray-600">
+            <p><strong>ADMS Endpoint:</strong> <code className="font-mono text-[#2e5b3e]">/iclock/cdata</code> (automatic on ZKTeco devices)</p>
+            <p><strong>Employee Matching:</strong> Set each employee&apos;s <strong>Staff ID</strong> in <em>Users</em> to match their User ID / PIN on the ZKTeco machine.</p>
+            <p><strong>Check-In / Check-Out:</strong> First punch of the day logs Check-In; later punches (or Check-Out state) update Check-Out automatically.</p>
           </div>
         </CardContent>
       </Card>

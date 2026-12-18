@@ -1,7 +1,11 @@
 import { NextResponse } from 'next/server';
 import { DataService } from '@/services/data-service';
-import { hashPassword, createSessionToken } from '@/lib/auth';
+import { hashPassword } from '@/lib/auth';
 import { generateNextStaffId } from '@/lib/staff-id-server';
+import { db } from '@/lib/db';
+import { sendFcmPushToUser } from '@/lib/fcm';
+import { shouldSendNotificationToUser } from '@/lib/user-notification-prefs';
+import { publishRealtimeEvent } from '@/lib/realtime-bus';
 
 export async function POST(request: Request) {
   try {
@@ -35,6 +39,57 @@ export async function POST(request: Request) {
 
     if (!user) {
       return NextResponse.json({ error: 'Failed to create user account' }, { status: 500 });
+    }
+
+    publishRealtimeEvent('users', user.id, 'create');
+
+    // Notify all active Admins & Managers (in-app + FCM push) so they can review & approve the new account
+    try {
+      const adminsAndManagers = await db.user.findMany({
+        where: {
+          status: 'active',
+          role: { in: ['admin', 'administrator', 'manager'] },
+        },
+        select: {
+          id: true,
+          role: true,
+          dashboardSettings: true,
+        },
+      });
+
+      const title = 'New User Sign-Up Pending Approval';
+      const phonePart = phoneNumber ? ` • ${phoneNumber}` : '';
+      const notifBody = `${displayName} (${email}${phonePart}) signed up and is waiting for approval.`;
+      const url = '/users';
+
+      let notifiedAny = false;
+      for (const recipient of adminsAndManagers) {
+        if (!shouldSendNotificationToUser(recipient.dashboardSettings, 'loginAlerts', recipient.role)) {
+          continue;
+        }
+        try {
+          await db.appNotification.create({
+            data: {
+              userId: recipient.id,
+              title,
+              body: notifBody,
+              url,
+              read: false,
+            },
+          });
+          await sendFcmPushToUser(recipient.id, title, notifBody, url);
+          notifiedAny = true;
+        } catch {
+          // ignore per-recipient push errors
+        }
+      }
+
+      if (notifiedAny) {
+        DataService.invalidateCache('appNotifications');
+        publishRealtimeEvent('appNotifications', undefined, 'create');
+      }
+    } catch (notifyErr) {
+      console.warn('[Signup] Failed to notify admins/managers:', notifyErr);
     }
 
     return NextResponse.json({

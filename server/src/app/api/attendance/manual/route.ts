@@ -86,6 +86,48 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: true, remindedCount: userIds.length });
     }
 
+    // Action 1b: Cancel Check-Out (clear checkOutTime & GPS so shift returns to On Shift)
+    if (action === 'cancel-checkout') {
+      const attendanceId = String(body.attendanceId || '').trim();
+      const notifyStaff = body.notifyStaff !== false;
+      if (!attendanceId) {
+        return NextResponse.json({ error: 'Attendance ID is required.' }, { status: 400 });
+      }
+      const existing = await db.timeAttendance.findUnique({ where: { id: attendanceId } });
+      if (!existing) {
+        return NextResponse.json({ error: 'Attendance record not found.' }, { status: 404 });
+      }
+      const record = await db.timeAttendance.update({
+        where: { id: attendanceId },
+        data: {
+          checkOutTime: null,
+          checkOutLatitude: null,
+          checkOutLongitude: null,
+        },
+      });
+
+      if (notifyStaff && record.userId !== user.id) {
+        const title = 'Check-Out Cancelled';
+        const notifBody = `Your check-out for ${record.date} was cancelled by ${actorName}. Your shift is active again.`;
+        const url = '/attendance';
+        try {
+          await db.appNotification.create({
+            data: { userId: record.userId, title, body: notifBody, url, read: false },
+          });
+          await sendFcmPushToUser(record.userId, title, notifBody, url);
+        } catch {
+          // ignore push failure
+        }
+      }
+
+      DataService.invalidateCache('timeAttendance');
+      publishRealtimeEvent('timeAttendance', record.id, 'update');
+      if (notifyStaff && record.userId !== user.id) {
+        publishRealtimeEvent('appNotifications', undefined, 'create');
+      }
+      return NextResponse.json({ data: record }, { status: 200 });
+    }
+
     // Action 2: Manual Attendance Entry / Regularization by Admin/Manager
     const targetUserId = String(body.userId || '').trim();
     const date = String(body.date || '').trim();

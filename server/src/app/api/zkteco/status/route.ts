@@ -3,13 +3,16 @@ import { cookies } from 'next/headers';
 import { verifySessionToken } from '@/lib/auth';
 import { db } from '@/lib/db';
 import {
+  buildCheckHeartbeatCommand,
   buildDeleteUserCommand,
   buildDownloadUsersCommand,
   buildPushUserCommand,
+  clearZktecoDeviceUsers,
   deleteZktecoDevice,
   getZktecoState,
   processZktecoAttLog,
   queueZktecoCommand,
+  syncBranchUsersToDevice,
   updateZktecoDevice,
 } from '@/lib/zkteco-adms';
 import { publishRealtimeEvent } from '@/lib/realtime-bus';
@@ -31,11 +34,19 @@ export async function GET() {
 
   const [state, staff, company] = await Promise.all([
     getZktecoState(),
-    db.user.findMany({
-      where: { status: 'active' },
-      select: { id: true, displayName: true, email: true, staffId: true, role: true },
-      orderBy: { displayName: 'asc' },
-    }),
+    db.$queryRawUnsafe<
+      Array<{
+        id: string;
+        displayName: string | null;
+        email: string;
+        staffId: string | null;
+        role: string;
+        branch: string | null;
+      }>
+    >(
+      'SELECT `id`, `displayName`, `email`, `staffId`, `role`, `branch` FROM `User` WHERE `status` = ? ORDER BY `displayName` ASC',
+      'active'
+    ),
     db.companyProfile.findFirst().catch(() => null),
   ]);
 
@@ -128,15 +139,46 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: true, command: cmd });
   }
 
-  if (action === 'download-users') {
+  if (action === 'download-users' || action === 'sync-latest-users') {
     const sn = String(body?.sn || '').trim();
     if (!sn) {
       return NextResponse.json({ error: 'Device SN is required' }, { status: 400 });
     }
+    const replace = action === 'sync-latest-users' || body?.replace === true;
+    if (replace) {
+      await clearZktecoDeviceUsers(sn);
+    }
     const cmdStr = buildDownloadUsersCommand();
-    const cmd = await queueZktecoCommand(sn, cmdStr, `Download Users from ${sn}`);
+    const cmd = await queueZktecoCommand(
+      sn,
+      cmdStr,
+      replace ? `Update Latest Users from ${sn}` : `Download Users from ${sn}`
+    );
     publishRealtimeEvent('zkteco', sn, 'update');
-    return NextResponse.json({ success: true, command: cmd });
+    return NextResponse.json({ success: true, command: cmd, replaced: replace });
+  }
+
+  if (action === 'sync-branch-to-device') {
+    const sn = String(body?.sn || '').trim();
+    if (!sn) {
+      return NextResponse.json({ error: 'Device SN is required' }, { status: 400 });
+    }
+    const result = await syncBranchUsersToDevice(sn);
+    if ('error' in result) {
+      return NextResponse.json({ error: result.error }, { status: 400 });
+    }
+    return NextResponse.json({ success: true, ...result });
+  }
+
+  if (action === 'check-heartbeat') {
+    const sn = String(body?.sn || '').trim();
+    if (!sn) {
+      return NextResponse.json({ error: 'Device SN is required' }, { status: 400 });
+    }
+    const requestedAt = new Date().toISOString();
+    const cmd = await queueZktecoCommand(sn, buildCheckHeartbeatCommand(), `Manual Heartbeat Check (${sn})`);
+    publishRealtimeEvent('zkteco', sn, 'update');
+    return NextResponse.json({ success: true, command: cmd, requestedAt });
   }
 
   const pin = String(body?.pin || '').trim();

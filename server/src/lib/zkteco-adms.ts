@@ -1,6 +1,8 @@
 import { db } from '@/lib/db';
 import { DataService } from '@/services/data-service';
 import { publishRealtimeEvent } from '@/lib/realtime-bus';
+import { sendFcmPushToUser } from '@/lib/fcm';
+import { shouldSendNotificationToUser } from '@/lib/user-notification-prefs';
 
 export interface ZktecoDeviceInfo {
   sn: string;
@@ -55,6 +57,28 @@ export interface ZktecoStateDoc {
 
 const STATE_DOC_ID = 'zkteco-adms-state';
 const META_DOC_ID = 'zkteco-device-meta';
+const HEARTBEAT_DB_INTERVAL_MS = 60_000;
+
+interface ZktecoLiveCache {
+  lastDbSyncMs: Record<string, number>;
+  liveHeartbeat: Record<string, { ip: string; lastSeenAt: string; lastTable?: string }>;
+  pendingHint: Record<string, boolean>;
+}
+
+const globalForZkteco = globalThis as unknown as {
+  __crestZktecoCache?: ZktecoLiveCache;
+};
+
+function getLiveCache(): ZktecoLiveCache {
+  if (!globalForZkteco.__crestZktecoCache) {
+    globalForZkteco.__crestZktecoCache = {
+      lastDbSyncMs: {},
+      liveHeartbeat: {},
+      pendingHint: {},
+    };
+  }
+  return globalForZkteco.__crestZktecoCache;
+}
 
 interface ZktecoDeviceMeta {
   name?: string;
@@ -79,10 +103,10 @@ async function saveZktecoDeviceMetaMap(meta: Record<string, ZktecoDeviceMeta>) {
 
 export async function getZktecoState(): Promise<ZktecoStateDoc> {
   DataService.invalidateCache('systemSettings');
-  const [doc, metaMap] = await Promise.all([
-    DataService.getDoc('systemSettings', STATE_DOC_ID).catch(() => null),
-    getZktecoDeviceMetaMap(),
-  ]);
+  // Sequential reads avoid spawning extra simultaneous MySQL connections per request
+  const doc = await DataService.getDoc('systemSettings', STATE_DOC_ID).catch(() => null);
+  const metaMap = await getZktecoDeviceMetaMap();
+  const liveCache = getLiveCache();
   const rawDevices = (doc?.devices && typeof doc.devices === 'object' ? doc.devices : {}) as Record<
     string,
     ZktecoDeviceInfo
@@ -90,8 +114,18 @@ export async function getZktecoState(): Promise<ZktecoStateDoc> {
   const devices: Record<string, ZktecoDeviceInfo> = {};
   for (const [sn, dev] of Object.entries(rawDevices)) {
     const m = metaMap[sn];
+    const live = liveCache.liveHeartbeat[sn];
+    const liveNewer =
+      live?.lastSeenAt && (!dev.lastSeenAt || live.lastSeenAt > dev.lastSeenAt);
     devices[sn] = {
       ...dev,
+      ...(liveNewer
+        ? {
+            ip: live.ip || dev.ip,
+            lastSeenAt: live.lastSeenAt,
+            lastTable: live.lastTable || dev.lastTable,
+          }
+        : {}),
       name: m?.name ?? dev.name,
       location: m?.location ?? dev.location,
       branch: m?.branch ?? dev.branch,
@@ -121,18 +155,86 @@ async function saveZktecoState(state: ZktecoStateDoc) {
 }
 
 export async function recordZktecoHeartbeat(sn: string, ip: string, lastTable?: string) {
-  if (!sn) return;
+  const key = sn.trim();
+  if (!key) return;
+  const nowIso = new Date().toISOString();
+  const nowMs = Date.now();
+  const cache = getLiveCache();
+
+  cache.liveHeartbeat[key] = {
+    ip: ip || cache.liveHeartbeat[key]?.ip || 'unknown',
+    lastSeenAt: nowIso,
+    lastTable: lastTable || cache.liveHeartbeat[key]?.lastTable,
+  };
+
+  // Skip DB write if we already persisted this device's heartbeat within the last 60s
+  const lastSync = cache.lastDbSyncMs[key] || 0;
+  if (lastTable === 'HEARTBEAT' && nowMs - lastSync < HEARTBEAT_DB_INTERVAL_MS) {
+    return;
+  }
+
   const state = await getZktecoState();
-  const prev = state.devices[sn];
-  state.devices[sn] = {
+  const prev = state.devices[key];
+  state.devices[key] = {
     ...prev,
-    sn,
+    sn: key,
     ip: ip || prev?.ip || 'unknown',
-    lastSeenAt: new Date().toISOString(),
+    lastSeenAt: nowIso,
     totalPunches: prev?.totalPunches || 0,
     lastTable: lastTable || prev?.lastTable,
   };
   await saveZktecoState(state);
+  cache.lastDbSyncMs[key] = nowMs;
+}
+
+/**
+ * Combined, low-DB-load handler for /iclock/getrequest heartbeats.
+ * Keeps lastSeenAt live in memory on every ~10s poll, but only touches MySQL
+ * immediately when commands are queued or once every 60s per device.
+ */
+export async function handleZktecoGetRequest(sn: string, ip: string): Promise<ZktecoCommand[]> {
+  const key = sn.trim();
+  if (!key) return [];
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+  const cache = getLiveCache();
+
+  cache.liveHeartbeat[key] = {
+    ip: ip || cache.liveHeartbeat[key]?.ip || 'unknown',
+    lastSeenAt: nowIso,
+    lastTable: 'HEARTBEAT',
+  };
+
+  const hasPendingHint = cache.pendingHint[key] === true;
+  const lastSync = cache.lastDbSyncMs[key] || 0;
+  if (!hasPendingHint && nowMs - lastSync < HEARTBEAT_DB_INTERVAL_MS) {
+    return [];
+  }
+
+  const state = await getZktecoState();
+  const prev = state.devices[key];
+  state.devices[key] = {
+    ...prev,
+    sn: key,
+    ip: ip || prev?.ip || 'unknown',
+    lastSeenAt: nowIso,
+    totalPunches: prev?.totalPunches || 0,
+    lastTable: 'HEARTBEAT',
+  };
+
+  const allPendingForDevice = state.commands.filter((c) => c.sn === key && c.status === 'pending');
+  const pending = allPendingForDevice.slice(0, 10);
+  if (pending.length > 0) {
+    const pendingIds = new Set(pending.map((c) => c.id));
+    state.commands = state.commands.map((c) =>
+      pendingIds.has(c.id) ? { ...c, status: 'sent', sentAt: nowIso } : c
+    );
+  }
+
+  await saveZktecoState(state);
+  cache.lastDbSyncMs[key] = nowMs;
+  cache.pendingHint[key] = allPendingForDevice.length > pending.length;
+  return pending;
 }
 
 function normalizePin(pin: string): string {
@@ -156,6 +258,16 @@ function parseZktecoTimestamp(raw: string): { date: string; iso: string } | null
   return { date, iso: parsed.toISOString() };
 }
 
+function formatZktecoTime12h(rawTime: string): string {
+  const m = rawTime.trim().match(/\d{4}-\d{2}-\d{2}[ T](\d{2}):(\d{2})/);
+  if (!m) return rawTime;
+  const h24 = parseInt(m[1], 10);
+  const mins = m[2];
+  const suffix = h24 >= 12 ? 'PM' : 'AM';
+  const h12 = h24 % 12 || 12;
+  return `${h12}:${mins} ${suffix}`;
+}
+
 export async function processZktecoAttLog(sn: string, rawBody: string, ip: string) {
   const lines = rawBody
     .split(/\r?\n/)
@@ -164,8 +276,27 @@ export async function processZktecoAttLog(sn: string, rawBody: string, ip: strin
 
   const state = await getZktecoState();
   const users = await db.user.findMany({
-    select: { id: true, staffId: true, displayName: true, firstName: true, lastName: true, email: true },
+    select: {
+      id: true,
+      staffId: true,
+      displayName: true,
+      firstName: true,
+      lastName: true,
+      email: true,
+      role: true,
+      status: true,
+      dashboardSettings: true,
+    },
   });
+
+  const adminAndManagers = users.filter((u) => {
+    const r = String(u.role || '').trim().toLowerCase();
+    return u.status === 'active' && (r === 'admin' || r === 'administrator' || r === 'manager');
+  });
+
+  const devMeta = state.devices[sn || 'UNKNOWN'];
+  const deviceLabel = devMeta?.name || devMeta?.branch || (sn || 'Biometric Machine');
+  const notificationsToSend: Array<{ userId: string; title: string; body: string; url: string }> = [];
 
   const findUserByPin = (pin: string) => {
     const norm = normalizePin(pin);
@@ -261,6 +392,33 @@ export async function processZktecoAttLog(sn: string, rawBody: string, ip: strin
       receivedAt,
     });
     processedCount++;
+
+    // Send live in-app + FCM push notifications for recent punches (within 2 hours)
+    const punchAgeMs = Math.abs(Date.now() - new Date(parsedTime.iso).getTime());
+    if ((action === 'check-in' || action === 'check-out') && punchAgeMs <= 2 * 60 * 60 * 1000) {
+      const timeLabel = formatZktecoTime12h(rawTime);
+      const isCheckIn = action === 'check-in';
+
+      if (shouldSendNotificationToUser(matchedUser.dashboardSettings, 'attendanceAndOt', matchedUser.role)) {
+        notificationsToSend.push({
+          userId: matchedUser.id,
+          title: isCheckIn ? 'Biometric Check-In Recorded' : 'Biometric Check-Out Recorded',
+          body: `${isCheckIn ? 'Checked in' : 'Checked out'} at ${timeLabel} via ${deviceLabel}.`,
+          url: '/attendance',
+        });
+      }
+
+      for (const mgr of adminAndManagers) {
+        if (mgr.id === matchedUser.id) continue;
+        if (!shouldSendNotificationToUser(mgr.dashboardSettings, 'attendanceAndOt', mgr.role)) continue;
+        notificationsToSend.push({
+          userId: mgr.id,
+          title: isCheckIn ? `Staff Check-In: ${userName}` : `Staff Check-Out: ${userName}`,
+          body: `${userName} ${isCheckIn ? 'checked in' : 'checked out'} at ${timeLabel} via ${deviceLabel}.`,
+          url: '/attendance',
+        });
+      }
+    }
   }
 
   const prevDev = state.devices[sn || 'UNKNOWN'];
@@ -277,6 +435,27 @@ export async function processZktecoAttLog(sn: string, rawBody: string, ip: strin
   if (processedCount > 0) {
     DataService.invalidateCache('timeAttendance');
     publishRealtimeEvent('timeAttendance', undefined, 'sync');
+  }
+
+  if (notificationsToSend.length > 0) {
+    for (const notif of notificationsToSend) {
+      try {
+        await db.appNotification.create({
+          data: {
+            userId: notif.userId,
+            title: notif.title,
+            body: notif.body,
+            url: notif.url,
+            read: false,
+          },
+        });
+        await sendFcmPushToUser(notif.userId, notif.title, notif.body, notif.url);
+      } catch {
+        // ignore individual notification/push errors
+      }
+    }
+    DataService.invalidateCache('appNotifications');
+    publishRealtimeEvent('appNotifications', undefined, 'create');
   }
 
   return processedCount;
@@ -305,12 +484,17 @@ export function buildDownloadUsersCommand(): string {
   return 'DATA QUERY USERINFO';
 }
 
+export function buildCheckHeartbeatCommand(): string {
+  return 'INFO';
+}
+
 export async function queueZktecoCommand(sn: string, command: string, label: string): Promise<ZktecoCommand> {
+  const key = sn.trim();
   const state = await getZktecoState();
   const cmdId = `${Date.now().toString().slice(-6)}${Math.floor(Math.random() * 90 + 10)}`;
   const entry: ZktecoCommand = {
     id: cmdId,
-    sn: sn.trim(),
+    sn: key,
     command,
     label,
     status: 'pending',
@@ -318,6 +502,7 @@ export async function queueZktecoCommand(sn: string, command: string, label: str
   };
   state.commands.unshift(entry);
   await saveZktecoState(state);
+  getLiveCache().pendingHint[key] = true;
   return entry;
 }
 
@@ -368,9 +553,32 @@ export async function recordZktecoCommandResult(sn: string, rawBody: string) {
     });
   }
 
+  if (sn && state.devices[sn]) {
+    state.devices[sn] = {
+      ...state.devices[sn],
+      lastSeenAt: now,
+      lastTable: 'CMD_ACK',
+    };
+    getLiveCache().liveHeartbeat[sn] = {
+      ip: state.devices[sn].ip || 'unknown',
+      lastSeenAt: now,
+      lastTable: 'CMD_ACK',
+    };
+    changed = true;
+  }
+
   if (changed) {
     await saveZktecoState(state);
+    publishRealtimeEvent('zkteco', sn || undefined, 'update');
   }
+}
+
+export async function clearZktecoDeviceUsers(sn: string): Promise<void> {
+  const key = sn.trim();
+  if (!key) return;
+  const state = await getZktecoState();
+  state.deviceUsers[key] = [];
+  await saveZktecoState(state);
 }
 
 export async function processZktecoUserUpload(sn: string, rawBody: string, ip: string): Promise<number> {
@@ -433,6 +641,7 @@ export async function processZktecoUserUpload(sn: string, rawBody: string, ip: s
   };
 
   await saveZktecoState(state);
+  publishRealtimeEvent('zkteco', deviceSn, 'update');
   return count;
 }
 
@@ -510,4 +719,92 @@ export async function syncUserToBranchDevices(user: {
     queued++;
   }
   return queued;
+}
+
+export async function syncBranchUsersToDevice(sn: string): Promise<
+  | { error: string }
+  | {
+      sn: string;
+      branch: string;
+      totalBranchStaff: number;
+      queuedCount: number;
+      skippedNoStaffId: number;
+    }
+> {
+  const key = sn.trim();
+  if (!key) return { error: 'Device SN is required.' };
+
+  const state = await getZktecoState();
+  const dev = state.devices[key];
+  if (!dev) return { error: 'Device not found.' };
+
+  const branch = String(dev.branch || '').trim();
+  if (!branch) {
+    return {
+      error: 'No branch is assigned to this ZKTeco device. Click the edit (pencil) icon on the device row to assign a branch first.',
+    };
+  }
+
+  const normBranch = branch.toLowerCase();
+  const activeUsers = await db.$queryRawUnsafe<
+    Array<{
+      id: string;
+      displayName: string | null;
+      firstName: string | null;
+      lastName: string | null;
+      email: string;
+      staffId: string | null;
+      role: string;
+      branch: string | null;
+    }>
+  >(
+    'SELECT `id`, `displayName`, `firstName`, `lastName`, `email`, `staffId`, `role`, `branch` FROM `User` WHERE `status` = ? ORDER BY `displayName` ASC',
+    'active'
+  );
+
+  const branchUsers = activeUsers.filter(
+    (u) => String(u.branch || '').trim().toLowerCase() === normBranch
+  );
+
+  let queuedCount = 0;
+  let skippedNoStaffId = 0;
+  const nowIso = new Date().toISOString();
+
+  for (const u of branchUsers) {
+    const staffId = String(u.staffId || '').trim();
+    if (!staffId) {
+      skippedNoStaffId++;
+      continue;
+    }
+    const name =
+      String(u.displayName || '').trim() ||
+      `${u.firstName || ''} ${u.lastName || ''}`.trim() ||
+      String(u.email || staffId);
+    const privilege = u.role === 'admin' ? '14' : '0';
+    const cmdStr = buildPushUserCommand(staffId, name, privilege);
+    const cmdId = `${Date.now().toString().slice(-6)}${String(queuedCount).padStart(2, '0')}`;
+    state.commands.unshift({
+      id: cmdId,
+      sn: key,
+      command: cmdStr,
+      label: `Sync Branch (${branch}): ${staffId} (${name})`,
+      status: 'pending',
+      createdAt: nowIso,
+    });
+    queuedCount++;
+  }
+
+  if (queuedCount > 0) {
+    await saveZktecoState(state);
+    getLiveCache().pendingHint[key] = true;
+    publishRealtimeEvent('zkteco', key, 'update');
+  }
+
+  return {
+    sn: key,
+    branch,
+    totalBranchStaff: branchUsers.length,
+    queuedCount,
+    skippedNoStaffId,
+  };
 }

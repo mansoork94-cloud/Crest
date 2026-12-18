@@ -58,6 +58,7 @@ import {
   CalendarDays,
   Settings,
   X,
+  RotateCcw,
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import {
@@ -165,6 +166,7 @@ function AttendancePageInner() {
   const [now, setNow] = useState(new Date());
   const [isClearing, setIsClearing] = useState(false);
   const [deletingLogId, setDeletingLogId] = useState<string | null>(null);
+  const [cancellingCheckoutId, setCancellingCheckoutId] = useState<string | null>(null);
   const [canCheckOut, setCanCheckOut] = useState(false);
   const [canCheckIn, setCanCheckIn] = useState(false);
   const [checkInAvailableTime, setCheckInAvailableTime] = useState<Date | null>(null);
@@ -721,6 +723,43 @@ function AttendancePageInner() {
       toast({ variant: 'destructive', title: 'Reminder Failed', description: err?.message });
     } finally {
       setRemindingUid(null);
+    }
+  };
+
+  const handleCancelCheckOut = async (attId: string, staffName: string, dateStr: string) => {
+    if (!isPrivileged) return;
+    setCancellingCheckoutId(attId);
+    try {
+      const res = await fetch('/api/attendance/manual', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'cancel-checkout',
+          attendanceId: attId,
+          notifyStaff: true,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json?.error || 'Failed to cancel check-out.');
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('db-mutation', {
+            detail: { path: 'timeAttendance', action: 'update' },
+          })
+        );
+      }
+      toast({
+        title: 'Check-Out Cancelled',
+        description: `${staffName}'s shift (${dateStr}) is back to On Shift.`,
+      });
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Action Failed',
+        description: error?.message || 'Unable to cancel check-out.',
+      });
+    } finally {
+      setCancellingCheckoutId(null);
     }
   };
 
@@ -1286,6 +1325,45 @@ function AttendancePageInner() {
                             </TableCell>
                             <TableCell className="text-right pr-4">
                               <div className="inline-flex items-center justify-end gap-1">
+                                {att.checkOutTime && (
+                                  <AlertDialog>
+                                    <AlertDialogTrigger asChild>
+                                      <Button
+                                        size="sm"
+                                        variant="ghost"
+                                        disabled={cancellingCheckoutId === att.id}
+                                        className="h-7 px-2 text-xs text-amber-700 hover:text-amber-800 hover:bg-amber-50"
+                                        title="Cancel check-out and reopen shift"
+                                      >
+                                        {cancellingCheckoutId === att.id ? (
+                                          <Loader2 className="h-3 w-3 mr-1 animate-spin" />
+                                        ) : (
+                                          <RotateCcw className="h-3 w-3 mr-1" />
+                                        )}
+                                        Cancel Check-Out
+                                      </Button>
+                                    </AlertDialogTrigger>
+                                    <AlertDialogContent>
+                                      <AlertDialogHeader>
+                                        <AlertDialogTitle>Cancel Check-Out?</AlertDialogTitle>
+                                        <AlertDialogDescription>
+                                          Clear the check-out time ({format(new Date(att.checkOutTime), 'p')}) for{' '}
+                                          <strong>{att.userName}</strong> on <strong>{att.date}</strong> and set their
+                                          shift back to <strong>On Shift</strong>?
+                                        </AlertDialogDescription>
+                                      </AlertDialogHeader>
+                                      <AlertDialogFooter>
+                                        <AlertDialogCancel>Keep Check-Out</AlertDialogCancel>
+                                        <AlertDialogAction
+                                          className="bg-amber-600 hover:bg-amber-700 text-white"
+                                          onClick={() => handleCancelCheckOut(att.id, att.userName, att.date)}
+                                        >
+                                          Cancel Check-Out
+                                        </AlertDialogAction>
+                                      </AlertDialogFooter>
+                                    </AlertDialogContent>
+                                  </AlertDialog>
+                                )}
                                 <Button
                                   size="sm"
                                   variant="ghost"
@@ -1842,6 +1920,44 @@ function AttendancePageInner() {
                         </TableCell>
                         <TableCell className="text-right pr-4">
                           <div className="inline-flex items-center justify-end gap-1">
+                            {att.checkOutTime && (
+                              <AlertDialog>
+                                <AlertDialogTrigger asChild>
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    disabled={cancellingCheckoutId === att.id}
+                                    className="h-7 px-2 text-xs text-amber-700 hover:text-amber-800 hover:bg-amber-50"
+                                    title="Cancel check-out"
+                                  >
+                                    {cancellingCheckoutId === att.id ? (
+                                      <Loader2 className="h-3 w-3 animate-spin" />
+                                    ) : (
+                                      <RotateCcw className="h-3 w-3" />
+                                    )}
+                                  </Button>
+                                </AlertDialogTrigger>
+                                <AlertDialogContent>
+                                  <AlertDialogHeader>
+                                    <AlertDialogTitle>Cancel Check-Out?</AlertDialogTitle>
+                                    <AlertDialogDescription>
+                                      Clear the check-out time ({format(new Date(att.checkOutTime), 'p')}) for{' '}
+                                      <strong>{att.userName}</strong> on <strong>{att.date}</strong> and set their
+                                      shift back to <strong>Active</strong>?
+                                    </AlertDialogDescription>
+                                  </AlertDialogHeader>
+                                  <AlertDialogFooter>
+                                    <AlertDialogCancel>Keep Check-Out</AlertDialogCancel>
+                                    <AlertDialogAction
+                                      className="bg-amber-600 hover:bg-amber-700 text-white"
+                                      onClick={() => handleCancelCheckOut(att.id, att.userName, att.date)}
+                                    >
+                                      Cancel Check-Out
+                                    </AlertDialogAction>
+                                  </AlertDialogFooter>
+                                </AlertDialogContent>
+                              </AlertDialog>
+                            )}
                             <Button
                               size="sm"
                               variant="ghost"

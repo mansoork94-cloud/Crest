@@ -1562,7 +1562,7 @@ function CrestAppRoot() {
             cancelLabel="Close"
             onCancel={() => setShowAccountSwitcher(false)}
             confirmLabel="+ Add Account"
-            disabled={isBusy}
+            confirmDisabled={isBusy}
             onConfirm={() => {
               setShowAccountSwitcher(false);
               setAddAccServerUrl(serverUrl);
@@ -1660,7 +1660,7 @@ function CrestAppRoot() {
             cancelLabel="Cancel"
             onCancel={() => setShowAddAccountModal(false)}
             confirmLabel={isBusy ? 'Signing in...' : 'Sign In & Switch'}
-            disabled={isBusy || !addAccEmail.trim() || !addAccPassword}
+            confirmDisabled={isBusy || !addAccEmail.trim() || !addAccPassword}
             onConfirm={handleAddAnotherAccount}
           />
         }

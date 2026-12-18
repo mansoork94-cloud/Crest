@@ -841,26 +841,23 @@ export function FieldScreen({
             <View style={styles.kpiRow}>
               <KpiMiniCard
                 label="Total Sites"
-                value={siteDetails.length}
-                color={Colors.forest}
+                value={String(siteDetails.length)}
               />
               <KpiMiniCard
                 label="Verified"
-                value={
+                value={String(
                   siteDetails.filter(
                     (s) => s.verificationStatus.toLowerCase() === 'verified'
                   ).length
-                }
-                color={Colors.green}
+                )}
               />
               <KpiMiniCard
                 label="Open"
-                value={
+                value={String(
                   siteDetails.filter(
                     (s) => s.operationalStatus.toLowerCase() === 'open'
                   ).length
-                }
-                color="#0369A1"
+                )}
               />
             </View>
 
@@ -2544,5 +2541,16 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '800',
     color: '#FFFFFF',
+  },
+  cardHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  cardSub: {
+    fontSize: 12,
+    color: Colors.textMuted,
+    marginTop: 2,
   },
 });
