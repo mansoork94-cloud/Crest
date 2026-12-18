@@ -349,15 +349,21 @@ function CrestAppRoot() {
           .catch(() => { });
 
         if (savedUser) {
-          const liveUser = await crestApi.checkSession();
+          // Restore cached session immediately so the app never logs out on slow network or restart
+          setUser(savedUser);
+          setSavedAccounts(await crestApi.getSavedAccounts());
+          const { user: liveUser, unauthorized } = await crestApi.checkSessionDetailed();
           if (!mounted) return;
           if (liveUser) {
             setUser(liveUser);
             setSavedAccounts(await crestApi.getSavedAccounts());
             loadAllData(liveUser).catch(() => { });
-          } else {
+          } else if (unauthorized) {
             setUser(null);
             setSavedAccounts(await crestApi.getSavedAccounts());
+          } else {
+            // Network/timeout: keep savedUser logged in and try loading data
+            loadAllData(savedUser).catch(() => { });
           }
         } else {
           setSavedAccounts(await crestApi.getSavedAccounts());
@@ -637,35 +643,70 @@ function CrestAppRoot() {
     }
   };
 
-  // Register iOS APNs / Expo Push Token for active + saved accounts whenever logged in
+  const [pushDebugStatus, setPushDebugStatus] = useState<string>('Checking push notifications...');
+
+  const syncIosPushToken = useCallback(async () => {
+    if (!user) return;
+    try {
+      const perm = await Notifications.getPermissionsAsync();
+      let finalStatus = perm.status;
+      if (finalStatus !== 'granted') {
+        const req = await Notifications.requestPermissionsAsync({
+          ios: { allowAlert: true, allowBadge: true, allowSound: true },
+        });
+        finalStatus = req.status;
+      }
+      if (finalStatus !== 'granted') {
+        setPushDebugStatus(`Permission: ${finalStatus} (enable in iPhone Settings → Notifications)`);
+        return;
+      }
+
+      let pushToken = '';
+      let lastErr: any = null;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const tokenResp = await Notifications.getExpoPushTokenAsync({
+            projectId: EAS_PROJECT_ID,
+          });
+          pushToken = tokenResp?.data?.trim() || '';
+          if (pushToken) break;
+        } catch (err: any) {
+          lastErr = err;
+          if (attempt === 0) {
+            await new Promise((r) => setTimeout(r, 1500));
+          }
+        }
+      }
+
+      if (!pushToken) {
+        setPushDebugStatus(`Token error: ${lastErr?.message || 'Unable to get APNs/Expo token'}`);
+        return;
+      }
+
+      const res = await crestApi.registerPushTokenForAccounts(pushToken, savedAccounts, user.uid);
+      if (res.ok) {
+        setPushDebugStatus(`Push Active ✓ (${pushToken.slice(0, 26)}...)`);
+      } else {
+        setPushDebugStatus(`Server error: ${res.error || 'Registration failed'}`);
+      }
+    } catch (err: any) {
+      setPushDebugStatus(`Push error: ${err?.message || 'Unknown error'}`);
+    }
+  }, [user, savedAccounts]);
+
+  // Register iOS APNs / Expo Push Token on login, account change, and foreground resume
   useEffect(() => {
     if (!user) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const perm = await Notifications.getPermissionsAsync();
-        let finalStatus = perm.status;
-        if (finalStatus !== 'granted') {
-          const req = await Notifications.requestPermissionsAsync();
-          finalStatus = req.status;
-        }
-        if (finalStatus !== 'granted' || cancelled) return;
-
-        const tokenResp = await Notifications.getExpoPushTokenAsync({
-          projectId: EAS_PROJECT_ID,
-        });
-        const pushToken = tokenResp?.data?.trim();
-        if (pushToken && !cancelled) {
-          await crestApi.registerPushTokenForAccounts(pushToken, savedAccounts, user.uid);
-        }
-      } catch {
-        // Ignore on simulators or if APNs token is temporarily unavailable
+    syncIosPushToken();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        syncIosPushToken();
       }
-    })();
+    });
     return () => {
-      cancelled = true;
+      sub.remove();
     };
-  }, [user?.uid, savedAccounts.length]);
+  }, [syncIosPushToken, user?.uid]);
 
   // Handle tapping a system push notification (background or cold launch)
   useEffect(() => {
@@ -1686,6 +1727,31 @@ function CrestAppRoot() {
               View / Edit My Profile
             </Text>
           </TouchableOpacity>
+
+          <View
+            style={{
+              padding: 10,
+              borderRadius: 12,
+              borderWidth: 1,
+              borderColor: pushDebugStatus.startsWith('Push Active') ? '#A7F3D0' : '#FDE68A',
+              backgroundColor: pushDebugStatus.startsWith('Push Active') ? '#ECFDF5' : '#FFFBEB',
+              gap: 6,
+            }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Text style={{ fontSize: 10, fontWeight: '800', color: Colors.forest }}>
+                PUSH NOTIFICATIONS
+              </Text>
+              <TouchableOpacity onPress={() => syncIosPushToken()}>
+                <Text style={{ fontSize: 11, fontWeight: '800', color: Colors.green }}>
+                  Retry
+                </Text>
+              </TouchableOpacity>
+            </View>
+            <Text selectable style={{ fontSize: 11, color: '#374151' }}>
+              {pushDebugStatus}
+            </Text>
+          </View>
 
           <Text style={{ fontSize: 11, fontWeight: '800', color: Colors.textMuted, marginTop: 4 }}>
             SWITCH ACCOUNT

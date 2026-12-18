@@ -177,7 +177,7 @@ export class CrestApiClient {
       const res = await fetch(`${targetBase}${path}`, {
         method,
         headers,
-        credentials: overrideCookie ? 'omit' : 'include',
+        credentials: effectiveCookie ? 'omit' : 'include',
         signal: controller.signal,
         body: body !== undefined ? JSON.stringify(body) : undefined,
       });
@@ -215,6 +215,10 @@ export class CrestApiClient {
     if (!res.ok || !res.json?.user) {
       throw new Error(res.json?.error || `Login failed (${res.status})`);
     }
+    if (typeof res.json?.sessionToken === 'string' && res.json.sessionToken.trim()) {
+      this.sessionCookie = `crest_session=${res.json.sessionToken.trim()}`;
+      await AsyncStorage.setItem(STORAGE_KEYS.COOKIE, this.sessionCookie);
+    }
     const u = res.json.user;
     const session: UserSession = {
       uid: u.uid || u.id,
@@ -229,9 +233,9 @@ export class CrestApiClient {
     return session;
   }
 
-  async checkSession(): Promise<UserSession | null> {
+  async checkSessionDetailed(): Promise<{ user: UserSession | null; unauthorized: boolean }> {
     try {
-      const res = await this.request('GET', '/api/auth/me', undefined, 4000);
+      const res = await this.request('GET', '/api/auth/me', undefined, 10000);
       if (res.ok && res.json?.user) {
         const u = res.json.user;
         const session: UserSession = {
@@ -244,12 +248,17 @@ export class CrestApiClient {
         };
         await AsyncStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(session));
         await this.upsertSavedAccount(session);
-        return session;
+        return { user: session, unauthorized: false };
       }
-      return null;
+      return { user: null, unauthorized: res.status === 401 || res.status === 403 };
     } catch {
-      return null;
+      return { user: null, unauthorized: false };
     }
+  }
+
+  async checkSession(): Promise<UserSession | null> {
+    const res = await this.checkSessionDetailed();
+    return res.user;
   }
 
   async signup(payload: {
@@ -1217,14 +1226,14 @@ export class CrestApiClient {
     pushToken: string,
     accounts: SavedAccount[],
     activeUid?: string
-  ): Promise<void> {
+  ): Promise<{ ok: boolean; error?: string }> {
     const clean = pushToken.trim();
-    if (!clean) return;
+    if (!clean) return { ok: false, error: 'Empty push token' };
     // Register for active session
-    await this.request('POST', '/api/push/register', {
+    const activeRes = await this.request('POST', '/api/push/register', {
       fcmToken: clean,
       keepOtherAccounts: true,
-    }).catch(() => {});
+    }).catch((err: any) => ({ ok: false, status: 0, json: { error: err?.message || 'Network error' } }));
 
     // Also register for any other saved accounts on this device
     for (const acc of accounts) {
@@ -1239,6 +1248,14 @@ export class CrestApiClient {
         acc.sessionCookie
       ).catch(() => {});
     }
+
+    if (!activeRes.ok) {
+      return {
+        ok: false,
+        error: `HTTP ${activeRes.status}: ${activeRes.json?.error || 'Register failed'}`,
+      };
+    }
+    return { ok: true };
   }
 
   async getNotifications(userId: string): Promise<AppNotificationItem[]> {
