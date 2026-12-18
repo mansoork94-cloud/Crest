@@ -384,6 +384,8 @@ export interface AnnouncementItem {
   message: string;
   priority: 'normal' | 'important' | 'urgent';
   targetRoles: string[];
+  targetUserIds?: string[];
+  targetUserNames?: string[];
   createdByName: string;
   createdByRole: string;
   notifiedCount: number;

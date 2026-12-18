@@ -90,8 +90,9 @@ fun DashboardScreen(
     assetVerification: MonthlyAssetVerificationSummary = MonthlyAssetVerificationSummary(),
     onSubmitAssetVerification: (String, List<AssignedAssetVerificationItem>) -> Unit = { _, _ -> },
     announcements: List<AnnouncementItem> = emptyList(),
+    staffList: List<com.crestsolutions.field.data.StaffUser> = emptyList(),
     isBusy: Boolean = false,
-    onPublishAnnouncement: (String, String, String, List<String>) -> Unit = { _, _, _, _ -> },
+    onPublishAnnouncement: (String, String, String, List<String>, List<String>) -> Unit = { _, _, _, _, _ -> },
     onDeleteAnnouncement: (String) -> Unit = {},
     attendances: List<AttendanceRecord>,
     projects: List<ProjectItem>,
@@ -459,6 +460,7 @@ fun DashboardScreen(
                     announcements = announcements,
                     canPublish = canPublishAnn,
                     isBusy = isBusy,
+                    staffList = staffList,
                     onPublish = onPublishAnnouncement,
                     onDelete = onDeleteAnnouncement
                 )

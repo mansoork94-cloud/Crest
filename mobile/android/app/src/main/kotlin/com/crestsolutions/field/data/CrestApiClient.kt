@@ -1390,6 +1390,10 @@ class CrestApiClient(context: Context) {
                     message = a.optString("message", ""),
                     priority = a.optString("priority", "normal"),
                     targetRoles = roles.ifEmpty { listOf("all") },
+                    targetUserIds = (0 until (a.optJSONArray("targetUserIds")?.length() ?: 0))
+                        .mapNotNull { idx -> a.optJSONArray("targetUserIds")?.optString(idx)?.takeIf { it.isNotBlank() } },
+                    targetUserNames = (0 until (a.optJSONArray("targetUserNames")?.length() ?: 0))
+                        .mapNotNull { idx -> a.optJSONArray("targetUserNames")?.optString(idx)?.takeIf { it.isNotBlank() } },
                     createdByName = a.optString("createdByName", "Management"),
                     createdByRole = a.optString("createdByRole", "admin"),
                     notifiedCount = a.optInt("notifiedCount", 0),
@@ -1404,13 +1408,17 @@ class CrestApiClient(context: Context) {
         title: String,
         message: String,
         priority: String,
-        targetRoles: List<String>
+        targetRoles: List<String>,
+        targetUserIds: List<String> = emptyList()
     ): Result<Int> = ioResult {
         val payload = JSONObject().apply {
             put("title", title.trim())
             put("message", message.trim())
             put("priority", priority)
             put("targetRoles", JSONArray(targetRoles.ifEmpty { listOf("all") }))
+            if (targetUserIds.isNotEmpty()) {
+                put("targetUserIds", JSONArray(targetUserIds))
+            }
         }
         val res = request("POST", "/api/announcements", payload)
         if (res.code !in 200..299) {

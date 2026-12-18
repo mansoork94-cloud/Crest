@@ -298,6 +298,7 @@ function CrestAppRoot() {
       message: string;
       priority: 'normal' | 'important' | 'urgent';
       targetRoles: string[];
+      targetUserIds?: string[];
     }) => {
       if (!user) return;
       setIsBusy(true);
@@ -997,6 +998,7 @@ function CrestAppRoot() {
             tools={tools}
             specialDay={dailySchedule?.specialDay}
             announcements={announcements}
+            staffList={staffUsers}
             onPublishAnnouncement={handlePublishAnnouncement}
             onDeleteAnnouncement={handleDeleteAnnouncement}
             isBusy={isBusy}
@@ -1207,6 +1209,7 @@ function CrestAppRoot() {
             notifications={notifications}
             specialDay={dailySchedule?.specialDay}
             announcements={announcements}
+            staffList={staffUsers}
             onPublishAnnouncement={handlePublishAnnouncement}
             onDeleteAnnouncement={handleDeleteAnnouncement}
             isBusy={isBusy}

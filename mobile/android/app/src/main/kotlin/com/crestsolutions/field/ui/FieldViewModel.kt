@@ -605,11 +605,12 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
         title: String,
         message: String,
         priority: String,
-        targetRoles: List<String>
+        targetRoles: List<String>,
+        targetUserIds: List<String> = emptyList()
     ) {
         viewModelScope.launch {
             _uiState.update { it.copy(isActionBusy = true, errorMessage = null) }
-            api.publishAnnouncement(title, message, priority, targetRoles)
+            api.publishAnnouncement(title, message, priority, targetRoles, targetUserIds)
                 .onSuccess { count ->
                     val fresh = api.getAnnouncements().getOrElse { _uiState.value.announcements }
                     _uiState.update {

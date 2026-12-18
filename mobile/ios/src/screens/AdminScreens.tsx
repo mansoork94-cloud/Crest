@@ -45,6 +45,7 @@ export function AdminOverviewScreen({
   tools,
   specialDay,
   announcements = [],
+  staffList = [],
   onPublishAnnouncement,
   onDeleteAnnouncement,
   isBusy,
@@ -63,11 +64,13 @@ export function AdminOverviewScreen({
   tools: ToolItem[];
   specialDay?: SpecialDayInfo | null;
   announcements?: AnnouncementItem[];
+  staffList?: import('../types').StaffUser[];
   onPublishAnnouncement?: (payload: {
     title: string;
     message: string;
     priority: 'normal' | 'important' | 'urgent';
     targetRoles: string[];
+    targetUserIds?: string[];
   }) => void;
   onDeleteAnnouncement?: (id: string) => void;
   isBusy: boolean;
@@ -124,6 +127,7 @@ export function AdminOverviewScreen({
         announcements={announcements}
         canPublish={true}
         isBusy={isBusy}
+        staffList={staffList}
         onPublish={onPublishAnnouncement}
         onDelete={onDeleteAnnouncement}
       />

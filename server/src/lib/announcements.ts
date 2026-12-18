@@ -8,7 +8,9 @@ export interface AnnouncementRecord {
   title: string;
   message: string;
   priority: AnnouncementPriority;
-  targetRoles: string[]; // ['all'] or specific roles like ['project staff', 'sales']
+  targetRoles: string[]; // ['all'], ['direct'], or specific roles like ['project staff', 'sales']
+  targetUserIds: string[]; // non-empty when targeted to specific staff member(s)
+  targetUserNames: string[];
   createdByUid: string;
   createdByName: string;
   createdByRole: string;
@@ -71,6 +73,28 @@ export function announcementMatchesUserRole(targetRoles: string[], userRole?: st
   return normalizedTargets.includes(role);
 }
 
+export function normalizeStringList(raw: unknown): string[] {
+  let arr: string[] = [];
+  if (Array.isArray(raw)) {
+    arr = raw.map((v) => String(v || '').trim()).filter(Boolean);
+  } else if (typeof raw === 'string' && raw.trim()) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        arr = parsed.map((v) => String(v || '').trim()).filter(Boolean);
+      } else {
+        arr = [raw.trim()];
+      }
+    } catch {
+      arr = raw
+        .split(',')
+        .map((v) => v.trim())
+        .filter(Boolean);
+    }
+  }
+  return Array.from(new Set(arr));
+}
+
 let announcementTableEnsured = false;
 
 async function ensureAnnouncementTable(): Promise<void> {
@@ -83,6 +107,8 @@ async function ensureAnnouncementTable(): Promise<void> {
         \`message\` TEXT NOT NULL,
         \`priority\` VARCHAR(24) NOT NULL DEFAULT 'normal',
         \`targetRoles\` TEXT NOT NULL,
+        \`targetUserIds\` TEXT NULL,
+        \`targetUserNames\` TEXT NULL,
         \`createdByUid\` VARCHAR(191) NOT NULL,
         \`createdByName\` VARCHAR(191) NOT NULL,
         \`createdByRole\` VARCHAR(64) NOT NULL DEFAULT 'admin',
@@ -91,6 +117,12 @@ async function ensureAnnouncementTable(): Promise<void> {
         INDEX \`idx_announcement_created_at\` (\`createdAt\`)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     `);
+    await db
+      .$executeRawUnsafe(`ALTER TABLE \`Announcement\` ADD COLUMN \`targetUserIds\` TEXT NULL`)
+      .catch(() => {});
+    await db
+      .$executeRawUnsafe(`ALTER TABLE \`Announcement\` ADD COLUMN \`targetUserNames\` TEXT NULL`)
+      .catch(() => {});
     announcementTableEnsured = true;
   } catch (err: any) {
     console.warn('[Announcement] Table ensure warning:', err?.message || err);
@@ -107,6 +139,8 @@ function serializeAnnouncement(row: any): AnnouncementRecord {
     message: String(row.message || ''),
     priority,
     targetRoles: normalizeTargetRoles(row.targetRoles),
+    targetUserIds: normalizeStringList(row.targetUserIds),
+    targetUserNames: normalizeStringList(row.targetUserNames),
     createdByUid: String(row.createdByUid || ''),
     createdByName: String(row.createdByName || 'Admin'),
     createdByRole: String(row.createdByRole || 'admin'),
@@ -134,13 +168,20 @@ export async function listAnnouncements(limit = 50): Promise<AnnouncementRecord[
 
 export async function listAnnouncementsForUser(
   userRole?: string | null,
-  limit = 50
+  limit = 50,
+  userId?: string | null
 ): Promise<AnnouncementRecord[]> {
   const all = await listAnnouncements(limit);
   if (canPublishAnnouncements(userRole)) {
     return all;
   }
-  return all.filter((a) => announcementMatchesUserRole(a.targetRoles, userRole));
+  const cleanUid = String(userId || '').trim();
+  return all.filter((a) => {
+    if (a.targetUserIds.length > 0) {
+      return Boolean(cleanUid) && a.targetUserIds.includes(cleanUid);
+    }
+    return announcementMatchesUserRole(a.targetRoles, userRole);
+  });
 }
 
 export async function createAnnouncementRecord(params: {
@@ -148,6 +189,8 @@ export async function createAnnouncementRecord(params: {
   message: string;
   priority?: string;
   targetRoles?: unknown;
+  targetUserIds?: string[];
+  targetUserNames?: string[];
   createdByUid: string;
   createdByName: string;
   createdByRole: string;
@@ -160,19 +203,24 @@ export async function createAnnouncementRecord(params: {
   const rawP = String(params.priority || 'normal').trim().toLowerCase();
   const priority: AnnouncementPriority =
     rawP === 'urgent' || rawP === 'important' ? rawP : 'normal';
-  const targetRoles = normalizeTargetRoles(params.targetRoles);
+  const targetUserIds = normalizeStringList(params.targetUserIds);
+  const targetUserNames = normalizeStringList(params.targetUserNames);
+  const targetRoles =
+    targetUserIds.length > 0 ? ['direct'] : normalizeTargetRoles(params.targetRoles);
   const now = new Date();
 
   await db.$executeRawUnsafe(
     `INSERT INTO \`Announcement\` (
-      \`id\`, \`title\`, \`message\`, \`priority\`, \`targetRoles\`,
+      \`id\`, \`title\`, \`message\`, \`priority\`, \`targetRoles\`, \`targetUserIds\`, \`targetUserNames\`,
       \`createdByUid\`, \`createdByName\`, \`createdByRole\`, \`notifiedCount\`, \`createdAt\`
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     id,
     title,
     message,
     priority,
     JSON.stringify(targetRoles),
+    targetUserIds.length > 0 ? JSON.stringify(targetUserIds) : null,
+    targetUserNames.length > 0 ? JSON.stringify(targetUserNames) : null,
     params.createdByUid,
     params.createdByName,
     params.createdByRole,
@@ -186,6 +234,8 @@ export async function createAnnouncementRecord(params: {
     message,
     priority,
     targetRoles,
+    targetUserIds,
+    targetUserNames,
     createdByUid: params.createdByUid,
     createdByName: params.createdByName,
     createdByRole: params.createdByRole,

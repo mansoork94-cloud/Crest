@@ -220,6 +220,8 @@ data class AnnouncementItem(
     val message: String,
     val priority: String = "normal",
     val targetRoles: List<String> = listOf("all"),
+    val targetUserIds: List<String> = emptyList(),
+    val targetUserNames: List<String> = emptyList(),
     val createdByName: String = "",
     val createdByRole: String = "",
     val notifiedCount: Int = 0,

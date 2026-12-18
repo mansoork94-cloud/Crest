@@ -16,6 +16,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../theme';
 import {
   AnnouncementItem,
+  StaffUser,
   AssignedAssetVerificationItem,
   MonthlyAssetVerificationSummary,
   SpecialDayInfo,
@@ -342,17 +343,20 @@ export function AnnouncementsCard({
   announcements,
   canPublish,
   isBusy,
+  staffList = [],
   onPublish,
   onDelete,
 }: {
   announcements: AnnouncementItem[];
   canPublish: boolean;
   isBusy?: boolean;
+  staffList?: StaffUser[];
   onPublish?: (payload: {
     title: string;
     message: string;
     priority: 'normal' | 'important' | 'urgent';
     targetRoles: string[];
+    targetUserIds?: string[];
   }) => void;
   onDelete?: (id: string) => void;
 }) {
@@ -360,7 +364,10 @@ export function AnnouncementsCard({
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');
   const [priority, setPriority] = useState<'normal' | 'important' | 'urgent'>('normal');
+  const [targetMode, setTargetMode] = useState<'roles' | 'staff'>('roles');
   const [selectedRoles, setSelectedRoles] = useState<string[]>(['all']);
+  const [selectedStaffIds, setSelectedStaffIds] = useState<string[]>([]);
+  const [staffSearch, setStaffSearch] = useState('');
 
   if (announcements.length === 0 && !canPublish) return null;
 
@@ -477,21 +484,39 @@ export function AnnouncementsCard({
                       {isUrgent ? 'URGENT' : isImportant ? 'IMPORTANT' : 'NOTICE'}
                     </Text>
                   </View>
-                  {item.targetRoles.map((r) => (
-                    <View
-                      key={r}
-                      style={{
-                        backgroundColor: '#F1F5F9',
-                        borderRadius: 6,
-                        paddingHorizontal: 6,
-                        paddingVertical: 2,
-                      }}
-                    >
-                      <Text style={{ fontSize: 9, fontWeight: '600', color: '#475569' }}>
-                        {iosRoleLabel(r)}
-                      </Text>
-                    </View>
-                  ))}
+                  {(item.targetUserNames && item.targetUserNames.length > 0) ? (
+                    item.targetUserNames.map((uName) => (
+                      <View
+                        key={uName}
+                        style={{
+                          backgroundColor: '#ECFDF5',
+                          borderRadius: 6,
+                          paddingHorizontal: 6,
+                          paddingVertical: 2,
+                        }}
+                      >
+                        <Text style={{ fontSize: 9, fontWeight: '700', color: Colors.forest }}>
+                          {uName}
+                        </Text>
+                      </View>
+                    ))
+                  ) : (
+                    item.targetRoles.map((r) => (
+                      <View
+                        key={r}
+                        style={{
+                          backgroundColor: '#F1F5F9',
+                          borderRadius: 6,
+                          paddingHorizontal: 6,
+                          paddingVertical: 2,
+                        }}
+                      >
+                        <Text style={{ fontSize: 9, fontWeight: '600', color: '#475569' }}>
+                          {iosRoleLabel(r)}
+                        </Text>
+                      </View>
+                    ))
+                  )}
                 </ScrollView>
                 {canPublish && onDelete && (
                   <TouchableOpacity disabled={isBusy} onPress={() => onDelete(item.id)}>
@@ -520,18 +545,27 @@ export function AnnouncementsCard({
             cancelLabel="Cancel"
             onCancel={() => setShowModal(false)}
             confirmLabel="Publish & Notify"
-            confirmDisabled={isBusy || title.trim().length < 2 || message.trim().length < 3}
+            confirmDisabled={
+              isBusy ||
+              title.trim().length < 2 ||
+              message.trim().length < 3 ||
+              (targetMode === 'staff' && selectedStaffIds.length === 0)
+            }
             onConfirm={() => {
               onPublish?.({
                 title: title.trim(),
                 message: message.trim(),
                 priority,
-                targetRoles: selectedRoles,
+                targetRoles: targetMode === 'staff' ? ['direct'] : selectedRoles,
+                targetUserIds: targetMode === 'staff' ? selectedStaffIds : [],
               });
               setTitle('');
               setMessage('');
               setPriority('normal');
+              setTargetMode('roles');
               setSelectedRoles(['all']);
+              setSelectedStaffIds([]);
+              setStaffSearch('');
               setShowModal(false);
             }}
           />
@@ -597,32 +631,159 @@ export function AnnouncementsCard({
                 ))}
               </View>
               <Text style={{ fontSize: 11, fontWeight: '700', color: '#4B5563' }}>
-                Target Roles (Notification Recipients)
+                Target Audience (Notification Recipients)
               </Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                {IOS_ANNOUNCEMENT_ROLES.map((opt) => {
-                  const active = selectedRoles.includes(opt.value);
-                  return (
-                    <TouchableOpacity
-                      key={opt.value}
-                      onPress={() => toggleRole(opt.value)}
-                      style={{
-                        paddingHorizontal: 10,
-                        paddingVertical: 6,
-                        borderRadius: 16,
-                        borderWidth: 1,
-                        borderColor: active ? Colors.forest : '#D1D5DB',
-                        backgroundColor: active ? Colors.forest : '#FFF',
-                      }}
-                    >
-                      <Text style={{ fontSize: 11, fontWeight: '700', color: active ? '#FFF' : '#374151' }}>
-                        {active ? '✓ ' : ''}
-                        {opt.label}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
+              <View style={{ flexDirection: 'row', gap: 6 }}>
+                <TouchableOpacity
+                  onPress={() => setTargetMode('roles')}
+                  style={{
+                    flex: 1,
+                    paddingVertical: 7,
+                    borderRadius: 10,
+                    alignItems: 'center',
+                    borderWidth: 1,
+                    borderColor: targetMode === 'roles' ? Colors.forest : '#D1D5DB',
+                    backgroundColor: targetMode === 'roles' ? Colors.forest : '#FFF',
+                  }}
+                >
+                  <Text style={{ fontSize: 11, fontWeight: '700', color: targetMode === 'roles' ? '#FFF' : '#374151' }}>
+                    By Role
+                  </Text>
+                </TouchableOpacity>
+                {staffList.length > 0 && (
+                  <TouchableOpacity
+                    onPress={() => setTargetMode('staff')}
+                    style={{
+                      flex: 1,
+                      paddingVertical: 7,
+                      borderRadius: 10,
+                      alignItems: 'center',
+                      borderWidth: 1,
+                      borderColor: targetMode === 'staff' ? Colors.forest : '#D1D5DB',
+                      backgroundColor: targetMode === 'staff' ? Colors.forest : '#FFF',
+                    }}
+                  >
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: targetMode === 'staff' ? '#FFF' : '#374151' }}>
+                      {selectedStaffIds.length > 0
+                        ? `Specific Staff (${selectedStaffIds.length})`
+                        : 'Single / Specific Staff'}
+                    </Text>
+                  </TouchableOpacity>
+                )}
               </View>
+              {targetMode === 'roles' ? (
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                  {IOS_ANNOUNCEMENT_ROLES.map((opt) => {
+                    const active = selectedRoles.includes(opt.value);
+                    return (
+                      <TouchableOpacity
+                        key={opt.value}
+                        onPress={() => toggleRole(opt.value)}
+                        style={{
+                          paddingHorizontal: 10,
+                          paddingVertical: 6,
+                          borderRadius: 16,
+                          borderWidth: 1,
+                          borderColor: active ? Colors.forest : '#D1D5DB',
+                          backgroundColor: active ? Colors.forest : '#FFF',
+                        }}
+                      >
+                        <Text style={{ fontSize: 11, fontWeight: '700', color: active ? '#FFF' : '#374151' }}>
+                          {active ? '✓ ' : ''}
+                          {opt.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              ) : (
+                <View style={{ gap: 8 }}>
+                  <TextInput
+                    value={staffSearch}
+                    onChangeText={setStaffSearch}
+                    placeholder="Search staff by name or role..."
+                    style={{
+                      borderWidth: 1,
+                      borderColor: '#A7F3D0',
+                      borderRadius: 10,
+                      paddingHorizontal: 10,
+                      paddingVertical: 8,
+                      fontSize: 12,
+                      backgroundColor: '#F8FBF9',
+                    }}
+                  />
+                  <View
+                    style={{
+                      maxHeight: 170,
+                      borderWidth: 1,
+                      borderColor: '#A7F3D0',
+                      borderRadius: 10,
+                      overflow: 'hidden',
+                    }}
+                  >
+                    <ScrollView nestedScrollEnabled>
+                      {staffList
+                        .filter((s) => {
+                          const q = staffSearch.trim().toLowerCase();
+                          return (
+                            !q ||
+                            (s.displayName || '').toLowerCase().includes(q) ||
+                            (s.role || '').toLowerCase().includes(q)
+                          );
+                        })
+                        .map((s) => {
+                          const active = selectedStaffIds.includes(s.uid);
+                          return (
+                            <TouchableOpacity
+                              key={s.uid}
+                              onPress={() =>
+                                setSelectedStaffIds((prev) =>
+                                  prev.includes(s.uid)
+                                    ? prev.filter((id) => id !== s.uid)
+                                    : [...prev, s.uid]
+                                )
+                              }
+                              style={{
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                paddingHorizontal: 10,
+                                paddingVertical: 8,
+                                backgroundColor: active ? '#ECFDF5' : '#FFFFFF',
+                                borderBottomWidth: 1,
+                                borderBottomColor: '#F3F4F6',
+                              }}
+                            >
+                              <View style={{ flex: 1 }}>
+                                <Text
+                                  style={{
+                                    fontSize: 12,
+                                    fontWeight: active ? '800' : '600',
+                                    color: active ? Colors.forest : '#111827',
+                                  }}
+                                >
+                                  {s.displayName}
+                                </Text>
+                                <Text style={{ fontSize: 10, color: '#6B7280' }}>
+                                  {iosRoleLabel(s.role)}
+                                </Text>
+                              </View>
+                              <Text
+                                style={{
+                                  fontSize: 11,
+                                  fontWeight: '800',
+                                  color: active ? Colors.forest : '#9CA3AF',
+                                }}
+                              >
+                                {active ? '✓ Selected' : 'Select'}
+                              </Text>
+                            </TouchableOpacity>
+                          );
+                        })}
+                    </ScrollView>
+                  </View>
+                </View>
+              )}
       </CrestModalShell>
     </View>
   );

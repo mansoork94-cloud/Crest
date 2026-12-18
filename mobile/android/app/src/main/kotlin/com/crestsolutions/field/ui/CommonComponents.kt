@@ -469,7 +469,8 @@ fun AnnouncementsDashboardCard(
     announcements: List<AnnouncementItem>,
     canPublish: Boolean,
     isBusy: Boolean = false,
-    onPublish: (title: String, message: String, priority: String, targetRoles: List<String>) -> Unit = { _, _, _, _ -> },
+    staffList: List<com.crestsolutions.field.data.StaffUser> = emptyList(),
+    onPublish: (title: String, message: String, priority: String, targetRoles: List<String>, targetUserIds: List<String>) -> Unit = { _, _, _, _, _ -> },
     onDelete: (id: String) -> Unit = {}
 ) {
     if (announcements.isEmpty() && !canPublish) return
@@ -478,7 +479,10 @@ fun AnnouncementsDashboardCard(
     var title by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
     var priority by remember { mutableStateOf("normal") }
+    var targetMode by remember { mutableStateOf("roles") } // "roles" | "staff"
     var selectedRoles by remember { mutableStateOf(listOf("all")) }
+    var selectedStaffIds by remember { mutableStateOf(listOf<String>()) }
+    var staffSearch by remember { mutableStateOf("") }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -615,19 +619,37 @@ fun AnnouncementsDashboardCard(
                                         color = pFg
                                     )
                                 }
-                                item.targetRoles.forEach { r ->
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .background(Color(0xFFF1F5F9))
-                                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                                    ) {
-                                        Text(
-                                            text = announcementRoleLabel(r),
-                                            fontSize = 9.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = Color(0xFF475569)
-                                        )
+                                if (item.targetUserNames.isNotEmpty()) {
+                                    item.targetUserNames.forEach { uName ->
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .background(Color(0xFFECFDF5))
+                                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                                        ) {
+                                            Text(
+                                                text = uName,
+                                                fontSize = 9.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = CrestForest
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    item.targetRoles.forEach { r ->
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .background(Color(0xFFF1F5F9))
+                                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                                        ) {
+                                            Text(
+                                                text = announcementRoleLabel(r),
+                                                fontSize = 9.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = Color(0xFF475569)
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -676,14 +698,23 @@ fun AnnouncementsDashboardCard(
             footer = {
                 CrestDialogFooter(
                     confirmText = "Publish & Notify",
-                    confirmEnabled = !isBusy && title.trim().length >= 2 && message.trim().length >= 3,
+                    confirmEnabled = !isBusy && title.trim().length >= 2 && message.trim().length >= 3 && (targetMode != "staff" || selectedStaffIds.isNotEmpty()),
                     onCancel = { showComposer = false },
                     onConfirm = {
-                        onPublish(title.trim(), message.trim(), priority, selectedRoles)
+                        onPublish(
+                            title.trim(),
+                            message.trim(),
+                            priority,
+                            if (targetMode == "staff") listOf("direct") else selectedRoles,
+                            if (targetMode == "staff") selectedStaffIds else emptyList()
+                        )
                         title = ""
                         message = ""
                         priority = "normal"
+                        targetMode = "roles"
                         selectedRoles = listOf("all")
+                        selectedStaffIds = emptyList()
+                        staffSearch = ""
                         showComposer = false
                     }
                 )
@@ -719,36 +750,119 @@ fun AnnouncementsDashboardCard(
                         }
                     }
                     Text(
-                        text = "Target Roles (Notification Recipients)",
+                        text = "Target Audience (Notification Recipients)",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF4B5563)
                     )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        ANNOUNCEMENT_ROLE_OPTIONS.forEach { (rVal, rLbl) ->
-                            val isSelected = selectedRoles.contains(rVal)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(
+                            selected = targetMode == "roles",
+                            onClick = { targetMode = "roles" },
+                            label = { Text("By Role", fontSize = 11.sp) }
+                        )
+                        if (staffList.isNotEmpty()) {
                             FilterChip(
-                                selected = isSelected,
-                                onClick = {
-                                    selectedRoles = if (rVal == "all") {
-                                        listOf("all")
-                                    } else {
-                                        val withoutAll = selectedRoles.filter { it != "all" }
-                                        val next = if (withoutAll.contains(rVal)) {
-                                            withoutAll.filter { it != rVal }
-                                        } else {
-                                            withoutAll + rVal
-                                        }
-                                        next.ifEmpty { listOf("all") }
-                                    }
-                                },
-                                label = { Text(rLbl, fontSize = 11.sp) }
+                                selected = targetMode == "staff",
+                                onClick = { targetMode = "staff" },
+                                label = {
+                                    Text(
+                                        if (selectedStaffIds.isEmpty()) "Single / Specific Staff"
+                                        else "Specific Staff (${selectedStaffIds.size})",
+                                        fontSize = 11.sp
+                                    )
+                                }
                             )
+                        }
+                    }
+                    if (targetMode == "roles") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            ANNOUNCEMENT_ROLE_OPTIONS.forEach { (rVal, rLbl) ->
+                                val isSelected = selectedRoles.contains(rVal)
+                                FilterChip(
+                                    selected = isSelected,
+                                    onClick = {
+                                        selectedRoles = if (rVal == "all") {
+                                            listOf("all")
+                                        } else {
+                                            val withoutAll = selectedRoles.filter { it != "all" }
+                                            val next = if (withoutAll.contains(rVal)) {
+                                                withoutAll.filter { it != rVal }
+                                            } else {
+                                                withoutAll + rVal
+                                            }
+                                            next.ifEmpty { listOf("all") }
+                                        }
+                                    },
+                                    label = { Text(rLbl, fontSize = 11.sp) }
+                                )
+                            }
+                        }
+                    } else {
+                        OutlinedTextField(
+                            value = staffSearch,
+                            onValueChange = { staffSearch = it },
+                            placeholder = { Text("Search staff by name or role...", fontSize = 12.sp) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        val q = staffSearch.trim().lowercase()
+                        val filteredStaff = staffList.filter { s ->
+                            q.isBlank() ||
+                                s.displayName.lowercase().contains(q) ||
+                                s.role.lowercase().contains(q)
+                        }
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .border(1.dp, Color(0xFFA7F3D0), RoundedCornerShape(10.dp))
+                                .background(Color(0xFFF8FBF9)),
+                            verticalArrangement = Arrangement.spacedBy(1.dp)
+                        ) {
+                            filteredStaff.take(12).forEach { s ->
+                                val isSel = selectedStaffIds.contains(s.uid)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(if (isSel) Color(0xFFECFDF5) else Color.White)
+                                        .clickable {
+                                            selectedStaffIds = if (isSel) {
+                                                selectedStaffIds.filter { it != s.uid }
+                                            } else {
+                                                selectedStaffIds + s.uid
+                                            }
+                                        }
+                                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = s.displayName,
+                                            fontSize = 12.sp,
+                                            fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (isSel) CrestForest else Color(0xFF111827)
+                                        )
+                                        Text(
+                                            text = announcementRoleLabel(s.role),
+                                            fontSize = 10.sp,
+                                            color = Color(0xFF6B7280)
+                                        )
+                                    }
+                                    Text(
+                                        text = if (isSel) "✓ Selected" else "Select",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isSel) CrestForest else Color(0xFF9CA3AF)
+                                    )
+                                }
+                            }
                         }
                     }
         }

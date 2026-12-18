@@ -11,6 +11,7 @@ import {
   createAnnouncementRecord,
   deleteAnnouncementRecord,
   listAnnouncementsForUser,
+  normalizeStringList,
   normalizeTargetRoles,
 } from '@/lib/announcements';
 
@@ -37,10 +38,35 @@ export async function GET(request: Request) {
     }
     const { searchParams } = new URL(request.url);
     const limit = Number(searchParams.get('limit') || '50');
-    const announcements = await listAnnouncementsForUser(user.role, limit);
+    const canPublish = canPublishAnnouncements(user.role);
+    const [announcements, staff] = await Promise.all([
+      listAnnouncementsForUser(user.role, limit, user.id),
+      canPublish
+        ? db.user.findMany({
+            where: { status: 'active' },
+            select: {
+              id: true,
+              displayName: true,
+              firstName: true,
+              lastName: true,
+              email: true,
+              role: true,
+              staffId: true,
+            },
+            orderBy: { displayName: 'asc' },
+          })
+        : Promise.resolve([]),
+    ]);
     return NextResponse.json({
       announcements,
-      canPublish: canPublishAnnouncements(user.role),
+      canPublish,
+      staff: staff.map((s) => ({
+        id: s.id,
+        name: s.displayName || `${s.firstName || ''} ${s.lastName || ''}`.trim() || s.email,
+        email: s.email,
+        role: s.role,
+        staffId: s.staffId || null,
+      })),
     });
   } catch (error: any) {
     console.error('[Announcements GET] Error:', error);
@@ -69,6 +95,7 @@ export async function POST(request: Request) {
     const message = String(body?.message || '').trim();
     const priority = String(body?.priority || 'normal').trim().toLowerCase();
     const targetRoles = normalizeTargetRoles(body?.targetRoles);
+    const targetUserIds = normalizeStringList(body?.targetUserIds);
 
     if (!title || title.length < 2) {
       return NextResponse.json({ error: 'Announcement title is required.' }, { status: 400 });
@@ -77,12 +104,29 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Announcement message is required.' }, { status: 400 });
     }
 
-    // Find all active users matching the chosen target roles
+    // Find all active users matching specific staff IDs OR target roles
     const activeUsers = await db.user.findMany({
       where: { status: 'active' },
-      select: { id: true, role: true },
+      select: { id: true, role: true, displayName: true, firstName: true, lastName: true, email: true },
     });
-    const recipients = activeUsers.filter((u) => announcementMatchesUserRole(targetRoles, u.role));
+    const recipients =
+      targetUserIds.length > 0
+        ? activeUsers.filter((u) => targetUserIds.includes(u.id))
+        : activeUsers.filter((u) => announcementMatchesUserRole(targetRoles, u.role));
+
+    if (targetUserIds.length > 0 && recipients.length === 0) {
+      return NextResponse.json(
+        { error: 'Please select at least one active staff member.' },
+        { status: 400 }
+      );
+    }
+
+    const targetUserNames =
+      targetUserIds.length > 0
+        ? recipients.map(
+            (u) => u.displayName || `${u.firstName || ''} ${u.lastName || ''}`.trim() || u.email
+          )
+        : [];
 
     const senderName =
       user.displayName || `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email || 'Management';
@@ -92,6 +136,8 @@ export async function POST(request: Request) {
       message,
       priority,
       targetRoles,
+      targetUserIds: targetUserIds.length > 0 ? recipients.map((r) => r.id) : [],
+      targetUserNames,
       createdByUid: user.id,
       createdByName: senderName,
       createdByRole: user.role || 'admin',

@@ -378,6 +378,8 @@ export class CrestApiClient {
         message: String(a.message || ''),
         priority: a.priority === 'urgent' || a.priority === 'important' ? a.priority : 'normal',
         targetRoles: Array.isArray(a.targetRoles) && a.targetRoles.length > 0 ? a.targetRoles : ['all'],
+        targetUserIds: Array.isArray(a.targetUserIds) ? a.targetUserIds : [],
+        targetUserNames: Array.isArray(a.targetUserNames) ? a.targetUserNames : [],
         createdByName: String(a.createdByName || 'Management'),
         createdByRole: String(a.createdByRole || 'admin'),
         notifiedCount: Number(a.notifiedCount || 0),
@@ -393,6 +395,7 @@ export class CrestApiClient {
     message: string;
     priority: 'normal' | 'important' | 'urgent';
     targetRoles: string[];
+    targetUserIds?: string[];
   }): Promise<number> {
     const res = await this.request('POST', '/api/announcements', payload);
     if (!res.ok) throw new Error(res.json?.error || 'Failed to publish announcement');

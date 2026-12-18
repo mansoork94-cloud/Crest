@@ -6,13 +6,16 @@ import { format } from 'date-fns';
 import {
   AlertTriangle,
   Bell,
+  Check,
   Loader2,
   Megaphone,
   Plus,
   Search,
   Send,
   Trash2,
+  User,
   Users,
+  X,
 } from 'lucide-react';
 import { useAuth } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
@@ -39,11 +42,21 @@ interface AnnouncementItem {
   message: string;
   priority: 'normal' | 'important' | 'urgent';
   targetRoles: string[];
+  targetUserIds?: string[];
+  targetUserNames?: string[];
   createdByUid: string;
   createdByName: string;
   createdByRole: string;
   notifiedCount: number;
   createdAt: string;
+}
+
+interface StaffMemberOption {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  staffId?: string | null;
 }
 
 const ROLE_OPTIONS = [
@@ -80,6 +93,7 @@ export default function AnnouncementsPage() {
   const { toast } = useToast();
 
   const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
+  const [staffOptions, setStaffOptions] = useState<StaffMemberOption[]>([]);
   const [canPublish, setCanPublish] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -90,7 +104,10 @@ export default function AnnouncementsPage() {
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');
   const [priority, setPriority] = useState<'normal' | 'important' | 'urgent'>('normal');
+  const [targetMode, setTargetMode] = useState<'roles' | 'staff'>('roles');
   const [selectedRoles, setSelectedRoles] = useState<string[]>(['all']);
+  const [selectedStaffIds, setSelectedStaffIds] = useState<string[]>([]);
+  const [staffSearch, setStaffSearch] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
@@ -102,6 +119,9 @@ export default function AnnouncementsPage() {
       if (res.ok) {
         setAnnouncements(Array.isArray(json.announcements) ? json.announcements : []);
         setCanPublish(Boolean(json.canPublish));
+        if (Array.isArray(json.staff)) {
+          setStaffOptions(json.staff);
+        }
       }
     } catch {
       // ignore
@@ -133,12 +153,38 @@ export default function AnnouncementsPage() {
     });
   };
 
+  const toggleStaff = (staffUid: string) => {
+    setSelectedStaffIds((prev) =>
+      prev.includes(staffUid) ? prev.filter((id) => id !== staffUid) : [...prev, staffUid]
+    );
+  };
+
+  const filteredStaffOptions = useMemo(() => {
+    const q = staffSearch.trim().toLowerCase();
+    if (!q) return staffOptions;
+    return staffOptions.filter(
+      (s) =>
+        s.name.toLowerCase().includes(q) ||
+        s.email.toLowerCase().includes(q) ||
+        s.role.toLowerCase().includes(q) ||
+        (s.staffId || '').toLowerCase().includes(q)
+    );
+  }, [staffOptions, staffSearch]);
+
   const handlePublish = async () => {
     if (title.trim().length < 2 || message.trim().length < 3) {
       toast({
         variant: 'destructive',
         title: 'Missing Information',
         description: 'Please enter both a title and announcement message.',
+      });
+      return;
+    }
+    if (targetMode === 'staff' && selectedStaffIds.length === 0) {
+      toast({
+        variant: 'destructive',
+        title: 'Select Staff',
+        description: 'Please select at least one staff member to send this announcement to.',
       });
       return;
     }
@@ -151,7 +197,8 @@ export default function AnnouncementsPage() {
           title: title.trim(),
           message: message.trim(),
           priority,
-          targetRoles: selectedRoles,
+          targetRoles: targetMode === 'roles' ? selectedRoles : ['direct'],
+          targetUserIds: targetMode === 'staff' ? selectedStaffIds : [],
         }),
       });
       const json = await res.json().catch(() => ({}));
@@ -165,7 +212,10 @@ export default function AnnouncementsPage() {
       setTitle('');
       setMessage('');
       setPriority('normal');
+      setTargetMode('roles');
       setSelectedRoles(['all']);
+      setSelectedStaffIds([]);
+      setStaffSearch('');
       setShowCreate(false);
       await loadAnnouncements();
     } catch (err: any) {
@@ -328,16 +378,29 @@ export default function AnnouncementsPage() {
                         >
                           {isUrgent ? '🚨 Urgent' : isImportant ? '📌 Important' : '📢 Announcement'}
                         </Badge>
-                        {item.targetRoles.map((role) => (
-                          <Badge
-                            key={role}
-                            variant="secondary"
-                            className="text-[10px] font-semibold bg-slate-100 text-slate-700"
-                          >
-                            <Users className="h-3 w-3 mr-1" />
-                            {roleLabel(role)}
-                          </Badge>
-                        ))}
+                        {(item.targetUserNames && item.targetUserNames.length > 0) ? (
+                          item.targetUserNames.map((uName) => (
+                            <Badge
+                              key={uName}
+                              variant="secondary"
+                              className="text-[10px] font-semibold bg-emerald-50 text-[#1d442d] border border-emerald-200/80"
+                            >
+                              <User className="h-3 w-3 mr-1" />
+                              {uName}
+                            </Badge>
+                          ))
+                        ) : (
+                          item.targetRoles.map((role) => (
+                            <Badge
+                              key={role}
+                              variant="secondary"
+                              className="text-[10px] font-semibold bg-slate-100 text-slate-700"
+                            >
+                              <Users className="h-3 w-3 mr-1" />
+                              {roleLabel(role)}
+                            </Badge>
+                          ))
+                        )}
                       </div>
                       <CardTitle className="text-lg font-extrabold text-gray-900">
                         {item.title}
@@ -455,34 +518,142 @@ export default function AnnouncementsPage() {
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <Label className="text-xs font-bold uppercase text-gray-600">
-                Target Roles (Who receives this notification)
-              </Label>
-              <div className="flex flex-wrap gap-2">
-                {ROLE_OPTIONS.map((opt) => {
-                  const active = selectedRoles.includes(opt.value);
-                  return (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      onClick={() => toggleRole(opt.value)}
-                      className={cn(
-                        'px-3 py-1.5 rounded-full text-xs font-bold border transition-all',
-                        active
-                          ? 'bg-[#2e5b3e] text-white border-[#2e5b3e] shadow-xs'
-                          : 'bg-white text-gray-700 border-gray-200 hover:border-emerald-300 hover:bg-emerald-50/40'
-                      )}
-                    >
-                      {active ? '✓ ' : ''}
-                      {opt.label}
-                    </button>
-                  );
-                })}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <Label className="text-xs font-bold uppercase text-gray-600">
+                  Target Audience (Who receives this notification)
+                </Label>
+                <div className="inline-flex rounded-xl bg-gray-100 p-0.5 border border-gray-200/70">
+                  <button
+                    type="button"
+                    onClick={() => setTargetMode('roles')}
+                    className={cn(
+                      'px-3 py-1 rounded-lg text-[11px] font-bold transition-all',
+                      targetMode === 'roles'
+                        ? 'bg-[#1d442d] text-white shadow-2xs'
+                        : 'text-gray-600 hover:text-gray-900'
+                    )}
+                  >
+                    By Role
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTargetMode('staff')}
+                    className={cn(
+                      'px-3 py-1 rounded-lg text-[11px] font-bold transition-all',
+                      targetMode === 'staff'
+                        ? 'bg-[#1d442d] text-white shadow-2xs'
+                        : 'text-gray-600 hover:text-gray-900'
+                    )}
+                  >
+                    Single / Specific Staff{selectedStaffIds.length > 0 ? ` (${selectedStaffIds.length})` : ''}
+                  </button>
+                </div>
               </div>
+
+              {targetMode === 'roles' ? (
+                <div className="flex flex-wrap gap-2">
+                  {ROLE_OPTIONS.map((opt) => {
+                    const active = selectedRoles.includes(opt.value);
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => toggleRole(opt.value)}
+                        className={cn(
+                          'px-3 py-1.5 rounded-full text-xs font-bold border transition-all',
+                          active
+                            ? 'bg-[#2e5b3e] text-white border-[#2e5b3e] shadow-xs'
+                            : 'bg-white text-gray-700 border-gray-200 hover:border-emerald-300 hover:bg-emerald-50/40'
+                        )}
+                      >
+                        {active ? '✓ ' : ''}
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="space-y-2 rounded-xl border border-emerald-200/80 bg-[#f8fbf9] p-3">
+                  {selectedStaffIds.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {selectedStaffIds.map((uid) => {
+                        const s = staffOptions.find((x) => x.id === uid);
+                        return (
+                          <span
+                            key={uid}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#1d442d] text-white text-[11px] font-bold"
+                          >
+                            {s?.name || uid}
+                            <button
+                              type="button"
+                              onClick={() => toggleStaff(uid)}
+                              className="hover:text-emerald-200"
+                              aria-label="Remove staff"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </span>
+                        );
+                      })}
+                    </div>
+                  )}
+                  <div className="relative">
+                    <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-gray-400 pointer-events-none" />
+                    <Input
+                      value={staffSearch}
+                      onChange={(e) => setStaffSearch(e.target.value)}
+                      placeholder="Search staff by name, email, or role..."
+                      className="pl-8 h-8 text-xs rounded-lg bg-white border-emerald-200/80"
+                    />
+                  </div>
+                  <div className="max-h-40 overflow-y-auto divide-y divide-gray-100 rounded-lg border border-gray-100 bg-white">
+                    {filteredStaffOptions.length === 0 ? (
+                      <p className="py-4 text-center text-xs text-gray-400">No matching active staff.</p>
+                    ) : (
+                      filteredStaffOptions.map((s) => {
+                        const active = selectedStaffIds.includes(s.id);
+                        return (
+                          <button
+                            key={s.id}
+                            type="button"
+                            onClick={() => toggleStaff(s.id)}
+                            className={cn(
+                              'w-full px-3 py-2 flex items-center justify-between text-left text-xs transition-colors',
+                              active
+                                ? 'bg-emerald-50 text-[#1d442d] font-bold'
+                                : 'hover:bg-emerald-100/70 text-gray-800'
+                            )}
+                          >
+                            <div className="min-w-0">
+                              <div className="truncate font-semibold">{s.name}</div>
+                              <div className="text-[10px] text-gray-500 truncate">
+                                {roleLabel(s.role)} • {s.email}
+                              </div>
+                            </div>
+                            <div
+                              className={cn(
+                                'h-4 w-4 rounded border flex items-center justify-center shrink-0 ml-2',
+                                active
+                                  ? 'bg-[#1d442d] border-[#1d442d] text-white'
+                                  : 'border-gray-300 bg-white'
+                              )}
+                            >
+                              {active && <Check className="h-3 w-3" />}
+                            </div>
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+              )}
+
               <p className="text-[11px] text-gray-500 flex items-center gap-1 pt-1">
                 <AlertTriangle className="h-3.5 w-3.5 text-amber-500 shrink-0" />
-                In-app and mobile push notifications will be sent to all active users matching the selected role(s).
+                {targetMode === 'staff'
+                  ? 'In-app and mobile push notifications will be sent ONLY to the selected staff member(s).'
+                  : 'In-app and mobile push notifications will be sent to all active users matching the selected role(s).'}
               </p>
             </div>
           </div>

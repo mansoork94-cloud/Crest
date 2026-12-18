@@ -514,8 +514,9 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                         tools = state.tools,
                         specialDay = state.dailySchedule.specialDay,
                         announcements = state.announcements,
-                        onPublishAnnouncement = { t, m, p, roles ->
-                            viewModel.publishAnnouncement(t, m, p, roles)
+                        staffList = state.staffUsers,
+                        onPublishAnnouncement = { t, m, p, roles, userIds ->
+                            viewModel.publishAnnouncement(t, m, p, roles, userIds)
                         },
                         onDeleteAnnouncement = { id -> viewModel.deleteAnnouncement(id) },
                         isBusy = state.isActionBusy,
@@ -712,8 +713,9 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                     notifications = state.notifications,
                     specialDay = state.dailySchedule.specialDay,
                     announcements = state.announcements,
-                    onPublishAnnouncement = { t, m, p, roles ->
-                        viewModel.publishAnnouncement(t, m, p, roles)
+                    staffList = state.staffUsers,
+                    onPublishAnnouncement = { t, m, p, roles, userIds ->
+                        viewModel.publishAnnouncement(t, m, p, roles, userIds)
                     },
                     onDeleteAnnouncement = { id -> viewModel.deleteAnnouncement(id) },
                     isBusy = state.isActionBusy,
@@ -800,9 +802,10 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                         viewModel.submitAssetVerification(month, items)
                     },
                     announcements = state.announcements,
+                    staffList = state.staffUsers,
                     isBusy = state.isActionBusy,
-                    onPublishAnnouncement = { t, m, p, roles ->
-                        viewModel.publishAnnouncement(t, m, p, roles)
+                    onPublishAnnouncement = { t, m, p, roles, userIds ->
+                        viewModel.publishAnnouncement(t, m, p, roles, userIds)
                     },
                     onDeleteAnnouncement = { id -> viewModel.deleteAnnouncement(id) },
                     attendances = state.attendances,

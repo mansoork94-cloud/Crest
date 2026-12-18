@@ -101,7 +101,8 @@ fun AdminOverviewScreen(
     tools: List<ToolItem>,
     specialDay: SpecialDayInfo? = null,
     announcements: List<AnnouncementItem> = emptyList(),
-    onPublishAnnouncement: (String, String, String, List<String>) -> Unit = { _, _, _, _ -> },
+    staffList: List<com.crestsolutions.field.data.StaffUser> = emptyList(),
+    onPublishAnnouncement: (String, String, String, List<String>, List<String>) -> Unit = { _, _, _, _, _ -> },
     onDeleteAnnouncement: (String) -> Unit = {},
     isBusy: Boolean,
     onCreateSchedule: (String) -> Unit = {},
@@ -154,6 +155,7 @@ fun AdminOverviewScreen(
                 announcements = announcements,
                 canPublish = true,
                 isBusy = isBusy,
+                staffList = staffList,
                 onPublish = onPublishAnnouncement,
                 onDelete = onDeleteAnnouncement
             )

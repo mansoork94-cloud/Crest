@@ -36,6 +36,7 @@ export function DashboardScreen({
   assetVerification,
   onSubmitAssetVerification,
   announcements = [],
+  staffList = [],
   isBusy = false,
   onPublishAnnouncement,
   onDeleteAnnouncement,
@@ -64,12 +65,14 @@ export function DashboardScreen({
   assetVerification?: MonthlyAssetVerificationSummary | null;
   onSubmitAssetVerification?: (month: string, items: AssignedAssetVerificationItem[]) => void;
   announcements?: AnnouncementItem[];
+  staffList?: import('../types').StaffUser[];
   isBusy?: boolean;
   onPublishAnnouncement?: (payload: {
     title: string;
     message: string;
     priority: 'normal' | 'important' | 'urgent';
     targetRoles: string[];
+    targetUserIds?: string[];
   }) => void;
   onDeleteAnnouncement?: (id: string) => void;
   attendances: AttendanceRecord[];
@@ -359,6 +362,7 @@ export function DashboardScreen({
           String(user.role || '').trim().toLowerCase()
         )}
         isBusy={isBusy}
+        staffList={staffList}
         onPublish={onPublishAnnouncement}
         onDelete={onDeleteAnnouncement}
       />
