@@ -85,15 +85,15 @@ export default function AppSidebar() {
   return (
     <Sidebar 
       collapsible="icon" 
-      className="print:hidden border-r border-sidebar-border/60 shadow-2xl bg-sidebar-background transition-all duration-300 ease-in-out select-none"
+      className="print:hidden border-r border-emerald-300/15 shadow-2xl [&_[data-sidebar=sidebar]]:bg-gradient-to-b [&_[data-sidebar=sidebar]]:from-[#132e1e] [&_[data-sidebar=sidebar]]:via-[#1d442d] [&_[data-sidebar=sidebar]]:to-[#153322] transition-all duration-300 ease-in-out select-none"
       suppressHydrationWarning
     >
       {/* Brand Header */}
-      <SidebarHeader className="border-b border-sidebar-border/40 py-5 px-4 bg-gradient-to-b from-sidebar-background to-sidebar-background/60" suppressHydrationWarning>
+      <SidebarHeader className="border-b border-white/10 py-5 px-4 bg-white/[0.03]" suppressHydrationWarning>
         <div className="flex items-center justify-center">
           <SafeLink href="/" className="flex items-center gap-3 group">
-            <div className="relative bg-gradient-to-tr from-primary via-blue-600 to-cyan-400 p-2.5 rounded-2xl flex items-center justify-center shadow-lg shadow-primary/30 ring-1 ring-white/20 transition-all duration-300 group-hover:scale-105 group-hover:rotate-3 group-active:scale-95">
-              <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-white drop-shadow"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"></path></svg>
+            <div className="relative bg-white/15 border border-white/20 backdrop-blur-md p-2.5 rounded-2xl flex items-center justify-center shadow-lg transition-all duration-300 group-hover:scale-105 group-hover:bg-white/20 group-active:scale-95">
+              <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="text-white drop-shadow"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"></path></svg>
             </div>
             
             <div className={cn(
@@ -102,13 +102,13 @@ export default function AppSidebar() {
             )}>
               <span className="font-headline text-xl font-black tracking-tight text-white flex items-center gap-1.5">
                 CREST
-                <span className="inline-block w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
+                <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse" />
               </span>
-              <span className="text-[10px] font-semibold text-sidebar-foreground/60 uppercase tracking-widest -mt-0.5">
-                Solutions
+              <span className="text-[10px] font-semibold text-emerald-200/80 uppercase tracking-[0.16em] -mt-0.5">
+                Infratech Solutions
               </span>
               {formattedRoleLabel && (
-                <span className="mt-1 inline-flex w-fit items-center rounded-md bg-cyan-500/15 border border-cyan-400/25 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-cyan-300">
+                <span className="mt-1 inline-flex w-fit items-center rounded-md bg-emerald-400/15 border border-emerald-300/30 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-emerald-100">
                   {formattedRoleLabel}
                 </span>
               )}
@@ -812,7 +812,7 @@ export default function AppSidebar() {
       </SidebarContent>
 
       {/* Sidebar Footer */}
-      <SidebarFooter className="border-t border-sidebar-border/40 py-4 px-3 bg-gradient-to-t from-sidebar-background to-sidebar-background/60">
+      <SidebarFooter className="border-t border-white/10 py-4 px-3 bg-white/[0.03]">
         <SidebarMenu className="space-y-1">
           {canSeeReports && (
             <SidebarMenuItem>

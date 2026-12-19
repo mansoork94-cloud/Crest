@@ -28,11 +28,13 @@ export default function DynamicFavicon() {
       document.getElementsByTagName('head')[0].appendChild(link);
     }
     
-    // Set the href to the new favicon URL or back to the default
+    // Set the href to the new favicon URL or back to the default CREST logo
     if (faviconUrl) {
+      link.removeAttribute('type');
       link.href = faviconUrl;
     } else {
-      link.href = '/favicon.ico';
+      link.type = 'image/svg+xml';
+      link.href = '/icon.svg';
     }
 
   }, [companyProfile]);

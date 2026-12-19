@@ -1,6 +1,6 @@
 'use client';
 
-import type { Project, ProjectHandover, ProjectSite, UserProfile } from '@/lib/types';
+import type { Project, ProjectHandover, ProjectSite, UserProfile, WorkScope } from '@/lib/types';
 import { useState, useMemo } from 'react';
 import ProjectStats from './project-stats';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -34,6 +34,7 @@ import Link from 'next/link';
 import GroupTaskHistory from './group-task-history';
 import HandoverDialog from './handover-dialog';
 import { DailyTaskEntryDialog } from './daily-task-entry-dialog';
+import { WorkScopeFormDialog } from '../work-scopes/work-scope-form-dialog';
 import { collection, query, where } from 'firebase/firestore';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -78,6 +79,8 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
   const { toast } = useToast();
   const [showHandoverDialog, setShowHandoverDialog] = useState(false);
   const [showDailyTaskDialog, setShowDailyTaskDialog] = useState(false);
+  const [showWorkScopeDialog, setShowWorkScopeDialog] = useState(false);
+  const [editingWorkScope, setEditingWorkScope] = useState<WorkScope | null>(null);
   const [siteToDelete, setSiteToDelete] = useState<ProjectSite | null>(null);
   const [isDeletingSite, setIsDeletingSite] = useState(false);
   const firestore = useFirestore();
@@ -401,10 +404,17 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
                     <FolderKanban className="text-primary h-5 w-5" /> Work Scopes
                   </h2>
                   {canManageProject && (
-                    <Button asChild size="sm" variant="outline" className="rounded-xl text-xs font-semibold border-dashed hover:bg-emerald-500/10 hover:text-emerald-600">
-                      <Link href={`/projects/${project.id}/work-scopes/new`}>
-                        <PlusCircle className="mr-1.5 h-3.5 w-3.5 text-emerald-600" /> Add Scope
-                      </Link>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setEditingWorkScope(null);
+                        setShowWorkScopeDialog(true);
+                      }}
+                      className="rounded-xl text-xs font-semibold border-dashed hover:bg-emerald-500/10 hover:text-emerald-600"
+                    >
+                      <PlusCircle className="mr-1.5 h-3.5 w-3.5 text-emerald-600" /> Add Scope
                     </Button>
                   )}
                 </div>
@@ -412,6 +422,10 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
                 <WorkScopeList 
                   project={project}
                   onDeleteWorkScopes={handleDeleteWorkScopes}
+                  onEditWorkScope={(ws) => {
+                    setEditingWorkScope(ws);
+                    setShowWorkScopeDialog(true);
+                  }}
                   canManage={canManageProject}
                 />
               </div>
@@ -480,6 +494,15 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
         onSave={async (updatedProject) => {
           await updateProject(updatedProject);
         }}
+      />
+      <WorkScopeFormDialog
+        open={showWorkScopeDialog}
+        onOpenChange={(open) => {
+          setShowWorkScopeDialog(open);
+          if (!open) setEditingWorkScope(null);
+        }}
+        project={project}
+        editingWorkScope={editingWorkScope}
       />
     </div>
   );

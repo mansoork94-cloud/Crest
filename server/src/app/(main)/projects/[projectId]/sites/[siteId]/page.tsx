@@ -12,10 +12,11 @@ import { useAuth } from '@/firebase';
 import WorkScopeList from '@/components/work-scopes/work-scope-list';
 import GroupTaskHistory from '@/components/projects/group-task-history';
 import { DailyTaskEntryDialog } from '@/components/projects/daily-task-entry-dialog';
+import { WorkScopeFormDialog } from '@/components/work-scopes/work-scope-form-dialog';
 import ProjectStats from '@/components/projects/project-stats';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
-import type { Project } from '@/lib/types';
+import type { Project, WorkScope } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import {
   AlertDialog,
@@ -38,6 +39,8 @@ export default function ProjectSiteDashboardPage() {
   const { toast } = useToast();
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [showDailyTaskDialog, setShowDailyTaskDialog] = useState(false);
+  const [showWorkScopeDialog, setShowWorkScopeDialog] = useState(false);
+  const [editingWorkScope, setEditingWorkScope] = useState<WorkScope | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
   const project = useMemo(() => projects.find(p => p.id === projectId), [projects, projectId]);
@@ -299,11 +302,17 @@ export default function ProjectSiteDashboardPage() {
               </div>
             </div>
             {canManage && (
-              <Button asChild size="sm" className="rounded-xl h-8 px-3.5 text-xs font-bold bg-[#52ab76] hover:bg-[#439663] text-white shadow-2xs gap-1.5">
-                <Link href={`/projects/${projectId}/sites/${siteId}/work-scopes/new`}>
-                  <PlusCircle className="h-3.5 w-3.5" />
-                  Add Work Scope
-                </Link>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  setEditingWorkScope(null);
+                  setShowWorkScopeDialog(true);
+                }}
+                className="rounded-xl h-8 px-3.5 text-xs font-bold bg-[#52ab76] hover:bg-[#439663] text-white shadow-2xs gap-1.5"
+              >
+                <PlusCircle className="h-3.5 w-3.5" />
+                Add Work Scope
               </Button>
             )}
           </div>
@@ -312,6 +321,10 @@ export default function ProjectSiteDashboardPage() {
           <WorkScopeList
             project={siteAsProject as any}
             onDeleteWorkScopes={handleDeleteWorkScopes}
+            onEditWorkScope={(ws) => {
+              setEditingWorkScope(ws);
+              setShowWorkScopeDialog(true);
+            }}
             canManage={canManage}
           />
         </CardContent>
@@ -351,6 +364,16 @@ export default function ProjectSiteDashboardPage() {
         onSave={async (updatedSiteAsProject) => {
           await handleUpdateSiteAsProject(updatedSiteAsProject);
         }}
+      />
+      <WorkScopeFormDialog
+        open={showWorkScopeDialog}
+        onOpenChange={(open) => {
+          setShowWorkScopeDialog(open);
+          if (!open) setEditingWorkScope(null);
+        }}
+        project={project}
+        siteId={siteId}
+        editingWorkScope={editingWorkScope}
       />
     </div>
   );

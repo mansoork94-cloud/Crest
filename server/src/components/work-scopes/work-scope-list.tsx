@@ -4,7 +4,7 @@ import * as React from 'react';
 import type { Project, WorkScope } from '@/lib/types';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Trash2, ChevronDown, ChevronRight, ArrowUp, ArrowDown, CheckCircle2 } from 'lucide-react';
+import { Trash2, ChevronDown, ChevronRight, ArrowUp, ArrowDown, CheckCircle2, Pencil } from 'lucide-react';
 import { Progress } from '../ui/progress';
 import {
   AlertDialog,
@@ -29,10 +29,11 @@ import { Badge } from '../ui/badge';
 interface WorkScopeListProps {
   project: Project;
   onDeleteWorkScopes: (workScopeIds: string[]) => void;
+  onEditWorkScope?: (workScope: WorkScope) => void;
   canManage: boolean;
 }
 
-export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }: WorkScopeListProps) {
+export default function WorkScopeList({ project, onDeleteWorkScopes, onEditWorkScope, canManage }: WorkScopeListProps) {
   const [selectedWorkScopeIds, setSelectedWorkScopeIds] = useState<string[]>([]);
   const [expandedScopeIds, setExpandedScopeIds] = useState<string[]>([]);
   const { profile } = useAuth();
@@ -123,7 +124,7 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
     );
   }
   
-  const colSpan = canManage ? 7 : 6;
+  const colSpan = (canManage ? 7 : 6) + (canManage && onEditWorkScope ? 1 : 0);
 
   return (
     <>
@@ -194,6 +195,11 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
                       Progress {getSortIndicator('progress')}
                     </Button>
                   </TableHead>
+                  {canManage && onEditWorkScope && (
+                    <TableHead className="w-[64px] pr-4 text-right text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">
+                      Actions
+                    </TableHead>
+                  )}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -249,6 +255,20 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
                             </span>
                           </div>
                         </TableCell>
+                        {canManage && onEditWorkScope && (
+                          <TableCell className="pr-4 py-2 text-right" onClick={(e) => e.stopPropagation()}>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => onEditWorkScope(ws)}
+                              className="h-7 w-7 rounded-lg text-gray-400 hover:text-[#1d442d] hover:bg-emerald-50 opacity-80 group-hover:opacity-100"
+                              title="Edit Work Scope"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </Button>
+                          </TableCell>
+                        )}
                       </TableRow>
                       {isExpanded && tasks.length > 0 && (
                          <TableRow>

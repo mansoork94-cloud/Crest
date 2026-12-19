@@ -12,7 +12,9 @@ export const metadata: Metadata = {
   description: 'Enterprise Project Management Solutions',
   manifest: '/manifest.json',
   icons: {
-    icon: '/favicon.ico',
+    icon: '/icon.svg',
+    shortcut: '/icon.svg',
+    apple: '/icon.svg',
   },
 };
 
