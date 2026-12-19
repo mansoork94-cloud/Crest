@@ -52,17 +52,17 @@ export default function DeviceSettingsPage() {
     const totalBrands = (cameraBrands?.length || 0) + (nvrBrands?.length || 0) + (otherDeviceBrands?.length || 0);
 
     return (
-        <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+        <div className="space-y-4 pb-10 max-w-7xl mx-auto p-3 sm:p-5">
             <PageHeroBanner
                 title="Device Brand & Model Catalog"
-                subtitle="Manage brands and models for cameras, NVRs, and other ELV devices."
+                subtitle="Select a category and brand on the left to manage and reorder its models on the right."
                 badge={`${totalBrands} Brands`}
                 icon={<Database className="h-5 w-5" />}
                 actions={
                     <Button
                         variant="outline"
                         asChild
-                        className="rounded-xl h-9 px-3.5 text-xs font-bold bg-white/10 text-white border-white/20 hover:bg-white/20 hover:text-white"
+                        className="rounded-xl h-8 px-3 text-xs font-bold bg-white/10 text-white border-white/20 hover:bg-white/20 hover:text-white"
                     >
                         <Link href="/settings">
                             <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
@@ -71,63 +71,58 @@ export default function DeviceSettingsPage() {
                     </Button>
                 }
             />
-            <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
-                <Tabs defaultValue="cameras">
-                    <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                            <div>
-                                <CardTitle className="text-base font-bold text-[#2e5b3e]">Device Database</CardTitle>
-                                <CardDescription className="text-xs text-gray-500">
-                                    Configure standardized hardware brands and models used across site surveys.
-                                </CardDescription>
-                            </div>
-                            <TabsList className="bg-gray-100/70 p-1 rounded-xl border border-gray-200/50 h-9.5 w-full sm:w-auto justify-start overflow-x-auto">
-                                <TabsTrigger
-                                    value="cameras"
-                                    className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 transition-all"
-                                >
-                                    Camera Brands
-                                </TabsTrigger>
-                                <TabsTrigger
-                                    value="nvrs"
-                                    className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 transition-all"
-                                >
-                                    NVR Brands
-                                </TabsTrigger>
-                                <TabsTrigger
-                                    value="other-devices"
-                                    className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 transition-all"
-                                >
-                                    Other Device Brands
-                                </TabsTrigger>
-                            </TabsList>
-                        </div>
-                    </CardHeader>
-                    <CardContent className="p-4 sm:p-5">
-                        <TabsContent value="cameras" className="m-0">
-                            <DeviceBrandManager 
-                                title="Camera Brands"
-                                collectionName="cameraBrands"
-                                brands={cameraBrands || []}
-                            />
-                        </TabsContent>
-                        <TabsContent value="nvrs" className="m-0">
-                             <DeviceBrandManager 
-                                title="NVR Brands"
-                                collectionName="nvrBrands"
-                                brands={nvrBrands || []}
-                            />
-                        </TabsContent>
-                        <TabsContent value="other-devices" className="m-0">
-                             <DeviceBrandManager 
-                                title="Other Device Brands"
-                                collectionName="otherDeviceBrands"
-                                brands={otherDeviceBrands || []}
-                            />
-                        </TabsContent>
-                    </CardContent>
-                </Tabs>
-            </Card>
+            <Tabs defaultValue="cameras" className="space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white rounded-xl border border-gray-100 shadow-xs px-4 py-2.5">
+                    <div>
+                        <h2 className="text-sm font-bold text-[#2e5b3e]">Device Database</h2>
+                        <p className="text-[11px] text-gray-500">
+                            Standardized hardware brands and models used across site surveys.
+                        </p>
+                    </div>
+                    <TabsList className="bg-gray-100/70 p-1 rounded-xl border border-gray-200/50 h-9 w-full sm:w-auto justify-start overflow-x-auto">
+                        <TabsTrigger
+                            value="cameras"
+                            className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 transition-all"
+                        >
+                            Camera Brands ({cameraBrands?.length || 0})
+                        </TabsTrigger>
+                        <TabsTrigger
+                            value="nvrs"
+                            className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 transition-all"
+                        >
+                            NVR Brands ({nvrBrands?.length || 0})
+                        </TabsTrigger>
+                        <TabsTrigger
+                            value="other-devices"
+                            className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 transition-all"
+                        >
+                            Other Device Brands ({otherDeviceBrands?.length || 0})
+                        </TabsTrigger>
+                    </TabsList>
+                </div>
+
+                <TabsContent value="cameras" className="m-0">
+                    <DeviceBrandManager 
+                        title="Camera Brands"
+                        collectionName="cameraBrands"
+                        brands={cameraBrands || []}
+                    />
+                </TabsContent>
+                <TabsContent value="nvrs" className="m-0">
+                    <DeviceBrandManager 
+                        title="NVR Brands"
+                        collectionName="nvrBrands"
+                        brands={nvrBrands || []}
+                    />
+                </TabsContent>
+                <TabsContent value="other-devices" className="m-0">
+                    <DeviceBrandManager 
+                        title="Other Device Brands"
+                        collectionName="otherDeviceBrands"
+                        brands={otherDeviceBrands || []}
+                    />
+                </TabsContent>
+            </Tabs>
         </div>
     );
 }

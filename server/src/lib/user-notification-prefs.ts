@@ -5,6 +5,7 @@ export interface UserNotificationPreferences {
   moduleUpdates: boolean;
   assignedWork: boolean;
   attendanceAndOt: boolean;
+  announcements: boolean;
   announcementsAndPoints: boolean;
 }
 
@@ -17,6 +18,7 @@ export const DEFAULT_USER_NOTIFICATION_PREFS: UserNotificationPreferences = {
   moduleUpdates: true,
   assignedWork: true,
   attendanceAndOt: true,
+  announcements: true,
   announcementsAndPoints: true,
 };
 
@@ -50,6 +52,7 @@ export function getDefaultNotificationPreferencesForRole(
     moduleUpdates: isPriv,
     assignedWork: true,
     attendanceAndOt: true,
+    announcements: true,
     announcementsAndPoints: true,
   };
 }
@@ -69,6 +72,10 @@ export function getUserNotificationPreferences(
     moduleUpdates: boolOrDefault(rawPrefs.moduleUpdates, defaults.moduleUpdates),
     assignedWork: boolOrDefault(rawPrefs.assignedWork, defaults.assignedWork),
     attendanceAndOt: boolOrDefault(rawPrefs.attendanceAndOt, defaults.attendanceAndOt),
+    announcements: boolOrDefault(
+      rawPrefs.announcements,
+      boolOrDefault(rawPrefs.announcementsAndPoints, defaults.announcements)
+    ),
     announcementsAndPoints: boolOrDefault(
       rawPrefs.announcementsAndPoints,
       defaults.announcementsAndPoints
@@ -92,6 +99,8 @@ export function mergeUserNotificationPreferencesIntoDashboardSettings(
     assignedWork: typeof prefs.assignedWork === 'boolean' ? prefs.assignedWork : current.assignedWork,
     attendanceAndOt:
       typeof prefs.attendanceAndOt === 'boolean' ? prefs.attendanceAndOt : current.attendanceAndOt,
+    announcements:
+      typeof prefs.announcements === 'boolean' ? prefs.announcements : current.announcements,
     announcementsAndPoints:
       typeof prefs.announcementsAndPoints === 'boolean'
         ? prefs.announcementsAndPoints
@@ -141,9 +150,13 @@ export function inferNotificationCategory(
   }
   if (
     t.includes('announcement') ||
+    u.includes('/announcements')
+  ) {
+    return 'announcements';
+  }
+  if (
     t.includes('points achieved') ||
     t.includes('asset verification') ||
-    u.includes('/announcements') ||
     u.includes('/tools-and-assets') ||
     u.includes('/profile')
   ) {

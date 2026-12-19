@@ -497,7 +497,12 @@ export default function ProjectsPage() {
                           )}
 
                           {isSystemManager && columnVisibility.tasks && (
-                            <TableCell className="py-3 hidden lg:table-cell text-xs font-bold text-gray-900">
+                            <TableCell
+                              className={cn(
+                                "py-3 hidden lg:table-cell text-xs font-bold whitespace-nowrap",
+                                totalTasksCount === 0 ? "text-red-600" : "text-gray-900"
+                              )}
+                            >
                               {totalTasksCount} tasks
                             </TableCell>
                           )}

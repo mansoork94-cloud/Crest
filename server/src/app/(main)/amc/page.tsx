@@ -57,6 +57,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { AmcFormDialog } from '@/components/amc/amc-form-dialog';
 
 export default function AmcPage() {
   const firestore = useFirestore();
@@ -65,6 +66,8 @@ export default function AmcPage() {
   const { profile, isLoading: isAuthLoading } = useAuth();
   const [selectedAmcIds, setSelectedAmcIds] = useState<string[]>([]);
   const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
+  const [showAmcDialog, setShowAmcDialog] = useState(false);
+  const [editingAmc, setEditingAmc] = useState<AMC | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [activeTab, setActiveTab] = useState('active');
   
@@ -525,7 +528,10 @@ export default function AmcPage() {
                         variant="ghost" 
                         size="icon" 
                         className="h-7 w-7 rounded-lg text-gray-400 hover:text-[#52ab76] hover:bg-emerald-50 opacity-80 group-hover:opacity-100 transition-all"
-                        onClick={() => router.push(`/amc/${amc.id}/edit`)}
+                        onClick={() => {
+                          setEditingAmc(amc);
+                          setShowAmcDialog(true);
+                        }}
                         title="Edit AMC"
                       >
                         <Pencil className="h-3.5 w-3.5" />
@@ -548,10 +554,16 @@ export default function AmcPage() {
                       </p>
                     </div>
                     {canManage && !searchTerm && (
-                      <Button asChild size="sm" className="rounded-lg text-xs mt-1 bg-[#52ab76] hover:bg-[#439663] text-white">
-                        <Link href="/amc/new">
-                          <Plus className="mr-1 h-3.5 w-3.5" /> Add AMC
-                        </Link>
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => {
+                          setEditingAmc(null);
+                          setShowAmcDialog(true);
+                        }}
+                        className="rounded-lg text-xs mt-1 bg-[#52ab76] hover:bg-[#439663] text-white"
+                      >
+                        <Plus className="mr-1 h-3.5 w-3.5" /> Add AMC
                       </Button>
                     )}
                   </div>
@@ -594,11 +606,16 @@ export default function AmcPage() {
         icon={<Wrench className="h-5 w-5" />}
         actions={
           canManage ? (
-            <Button asChild className="rounded-xl px-4 h-9 text-xs font-bold bg-white text-[#1d442d] hover:bg-emerald-50 shadow-xs transition-all">
-              <Link href="/amc/new">
-                <Plus className="mr-1.5 h-3.5 w-3.5" />
-                Add AMC
-              </Link>
+            <Button
+              type="button"
+              onClick={() => {
+                setEditingAmc(null);
+                setShowAmcDialog(true);
+              }}
+              className="rounded-xl px-4 h-9 text-xs font-bold bg-white text-[#1d442d] hover:bg-emerald-50 shadow-xs transition-all"
+            >
+              <Plus className="mr-1.5 h-3.5 w-3.5" />
+              Add AMC
             </Button>
           ) : undefined
         }
@@ -758,6 +775,16 @@ export default function AmcPage() {
           </CardContent>
         </Tabs>
       </Card>
+
+      {/* Add / Edit AMC Sub-Window */}
+      <AmcFormDialog
+        open={showAmcDialog}
+        onOpenChange={(open) => {
+          setShowAmcDialog(open);
+          if (!open) setEditingAmc(null);
+        }}
+        editingAmc={editingAmc}
+      />
 
       {/* Batch Delete Confirmation Modal */}
       <AlertDialog open={showBatchDeleteConfirm} onOpenChange={setShowBatchDeleteConfirm}>

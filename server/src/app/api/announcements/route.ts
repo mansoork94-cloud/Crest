@@ -5,6 +5,7 @@ import { db } from '@/lib/db';
 import { DataService } from '@/services/data-service';
 import { sendFcmPushToUser } from '@/lib/fcm';
 import { publishRealtimeEvent } from '@/lib/realtime-bus';
+import { shouldSendNotificationToUser } from '@/lib/user-notification-prefs';
 import {
   announcementMatchesUserRole,
   canPublishAnnouncements,
@@ -107,7 +108,7 @@ export async function POST(request: Request) {
     // Find all active users matching specific staff IDs OR target roles
     const activeUsers = await db.user.findMany({
       where: { status: 'active' },
-      select: { id: true, role: true, displayName: true, firstName: true, lastName: true, email: true },
+      select: { id: true, role: true, displayName: true, firstName: true, lastName: true, email: true, dashboardSettings: true },
     });
     const recipients =
       targetUserIds.length > 0
@@ -151,6 +152,17 @@ export async function POST(request: Request) {
 
     await Promise.all(
       recipients.map(async (recipient) => {
+        if (
+          !shouldSendNotificationToUser(
+            recipient.dashboardSettings,
+            notifTitle,
+            notifUrl,
+            'announcements',
+            recipient.role
+          )
+        ) {
+          return;
+        }
         await db.appNotification
           .create({
             data: {

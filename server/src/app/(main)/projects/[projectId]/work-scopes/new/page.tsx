@@ -37,7 +37,8 @@ import {
   Clock,
   Package,
   FileText,
-  Sparkles
+  Sparkles,
+  Copy
 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
@@ -258,6 +259,7 @@ export default function NewWorkScopePage() {
   const [showAddTaskTemplateDialog, setShowAddTaskTemplateDialog] = useState(false);
   const [newTaskTemplateName, setNewTaskTemplateName] = useState('');
   const [newTaskTemplateMins, setNewTaskTemplateMins] = useState(0);
+  const [bulkDueDate, setBulkDueDate] = useState('');
   const [newTemplateWorkScope, setNewTemplateWorkScope] = useState('');
 
   const workScopeTemplatesCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'workScopeTemplates') : null), [firestore]);
@@ -638,7 +640,7 @@ function getSafeWorkScopes(wsData: any): any[] {
           {/* Card 2: Tasks Matrix Table */}
           <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
             <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
                   <div className="p-2 rounded-xl bg-[#edf6f0] text-[#2e5b3e]">
                     <CheckSquare className="h-4 w-4" />
@@ -651,9 +653,53 @@ function getSafeWorkScopes(wsData: any): any[] {
                   </div>
                 </div>
 
-                <Badge variant="outline" className="rounded-full px-3 py-0.5 text-xs font-semibold bg-white border-gray-200 text-gray-700">
-                  {fields.length} Task{fields.length !== 1 ? 's' : ''}
-                </Badge>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex items-center gap-1.5 bg-white border border-gray-200 rounded-xl px-2 py-1">
+                    <span className="text-[11px] font-semibold text-gray-500 whitespace-nowrap pl-1">Due Date:</span>
+                    <Input
+                      type="date"
+                      value={bulkDueDate}
+                      onChange={(e) => setBulkDueDate(e.target.value)}
+                      className="h-7 w-36 border-0 bg-transparent px-1 text-xs focus-visible:ring-0"
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        const currentTasks = form.getValues('tasks') || [];
+                        const dateToApply =
+                          bulkDueDate ||
+                          currentTasks.find((t) => Boolean(t?.dueDate))?.dueDate ||
+                          '';
+                        if (!dateToApply) {
+                          toast({
+                            variant: 'destructive',
+                            title: 'Select a Due Date',
+                            description: 'Pick a due date first to copy to all tasks in this scope.',
+                          });
+                          return;
+                        }
+                        setBulkDueDate(dateToApply);
+                        currentTasks.forEach((_, idx) => {
+                          form.setValue(`tasks.${idx}.dueDate`, dateToApply, { shouldDirty: true });
+                        });
+                        toast({
+                          title: 'Due Date Copied',
+                          description: `Applied ${dateToApply} to all ${currentTasks.length} task(s) in this scope.`,
+                        });
+                      }}
+                      className="h-7 px-2.5 rounded-lg text-[11px] font-bold border-emerald-200 bg-[#edf6f0] text-[#1d442d] hover:bg-emerald-100 gap-1"
+                    >
+                      <Copy className="h-3 w-3" />
+                      Copy to All
+                    </Button>
+                  </div>
+
+                  <Badge variant="outline" className="rounded-full px-3 py-0.5 text-xs font-semibold bg-white border-gray-200 text-gray-700">
+                    {fields.length} Task{fields.length !== 1 ? 's' : ''}
+                  </Badge>
+                </div>
               </div>
             </CardHeader>
 

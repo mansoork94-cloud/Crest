@@ -25,6 +25,7 @@ import { format } from 'date-fns';
 import PpmSchedule from '@/components/amc/ppm-schedule';
 import { useState } from 'react';
 import EditPpmVisitForm from '@/components/amc/edit-ppm-visit-form';
+import { AmcFormDialog } from '@/components/amc/amc-form-dialog';
 
 export default function AmcDetailsPage() {
     const firestore = useFirestore();
@@ -32,6 +33,7 @@ export default function AmcDetailsPage() {
     const params = useParams<{ amcId: string }>();
     const amcId = params.amcId;
     const [editingVisit, setEditingVisit] = useState<PPMVisit | null>(null);
+    const [showEditAmcDialog, setShowEditAmcDialog] = useState(false);
 
     const amcRef = useMemoFirebase(() => {
         if (!firestore || !amcId) return null;
@@ -133,10 +135,12 @@ export default function AmcDetailsPage() {
                             <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
                             Back to AMCs
                         </Button>
-                        <Button asChild className="rounded-xl px-4 h-9 text-xs font-bold bg-white text-[#1d442d] hover:bg-emerald-50 shadow-xs transition-all">
-                            <Link href={`/amc/${amc.id}/edit`}>
-                                <Edit className="mr-1.5 h-3.5 w-3.5" /> Edit AMC Contract
-                            </Link>
+                        <Button
+                            type="button"
+                            onClick={() => setShowEditAmcDialog(true)}
+                            className="rounded-xl px-4 h-9 text-xs font-bold bg-white text-[#1d442d] hover:bg-emerald-50 shadow-xs transition-all"
+                        >
+                            <Edit className="mr-1.5 h-3.5 w-3.5" /> Edit AMC Contract
                         </Button>
                     </>
                 }
@@ -282,6 +286,12 @@ export default function AmcDetailsPage() {
                     />
                 </div>
             )}
+            {/* Edit AMC Sub-Window */}
+            <AmcFormDialog
+                open={showEditAmcDialog}
+                onOpenChange={setShowEditAmcDialog}
+                editingAmc={amc}
+            />
         </div>
     )
 }

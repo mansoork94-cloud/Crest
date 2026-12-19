@@ -284,7 +284,7 @@ export default function PointConfigurationPage() {
   }
 
   return (
-    <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
+    <div className="space-y-3 pb-6 max-w-7xl mx-auto p-3 sm:p-4">
       <PageHeroBanner
         title="Points Configuration"
         subtitle="Configure staff involvement point weights and scoring period across web & mobile apps."
@@ -295,7 +295,7 @@ export default function PointConfigurationPage() {
             <Button
               variant="outline"
               asChild
-              className="rounded-xl h-9 px-3.5 text-xs font-bold bg-white/10 text-white border-white/20 hover:bg-white/20 hover:text-white"
+              className="rounded-xl h-8 px-3 text-xs font-bold bg-white/10 text-white border-white/20 hover:bg-white/20 hover:text-white"
             >
               <Link href="/settings">
                 <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
@@ -306,7 +306,7 @@ export default function PointConfigurationPage() {
               type="button"
               variant="outline"
               onClick={resetToDefaults}
-              className="rounded-xl h-9 px-3.5 text-xs font-bold bg-white/10 text-white border-white/20 hover:bg-white/20 hover:text-white gap-1.5"
+              className="rounded-xl h-8 px-3 text-xs font-bold bg-white/10 text-white border-white/20 hover:bg-white/20 hover:text-white gap-1.5"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               Reset Defaults
@@ -315,7 +315,7 @@ export default function PointConfigurationPage() {
               type="button"
               onClick={handleSave}
               disabled={isSaving}
-              className="rounded-xl h-9 px-4 text-xs font-bold bg-white text-[#1d442d] hover:bg-emerald-50 shadow-xs gap-1.5"
+              className="rounded-xl h-8 px-3.5 text-xs font-bold bg-white text-[#1d442d] hover:bg-emerald-50 shadow-xs gap-1.5"
             >
               {isSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
               Save Configuration
@@ -324,146 +324,147 @@ export default function PointConfigurationPage() {
         }
       />
 
-      {/* Section 1: Master Toggle & Calculation Period */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
-          <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
-            <div className="flex items-center justify-between">
-              <div>
-                <CardTitle className="text-sm font-bold text-gray-900">Points System Status</CardTitle>
-                <CardDescription className="text-xs mt-0.5">
-                  Turn staff points and leaderboard visibility on or off globally.
-                </CardDescription>
+      {/* Section 1: Compact Master Toggle & Calculation Period */}
+      <Card className="rounded-xl border border-gray-100 shadow-xs overflow-hidden bg-white">
+        <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-gray-100">
+          <div className="lg:col-span-5 p-3 px-4 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-bold text-gray-900">Points System Status</span>
+                <span
+                  className={cn(
+                    'text-[10px] font-bold px-2 py-0.5 rounded-full',
+                    formData.isEnabled
+                      ? 'bg-emerald-50 text-[#2e5b3e]'
+                      : 'bg-gray-100 text-gray-500'
+                  )}
+                >
+                  {formData.isEnabled ? 'Active' : 'Paused'}
+                </span>
               </div>
-              <Switch
-                checked={formData.isEnabled}
-                onCheckedChange={(checked) => setFormData((prev) => ({ ...prev, isEnabled: checked }))}
-              />
+              <p className="text-[11px] text-gray-500 mt-0.5 truncate">
+                {formData.isEnabled
+                  ? 'Visible on Dashboard & Mobile Home for all staff.'
+                  : 'Points cards & leaderboards hidden for all staff.'}
+              </p>
             </div>
-          </CardHeader>
-          <CardContent className="p-4 sm:p-5">
-            <div className="rounded-lg bg-[#fafcfb] border border-gray-100 p-3 text-xs text-gray-600">
-              {formData.isEnabled
-                ? 'Active: Staff see their monthly & overall points on Dashboard and Mobile Home.'
-                : 'Paused: Points hero cards and leaderboards are hidden for all staff.'}
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
-          <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
-            <CardTitle className="text-sm font-bold text-gray-900 flex items-center gap-1.5">
-              <Calendar className="h-4 w-4 text-[#2e5b3e]" />
-              Overall Calculation Start Date
-            </CardTitle>
-            <CardDescription className="text-xs">
-              Count overall points only from this date onward (leave blank for lifetime totals).
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="p-4 sm:p-5 space-y-2.5">
-            <Input
-              type="date"
-              value={formData.calculationStartDate ? formData.calculationStartDate.slice(0, 10) : ''}
-              onChange={(e) =>
-                setFormData((prev) => ({ ...prev, calculationStartDate: e.target.value }))
-              }
-              className="h-9 text-xs"
+            <Switch
+              checked={formData.isEnabled}
+              onCheckedChange={(checked) => setFormData((prev) => ({ ...prev, isEnabled: checked }))}
             />
+          </div>
+
+          <div className="lg:col-span-7 p-3 px-4 flex flex-col gap-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-bold text-gray-900 flex items-center gap-1.5">
+                <Calendar className="h-3.5 w-3.5 text-[#2e5b3e]" />
+                Overall Calculation Start Date
+              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Input
+                  type="date"
+                  value={formData.calculationStartDate ? formData.calculationStartDate.slice(0, 10) : ''}
+                  onChange={(e) =>
+                    setFormData((prev) => ({ ...prev, calculationStartDate: e.target.value }))
+                  }
+                  className="h-7 w-36 text-xs rounded-lg"
+                />
+                <Button type="button" variant="outline" size="sm" onClick={setStartOfMonth} className="h-7 px-2.5 text-[11px] rounded-lg">
+                  This Month
+                </Button>
+                <Button type="button" variant="outline" size="sm" onClick={setStartOfYear} className="h-7 px-2.5 text-[11px] rounded-lg">
+                  This Year
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={isSaving}
+                  onClick={handleResetAllPointsToZero}
+                  className="h-7 px-2 text-[11px] text-red-600 hover:bg-red-50 font-semibold rounded-lg"
+                >
+                  {isSaving ? 'Resetting...' : 'Clear All (0)'}
+                </Button>
+              </div>
+            </div>
             {formData.calculationStartDate && formData.calculationStartDate.includes('T') && (
-              <p className="text-[11px] font-semibold text-red-600 bg-red-50 border border-red-100 rounded-lg px-2.5 py-1.5">
+              <p className="text-[11px] font-semibold text-red-600 bg-red-50 border border-red-100 rounded-md px-2 py-1">
                 All users reset to 0 from {new Date(formData.calculationStartDate).toLocaleString()}.
               </p>
             )}
-            <div className="flex flex-wrap gap-1.5">
-              <Button type="button" variant="outline" size="sm" onClick={setStartOfMonth} className="h-7 text-[11px]">
-                This Month
-              </Button>
-              <Button type="button" variant="outline" size="sm" onClick={setStartOfYear} className="h-7 text-[11px]">
-                This Year
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                disabled={isSaving}
-                onClick={handleResetAllPointsToZero}
-                className="h-7 text-[11px] text-red-600 hover:bg-red-50 font-semibold"
-              >
-                {isSaving ? 'Resetting...' : 'Clear All Points (Reset to 0)'}
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+          </div>
+        </div>
+      </Card>
 
       {/* Section 2: Categorized Point Weights */}
       <div
         className={cn(
-          'space-y-5 transition-opacity duration-200',
+          'space-y-3 transition-opacity duration-200',
           !formData.isEnabled && 'opacity-45 pointer-events-none'
         )}
       >
         {RULE_GROUPS.map((group) => (
-          <Card key={group.title} className="rounded-xl border border-gray-100 shadow-sm overflow-hidden bg-white">
-            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-3.5 px-4 sm:px-5">
-              <CardTitle className="text-sm font-extrabold uppercase tracking-wider text-[#2e5b3e]">
-                {group.title}
-              </CardTitle>
-              <CardDescription className="text-xs">{group.subtitle}</CardDescription>
+          <Card key={group.title} className="rounded-xl border border-gray-100 shadow-xs overflow-hidden bg-white">
+            <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-2 px-3.5 flex flex-row items-center justify-between gap-2 space-y-0">
+              <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                <CardTitle className="text-xs font-extrabold uppercase tracking-wider text-[#2e5b3e]">
+                  {group.title}
+                </CardTitle>
+                <CardDescription className="text-[11px] text-gray-500">{group.subtitle}</CardDescription>
+              </div>
             </CardHeader>
-            <CardContent className="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            <CardContent className="p-2.5 grid grid-cols-1 md:grid-cols-2 gap-2">
               {group.rules.map((rule) => {
                 const value = Number(formData[rule.key]) || 0;
                 return (
                   <div
                     key={rule.key}
-                    className="rounded-xl border border-gray-100 bg-[#fcfdfc] p-4 flex flex-col justify-between gap-3 hover:border-emerald-200 transition-colors"
+                    className="rounded-lg border border-gray-100 bg-[#fcfdfc] px-3 py-2 flex items-center justify-between gap-2.5 hover:border-emerald-200 transition-colors"
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2.5">
-                        <div className="p-2 rounded-lg bg-emerald-50 text-[#2e5b3e]">
-                          <rule.icon className="h-4 w-4" />
-                        </div>
-                        <div>
-                          <Label className="text-xs font-bold text-gray-900">{rule.label}</Label>
-                          <p className="text-[11px] text-gray-500 mt-0.5">{rule.description}</p>
-                        </div>
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="p-1.5 rounded-lg bg-emerald-50 text-[#2e5b3e] shrink-0">
+                        <rule.icon className="h-3.5 w-3.5" />
                       </div>
-                      <Badge variant="outline" className={cn('text-[10px] font-bold shrink-0', rule.badgeClass)}>
-                        {rule.trigger}
-                      </Badge>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <Label className="text-xs font-bold text-gray-900 leading-tight">{rule.label}</Label>
+                          <Badge variant="outline" className={cn('text-[9px] font-bold px-1.5 py-0 h-4 shrink-0', rule.badgeClass)}>
+                            {rule.trigger}
+                          </Badge>
+                        </div>
+                        <p className="text-[11px] text-gray-500 leading-tight mt-0.5 truncate" title={rule.description}>
+                          {rule.description}
+                        </p>
+                      </div>
                     </div>
 
-                    <div className="flex items-center justify-between pt-2 border-t border-gray-100">
-                      <span className="text-[11px] font-semibold text-gray-500">Points Value</span>
-                      <div className="flex items-center gap-1.5">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="icon"
-                          className="h-8 w-8 rounded-lg"
-                          onClick={() => setWeight(rule.key, value - 1)}
-                        >
-                          <Minus className="h-3.5 w-3.5" />
-                        </Button>
-                        <Input
-                          type="number"
-                          min={0}
-                          value={value}
-                          onChange={(e) => setWeight(rule.key, Number(e.target.value))}
-                          className="h-8 w-16 text-center font-extrabold text-sm text-[#2e5b3e]"
-                        />
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="icon"
-                          className="h-8 w-8 rounded-lg"
-                          onClick={() => setWeight(rule.key, value + 1)}
-                        >
-                          <Plus className="h-3.5 w-3.5" />
-                        </Button>
-                        <span className="text-xs font-bold text-gray-500 ml-1">pts</span>
-                      </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        className="h-7 w-7 rounded-md"
+                        onClick={() => setWeight(rule.key, value - 1)}
+                      >
+                        <Minus className="h-3 w-3" />
+                      </Button>
+                      <Input
+                        type="number"
+                        min={0}
+                        value={value}
+                        onChange={(e) => setWeight(rule.key, Number(e.target.value))}
+                        className="h-7 w-12 px-1 text-center font-extrabold text-xs text-[#2e5b3e] rounded-md"
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        className="h-7 w-7 rounded-md"
+                        onClick={() => setWeight(rule.key, value + 1)}
+                      >
+                        <Plus className="h-3 w-3" />
+                      </Button>
+                      <span className="text-[11px] font-bold text-gray-500 ml-0.5">pts</span>
                     </div>
                   </div>
                 );
@@ -473,24 +474,22 @@ export default function PointConfigurationPage() {
         ))}
 
         {/* Live Balance Preview */}
-        <Card className="rounded-xl border border-emerald-200/80 shadow-sm overflow-hidden bg-[#edf6f0]/70">
-          <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-start gap-2.5">
-              <Info className="h-4 w-4 text-[#2e5b3e] mt-0.5 shrink-0" />
-              <div className="text-xs text-[#1e3f2a]">
-                <p className="font-bold">Live Score Preview (Typical Field Day)</p>
-                <p className="text-[#2e5b3e]/90 mt-0.5">
-                  1 Project Day ({formData.projectWork} pts) + 1 Resolved Ticket ({formData.troubleshooting} pts) + 1 Site Visit ({formData.siteVisit} pts) ={' '}
-                  <strong>{sampleDayScore} points</strong>
-                </p>
-              </div>
+        <Card className="rounded-xl border border-emerald-200/80 shadow-xs overflow-hidden bg-[#edf6f0]/70">
+          <CardContent className="px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2">
+              <Info className="h-4 w-4 text-[#2e5b3e] shrink-0" />
+              <p className="text-xs text-[#1e3f2a]">
+                <strong className="mr-1.5">Live Score Preview:</strong>
+                1 Project Day ({formData.projectWork} pts) + 1 Resolved Ticket ({formData.troubleshooting} pts) + 1 Site Visit ({formData.siteVisit} pts) ={' '}
+                <strong>{sampleDayScore} points</strong>
+              </p>
             </div>
             <Button
               type="button"
               size="sm"
               onClick={handleSave}
               disabled={isSaving}
-              className="bg-[#2e5b3e] hover:bg-[#234730] text-xs font-semibold gap-1.5 shrink-0"
+              className="h-7 px-3 bg-[#2e5b3e] hover:bg-[#234730] text-xs font-semibold gap-1.5 shrink-0 rounded-lg"
             >
               {isSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
               Apply &amp; Save

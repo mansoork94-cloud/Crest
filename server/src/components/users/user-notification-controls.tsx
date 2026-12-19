@@ -20,7 +20,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { BellRing, BellOff, Save, Loader2, ShieldAlert, Briefcase, Clock, Megaphone, UserCheck, UserPlus } from 'lucide-react';
+import { BellRing, BellOff, Save, Loader2, ShieldAlert, Briefcase, Clock, Megaphone, UserCheck, UserPlus, Award } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface UserNotificationSwitchesProps {
@@ -66,10 +66,16 @@ const CATEGORY_ITEMS: Array<{
     icon: UserPlus,
   },
   {
-    key: 'announcementsAndPoints',
-    label: 'Announcements, Points & Asset Verification',
-    description: 'Company broadcasts, monthly asset verification reminders, and points achieved.',
+    key: 'announcements',
+    label: 'Announcements',
+    description: 'Company broadcasts and targeted staff announcements.',
     icon: Megaphone,
+  },
+  {
+    key: 'announcementsAndPoints',
+    label: 'Points & Asset Verification',
+    description: 'Monthly asset verification reminders and points achieved.',
+    icon: Award,
   },
 ];
 

@@ -5,8 +5,9 @@ import { PageHeroBanner } from '@/components/layout/page-hero-banner';
 import { useState, useMemo, useEffect } from 'react';
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Plus, Trash2, Search, MapPin, Columns, ArrowUp, ArrowDown, CheckCircle2, CircleAlert, Ban, Building2, Compass, Layers, ShieldCheck, Video, Server } from "lucide-react";
+import { Plus, Trash2, Search, MapPin, Columns, ArrowUp, ArrowDown, CheckCircle2, CircleAlert, Ban, Building2, Compass, Layers, ShieldCheck, Video, Server, Pencil } from "lucide-react";
 import Link from 'next/link';
+import { SiteDetailFormDialog } from '@/components/site-details/site-detail-form-dialog';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, updateDocumentNonBlocking, writeBatch } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
 import type { SiteDetail } from '@/lib/types';
@@ -45,6 +46,8 @@ export default function SiteDetailsPage() {
   const { profile, isLoading: isAuthLoading } = useAuth();
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
+  const [showSiteDialog, setShowSiteDialog] = useState(false);
+  const [editingSiteDetail, setEditingSiteDetail] = useState<SiteDetail | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [activeTab, setActiveTab] = useState('open');
 
@@ -211,7 +214,7 @@ export default function SiteDetailsPage() {
   const renderSiteTable = (list: SiteDetail[]) => {
     const allInTabSelected = list.length > 0 && list.every(d => selectedIds.includes(d.id));
     const isTabIndeterminate = list.some(d => selectedIds.includes(d.id)) && !allInTabSelected;
-    const colSpan = (canBatchManage ? 1 : 0) + 1 + Object.values(columnVisibility).filter(Boolean).length;
+    const colSpan = (canBatchManage ? 1 : 0) + 1 + Object.values(columnVisibility).filter(Boolean).length + (canManage ? 1 : 0);
 
     return (
       <Table>
@@ -284,6 +287,11 @@ export default function SiteDetailsPage() {
                 <button onClick={() => requestSort('createdAt')} className="flex items-center text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider hover:opacity-80 transition-opacity">
                   Created At {getSortIndicator('createdAt')}
                 </button>
+              </TableHead>
+            )}
+            {canManage && (
+              <TableHead className="py-2.5 pr-4 text-right text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider">
+                Actions
               </TableHead>
             )}
           </TableRow>
@@ -388,6 +396,23 @@ export default function SiteDetailsPage() {
                       {detail.createdAt ? format(new Date(detail.createdAt), 'MMM dd, yyyy') : 'N/A'}
                     </TableCell>
                   )}
+                  {canManage && (
+                    <TableCell className="py-3 pr-4 text-right" onClick={(e) => e.stopPropagation()}>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => {
+                          setEditingSiteDetail(detail);
+                          setShowSiteDialog(true);
+                        }}
+                        className="h-7 w-7 rounded-lg text-gray-400 hover:text-[#1d442d] hover:bg-emerald-50 opacity-80 group-hover:opacity-100 transition-all"
+                        title="Edit Site Detail"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                    </TableCell>
+                  )}
                 </TableRow>
               );
             })
@@ -413,11 +438,16 @@ export default function SiteDetailsPage() {
         icon={<Building2 className="h-5 w-5" />}
         actions={
           canManage ? (
-            <Button asChild className="bg-white text-[#1d442d] hover:bg-emerald-50 rounded-xl h-9 px-4 text-xs font-bold shadow-xs transition-colors">
-              <Link href="/site-details/new">
-                <Plus className="h-4 w-4 mr-1.5" />
-                Add Site Detail
-              </Link>
+            <Button
+              type="button"
+              onClick={() => {
+                setEditingSiteDetail(null);
+                setShowSiteDialog(true);
+              }}
+              className="bg-white text-[#1d442d] hover:bg-emerald-50 rounded-xl h-9 px-4 text-xs font-bold shadow-xs transition-colors"
+            >
+              <Plus className="h-4 w-4 mr-1.5" />
+              Add Site Detail
             </Button>
           ) : undefined
         }
@@ -579,6 +609,16 @@ export default function SiteDetailsPage() {
           )}
         </CardContent>
       </Card>
+
+      {/* Add / Edit Site Detail Sub-Window */}
+      <SiteDetailFormDialog
+        open={showSiteDialog}
+        onOpenChange={(open) => {
+          setShowSiteDialog(open);
+          if (!open) setEditingSiteDetail(null);
+        }}
+        editingSiteDetail={editingSiteDetail}
+      />
 
       {/* Confirmation Dialog */}
       <AlertDialog open={showBatchDeleteConfirm} onOpenChange={setShowBatchDeleteConfirm}>

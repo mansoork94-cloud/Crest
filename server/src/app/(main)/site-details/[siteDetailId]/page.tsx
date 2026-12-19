@@ -34,6 +34,7 @@ import SiteAttachments from '@/components/site-details/site-attachments';
 import { AddNvrDialog } from '@/components/site-details/add-nvr-dialog';
 import { AddCameraDialog } from '@/components/site-details/add-camera-dialog';
 import { AddOtherDeviceDialog } from '@/components/site-details/add-other-device-dialog';
+import { SiteDetailFormDialog } from '@/components/site-details/site-detail-form-dialog';
 import { PageHeroBanner, MatrixKpiCard, MatrixKpiGrid } from '@/components/layout/page-hero-banner';
 
 const SITE_DETAILS_LAST_TAB_KEY = 'siteDetailsLastTab';
@@ -57,6 +58,7 @@ function SiteDetailContent() {
     const [selectedOtherDeviceIds, setSelectedOtherDeviceIds] = useState<string[]>([]);
     const [showOtherDeviceBatchDeleteConfirm, setShowOtherDeviceBatchDeleteConfirm] = useState(false);
     const [activeTab, setActiveTab] = useState('nvrs');
+    const [showEditSiteDialog, setShowEditSiteDialog] = useState(false);
 
     // Firestore data fetching
     const siteDetailRef = useMemoFirebase(() => doc(firestore, 'siteDetails', siteDetailId), [firestore, siteDetailId]);
@@ -619,11 +621,13 @@ function SiteDetailContent() {
                             <ArrowLeft className="h-3.5 w-3.5" />
                             Back
                         </Button>
-                        <Button asChild className="bg-white text-[#1d442d] hover:bg-emerald-50 rounded-xl h-9 px-4 text-xs font-bold shadow-xs transition-all">
-                            <Link href={`/site-details/${siteDetail.id}/edit`}>
-                                {isVerified ? <Lock className="mr-1.5 h-3.5 w-3.5 text-rose-600" /> : <Edit className="mr-1.5 h-3.5 w-3.5" />}
-                                {isVerified ? "View Locked Site" : "Edit Site Meta"}
-                            </Link>
+                        <Button
+                            type="button"
+                            onClick={() => setShowEditSiteDialog(true)}
+                            className="bg-white text-[#1d442d] hover:bg-emerald-50 rounded-xl h-9 px-4 text-xs font-bold shadow-xs transition-all"
+                        >
+                            {isVerified ? <Lock className="mr-1.5 h-3.5 w-3.5 text-rose-600" /> : <Edit className="mr-1.5 h-3.5 w-3.5" />}
+                            {isVerified ? "View Locked Site" : "Edit Site Meta"}
                         </Button>
                     </>
                 }
@@ -1299,6 +1303,12 @@ function SiteDetailContent() {
                 mode={addDeviceMode || 'other'}
                 editingDevice={editingDevice}
                 readOnly={isVerified}
+            />
+
+            <SiteDetailFormDialog
+                open={showEditSiteDialog}
+                onOpenChange={setShowEditSiteDialog}
+                editingSiteDetail={siteDetail}
             />
         </div>
     );

@@ -2420,7 +2420,7 @@ export class DataService {
         const items = await db.generalTool.findMany({ orderBy: { createdAt: 'desc' } });
         return items.map(item => ({ ...item, history: this.parseJsonIfNeeded(item.history, []) }));
       }
-      if (lower === 'tasktemplates' || lower === 'task-templates') return await db.taskTemplate.findMany();
+      if (lower === 'tasktemplates' || lower === 'task-templates') return await db.taskTemplate.findMany({ orderBy: { createdAt: 'asc' } });
       if (lower === 'workscopetemplates' || lower === 'work-scope-templates') return await db.workScopeTemplate.findMany();
       if (lower === 'handovers' || lower === 'handover' || lower === 'projecthandovers' || lower === 'project-handovers') return await db.projectHandover.findMany({ orderBy: { requestedAt: 'desc' } });
       if (lower === 'ppmreports' || lower === 'ppm-reports' || lower === 'ppmreport') {
