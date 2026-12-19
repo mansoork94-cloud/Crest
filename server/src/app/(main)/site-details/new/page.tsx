@@ -97,6 +97,16 @@ export default function NewSiteDetailPage() {
 
   const { projects, isLoading: isProjectsLoading } = useProjects();
 
+  const projectClients = useMemo(() => {
+    if (!clients || !projects) return [];
+    const projectClientIds = new Set(
+      projects.map((p) => p.clientId).filter((id): id is string => Boolean(id))
+    );
+    return clients
+      .filter((c) => projectClientIds.has(c.id))
+      .sort((a, b) => (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base' }));
+  }, [clients, projects]);
+
   const form = useForm<z.infer<typeof siteDetailSchema>>({
     resolver: zodResolver(siteDetailSchema),
     defaultValues: {
@@ -411,21 +421,21 @@ export default function NewSiteDetailPage() {
                                   className={cn("w-full justify-between h-9 text-xs rounded-lg border-gray-200 bg-white font-normal", !field.value && "text-muted-foreground")}
                                 >
                                   {field.value
-                                    ? clients?.find(client => client.id === field.value)?.name
-                                    : "Select a client"}
+                                    ? projectClients.find(client => client.id === field.value)?.name || clients?.find(client => client.id === field.value)?.name
+                                    : "Select a project client"}
                                   <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 opacity-50" />
                                 </Button>
                               </FormControl>
                             </PopoverTrigger>
                             <PopoverContent className="w-[--radix-popover-trigger-width] p-0 text-xs rounded-xl">
                               <Command>
-                                <CommandInput placeholder="Search clients..." className="text-xs" />
+                                <CommandInput placeholder="Search project clients..." className="text-xs" />
                                 <CommandList>
-                                  <CommandEmpty className="text-xs py-2 text-center text-gray-500">No client found.</CommandEmpty>
+                                  <CommandEmpty className="text-xs py-2 text-center text-gray-500">No project client found.</CommandEmpty>
                                   <CommandGroup>
-                                    {clients?.map(client => (
+                                    {projectClients.map(client => (
                                       <CommandItem
-                                        value={client.name}
+                                        value={`${client.name} ${client.companyName || ''} ${client.id}`}
                                         key={client.id}
                                         className="text-xs cursor-pointer"
                                         onSelect={() => {

@@ -43,12 +43,11 @@ export async function POST(request: Request) {
 
     publishRealtimeEvent('users', user.id, 'create');
 
-    // Notify all active Admins & Managers (in-app + FCM push) so they can review & approve the new account
+    // Notify all active users who have "New User Sign-Up Alerts" enabled (Admin & Manager by default)
     try {
-      const adminsAndManagers = await db.user.findMany({
+      const activeUsers = await db.user.findMany({
         where: {
           status: 'active',
-          role: { in: ['admin', 'administrator', 'manager'] },
         },
         select: {
           id: true,
@@ -63,8 +62,17 @@ export async function POST(request: Request) {
       const url = '/users';
 
       let notifiedAny = false;
-      for (const recipient of adminsAndManagers) {
-        if (!shouldSendNotificationToUser(recipient.dashboardSettings, 'loginAlerts', recipient.role)) {
+      for (const recipient of activeUsers) {
+        if (recipient.id === user.id) continue;
+        if (
+          !shouldSendNotificationToUser(
+            recipient.dashboardSettings,
+            title,
+            url,
+            'newUserSignups',
+            recipient.role
+          )
+        ) {
           continue;
         }
         try {

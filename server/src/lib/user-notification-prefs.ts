@@ -1,6 +1,7 @@
 export interface UserNotificationPreferences {
   enabled: boolean;
   loginAlerts: boolean;
+  newUserSignups: boolean;
   moduleUpdates: boolean;
   assignedWork: boolean;
   attendanceAndOt: boolean;
@@ -12,6 +13,7 @@ export type NotificationCategory = keyof Omit<UserNotificationPreferences, 'enab
 export const DEFAULT_USER_NOTIFICATION_PREFS: UserNotificationPreferences = {
   enabled: true,
   loginAlerts: true,
+  newUserSignups: true,
   moduleUpdates: true,
   assignedWork: true,
   attendanceAndOt: true,
@@ -44,6 +46,7 @@ export function getDefaultNotificationPreferencesForRole(
   return {
     enabled: true,
     loginAlerts: isPriv,
+    newUserSignups: isPriv,
     moduleUpdates: isPriv,
     assignedWork: true,
     attendanceAndOt: true,
@@ -62,6 +65,7 @@ export function getUserNotificationPreferences(
   return {
     enabled: boolOrDefault(rawPrefs.enabled, defaults.enabled),
     loginAlerts: boolOrDefault(rawPrefs.loginAlerts, defaults.loginAlerts),
+    newUserSignups: boolOrDefault(rawPrefs.newUserSignups, defaults.newUserSignups),
     moduleUpdates: boolOrDefault(rawPrefs.moduleUpdates, defaults.moduleUpdates),
     assignedWork: boolOrDefault(rawPrefs.assignedWork, defaults.assignedWork),
     attendanceAndOt: boolOrDefault(rawPrefs.attendanceAndOt, defaults.attendanceAndOt),
@@ -82,6 +86,8 @@ export function mergeUserNotificationPreferencesIntoDashboardSettings(
   const next: UserNotificationPreferences = {
     enabled: typeof prefs.enabled === 'boolean' ? prefs.enabled : current.enabled,
     loginAlerts: typeof prefs.loginAlerts === 'boolean' ? prefs.loginAlerts : current.loginAlerts,
+    newUserSignups:
+      typeof prefs.newUserSignups === 'boolean' ? prefs.newUserSignups : current.newUserSignups,
     moduleUpdates: typeof prefs.moduleUpdates === 'boolean' ? prefs.moduleUpdates : current.moduleUpdates,
     assignedWork: typeof prefs.assignedWork === 'boolean' ? prefs.assignedWork : current.assignedWork,
     attendanceAndOt:
@@ -106,6 +112,9 @@ export function inferNotificationCategory(
 
   if (t.startsWith('user login:')) {
     return 'loginAlerts';
+  }
+  if (t.includes('sign-up') || t.includes('signup')) {
+    return 'newUserSignups';
   }
   if (
     u.includes('/attendance') ||

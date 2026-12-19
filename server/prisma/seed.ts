@@ -1,7 +1,25 @@
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 
-const prisma = new PrismaClient();
+function getSeedDatabaseUrl(): string | undefined {
+  const raw = process.env.DATABASE_URL?.trim().replace(/^['"]+|['"]+$/g, '').trim();
+  if (!raw) return undefined;
+  if (raw.startsWith('mysql://') || raw.startsWith('mysqls://')) {
+    try {
+      const parsed = new URL(raw);
+      if (!parsed.searchParams.has('connection_limit')) parsed.searchParams.set('connection_limit', '3');
+      if (!parsed.searchParams.has('pool_timeout')) parsed.searchParams.set('pool_timeout', '30');
+      if (!parsed.searchParams.has('connect_timeout')) parsed.searchParams.set('connect_timeout', '10');
+      return parsed.toString();
+    } catch {
+      return raw;
+    }
+  }
+  return raw;
+}
+
+const seedDbUrl = getSeedDatabaseUrl();
+const prisma = new PrismaClient(seedDbUrl ? { datasources: { db: { url: seedDbUrl } } } : undefined);
 
 async function main() {
   const salt = await bcrypt.genSalt(10);

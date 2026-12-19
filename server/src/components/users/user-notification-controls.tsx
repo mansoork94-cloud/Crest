@@ -20,7 +20,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { BellRing, BellOff, Save, Loader2, ShieldAlert, Briefcase, Clock, Megaphone, UserCheck } from 'lucide-react';
+import { BellRing, BellOff, Save, Loader2, ShieldAlert, Briefcase, Clock, Megaphone, UserCheck, UserPlus } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface UserNotificationSwitchesProps {
@@ -58,6 +58,12 @@ const CATEGORY_ITEMS: Array<{
     label: 'User Login Alerts',
     description: 'Real-time alerts when staff sign in on PC or mobile devices (Admin/Manager).',
     icon: ShieldAlert,
+  },
+  {
+    key: 'newUserSignups',
+    label: 'New User Sign-Up Alerts',
+    description: 'Instant alerts when a new user registers and is pending account approval (Admin/Manager by default).',
+    icon: UserPlus,
   },
   {
     key: 'announcementsAndPoints',

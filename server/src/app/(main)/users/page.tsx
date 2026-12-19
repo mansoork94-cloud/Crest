@@ -43,7 +43,10 @@ import {
   Monitor,
   Globe,
   Mail,
-  BellRing
+  BellRing,
+  ArrowUp,
+  ArrowDown,
+  ArrowUpDown
 } from 'lucide-react';
 import { UserNotificationDialog } from '@/components/users/user-notification-controls';
 import { Badge } from '@/components/ui/badge';
@@ -190,6 +193,30 @@ export default function UsersPage() {
     lastLogin: true,
   });
 
+  type UserSortKey = 'staffId' | 'name' | 'phoneNumber' | 'role' | 'dutyStatus' | 'status' | 'lastLogin';
+  const [sortConfig, setSortConfig] = useState<{ key: UserSortKey; direction: 'asc' | 'desc' }>({
+    key: 'staffId',
+    direction: 'asc',
+  });
+
+  const requestSort = (key: UserSortKey) => {
+    setSortConfig((prev) => {
+      if (prev.key === key) {
+        return { key, direction: prev.direction === 'asc' ? 'desc' : 'asc' };
+      }
+      return { key, direction: key === 'lastLogin' ? 'desc' : 'asc' };
+    });
+  };
+
+  const renderSortIcon = (key: UserSortKey) => {
+    if (sortConfig.key !== key) {
+      return <ArrowUpDown className="ml-1 h-3 w-3 opacity-45 shrink-0" />;
+    }
+    return sortConfig.direction === 'asc'
+      ? <ArrowUp className="ml-1 h-3 w-3 text-[#1d442d] shrink-0" />
+      : <ArrowDown className="ml-1 h-3 w-3 text-[#1d442d] shrink-0" />;
+  };
+
   const usersCollection = useMemoFirebase(() => {
     if (!firestore) return null;
     return collection(firestore, 'users');
@@ -231,18 +258,83 @@ export default function UsersPage() {
       }
     });
 
+    const getUserName = (u: UserProfile) =>
+      (u.displayName || `${u.firstName || ''} ${u.lastName || ''}`.trim() || u.email || '').toLowerCase();
+
+    const getRoleLabel = (role?: string) => {
+      if (!role) return 'unassigned';
+      if (role === 'hr') return 'hr';
+      if (role === 'office-staff') return 'office staff';
+      if (role === 'project staff') return 'project staff';
+      return role.toLowerCase();
+    };
+
+    const getDutyLabel = (u: UserProfile) => {
+      if (u.jobType === 'Resigned' || u.jobType === 'Terminated') return 'n/a';
+      return u.dutyStatus === 'on-vacation' ? 'vacation' : 'on duty';
+    };
+
+    const getLastLoginMs = (u: UserProfile) => {
+      const uid = (u as any).id || u.uid;
+      const latestDev = latestDevicesByUser[uid];
+      const raw = latestDev?.loginAt || latestDev?.loggedInAt || u.lastLoginAt;
+      if (!raw) return 0;
+      const ts = new Date(raw).getTime();
+      return Number.isNaN(ts) ? 0 : ts;
+    };
+
     const sortAndFilterUsers = (userList: UserProfile[]) => {
+      const dir = sortConfig.direction === 'asc' ? 1 : -1;
       const sorted = [...userList].sort((a, b) => {
-        const aId = (a.staffId || '').trim();
-        const bId = (b.staffId || '').trim();
-        if (aId && !bId) return -1;
-        if (!aId && bId) return 1;
-        if (aId && bId) {
-          return aId.localeCompare(bId, undefined, { numeric: true, sensitivity: 'base' });
+        let cmp = 0;
+        switch (sortConfig.key) {
+          case 'staffId': {
+            const aId = (a.staffId || '').trim();
+            const bId = (b.staffId || '').trim();
+            if (aId && !bId) return -1;
+            if (!aId && bId) return 1;
+            if (aId && bId) {
+              cmp = aId.localeCompare(bId, undefined, { numeric: true, sensitivity: 'base' });
+            }
+            break;
+          }
+          case 'name': {
+            cmp = getUserName(a).localeCompare(getUserName(b), undefined, { sensitivity: 'base' });
+            break;
+          }
+          case 'phoneNumber': {
+            const aPhone = (a.phoneNumber || '').trim();
+            const bPhone = (b.phoneNumber || '').trim();
+            if (aPhone && !bPhone) return -1;
+            if (!aPhone && bPhone) return 1;
+            cmp = aPhone.localeCompare(bPhone, undefined, { numeric: true, sensitivity: 'base' });
+            break;
+          }
+          case 'role': {
+            cmp = getRoleLabel(a.role).localeCompare(getRoleLabel(b.role), undefined, { sensitivity: 'base' });
+            break;
+          }
+          case 'dutyStatus': {
+            cmp = getDutyLabel(a).localeCompare(getDutyLabel(b), undefined, { sensitivity: 'base' });
+            break;
+          }
+          case 'status': {
+            const aStatus = (a.status || 'active').toLowerCase();
+            const bStatus = (b.status || 'active').toLowerCase();
+            cmp = aStatus.localeCompare(bStatus, undefined, { sensitivity: 'base' });
+            break;
+          }
+          case 'lastLogin': {
+            const aMs = getLastLoginMs(a);
+            const bMs = getLastLoginMs(b);
+            if (aMs > 0 && bMs === 0) return -1;
+            if (aMs === 0 && bMs > 0) return 1;
+            cmp = aMs - bMs;
+            break;
+          }
         }
-        const aName = (a.displayName || a.email || '').toLowerCase();
-        const bName = (b.displayName || b.email || '').toLowerCase();
-        return aName.localeCompare(bName);
+        if (cmp !== 0) return cmp * dir;
+        return getUserName(a).localeCompare(getUserName(b), undefined, { sensitivity: 'base' });
       });
 
       if (!searchTerm) {
@@ -269,7 +361,7 @@ export default function UsersPage() {
       vacationUsers: sortAndFilterUsers(vacation),
       inactiveUsers: sortAndFilterUsers(inactive),
     };
-  }, [users, searchTerm]);
+  }, [users, searchTerm, sortConfig, latestDevicesByUser]);
 
   const isLoading = isAuthLoading || isUsersLoading;
 
@@ -671,13 +763,58 @@ export default function UsersPage() {
               className="border-gray-300 data-[state=checked]:bg-[#52ab76] data-[state=checked]:border-[#52ab76]"
             />
           </TableHead>
-          <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 w-28">Staff ID</TableHead>
-          <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">User Profile</TableHead>
-          {columnVisibility.phoneNumber && <TableHead className="hidden md:table-cell text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Phone Number</TableHead>}
-          {columnVisibility.role && <TableHead className="hidden md:table-cell text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Role</TableHead>}
-          {columnVisibility.dutyStatus && (activeTab !== 'client' && activeTab !== 'inactive') && <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Duty Status</TableHead>}
-          {columnVisibility.status && <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Account Status</TableHead>}
-          {columnVisibility.lastLogin && <TableHead className="hidden sm:table-cell text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Last Login &amp; Device</TableHead>}
+          <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 w-28">
+            <button type="button" onClick={() => requestSort('staffId')} className="inline-flex items-center whitespace-nowrap hover:text-[#1d442d] transition-colors cursor-pointer select-none">
+              Staff ID
+              {renderSortIcon('staffId')}
+            </button>
+          </TableHead>
+          <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">
+            <button type="button" onClick={() => requestSort('name')} className="inline-flex items-center whitespace-nowrap hover:text-[#1d442d] transition-colors cursor-pointer select-none">
+              User Profile
+              {renderSortIcon('name')}
+            </button>
+          </TableHead>
+          {columnVisibility.phoneNumber && (
+            <TableHead className="hidden md:table-cell text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">
+              <button type="button" onClick={() => requestSort('phoneNumber')} className="inline-flex items-center whitespace-nowrap hover:text-[#1d442d] transition-colors cursor-pointer select-none">
+                Phone Number
+                {renderSortIcon('phoneNumber')}
+              </button>
+            </TableHead>
+          )}
+          {columnVisibility.role && (
+            <TableHead className="hidden md:table-cell text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">
+              <button type="button" onClick={() => requestSort('role')} className="inline-flex items-center whitespace-nowrap hover:text-[#1d442d] transition-colors cursor-pointer select-none">
+                Role
+                {renderSortIcon('role')}
+              </button>
+            </TableHead>
+          )}
+          {columnVisibility.dutyStatus && (activeTab !== 'client' && activeTab !== 'inactive') && (
+            <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">
+              <button type="button" onClick={() => requestSort('dutyStatus')} className="inline-flex items-center whitespace-nowrap hover:text-[#1d442d] transition-colors cursor-pointer select-none">
+                Duty Status
+                {renderSortIcon('dutyStatus')}
+              </button>
+            </TableHead>
+          )}
+          {columnVisibility.status && (
+            <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">
+              <button type="button" onClick={() => requestSort('status')} className="inline-flex items-center whitespace-nowrap hover:text-[#1d442d] transition-colors cursor-pointer select-none">
+                Account Status
+                {renderSortIcon('status')}
+              </button>
+            </TableHead>
+          )}
+          {columnVisibility.lastLogin && (
+            <TableHead className="hidden sm:table-cell text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">
+              <button type="button" onClick={() => requestSort('lastLogin')} className="inline-flex items-center whitespace-nowrap hover:text-[#1d442d] transition-colors cursor-pointer select-none">
+                Last Login &amp; Device
+                {renderSortIcon('lastLogin')}
+              </button>
+            </TableHead>
+          )}
           <TableHead className="pr-6 text-right text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Actions</TableHead>
         </TableRow>
       </TableHeader>
