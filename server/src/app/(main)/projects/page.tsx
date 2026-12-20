@@ -10,6 +10,7 @@ import {
   Columns, 
   ArrowUp, 
   ArrowDown, 
+  ArrowUpDown,
   FolderKanban, 
   CheckCircle2, 
   FileCheck,
@@ -19,7 +20,8 @@ import {
   ListTodo,
   Sparkles,
   Clock,
-  ChevronRight
+  ChevronRight,
+  Crown
 } from 'lucide-react';
 import { useProjects } from '@/context/projects-context';
 import Link from 'next/link';
@@ -69,13 +71,24 @@ export default function ProjectsPage() {
   const firestore = useFirestore();
   const router = useRouter();
 
-  type SortableKey = keyof Project;
+  type SortableKey =
+    | 'name'
+    | 'projectLead'
+    | 'members'
+    | 'category'
+    | 'clientName'
+    | 'createdAt'
+    | 'startDate'
+    | 'workScopes'
+    | 'tasks'
+    | 'progress';
   const [sortConfig, setSortConfig] = useState<{ key: SortableKey; direction: 'ascending' | 'descending' } | null>({
     key: 'createdAt',
     direction: 'descending'
   });
 
   const [columnVisibility, setColumnVisibility] = useState({
+    projectLead: true,
     members: true,
     category: true,
     client: true,
@@ -87,7 +100,10 @@ export default function ProjectsPage() {
 
   useEffect(() => {
     if (profile?.dashboardSettings?.projectColumns) {
-      setColumnVisibility(profile.dashboardSettings.projectColumns);
+      setColumnVisibility((prev) => ({
+        ...prev,
+        ...(profile.dashboardSettings?.projectColumns || {}),
+      }));
     }
   }, [profile]);
 
@@ -179,8 +195,89 @@ export default function ProjectsPage() {
   };
 
   const getSortIndicator = (key: SortableKey) => {
-    if (!sortConfig || sortConfig.key !== key) return null;
-    return sortConfig.direction === 'ascending' ? <ArrowUp className="ml-1 h-3 w-3 text-[#2e5b3e]" /> : <ArrowDown className="ml-1 h-3 w-3 text-[#2e5b3e]" />;
+    if (!sortConfig || sortConfig.key !== key) {
+      return <ArrowUpDown className="ml-1 h-3 w-3 opacity-45 shrink-0" />;
+    }
+    return sortConfig.direction === 'ascending'
+      ? <ArrowUp className="ml-1 h-3 w-3 text-[#2e5b3e] shrink-0" />
+      : <ArrowDown className="ml-1 h-3 w-3 text-[#2e5b3e] shrink-0" />;
+  };
+
+  const getProjectLeadName = (project: Project): string => {
+    const membersList = Array.isArray(project.members) ? project.members : [];
+    const leadMember = membersList.find((m) => String(m?.role || '').toLowerCase() === 'lead');
+    if (!leadMember) return '';
+    const userProfile = allUsers?.find(
+      (u) => u.uid === leadMember.uid || (u as any)?.id === leadMember.uid || u.email === leadMember.email
+    );
+    return leadMember.displayName || userProfile?.displayName || leadMember.email || '';
+  };
+
+  const getTechMembersLabel = (project: Project): string => {
+    const membersList = Array.isArray(project.members) ? project.members : [];
+    const techMembers = membersList.filter((m) => {
+      const userProfile = allUsers?.find(
+        (u) => u.uid === m?.uid || (u as any)?.id === m?.uid || u?.email === m?.email
+      );
+      const roleLower = (userProfile?.role || '').toLowerCase();
+      const nameLower = (m?.displayName || userProfile?.displayName || '').toLowerCase();
+      const emailLower = (m?.email || userProfile?.email || '').toLowerCase();
+      if (
+        roleLower === 'admin' ||
+        roleLower === 'administrator' ||
+        nameLower.includes('admin') ||
+        emailLower.includes('admin')
+      ) {
+        return false;
+      }
+      return roleLower !== 'client';
+    });
+    return techMembers.map((m) => m?.displayName || m?.email).filter(Boolean).join(', ');
+  };
+
+  const getProjectMetrics = (project: Project) => {
+    let completionPercentage = 0;
+    let totalTasksCount = 0;
+    let totalScopesCount = 0;
+
+    if (!project.allowMultipleSites) {
+      const workScopes = getSafeWorkScopes(project.workScopes);
+      const allTasks = workScopes.flatMap((ws) => (ws && Array.isArray(ws.tasks) ? ws.tasks : []));
+      totalTasksCount = allTasks.length;
+      totalScopesCount = workScopes.length;
+
+      if (allTasks.length > 0) {
+        const totalQty = allTasks.reduce((acc, t) => acc + (t?.quantity || 0), 0);
+        const doneQty = allTasks.reduce((acc, t) => acc + (t?.quantityDone || 0), 0);
+        if (totalQty > 0) {
+          completionPercentage = Math.min(100, (doneQty / totalQty) * 100);
+        } else {
+          const doneCount = allTasks.filter((t) => t?.status === 'Done').length;
+          completionPercentage = Math.min(100, (doneCount / allTasks.length) * 100);
+        }
+      }
+    } else {
+      const sites = project.projectSites || [];
+      if (sites.length > 0) {
+        let totalProjectTasks = 0;
+        let totalProjectScopes = 0;
+        const siteProgresses = sites.map((s) => {
+          const siteScopes = getSafeWorkScopes(s?.workScopes);
+          totalProjectScopes += siteScopes.length;
+          const tasks = siteScopes.flatMap((ws) => (ws && Array.isArray(ws.tasks) ? ws.tasks : []));
+          totalProjectTasks += tasks.length;
+          const totalQty = tasks.reduce((acc, t) => acc + (t?.quantity || 0), 0);
+          const doneQty = tasks.reduce((acc, t) => acc + (t?.quantityDone || 0), 0);
+          if (totalQty > 0) return Math.min(100, (doneQty / totalQty) * 100);
+          return tasks.length > 0 && tasks.every((t) => t?.status === 'Done') ? 100 : 0;
+        });
+        totalTasksCount = totalProjectTasks;
+        totalScopesCount = totalProjectScopes;
+        completionPercentage = siteProgresses.reduce((acc, val) => acc + val, 0) / sites.length;
+      }
+    }
+
+    return { completionPercentage, totalTasksCount, totalScopesCount };
   };
 
   const filteredProjects = useMemo(() => {
@@ -189,23 +286,64 @@ export default function ProjectsPage() {
     return projects.filter(project => 
         (project.name && project.name.toLowerCase().includes(lowercasedFilter)) ||
         (project.clientName && project.clientName.toLowerCase().includes(lowercasedFilter)) ||
-        (project.category && project.category.toLowerCase().includes(lowercasedFilter))
+        (project.category && project.category.toLowerCase().includes(lowercasedFilter)) ||
+        getProjectLeadName(project).toLowerCase().includes(lowercasedFilter)
     );
-  }, [projects, searchTerm]);
+  }, [projects, searchTerm, allUsers]);
 
   const sortedProjects = useMemo(() => {
-    let sortableItems = [...filteredProjects];
+    const sortableItems = [...filteredProjects];
     if (sortConfig !== null) {
+      const dir = sortConfig.direction === 'ascending' ? 1 : -1;
       sortableItems.sort((a, b) => {
-        const aValue = a[sortConfig.key] || '';
-        const bValue = b[sortConfig.key] || '';
-        if (aValue < bValue) return sortConfig.direction === 'ascending' ? -1 : 1;
-        if (aValue > bValue) return sortConfig.direction === 'ascending' ? 1 : -1;
-        return 0;
+        let cmp = 0;
+        switch (sortConfig.key) {
+          case 'projectLead': {
+            const aLead = getProjectLeadName(a);
+            const bLead = getProjectLeadName(b);
+            if (aLead && !bLead) return -1;
+            if (!aLead && bLead) return 1;
+            cmp = aLead.localeCompare(bLead, undefined, { sensitivity: 'base' });
+            break;
+          }
+          case 'members': {
+            const aTeam = getTechMembersLabel(a);
+            const bTeam = getTechMembersLabel(b);
+            if (aTeam && !bTeam) return -1;
+            if (!aTeam && bTeam) return 1;
+            cmp = aTeam.localeCompare(bTeam, undefined, { sensitivity: 'base' });
+            break;
+          }
+          case 'workScopes': {
+            cmp = getProjectMetrics(a).totalScopesCount - getProjectMetrics(b).totalScopesCount;
+            break;
+          }
+          case 'tasks': {
+            cmp = getProjectMetrics(a).totalTasksCount - getProjectMetrics(b).totalTasksCount;
+            break;
+          }
+          case 'progress': {
+            cmp = getProjectMetrics(a).completionPercentage - getProjectMetrics(b).completionPercentage;
+            break;
+          }
+          case 'createdAt':
+          case 'startDate': {
+            const aTs = a[sortConfig.key] ? new Date(String(a[sortConfig.key])).getTime() : 0;
+            const bTs = b[sortConfig.key] ? new Date(String(b[sortConfig.key])).getTime() : 0;
+            cmp = (Number.isNaN(aTs) ? 0 : aTs) - (Number.isNaN(bTs) ? 0 : bTs);
+            break;
+          }
+          default: {
+            const aVal = String((a as any)[sortConfig.key] || '');
+            const bVal = String((b as any)[sortConfig.key] || '');
+            cmp = aVal.localeCompare(bVal, undefined, { numeric: true, sensitivity: 'base' });
+          }
+        }
+        return cmp * dir;
       });
     }
     return sortableItems;
-  }, [filteredProjects, sortConfig]);
+  }, [filteredProjects, sortConfig, allUsers]);
 
   const { activeProjects, accomplishedProjects, handoverProjects } = useMemo(() => {
     const active: Project[] = [];
@@ -276,6 +414,7 @@ export default function ProjectsPage() {
 
   const renderProjectTable = (projectList: Project[]) => {
     let colSpan = 2;
+    if (isSystemManager && columnVisibility.projectLead) colSpan++;
     if (isSystemManager && columnVisibility.members) colSpan++;
     if (columnVisibility.category) colSpan++;
     if (isSystemManager && columnVisibility.client) colSpan++;
@@ -290,19 +429,33 @@ export default function ProjectsPage() {
           <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
               <TableRow className="hover:bg-transparent border-none">
               <TableHead className="py-2.5 pl-5 h-9">
-                  <Button variant="ghost" size="sm" onClick={() => requestSort('name')} className="-ml-2 hover:bg-emerald-100/50 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-7 px-2">
+                  <Button variant="ghost" size="sm" onClick={() => requestSort('name')} className="-ml-2 hover:bg-emerald-100/50 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-7 px-2 whitespace-nowrap">
                       Project Name
                       {getSortIndicator('name')}
                   </Button>
               </TableHead>
 
+              {isSystemManager && columnVisibility.projectLead && (
+                <TableHead className="py-2.5 hidden md:table-cell h-9">
+                  <Button variant="ghost" size="sm" onClick={() => requestSort('projectLead')} className="-ml-2 hover:bg-emerald-100/50 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-7 px-2 whitespace-nowrap">
+                    Project Lead
+                    {getSortIndicator('projectLead')}
+                  </Button>
+                </TableHead>
+              )}
+
               {isSystemManager && columnVisibility.members && (
-                <TableHead className="py-2.5 hidden md:table-cell text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Technical Team</TableHead>
+                <TableHead className="py-2.5 hidden md:table-cell h-9">
+                  <Button variant="ghost" size="sm" onClick={() => requestSort('members')} className="-ml-2 hover:bg-emerald-100/50 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-7 px-2 whitespace-nowrap">
+                    Technical Team
+                    {getSortIndicator('members')}
+                  </Button>
+                </TableHead>
               )}
 
               {columnVisibility.category && (
                   <TableHead className="py-2.5 hidden md:table-cell h-9">
-                      <Button variant="ghost" size="sm" onClick={() => requestSort('category')} className="-ml-2 hover:bg-emerald-100/50 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-7 px-2">
+                      <Button variant="ghost" size="sm" onClick={() => requestSort('category')} className="-ml-2 hover:bg-emerald-100/50 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-7 px-2 whitespace-nowrap">
                           Category
                           {getSortIndicator('category')}
                       </Button>
@@ -311,7 +464,7 @@ export default function ProjectsPage() {
 
               {isSystemManager && columnVisibility.client && (
                   <TableHead className="py-2.5 h-9">
-                      <Button variant="ghost" size="sm" onClick={() => requestSort('clientName')} className="-ml-2 hover:bg-emerald-100/50 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-7 px-2">
+                      <Button variant="ghost" size="sm" onClick={() => requestSort('clientName')} className="-ml-2 hover:bg-emerald-100/50 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-7 px-2 whitespace-nowrap">
                           Client
                           {getSortIndicator('clientName')}
                       </Button>
@@ -320,7 +473,7 @@ export default function ProjectsPage() {
 
               {isSystemManager && columnVisibility.createdAt && (
                   <TableHead className="py-2.5 hidden md:table-cell h-9">
-                      <Button variant="ghost" size="sm" onClick={() => requestSort('createdAt')} className="-ml-2 hover:bg-emerald-100/50 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-7 px-2">
+                      <Button variant="ghost" size="sm" onClick={() => requestSort('createdAt')} className="-ml-2 hover:bg-emerald-100/50 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-7 px-2 whitespace-nowrap">
                           Created At
                           {getSortIndicator('createdAt')}
                       </Button>
@@ -329,7 +482,7 @@ export default function ProjectsPage() {
 
               {isSystemManager && columnVisibility.startDate && (
                   <TableHead className="py-2.5 hidden md:table-cell h-9">
-                      <Button variant="ghost" size="sm" onClick={() => requestSort('startDate')} className="-ml-2 hover:bg-emerald-100/50 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-7 px-2">
+                      <Button variant="ghost" size="sm" onClick={() => requestSort('startDate')} className="-ml-2 hover:bg-emerald-100/50 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-7 px-2 whitespace-nowrap">
                           Start Date
                           {getSortIndicator('startDate')}
                       </Button>
@@ -337,14 +490,29 @@ export default function ProjectsPage() {
               )}
 
               {isSystemManager && columnVisibility.workScopes && (
-                <TableHead className="py-2.5 hidden lg:table-cell text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Work Scopes</TableHead>
+                <TableHead className="py-2.5 hidden lg:table-cell h-9">
+                  <Button variant="ghost" size="sm" onClick={() => requestSort('workScopes')} className="-ml-2 hover:bg-emerald-100/50 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-7 px-2 whitespace-nowrap">
+                    Work Scopes
+                    {getSortIndicator('workScopes')}
+                  </Button>
+                </TableHead>
               )}
 
               {isSystemManager && columnVisibility.tasks && (
-                <TableHead className="py-2.5 hidden lg:table-cell text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">Tasks</TableHead>
+                <TableHead className="py-2.5 hidden lg:table-cell h-9">
+                  <Button variant="ghost" size="sm" onClick={() => requestSort('tasks')} className="-ml-2 hover:bg-emerald-100/50 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-7 px-2 whitespace-nowrap">
+                    Tasks
+                    {getSortIndicator('tasks')}
+                  </Button>
+                </TableHead>
               )}
 
-              <TableHead className="py-2.5 pr-5 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider text-right h-9">Overall Progress</TableHead>
+              <TableHead className="py-2.5 pr-5 text-right h-9">
+                <Button variant="ghost" size="sm" onClick={() => requestSort('progress')} className="-mr-2 hover:bg-emerald-100/50 text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-7 px-2 whitespace-nowrap ml-auto">
+                  Overall Progress
+                  {getSortIndicator('progress')}
+                </Button>
+              </TableHead>
               </TableRow>
           </TableHeader>
 
@@ -443,6 +611,22 @@ export default function ProjectsPage() {
                                 </div>
                               </div>
                           </TableCell>
+
+                          {isSystemManager && columnVisibility.projectLead && (() => {
+                            const leadName = getProjectLeadName(project);
+                            return (
+                              <TableCell className="py-3 hidden md:table-cell text-xs">
+                                {leadName ? (
+                                  <span className="inline-flex items-center gap-1.5 font-semibold text-[#1d442d] bg-[#edf6f0] border border-emerald-200/70 px-2.5 py-0.5 rounded-full whitespace-nowrap">
+                                    <Crown className="h-3 w-3 text-amber-500 shrink-0" />
+                                    <span className="truncate max-w-[140px]">{leadName}</span>
+                                  </span>
+                                ) : (
+                                  <span className="italic text-gray-400 text-xs">Unassigned</span>
+                                )}
+                              </TableCell>
+                            );
+                          })()}
 
                           {isSystemManager && columnVisibility.members && (
                             <TableCell className="py-3 text-xs text-gray-700 max-w-xs truncate hidden md:table-cell font-medium">

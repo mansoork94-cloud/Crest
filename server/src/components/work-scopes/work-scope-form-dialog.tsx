@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -38,15 +38,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from '@/components/ui/command';
 import {
   Select,
   SelectContent,
@@ -64,6 +55,7 @@ import {
   Loader2,
   Plus,
   PlusCircle,
+  Search,
   Trash2,
   X,
 } from 'lucide-react';
@@ -145,12 +137,33 @@ function SortableTaskRow({
   setOpenTaskPopovers,
   handleTaskTemplateSelect,
 }: SortableRowProps) {
+  const [taskSearch, setTaskSearch] = useState('');
+  const rowDropdownRef = useRef<HTMLDivElement>(null);
+  const isOpen = Boolean(openTaskPopovers[index]);
+
+  const filteredTemplates = useMemo(() => {
+    const q = taskSearch.trim().toLowerCase();
+    if (!q) return taskTemplates || [];
+    return (taskTemplates || []).filter((t) => (t.name || '').toLowerCase().includes(q));
+  }, [taskTemplates, taskSearch]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (rowDropdownRef.current && !rowDropdownRef.current.contains(e.target as Node)) {
+        setOpenTaskPopovers((prev) => ({ ...prev, [index]: false }));
+      }
+    };
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
+  }, [isOpen, index, setOpenTaskPopovers]);
+
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
 
   const style = {
     transform: CSS.Transform.toString(transform),
     transition,
-    zIndex: isDragging ? 20 : 0,
+    zIndex: isDragging ? 20 : isOpen ? 30 : 0,
     position: 'relative' as const,
   };
 
@@ -178,55 +191,69 @@ function SortableTaskRow({
           name={`tasks.${index}.name`}
           render={({ field: taskField }) => (
             <FormItem>
-              <Popover
-                open={openTaskPopovers[index]}
-                onOpenChange={(open) => setOpenTaskPopovers((prev) => ({ ...prev, [index]: open }))}
-              >
-                <PopoverTrigger asChild>
-                  <FormControl>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      role="combobox"
-                      className={cn(
-                        'w-full justify-between h-8 text-xs font-medium rounded-lg bg-white border-emerald-200/80',
-                        !taskField.value && 'text-muted-foreground'
-                      )}
-                    >
-                      <span className="truncate">{taskField.value || 'Select task...'}</span>
-                      <ChevronsUpDown className="ml-1.5 h-3.5 w-3.5 shrink-0 opacity-50" />
-                    </Button>
-                  </FormControl>
-                </PopoverTrigger>
-                <PopoverContent className="w-[240px] p-0 rounded-xl" align="start">
-                  <Command>
-                    <CommandInput placeholder="Search task name..." className="text-xs" />
-                    <CommandList>
-                      <CommandEmpty className="p-2 text-xs text-center text-muted-foreground">
-                        No task template found.
-                      </CommandEmpty>
-                      <CommandGroup heading="Templates">
-                        {taskTemplates?.map((template) => (
-                          <CommandItem
+              <div ref={rowDropdownRef} className="relative">
+                <FormControl>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    role="combobox"
+                    onClick={() => {
+                      setTaskSearch('');
+                      setOpenTaskPopovers((prev) => ({ ...prev, [index]: !prev[index] }));
+                    }}
+                    className={cn(
+                      'w-full justify-between h-8 text-xs font-medium rounded-lg bg-white border-emerald-200/80',
+                      !taskField.value && 'text-muted-foreground'
+                    )}
+                  >
+                    <span className="truncate">{taskField.value || 'Select task...'}</span>
+                    <ChevronsUpDown className="ml-1.5 h-3.5 w-3.5 shrink-0 opacity-50" />
+                  </Button>
+                </FormControl>
+
+                {isOpen && (
+                  <div className="absolute left-0 top-full mt-1 z-50 w-[260px] rounded-xl border border-emerald-200 bg-white shadow-xl overflow-hidden">
+                    <div className="flex items-center border-b border-gray-100 px-2.5 py-1.5 bg-[#f8fbf9]">
+                      <Search className="mr-2 h-3.5 w-3.5 text-gray-400 shrink-0" />
+                      <input
+                        type="text"
+                        autoFocus
+                        value={taskSearch}
+                        onChange={(e) => setTaskSearch(e.target.value)}
+                        placeholder="Search task name..."
+                        className="w-full bg-transparent text-xs outline-none placeholder:text-gray-400"
+                      />
+                    </div>
+                    <div className="max-h-52 overflow-y-auto p-1 space-y-0.5">
+                      {filteredTemplates.length === 0 ? (
+                        <div className="py-3 text-center text-xs text-gray-400">
+                          No task template found.
+                        </div>
+                      ) : (
+                        filteredTemplates.map((template) => (
+                          <button
                             key={template.id}
-                            value={template.name}
-                            onSelect={() => handleTaskTemplateSelect(index, template)}
-                            className="text-xs rounded-lg gap-2"
+                            type="button"
+                            onClick={() => handleTaskTemplateSelect(index, template)}
+                            className={cn(
+                              'w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-left text-xs transition-colors hover:bg-emerald-100 hover:text-[#1d442d]',
+                              template.name === taskField.value && 'bg-emerald-50 font-semibold text-[#1d442d]'
+                            )}
                           >
                             <Check
                               className={cn(
-                                'h-3.5 w-3.5 text-[#52ab76]',
+                                'h-3.5 w-3.5 text-[#52ab76] shrink-0',
                                 template.name === taskField.value ? 'opacity-100' : 'opacity-0'
                               )}
                             />
-                            <span>{template.name}</span>
-                          </CommandItem>
-                        ))}
-                      </CommandGroup>
-                    </CommandList>
-                  </Command>
-                </PopoverContent>
-              </Popover>
+                            <span className="truncate">{template.name}</span>
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
               <FormMessage className="text-[10px]" />
             </FormItem>
           )}
@@ -351,6 +378,8 @@ export function WorkScopeFormDialog({
   const isEditMode = Boolean(editingWorkScope);
 
   const [openScopePopover, setOpenScopePopover] = useState(false);
+  const [scopeSearch, setScopeSearch] = useState('');
+  const scopeDropdownRef = useRef<HTMLDivElement>(null);
   const [openTaskPopovers, setOpenTaskPopovers] = useState<Record<number, boolean>>({});
   const [bulkDueDate, setBulkDueDate] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -422,6 +451,26 @@ export function WorkScopeFormDialog({
   }, [open, editingWorkScope, form]);
 
   const workScopeName = form.watch('name');
+
+  const filteredScopeTemplates = useMemo(() => {
+    const list = [...(workScopeTemplates || [])].sort((a, b) =>
+      (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base' })
+    );
+    const q = scopeSearch.trim().toLowerCase();
+    if (!q) return list;
+    return list.filter((t) => (t.name || '').toLowerCase().includes(q));
+  }, [workScopeTemplates, scopeSearch]);
+
+  useEffect(() => {
+    if (!openScopePopover) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (scopeDropdownRef.current && !scopeDropdownRef.current.contains(e.target as Node)) {
+        setOpenScopePopover(false);
+      }
+    };
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
+  }, [openScopePopover]);
 
   const filteredTaskTemplates = useMemo(() => {
     if (!taskTemplates) return [];
@@ -668,54 +717,71 @@ export function WorkScopeFormDialog({
                         Work Scope Name *
                       </FormLabel>
                       <div className="flex items-center gap-1.5">
-                        <Popover open={openScopePopover} onOpenChange={setOpenScopePopover}>
-                          <PopoverTrigger asChild>
-                            <FormControl>
-                              <Button
-                                type="button"
-                                variant="outline"
-                                role="combobox"
-                                className={cn(
-                                  'w-full justify-between h-9 text-xs rounded-xl bg-[#f8fbf9] border-emerald-200/80 font-normal',
-                                  !field.value && 'text-muted-foreground'
-                                )}
-                              >
-                                <span className="truncate">
-                                  {field.value || 'Select a scope name...'}
-                                </span>
-                                <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 opacity-50" />
-                              </Button>
-                            </FormControl>
-                          </PopoverTrigger>
-                          <PopoverContent className="w-[320px] p-0 rounded-xl" align="start">
-                            <Command>
-                              <CommandInput placeholder="Search scope templates..." className="text-xs" />
-                              <CommandList>
-                                <CommandEmpty className="py-3 text-center text-xs text-gray-500">
-                                  No scope template found.
-                                </CommandEmpty>
-                                <CommandGroup>
-                                  {(workScopeTemplates || []).map((template) => (
-                                    <CommandItem
+                        <div ref={scopeDropdownRef} className="relative flex-1">
+                          <FormControl>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              role="combobox"
+                              onClick={() => {
+                                setScopeSearch('');
+                                setOpenScopePopover((prev) => !prev);
+                              }}
+                              className={cn(
+                                'w-full justify-between h-9 text-xs rounded-xl bg-[#f8fbf9] border-emerald-200/80 font-normal',
+                                !field.value && 'text-muted-foreground'
+                              )}
+                            >
+                              <span className="truncate">
+                                {field.value || 'Select a scope name...'}
+                              </span>
+                              <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 opacity-50" />
+                            </Button>
+                          </FormControl>
+
+                          {openScopePopover && (
+                            <div className="absolute left-0 top-full mt-1 z-50 w-full min-w-[280px] rounded-xl border border-emerald-200 bg-white shadow-xl overflow-hidden">
+                              <div className="flex items-center border-b border-gray-100 px-3 py-2 bg-[#f8fbf9]">
+                                <Search className="mr-2 h-3.5 w-3.5 text-gray-400 shrink-0" />
+                                <input
+                                  type="text"
+                                  autoFocus
+                                  value={scopeSearch}
+                                  onChange={(e) => setScopeSearch(e.target.value)}
+                                  placeholder="Search scope templates..."
+                                  className="w-full bg-transparent text-xs outline-none placeholder:text-gray-400"
+                                />
+                              </div>
+                              <div className="max-h-60 overflow-y-auto p-1 space-y-0.5">
+                                {filteredScopeTemplates.length === 0 ? (
+                                  <div className="py-3 text-center text-xs text-gray-400">
+                                    No scope template found.
+                                  </div>
+                                ) : (
+                                  filteredScopeTemplates.map((template) => (
+                                    <button
                                       key={template.id}
-                                      value={template.name}
-                                      onSelect={() => handleSelectScopeTemplate(template)}
-                                      className="text-xs cursor-pointer"
+                                      type="button"
+                                      onClick={() => handleSelectScopeTemplate(template)}
+                                      className={cn(
+                                        'w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-left text-xs transition-colors hover:bg-emerald-100 hover:text-[#1d442d]',
+                                        template.name === field.value && 'bg-emerald-50 font-semibold text-[#1d442d]'
+                                      )}
                                     >
                                       <Check
                                         className={cn(
-                                          'mr-2 h-3.5 w-3.5 text-[#52ab76]',
+                                          'h-3.5 w-3.5 text-[#52ab76] shrink-0',
                                           template.name === field.value ? 'opacity-100' : 'opacity-0'
                                         )}
                                       />
-                                      <span>{template.name}</span>
-                                    </CommandItem>
-                                  ))}
-                                </CommandGroup>
-                              </CommandList>
-                            </Command>
-                          </PopoverContent>
-                        </Popover>
+                                      <span className="truncate">{template.name}</span>
+                                    </button>
+                                  ))
+                                )}
+                              </div>
+                            </div>
+                          )}
+                        </div>
                         <Button
                           type="button"
                           variant="outline"

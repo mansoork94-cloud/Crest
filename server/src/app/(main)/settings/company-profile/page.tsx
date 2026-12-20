@@ -48,10 +48,14 @@ const companyBranchSchema = z.object({
   name: z.string().min(1, { message: 'Branch name is required.' }),
   code: z.string().optional().or(z.literal('')),
   city: z.string().optional().or(z.literal('')),
+  country: z.string().optional().or(z.literal('')),
+  poBox: z.string().optional().or(z.literal('')),
   address: z.string().optional().or(z.literal('')),
   phone: z.string().optional().or(z.literal('')),
   email: z.string().optional().or(z.literal('')),
   manager: z.string().optional().or(z.literal('')),
+  tradeLicenseNo: z.string().optional().or(z.literal('')),
+  trnNumber: z.string().optional().or(z.literal('')),
 });
 
 const companyProfileSchema = z.object({
@@ -170,10 +174,14 @@ export default function CompanyProfilePage() {
               name: b?.name || '',
               code: b?.code || '',
               city: b?.city || '',
+              country: b?.country || '',
+              poBox: b?.poBox || '',
               address: b?.address || '',
               phone: b?.phone || '',
               email: b?.email || '',
               manager: b?.manager || '',
+              tradeLicenseNo: b?.tradeLicenseNo || '',
+              trnNumber: b?.trnNumber || '',
             }))
           : [],
       });
@@ -290,7 +298,7 @@ export default function CompanyProfilePage() {
           <form id="company-profile-form" onSubmit={form.handleSubmit(onSubmit)}>
             <Tabs defaultValue="identity" className="w-full">
               <CardHeader className="bg-[#fafcfb] border-b border-gray-100 py-2.5 px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                <TabsList className="bg-gray-100/80 p-1 rounded-xl border border-gray-200/60 h-9 w-full sm:w-auto justify-start overflow-x-auto">
+                <TabsList className="bg-gray-100/80 p-1 rounded-xl border border-gray-200/60 h-auto flex-wrap w-full sm:w-auto justify-start overflow-hidden">
                   <TabsTrigger
                     value="identity"
                     className="data-[state=active]:bg-white data-[state=active]:text-[#1d442d] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3 gap-1.5"
@@ -880,10 +888,14 @@ export default function CompanyProfilePage() {
                           name: '',
                           code: '',
                           city: '',
+                          country: '',
+                          poBox: '',
                           address: '',
                           phone: '',
                           email: '',
                           manager: '',
+                          tradeLicenseNo: '',
+                          trnNumber: '',
                         })
                       }
                       className="h-8 px-3 rounded-xl text-xs font-bold bg-[#1d442d] hover:bg-[#163623] text-white gap-1.5 shrink-0"
@@ -920,15 +932,15 @@ export default function CompanyProfilePage() {
                             </Button>
                           </div>
 
-                          <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+                          <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
                             <FormField
                               control={form.control}
                               name={`branches.${index}.name`}
                               render={({ field }) => (
-                                <FormItem>
-                                  <FormLabel className="text-[11px] font-semibold text-gray-600">Branch Name *</FormLabel>
+                                <FormItem className="sm:col-span-4 space-y-1">
+                                  <FormLabel className="text-[11px] font-bold uppercase tracking-wider text-gray-500">Branch Name *</FormLabel>
                                   <FormControl>
-                                    <Input placeholder="e.g. Dubai Branch" {...field} value={field.value ?? ''} className="h-8 text-xs bg-white rounded-lg" />
+                                    <Input placeholder="e.g. Dubai Branch" {...field} value={field.value ?? ''} className="h-9 text-xs bg-white border-emerald-200/80 rounded-xl" />
                                   </FormControl>
                                   <FormMessage className="text-[10px]" />
                                 </FormItem>
@@ -938,10 +950,10 @@ export default function CompanyProfilePage() {
                               control={form.control}
                               name={`branches.${index}.code`}
                               render={({ field }) => (
-                                <FormItem>
-                                  <FormLabel className="text-[11px] font-semibold text-gray-600">Code</FormLabel>
+                                <FormItem className="sm:col-span-2 space-y-1">
+                                  <FormLabel className="text-[11px] font-bold uppercase tracking-wider text-gray-500">Code</FormLabel>
                                   <FormControl>
-                                    <Input placeholder="DXB" {...field} value={field.value ?? ''} className="h-8 text-xs bg-white rounded-lg font-mono" />
+                                    <Input placeholder="DXB" {...field} value={field.value ?? ''} className="h-9 text-xs bg-white border-emerald-200/80 rounded-xl font-mono" />
                                   </FormControl>
                                 </FormItem>
                               )}
@@ -950,37 +962,47 @@ export default function CompanyProfilePage() {
                               control={form.control}
                               name={`branches.${index}.city`}
                               render={({ field }) => (
-                                <FormItem>
-                                  <FormLabel className="text-[11px] font-semibold text-gray-600">City</FormLabel>
+                                <FormItem className="sm:col-span-3 space-y-1">
+                                  <FormLabel className="text-[11px] font-bold uppercase tracking-wider text-gray-500">City / Emirate</FormLabel>
                                   <FormControl>
-                                    <Input placeholder="Dubai" {...field} value={field.value ?? ''} className="h-8 text-xs bg-white rounded-lg" />
+                                    <Input placeholder="Dubai" {...field} value={field.value ?? ''} className="h-9 text-xs bg-white border-emerald-200/80 rounded-xl" />
                                   </FormControl>
                                 </FormItem>
                               )}
                             />
+                            <FormField
+                              control={form.control}
+                              name={`branches.${index}.country`}
+                              render={({ field }) => (
+                                <FormItem className="sm:col-span-3 space-y-1">
+                                  <FormLabel className="text-[11px] font-bold uppercase tracking-wider text-gray-500">Country</FormLabel>
+                                  <FormControl>
+                                    <Input placeholder="UAE" {...field} value={field.value ?? ''} className="h-9 text-xs bg-white border-emerald-200/80 rounded-xl" />
+                                  </FormControl>
+                                </FormItem>
+                              )}
+                            />
+
                             <FormField
                               control={form.control}
                               name={`branches.${index}.manager`}
                               render={({ field }) => (
-                                <FormItem>
-                                  <FormLabel className="text-[11px] font-semibold text-gray-600">Manager</FormLabel>
+                                <FormItem className="sm:col-span-3 space-y-1">
+                                  <FormLabel className="text-[11px] font-bold uppercase tracking-wider text-gray-500">Manager</FormLabel>
                                   <FormControl>
-                                    <Input placeholder="Contact person" {...field} value={field.value ?? ''} className="h-8 text-xs bg-white rounded-lg" />
+                                    <Input placeholder="Contact person" {...field} value={field.value ?? ''} className="h-9 text-xs bg-white border-emerald-200/80 rounded-xl" />
                                   </FormControl>
                                 </FormItem>
                               )}
                             />
-                          </div>
-
-                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                             <FormField
                               control={form.control}
                               name={`branches.${index}.phone`}
                               render={({ field }) => (
-                                <FormItem>
-                                  <FormLabel className="text-[11px] font-semibold text-gray-600">Phone</FormLabel>
+                                <FormItem className="sm:col-span-3 space-y-1">
+                                  <FormLabel className="text-[11px] font-bold uppercase tracking-wider text-gray-500">Phone</FormLabel>
                                   <FormControl>
-                                    <Input placeholder="+971 ..." {...field} value={field.value ?? ''} className="h-8 text-xs bg-white rounded-lg" />
+                                    <Input placeholder="+971 ..." {...field} value={field.value ?? ''} className="h-9 text-xs bg-white border-emerald-200/80 rounded-xl" />
                                   </FormControl>
                                 </FormItem>
                               )}
@@ -989,22 +1011,59 @@ export default function CompanyProfilePage() {
                               control={form.control}
                               name={`branches.${index}.email`}
                               render={({ field }) => (
-                                <FormItem>
-                                  <FormLabel className="text-[11px] font-semibold text-gray-600">Email</FormLabel>
+                                <FormItem className="sm:col-span-3 space-y-1">
+                                  <FormLabel className="text-[11px] font-bold uppercase tracking-wider text-gray-500">Email</FormLabel>
                                   <FormControl>
-                                    <Input placeholder="branch@company.com" {...field} value={field.value ?? ''} className="h-8 text-xs bg-white rounded-lg" />
+                                    <Input placeholder="branch@company.com" {...field} value={field.value ?? ''} className="h-9 text-xs bg-white border-emerald-200/80 rounded-xl" />
                                   </FormControl>
                                 </FormItem>
                               )}
                             />
                             <FormField
                               control={form.control}
+                              name={`branches.${index}.poBox`}
+                              render={({ field }) => (
+                                <FormItem className="sm:col-span-3 space-y-1">
+                                  <FormLabel className="text-[11px] font-bold uppercase tracking-wider text-gray-500">P.O. Box</FormLabel>
+                                  <FormControl>
+                                    <Input placeholder="e.g. 144930" {...field} value={field.value ?? ''} className="h-9 text-xs bg-white border-emerald-200/80 rounded-xl" />
+                                  </FormControl>
+                                </FormItem>
+                              )}
+                            />
+
+                            <FormField
+                              control={form.control}
                               name={`branches.${index}.address`}
                               render={({ field }) => (
-                                <FormItem>
-                                  <FormLabel className="text-[11px] font-semibold text-gray-600">Address</FormLabel>
+                                <FormItem className="sm:col-span-6 space-y-1">
+                                  <FormLabel className="text-[11px] font-bold uppercase tracking-wider text-gray-500">Address</FormLabel>
                                   <FormControl>
-                                    <Input placeholder="Building, Street, Area" {...field} value={field.value ?? ''} className="h-8 text-xs bg-white rounded-lg" />
+                                    <Input placeholder="Building, Street, Area" {...field} value={field.value ?? ''} className="h-9 text-xs bg-white border-emerald-200/80 rounded-xl" />
+                                  </FormControl>
+                                </FormItem>
+                              )}
+                            />
+                            <FormField
+                              control={form.control}
+                              name={`branches.${index}.tradeLicenseNo`}
+                              render={({ field }) => (
+                                <FormItem className="sm:col-span-3 space-y-1">
+                                  <FormLabel className="text-[11px] font-bold uppercase tracking-wider text-gray-500">Trade License No.</FormLabel>
+                                  <FormControl>
+                                    <Input placeholder="License No." {...field} value={field.value ?? ''} className="h-9 text-xs bg-white border-emerald-200/80 rounded-xl font-mono" />
+                                  </FormControl>
+                                </FormItem>
+                              )}
+                            />
+                            <FormField
+                              control={form.control}
+                              name={`branches.${index}.trnNumber`}
+                              render={({ field }) => (
+                                <FormItem className="sm:col-span-3 space-y-1">
+                                  <FormLabel className="text-[11px] font-bold uppercase tracking-wider text-gray-500">TRN / Tax No.</FormLabel>
+                                  <FormControl>
+                                    <Input placeholder="TRN / GST" {...field} value={field.value ?? ''} className="h-9 text-xs bg-white border-emerald-200/80 rounded-xl font-mono" />
                                   </FormControl>
                                 </FormItem>
                               )}

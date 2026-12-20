@@ -684,6 +684,21 @@ export type Schedule = {
   offDayNote?: string;
 };
 
+export type CompanyBranch = {
+  id: string;
+  name: string;
+  code?: string | null;
+  city?: string | null;
+  country?: string | null;
+  poBox?: string | null;
+  address?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  manager?: string | null;
+  tradeLicenseNo?: string | null;
+  trnNumber?: string | null;
+};
+
 export type CompanyProfile = {
   id: string;
   name: string;
@@ -707,6 +722,7 @@ export type CompanyProfile = {
   bankAccountName?: string | null;
   bankAccountNumber?: string | null;
   iban?: string | null;
+  branches?: CompanyBranch[] | null;
 };
 
 export type TimeAttendance = {

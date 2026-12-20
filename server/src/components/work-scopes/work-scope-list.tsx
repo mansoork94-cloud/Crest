@@ -218,6 +218,10 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, onEditWorkS
                         data-state={ws.id && selectedWorkScopeIds.includes(ws.id) ? "selected" : ""}
                         onClick={() => {
                           if (isClient || !ws.id) return;
+                          if (canManage && onEditWorkScope) {
+                            onEditWorkScope(ws);
+                            return;
+                          }
                           const pId = (project as any).parentProjectId || project.id;
                           const nested = (project as any).parentProjectId ? `/sites/${project.id}` : '';
                           router.push(`/projects/${pId}${nested}/work-scopes/${ws.id}`)
