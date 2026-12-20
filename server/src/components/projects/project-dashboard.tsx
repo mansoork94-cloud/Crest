@@ -23,8 +23,10 @@ import {
   Plus,
   Sparkles,
   UserCheck,
-  Crown
+  Crown,
+  BellRing
 } from 'lucide-react';
+import { apiFetch } from '@/lib/api-client';
 import { useProjects } from '@/context/projects-context';
 import WorkScopeList from '../work-scopes/work-scope-list';
 import { formatDistanceToNow } from 'date-fns';
@@ -83,6 +85,7 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
   const [editingWorkScope, setEditingWorkScope] = useState<WorkScope | null>(null);
   const [siteToDelete, setSiteToDelete] = useState<ProjectSite | null>(null);
   const [isDeletingSite, setIsDeletingSite] = useState(false);
+  const [isNotifyingLead, setIsNotifyingLead] = useState(false);
   const firestore = useFirestore();
 
   const projectHandoversQuery = useMemoFirebase(() => {
@@ -102,6 +105,7 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
   const isSystemManager = profile?.role === 'admin' || profile?.role === 'manager' || profile?.role === 'office-staff' || profile?.role === 'project staff' || profile?.role === 'sales';
   const isProjectMember = currentUserProjectRole === 'owner' || currentUserProjectRole === 'lead' || currentUserProjectRole === 'editor';
   const canManageProject = isSystemManager || isProjectMember;
+  const canNotifyLead = profile?.role === 'admin' || profile?.role === 'manager';
   const canLogDailyTasks = canManageProject;
   
   const completionPercentage = useMemo(() => {
@@ -172,6 +176,33 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
   };
 
   const siteToDeleteHasHistory = siteToDelete ? (siteToDelete.groupWorkLogs || []).length > 0 : false;
+
+  const handleNotifyLead = async (leadName?: string) => {
+    setIsNotifyingLead(true);
+    try {
+      const res = await apiFetch('/api/reminders/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ module: 'projects', itemId: project.id }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(json?.error || 'Failed to send notification.');
+      }
+      toast({
+        title: 'Notification Sent',
+        description: `Sent project update reminder to ${leadName || 'Project Lead'}.`,
+      });
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Notification Failed',
+        description: err?.message || 'Could not notify project lead.',
+      });
+    } finally {
+      setIsNotifyingLead(false);
+    }
+  };
 
   return (
     <div className="space-y-5 pb-12 max-w-7xl mx-auto p-3 sm:p-5">
@@ -288,15 +319,34 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
                   leadMember.email;
                 const photoURL = userProfile?.photoURL || leadMember.photoURL;
                 return (
-                  <span className="inline-flex items-center gap-3 pl-1.5 pr-4 py-1.5 rounded-full bg-white/15 border border-white/20 font-semibold text-white">
-                    <Avatar className="h-14 w-14 border-2 border-white/60 shrink-0 shadow-sm">
-                      <AvatarImage src={photoURL || undefined} className="object-cover" />
-                      <AvatarFallback className="text-base font-bold bg-emerald-200 text-[#1d442d]">
-                        {displayName.charAt(0).toUpperCase()}
-                      </AvatarFallback>
-                    </Avatar>
-                    <span className="text-sm font-bold">Lead: {displayName}</span>
-                  </span>
+                  <div className="inline-flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-3 pl-1.5 pr-4 py-1.5 rounded-full bg-white/15 border border-white/20 font-semibold text-white">
+                      <Avatar className="h-14 w-14 border-2 border-white/60 shrink-0 shadow-sm">
+                        <AvatarImage src={photoURL || undefined} className="object-cover" />
+                        <AvatarFallback className="text-base font-bold bg-emerald-200 text-[#1d442d]">
+                          {displayName.charAt(0).toUpperCase()}
+                        </AvatarFallback>
+                      </Avatar>
+                      <span className="text-sm font-bold">Lead: {displayName}</span>
+                    </span>
+                    {canNotifyLead && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={isNotifyingLead}
+                        onClick={() => handleNotifyLead(displayName)}
+                        title="Send notification to Project Lead to update this project"
+                        className="h-8 rounded-full px-3.5 text-xs font-bold bg-amber-400/20 hover:bg-amber-400/30 text-amber-100 border border-amber-300/35 gap-1.5 transition-all"
+                      >
+                        {isNotifyingLead ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <BellRing className="h-3.5 w-3.5" />
+                        )}
+                        Notify Lead
+                      </Button>
+                    )}
+                  </div>
                 );
               })()}
               {project.updatedAt && (

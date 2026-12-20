@@ -8,7 +8,7 @@ import { getRoleModulePermission, mergeWithDefaultMatrix } from '@/lib/permissio
 
 const COMPLETED_STATUSES = new Set(['resolved', 'completed', 'done', 'cancelled', 'closed']);
 
-type SupportedModule = 'troubleshooting' | 'generalTasks' | 'siteVisits' | 'inspections';
+type SupportedModule = 'troubleshooting' | 'generalTasks' | 'siteVisits' | 'inspections' | 'projects';
 
 function normalizeModule(raw?: string | null): SupportedModule | null {
   const k = String(raw || '').trim().toLowerCase().replace(/[-_\s]/g, '');
@@ -16,6 +16,7 @@ function normalizeModule(raw?: string | null): SupportedModule | null {
   if (k === 'generaltasks' || k === 'generaltask') return 'generalTasks';
   if (k === 'sitevisits' || k === 'sitevisit') return 'siteVisits';
   if (k === 'inspections' || k === 'inspection') return 'inspections';
+  if (k === 'projects' || k === 'project') return 'projects';
   return null;
 }
 
@@ -47,6 +48,12 @@ const MODULE_META: Record<
     listUrl: '/inspection',
     itemUrl: (id) => `/inspection/${id}/edit`,
   },
+  projects: {
+    label: 'Project',
+    plural: 'Projects',
+    listUrl: '/projects',
+    itemUrl: (id) => `/projects/${id}`,
+  },
 };
 
 function extractUidsFromAny(raw: any): string[] {
@@ -75,6 +82,24 @@ function extractAssignees(mod: SupportedModule, record: any): string[] {
   if (!record) return [];
   if (mod === 'troubleshooting') {
     return extractTroubleshootingAssigneeUids(record);
+  }
+  if (mod === 'projects') {
+    let members: any[] = [];
+    if (Array.isArray(record.members)) {
+      members = record.members;
+    } else if (typeof record.members === 'string') {
+      try {
+        const parsed = JSON.parse(record.members);
+        if (Array.isArray(parsed)) members = parsed;
+      } catch {
+        members = [];
+      }
+    }
+    const leadUids = members
+      .filter((m: any) => String(m?.role || '').trim().toLowerCase() === 'lead')
+      .map((m: any) => m?.uid || m?.userId || m?.id || '')
+      .filter((v: any): v is string => typeof v === 'string' && v.trim().length > 0 && v !== 'null');
+    return Array.from(new Set(leadUids));
   }
   const set = new Set<string>([
     ...extractUidsFromAny(record.memberUids),
@@ -168,18 +193,26 @@ export async function POST(request: Request) {
       const assigneeUids = extractAssignees(mod, record);
       if (assigneeUids.length === 0) {
         return NextResponse.json(
-          { error: `No assigned user found for this ${meta.label.toLowerCase()}.` },
+          {
+            error:
+              mod === 'projects'
+                ? 'No project lead assigned to this project.'
+                : `No assigned user found for this ${meta.label.toLowerCase()}.`,
+          },
           { status: 400 }
         );
       }
 
-      const title = `${meta.label} Reminder`;
+      const title = mod === 'projects' ? 'Project Update Reminder' : `${meta.label} Reminder`;
       const itemName = record.title || record.name || meta.label;
       const clientOrSite = record.clientName || record.siteName || record.projectName || '';
       const clientPart = clientOrSite ? ` • ${clientOrSite}` : '';
       const statusPart = record.status ? ` (${record.status})` : '';
       const notePart = customNote ? ` — ${customNote}` : '';
-      const msgBody = `${actorName} reminded you to update: ${itemName}${clientPart}${statusPart}${notePart}`;
+      const msgBody =
+        mod === 'projects'
+          ? `${actorName} requested a project update for: ${itemName}${clientPart}${notePart}`
+          : `${actorName} reminded you to update: ${itemName}${clientPart}${statusPart}${notePart}`;
       const url = meta.itemUrl(record.id);
 
       await Promise.all(
