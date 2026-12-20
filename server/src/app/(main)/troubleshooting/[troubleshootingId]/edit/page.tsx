@@ -241,7 +241,7 @@ export default function EditTroubleshootingPage() {
         resolvedSummary: troubleshooting.resolvedSummary || '',
         assistanceUids: troubleshooting.assistanceUids || [],
         supportType: troubleshooting.supportType,
-        status: troubleshooting.status || 'Pending',
+        status: troubleshooting.status === 'Deleted' ? 'Pending' : (troubleshooting.status || 'Pending'),
         clientRepresentativeName: troubleshooting.clientRepresentativeName || '',
         clientSignature: troubleshooting.clientSignature || '',
       });

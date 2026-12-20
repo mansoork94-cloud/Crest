@@ -11,6 +11,8 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
+import { Switch } from '@/components/ui/switch';
+import { Label } from '@/components/ui/label';
 import { Trash2, UserPlus, Check, ChevronsUpDown, Users } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import {
@@ -61,6 +63,7 @@ export default function GeneralTaskMembers({ task }: GeneralTaskMembersProps) {
   const [newMemberRole, setNewMemberRole] = useState<GeneralTaskRole>('viewer');
   const [memberToRemove, setMemberToRemove] = useState<GeneralTaskMember | null>(null);
   const [openUserPopover, setOpenUserPopover] = useState(false);
+  const [includeAllActiveUsers, setIncludeAllActiveUsers] = useState(false);
 
   useEffect(() => {
     setMembers(normalizeMembers(task.members));
@@ -74,7 +77,7 @@ export default function GeneralTaskMembers({ task }: GeneralTaskMembersProps) {
 
   const potentialNewMembers = allUsers?.filter(user => 
     user.status === 'active' &&
-    user.role === 'project staff' &&
+    (includeAllActiveUsers ? user.role !== 'client' : user.role === 'project staff') &&
     !members.some(member => member.uid === user.uid)
   ) || [];
 
@@ -187,6 +190,24 @@ export default function GeneralTaskMembers({ task }: GeneralTaskMembersProps) {
         <CardContent className="p-4 space-y-3">
           {canManageMembers && (
             <div className="space-y-2 p-2.5 rounded-xl bg-gray-50/80 border border-gray-100">
+              <div className="flex items-center justify-between gap-2 px-0.5 pb-1">
+                <Label
+                  htmlFor="gt-all-active-users"
+                  className="text-[11px] font-semibold text-gray-600 cursor-pointer select-none"
+                >
+                  All Active Users
+                </Label>
+                <Switch
+                  id="gt-all-active-users"
+                  checked={includeAllActiveUsers}
+                  onCheckedChange={(checked) => {
+                    setIncludeAllActiveUsers(checked);
+                    setNewMemberId('');
+                  }}
+                  className="scale-90 data-[state=checked]:bg-[#52ab76]"
+                />
+              </div>
+
               <Popover open={openUserPopover} onOpenChange={setOpenUserPopover}>
                 <PopoverTrigger asChild>
                   <Button
@@ -230,7 +251,12 @@ export default function GeneralTaskMembers({ task }: GeneralTaskMembersProps) {
                                 newMemberId === user.uid ? 'opacity-100' : 'opacity-0'
                               )}
                             />
-                            {user.displayName || user.email}
+                            <span className="truncate flex-1">{user.displayName || user.email}</span>
+                            {includeAllActiveUsers && user.role && (
+                              <span className="ml-2 text-[10px] text-gray-400 capitalize shrink-0">
+                                {user.role}
+                              </span>
+                            )}
                           </CommandItem>
                         ))}
                       </CommandGroup>

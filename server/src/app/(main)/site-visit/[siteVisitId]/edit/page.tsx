@@ -135,7 +135,7 @@ export default function EditSiteVisitPage() {
         projectId: siteVisit.projectId || '',
         dateTime: siteVisit.date && siteVisit.time ? `${siteVisit.date}T${siteVisit.time}` : '',
         notes: siteVisit.notes || '',
-        status: siteVisit.status || 'planned',
+        status: siteVisit.status === 'Deleted' ? 'planned' : (siteVisit.status || 'planned'),
         latitude: siteVisit.latitude,
         longitude: siteVisit.longitude,
         mapLocation: siteVisit.mapLocation || '',

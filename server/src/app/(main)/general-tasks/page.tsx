@@ -24,7 +24,8 @@ import {
   FolderKanban, 
   Users, 
   Tag, 
-  Activity 
+  Activity,
+  RotateCcw
 } from "lucide-react";
 import Link from 'next/link';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, updateDocumentNonBlocking } from '@/firebase';
@@ -64,10 +65,11 @@ const priorityBadgeStyles: Record<TaskPriority, string> = {
   Low: 'bg-emerald-50 text-emerald-800 border-emerald-200/80',
 };
 
-const statusBadgeStyles: Record<TaskStatus, string> = {
+const statusBadgeStyles: Record<TaskStatus | 'Deleted', string> = {
   'Done': 'bg-emerald-50 text-emerald-800 border-emerald-200/80',
   'In Progress': 'bg-amber-50 text-amber-800 border-amber-200/80',
   'To-do': 'bg-blue-50 text-blue-700 border-blue-200/80',
+  'Deleted': 'bg-rose-50 text-rose-700 border-rose-200/80',
 };
 
 export default function GeneralTasksPage() {
@@ -196,14 +198,21 @@ export default function GeneralTasksPage() {
     return items;
   }, [filteredTasks, sortConfig]);
 
-  const { activeTasks, todoTasks, inProgressTasks, doneTasks, highPriorityTasks } = useMemo(() => {
+  const { activeTasks, todoTasks, inProgressTasks, doneTasks, deletedTasks, nonDeletedTasks, highPriorityTasks } = useMemo(() => {
     const active: GeneralTask[] = [];
     const todo: GeneralTask[] = [];
     const inProgress: GeneralTask[] = [];
     const done: GeneralTask[] = [];
+    const deleted: GeneralTask[] = [];
+    const nonDeleted: GeneralTask[] = [];
     const high: GeneralTask[] = [];
 
     sortedTasks.forEach(task => {
+      if (task.status === 'Deleted') {
+        deleted.push(task);
+        return;
+      }
+      nonDeleted.push(task);
       if (task.priority === 'High') {
         high.push(task);
       }
@@ -223,6 +232,8 @@ export default function GeneralTasksPage() {
       todoTasks: todo, 
       inProgressTasks: inProgress, 
       doneTasks: done,
+      deletedTasks: deleted,
+      nonDeletedTasks: nonDeleted,
       highPriorityTasks: high,
     };
   }, [sortedTasks]);
@@ -565,10 +576,27 @@ export default function GeneralTasksPage() {
                           {task.status === 'Done' && <CheckCircle2 className="h-3 w-3" />}
                           {task.status === 'In Progress' && <Clock className="h-3 w-3" />}
                           {task.status === 'To-do' && <ListTodo className="h-3 w-3" />}
+                          {task.status === 'Deleted' && <Trash2 className="h-3 w-3" />}
                           {task.status}
                         </Badge>
+                        {task.status === 'Deleted' && canBatchManage && firestore && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              updateDocumentNonBlocking(doc(firestore, 'generalTasks', task.id), { status: 'To-do' });
+                              toast({ title: 'Task Restored', description: `"${task.title}" moved back to To-do.` });
+                            }}
+                            className="h-7 px-2 text-[11px] font-semibold rounded-lg border-emerald-200 text-[#2e5b3e] hover:bg-emerald-50 gap-1"
+                          >
+                            <RotateCcw className="h-3 w-3" />
+                            Restore
+                          </Button>
+                        )}
                         {canBatchManage &&
-                          !['done', 'completed', 'cancelled', 'closed'].includes(
+                          !['done', 'completed', 'cancelled', 'closed', 'deleted'].includes(
                             String(task.status || '').toLowerCase()
                           ) && <ModuleRemindButton module="generalTasks" itemId={task.id} compact />}
                       </div>
@@ -755,7 +783,14 @@ export default function GeneralTasksPage() {
                   <Tag className="h-3.5 w-3.5" />
                   All
                   <Badge variant="secondary" className="h-4.5 px-1.5 text-[10px] font-extrabold rounded-full bg-gray-100 text-gray-700">
-                    {sortedTasks.length}
+                    {nonDeletedTasks.length}
+                  </Badge>
+                </TabsTrigger>
+                <TabsTrigger value="deleted" className="data-[state=active]:bg-white data-[state=active]:text-rose-700 data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 gap-1.5 transition-all">
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Deleted
+                  <Badge variant="secondary" className="h-4.5 px-1.5 text-[10px] font-extrabold rounded-full bg-rose-50 text-rose-700">
+                    {deletedTasks.length}
                   </Badge>
                 </TabsTrigger>
               </TabsList>
@@ -814,7 +849,11 @@ export default function GeneralTasksPage() {
             </TabsContent>
 
             <TabsContent value="all" className="m-0">
-              {renderTaskTable(sortedTasks)}
+              {renderTaskTable(nonDeletedTasks)}
+            </TabsContent>
+
+            <TabsContent value="deleted" className="m-0">
+              {renderTaskTable(deletedTasks)}
             </TabsContent>
           </CardContent>
         </Tabs>

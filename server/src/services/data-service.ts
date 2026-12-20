@@ -1,5 +1,6 @@
 import { db } from '@/lib/db';
 import { hashPassword } from '@/lib/auth';
+import { ensureStaleRecordsAutoDeleted } from '@/lib/auto-delete-stale';
 
 export class DataService {
   private static parseJsonIfNeeded(value: any, fallback: any) {
@@ -1527,6 +1528,9 @@ export class DataService {
   // --- TROUBLESHOOTING ---
   static async getTroubleshootings() {
     try {
+      const swept = await ensureStaleRecordsAutoDeleted();
+      if (swept.generalTasks > 0) this.invalidateCache('generalTasks');
+      if (swept.siteVisits > 0) this.invalidateCache('site-visits');
       const items = await db.troubleshooting.findMany({ orderBy: { createdAt: 'desc' } });
       return items.map(ts => this.normalizeTroubleshooting(ts));
     } catch (e: any) {
@@ -1614,6 +1618,9 @@ export class DataService {
   // --- GENERAL TASKS ---
   static async getGeneralTasks() {
     try {
+      const swept = await ensureStaleRecordsAutoDeleted();
+      if (swept.troubleshooting > 0) this.invalidateCache('troubleshooting');
+      if (swept.siteVisits > 0) this.invalidateCache('site-visits');
       const items = await db.generalTask.findMany({
         include: { members: true },
         orderBy: { createdAt: 'desc' },
@@ -1755,6 +1762,9 @@ export class DataService {
   // --- SITE VISITS ---
   static async getSiteVisits() {
     try {
+      const swept = await ensureStaleRecordsAutoDeleted();
+      if (swept.generalTasks > 0) this.invalidateCache('generalTasks');
+      if (swept.troubleshooting > 0) this.invalidateCache('troubleshooting');
       const items = await db.siteVisit.findMany({ orderBy: { createdAt: 'desc' } });
       return items.map(sv => this.normalizeSiteVisit(sv));
     } catch (e: any) {

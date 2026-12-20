@@ -26,7 +26,8 @@ import {
   AlertCircle, 
   Tag,
   BellRing,
-  Loader2
+  Loader2,
+  RotateCcw
 } from "lucide-react";
 import Link from 'next/link';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, updateDocumentNonBlocking } from '@/firebase';
@@ -66,6 +67,7 @@ const statusBadgeStyles: Record<string, string> = {
   'In Progress': 'bg-amber-50 text-amber-800 border-amber-200/80',
   'Resolved': 'bg-emerald-50 text-emerald-800 border-emerald-200/80',
   'Cancelled': 'bg-gray-100 text-gray-700 border-gray-200/80',
+  'Deleted': 'bg-rose-50 text-rose-700 border-rose-200/80',
 };
 
 export default function TroubleshootingPage() {
@@ -206,14 +208,21 @@ export default function TroubleshootingPage() {
     return items;
   }, [filteredTroubleshootings, sortConfig]);
 
-  const { activeTroubleshootings, pendingTroubleshootings, inProgressTroubleshootings, resolvedTroubleshootings, cancelledTroubleshootings } = useMemo(() => {
+  const { activeTroubleshootings, pendingTroubleshootings, inProgressTroubleshootings, resolvedTroubleshootings, cancelledTroubleshootings, deletedTroubleshootings, nonDeletedTroubleshootings } = useMemo(() => {
     const active: Troubleshooting[] = [];
     const pending: Troubleshooting[] = [];
     const inProgress: Troubleshooting[] = [];
     const resolved: Troubleshooting[] = [];
     const cancelled: Troubleshooting[] = [];
+    const deleted: Troubleshooting[] = [];
+    const nonDeleted: Troubleshooting[] = [];
 
     sortedTroubleshootings.forEach(item => {
+      if (item.status === 'Deleted') {
+        deleted.push(item);
+        return;
+      }
+      nonDeleted.push(item);
       if (item.status === 'Resolved') {
         resolved.push(item);
       } else if (item.status === 'Cancelled') {
@@ -232,7 +241,9 @@ export default function TroubleshootingPage() {
       pendingTroubleshootings: pending,
       inProgressTroubleshootings: inProgress,
       resolvedTroubleshootings: resolved, 
-      cancelledTroubleshootings: cancelled 
+      cancelledTroubleshootings: cancelled,
+      deletedTroubleshootings: deleted,
+      nonDeletedTroubleshootings: nonDeleted,
     };
   }, [sortedTroubleshootings]);
 
@@ -595,10 +606,27 @@ export default function TroubleshootingPage() {
                           {troubleshooting.status === 'In Progress' && <Clock className="h-3 w-3" />}
                           {troubleshooting.status === 'Pending' && <AlertCircle className="h-3 w-3" />}
                           {troubleshooting.status === 'Cancelled' && <XCircle className="h-3 w-3" />}
+                          {troubleshooting.status === 'Deleted' && <Trash2 className="h-3 w-3" />}
                           {troubleshooting.status}
                         </Badge>
+                        {troubleshooting.status === 'Deleted' && canManageGlobal && firestore && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              updateDocumentNonBlocking(doc(firestore, 'troubleshooting', troubleshooting.id), { status: 'Pending' });
+                              toast({ title: 'Session Restored', description: `"${troubleshooting.title}" moved back to Pending.` });
+                            }}
+                            className="h-7 px-2 text-[11px] font-semibold rounded-lg border-emerald-200 text-[#2e5b3e] hover:bg-emerald-50 gap-1"
+                          >
+                            <RotateCcw className="h-3 w-3" />
+                            Restore
+                          </Button>
+                        )}
                         {canManageGlobal &&
-                          !['resolved', 'completed', 'cancelled', 'closed'].includes(
+                          !['resolved', 'completed', 'cancelled', 'closed', 'deleted'].includes(
                             String(troubleshooting.status || '').toLowerCase()
                           ) && (
                             <Button
@@ -814,7 +842,14 @@ export default function TroubleshootingPage() {
                   <Tag className="h-3.5 w-3.5" />
                   All
                   <Badge variant="secondary" className="h-4.5 px-1.5 text-[10px] font-extrabold rounded-full bg-gray-100 text-gray-700">
-                    {sortedTroubleshootings.length}
+                    {nonDeletedTroubleshootings.length}
+                  </Badge>
+                </TabsTrigger>
+                <TabsTrigger value="deleted" className="data-[state=active]:bg-white data-[state=active]:text-rose-700 data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 gap-1.5 transition-all">
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Deleted
+                  <Badge variant="secondary" className="h-4.5 px-1.5 text-[10px] font-extrabold rounded-full bg-rose-50 text-rose-700">
+                    {deletedTroubleshootings.length}
                   </Badge>
                 </TabsTrigger>
               </TabsList>
@@ -882,7 +917,11 @@ export default function TroubleshootingPage() {
             </TabsContent>
 
             <TabsContent value="all" className="m-0">
-              {renderTroubleshootingTable(sortedTroubleshootings)}
+              {renderTroubleshootingTable(nonDeletedTroubleshootings)}
+            </TabsContent>
+
+            <TabsContent value="deleted" className="m-0">
+              {renderTroubleshootingTable(deletedTroubleshootings)}
             </TabsContent>
           </CardContent>
         </Tabs>

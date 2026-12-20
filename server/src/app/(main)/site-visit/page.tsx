@@ -23,10 +23,11 @@ import {
   Pencil, 
   Building2, 
   Compass,
-  Users
+  Users,
+  RotateCcw
 } from "lucide-react";
 import Link from 'next/link';
-import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
+import { useFirestore, useCollection, useMemoFirebase, useAuth, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
 import type { SiteVisit } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -138,18 +139,31 @@ export default function SiteVisitPage() {
     return sortableItems;
   }, [filteredSiteVisits, sortConfig]);
 
-  const { plannedVisits, completedVisits, cancelledVisits } = useMemo(() => {
+  const { plannedVisits, completedVisits, cancelledVisits, deletedVisits, nonDeletedVisits } = useMemo(() => {
     const planned: SiteVisit[] = [];
     const completed: SiteVisit[] = [];
     const cancelled: SiteVisit[] = [];
+    const deleted: SiteVisit[] = [];
+    const nonDeleted: SiteVisit[] = [];
 
     sortedSiteVisits.forEach(visit => {
+      if (visit.status === 'Deleted') {
+        deleted.push(visit);
+        return;
+      }
+      nonDeleted.push(visit);
       if (visit.status === 'completed') completed.push(visit);
       else if (visit.status === 'cancelled') cancelled.push(visit);
       else planned.push(visit);
     });
 
-    return { plannedVisits: planned, completedVisits: completed, cancelledVisits: cancelled };
+    return {
+      plannedVisits: planned,
+      completedVisits: completed,
+      cancelledVisits: cancelled,
+      deletedVisits: deleted,
+      nonDeletedVisits: nonDeleted,
+    };
   }, [sortedSiteVisits]);
 
   const requestSort = (key: SortableKey) => {
@@ -456,13 +470,13 @@ export default function SiteVisitPage() {
                           className={`text-[10px] font-bold border px-2.5 py-0.5 rounded-full inline-flex items-center gap-1 capitalize ${
                             visit.status === 'completed'
                               ? 'bg-emerald-50 text-[#2e5b3e] border-emerald-200'
-                              : visit.status === 'cancelled'
+                              : visit.status === 'cancelled' || visit.status === 'Deleted'
                               ? 'bg-rose-50 text-rose-700 border-rose-200'
                               : 'bg-blue-50 text-blue-700 border-blue-200'
                           }`}
                         >
                           <span className={`h-1.5 w-1.5 rounded-full ${
-                            visit.status === 'completed' ? 'bg-[#52ab76]' : visit.status === 'cancelled' ? 'bg-rose-500' : 'bg-blue-500'
+                            visit.status === 'completed' ? 'bg-[#52ab76]' : visit.status === 'cancelled' || visit.status === 'Deleted' ? 'bg-rose-500' : 'bg-blue-500'
                           }`} />
                           {visit.status || 'planned'}
                         </Badge>
@@ -477,8 +491,23 @@ export default function SiteVisitPage() {
 
                     <TableCell className="py-3 pr-5 text-right" onClick={(e) => e.stopPropagation()}>
                       <div className="inline-flex items-center justify-end gap-1.5">
+                        {visit.status === 'Deleted' && canManageGlobal && firestore && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              updateDocumentNonBlocking(doc(firestore, 'site-visits', visit.id), { status: 'planned' });
+                              toast({ title: 'Site Visit Restored', description: `"${visit.title}" moved back to Planned.` });
+                            }}
+                            className="h-7 px-2 text-[11px] font-semibold rounded-lg border-emerald-200 text-[#2e5b3e] hover:bg-emerald-50 gap-1"
+                          >
+                            <RotateCcw className="h-3 w-3" />
+                            Restore
+                          </Button>
+                        )}
                         {canManageGlobal &&
-                          !['completed', 'cancelled', 'closed'].includes(
+                          !['completed', 'cancelled', 'closed', 'deleted'].includes(
                             String(visit.status || '').toLowerCase()
                           ) && <ModuleRemindButton module="siteVisits" itemId={visit.id} compact />}
                         {canEdit && (
@@ -656,7 +685,7 @@ export default function SiteVisitPage() {
                   <MapPin className="h-3.5 w-3.5" />
                   All Visits
                   <Badge variant="secondary" className="h-4.5 px-1.5 text-[10px] font-extrabold rounded-full bg-gray-100 text-gray-700">
-                    {sortedSiteVisits.length}
+                    {nonDeletedVisits.length}
                   </Badge>
                 </TabsTrigger>
 
@@ -681,6 +710,14 @@ export default function SiteVisitPage() {
                   Cancelled
                   <Badge variant="secondary" className="h-4.5 px-1.5 text-[10px] font-extrabold rounded-full bg-rose-50 text-rose-700">
                     {cancelledVisits.length}
+                  </Badge>
+                </TabsTrigger>
+
+                <TabsTrigger value="deleted" className="data-[state=active]:bg-white data-[state=active]:text-rose-700 data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 gap-1.5 transition-all">
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Deleted
+                  <Badge variant="secondary" className="h-4.5 px-1.5 text-[10px] font-extrabold rounded-full bg-rose-50 text-rose-700">
+                    {deletedVisits.length}
                   </Badge>
                 </TabsTrigger>
               </TabsList>
@@ -723,7 +760,7 @@ export default function SiteVisitPage() {
 
           <CardContent className="p-0">
             <TabsContent value="all" className="m-0">
-              {renderTable(sortedSiteVisits)}
+              {renderTable(nonDeletedVisits)}
             </TabsContent>
 
             <TabsContent value="planned" className="m-0">
@@ -736,6 +773,10 @@ export default function SiteVisitPage() {
 
             <TabsContent value="cancelled" className="m-0">
               {renderTable(cancelledVisits)}
+            </TabsContent>
+
+            <TabsContent value="deleted" className="m-0">
+              {renderTable(deletedVisits)}
             </TabsContent>
           </CardContent>
         </Tabs>

@@ -4,5 +4,7 @@ export async function register() {
     startDbKeepalive();
     const { ensureMissedCheckoutMonitorStarted } = await import('@/lib/missed-checkout-notifier');
     ensureMissedCheckoutMonitorStarted();
+    const { startStaleRecordAutoDeleteMonitor } = await import('@/lib/auto-delete-stale');
+    startStaleRecordAutoDeleteMonitor();
   }
 }

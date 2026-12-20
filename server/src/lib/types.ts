@@ -193,7 +193,7 @@ export type GroupWorkLog = {
 export type Task = {
   id: string;
   name: string;
-  status: TaskStatus;
+  status: TaskStatus | 'Deleted';
   priority: TaskPriority;
   dueDate: string;
   startDate?: string | null;
@@ -576,7 +576,7 @@ export type SiteVisit = {
   time: string;
   notes?: string;
   createdAt: string;
-  status: SiteVisitStatus;
+  status: SiteVisitStatus | 'Deleted';
   members: SiteVisitMember[];
   memberUids: string[];
   latitude?: number;
@@ -787,7 +787,7 @@ export type Troubleshooting = {
   resolvedSummary?: string;
   createdAt: string;
   updatedAt?: string;
-  status: TroubleshootingStatus;
+  status: TroubleshootingStatus | 'Deleted';
   members: TroubleshootingMember[];
   memberUids: string[];
   assistanceUids?: string[];
@@ -1024,7 +1024,7 @@ export type GeneralTask = {
   clientName?: string;
   projectId?: string;
   projectName?: string;
-  status: TaskStatus;
+  status: TaskStatus | 'Deleted';
   priority: TaskPriority;
   taskDate?: string;
   dueDate: string;

@@ -228,7 +228,7 @@ export default function EditGeneralTaskPage() {
             title: task.title,
             description: task.description,
             priority: task.priority,
-            status: task.status,
+            status: task.status === 'Deleted' ? 'To-do' : task.status,
             taskDate: task.taskDate || '',
             dueDate: task.dueDate,
             timeIn: task.timeIn || '',
