@@ -10,6 +10,13 @@ import { useFirestore, useCollection, useMemoFirebase, updateDocumentNonBlocking
 import { collection, doc, writeBatch } from 'firebase/firestore';
 import type { UserProfile, UserDutyStatus, UserStatus } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -106,6 +113,7 @@ export default function UsersPage() {
   const { toast } = useToast();
 
   const [searchTerm, setSearchTerm] = useState('');
+  const [branchFilter, setBranchFilter] = useState<string>('all');
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
   const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
   const [activeTab, setActiveTab] = useState('company');
@@ -188,12 +196,13 @@ export default function UsersPage() {
   const [columnVisibility, setColumnVisibility] = useState({
     phoneNumber: true,
     role: true,
+    branch: true,
     dutyStatus: true,
     status: true,
     lastLogin: true,
   });
 
-  type UserSortKey = 'staffId' | 'name' | 'phoneNumber' | 'role' | 'dutyStatus' | 'status' | 'lastLogin';
+  type UserSortKey = 'staffId' | 'name' | 'phoneNumber' | 'role' | 'branch' | 'dutyStatus' | 'status' | 'lastLogin';
   const [sortConfig, setSortConfig] = useState<{ key: UserSortKey; direction: 'asc' | 'desc' }>({
     key: 'staffId',
     direction: 'asc',
@@ -314,6 +323,14 @@ export default function UsersPage() {
             cmp = getRoleLabel(a.role).localeCompare(getRoleLabel(b.role), undefined, { sensitivity: 'base' });
             break;
           }
+          case 'branch': {
+            const aBr = String((a as any).branch || '').trim();
+            const bBr = String((b as any).branch || '').trim();
+            if (aBr && !bBr) return -1;
+            if (!aBr && bBr) return 1;
+            cmp = aBr.localeCompare(bBr, undefined, { sensitivity: 'base' });
+            break;
+          }
           case 'dutyStatus': {
             cmp = getDutyLabel(a).localeCompare(getDutyLabel(b), undefined, { sensitivity: 'base' });
             break;
@@ -337,20 +354,29 @@ export default function UsersPage() {
         return getUserName(a).localeCompare(getUserName(b), undefined, { sensitivity: 'base' });
       });
 
+      const byBranch =
+        branchFilter === 'all'
+          ? sorted
+          : branchFilter === '__unassigned__'
+            ? sorted.filter((u) => !String((u as any).branch || '').trim())
+            : sorted.filter((u) => String((u as any).branch || '').trim() === branchFilter);
+
       if (!searchTerm) {
-        return sorted;
+        return byBranch;
       }
       const lowercasedFilter = searchTerm.toLowerCase();
-      return sorted.filter(user => {
+      return byBranch.filter(user => {
         const name = user.displayName || `${user.firstName || ''} ${user.lastName || ''}`.trim() || '';
         const email = user.email || '';
         const phone = user.phoneNumber || '';
         const sid = user.staffId || '';
+        const br = String((user as any).branch || '');
         return (
           name.toLowerCase().includes(lowercasedFilter) ||
           email.toLowerCase().includes(lowercasedFilter) ||
           phone.includes(lowercasedFilter) ||
-          sid.toLowerCase().includes(lowercasedFilter)
+          sid.toLowerCase().includes(lowercasedFilter) ||
+          br.toLowerCase().includes(lowercasedFilter)
         );
       });
     };
@@ -361,7 +387,16 @@ export default function UsersPage() {
       vacationUsers: sortAndFilterUsers(vacation),
       inactiveUsers: sortAndFilterUsers(inactive),
     };
-  }, [users, searchTerm, sortConfig, latestDevicesByUser]);
+  }, [users, searchTerm, branchFilter, sortConfig, latestDevicesByUser]);
+
+  const branchOptions = useMemo(() => {
+    const set = new Set<string>();
+    (users || []).forEach((u) => {
+      const b = String((u as any).branch || '').trim();
+      if (b) set.add(b);
+    });
+    return Array.from(set).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+  }, [users]);
 
   const isLoading = isAuthLoading || isUsersLoading;
 
@@ -791,6 +826,14 @@ export default function UsersPage() {
               </button>
             </TableHead>
           )}
+          {columnVisibility.branch && (
+            <TableHead className="hidden lg:table-cell text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">
+              <button type="button" onClick={() => requestSort('branch')} className="inline-flex items-center whitespace-nowrap hover:text-[#1d442d] transition-colors cursor-pointer select-none">
+                Branch
+                {renderSortIcon('branch')}
+              </button>
+            </TableHead>
+          )}
           {columnVisibility.dutyStatus && (activeTab !== 'client' && activeTab !== 'inactive') && (
             <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9">
               <button type="button" onClick={() => requestSort('dutyStatus')} className="inline-flex items-center whitespace-nowrap hover:text-[#1d442d] transition-colors cursor-pointer select-none">
@@ -891,6 +934,18 @@ export default function UsersPage() {
                     {roleIcons[user.role as keyof typeof roleIcons] || <UserIcon className="h-3.5 w-3.5 text-muted-foreground" />}
                     <span>{user.role === 'hr' ? 'HR' : user.role === 'office-staff' ? 'Office Staff' : user.role === 'project staff' ? 'Project Staff' : (user.role || 'Unassigned')}</span>
                   </div>
+                </TableCell>
+              )}
+
+              {columnVisibility.branch && (
+                <TableCell className="py-3.5 hidden lg:table-cell">
+                  {(user as any).branch ? (
+                    <Badge variant="outline" className="text-[11px] font-semibold bg-emerald-50/70 text-[#2e5b3e] border-emerald-200/80 whitespace-nowrap">
+                      {(user as any).branch}
+                    </Badge>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">—</span>
+                  )}
                 </TableCell>
               )}
 
@@ -1187,8 +1242,24 @@ export default function UsersPage() {
                 </TabsTrigger>
               </TabsList>
 
-              <div className="flex items-center gap-3">
-                <div className="relative w-full sm:w-72">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <Select value={branchFilter} onValueChange={setBranchFilter}>
+                  <SelectTrigger className="h-9 w-full sm:w-48 rounded-xl text-xs bg-background">
+                    <Building2 className="h-3.5 w-3.5 mr-1.5 text-[#2e5b3e] shrink-0" />
+                    <SelectValue placeholder="All Branches" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all" className="text-xs font-semibold">All Branches</SelectItem>
+                    {branchOptions.map((b) => (
+                      <SelectItem key={b} value={b} className="text-xs">
+                        {b}
+                      </SelectItem>
+                    ))}
+                    <SelectItem value="__unassigned__" className="text-xs text-muted-foreground">Unassigned</SelectItem>
+                  </SelectContent>
+                </Select>
+
+                <div className="relative w-full sm:w-64">
                   <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
                   <Input
                     placeholder="Search by name, email, phone..."

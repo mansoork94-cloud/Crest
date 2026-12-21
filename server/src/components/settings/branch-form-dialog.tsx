@@ -61,16 +61,16 @@ export const STATES_BY_COUNTRY: Record<string, string[]> = {
 export interface BranchFormData {
   id?: string;
   name: string;
-  code?: string | null;
-  city?: string | null;
-  country?: string | null;
-  poBox?: string | null;
-  address?: string | null;
-  phone?: string | null;
-  email?: string | null;
-  manager?: string | null;
-  tradeLicenseNo?: string | null;
-  trnNumber?: string | null;
+  code?: string;
+  city?: string;
+  country?: string;
+  poBox?: string;
+  address?: string;
+  phone?: string;
+  email?: string;
+  manager?: string;
+  tradeLicenseNo?: string;
+  trnNumber?: string;
 }
 
 interface BranchFormDialogProps {

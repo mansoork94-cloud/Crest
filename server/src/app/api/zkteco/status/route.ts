@@ -7,13 +7,17 @@ import {
   buildDeleteUserCommand,
   buildDownloadUsersCommand,
   buildPushUserCommand,
+  buildRebootCommand,
+  buildSyncTimeCommand,
   clearZktecoDeviceUsers,
+  getDeviceTimezoneOffset,
   deleteZktecoDevice,
   getZktecoState,
   processZktecoAttLog,
   queueZktecoCommand,
   syncBranchUsersToDevice,
   updateZktecoDevice,
+  updateZktecoDeviceUserPrivilege,
 } from '@/lib/zkteco-adms';
 import { publishRealtimeEvent } from '@/lib/realtime-bus';
 
@@ -127,6 +131,25 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: true, command: cmd });
   }
 
+  if (action === 'set-user-role') {
+    const sn = String(body?.sn || '').trim();
+    const pin = String(body?.pin || '').trim();
+    const privilege = String(body?.privilege || '0').trim() === '14' ? '14' : '0';
+    const fallbackName = String(body?.name || pin).trim();
+    const fallbackCard = String(body?.card || '').trim();
+    if (!sn || !pin) {
+      return NextResponse.json({ error: 'Device SN and PIN are required' }, { status: 400 });
+    }
+    const existing = await updateZktecoDeviceUserPrivilege(sn, pin, privilege);
+    const name = existing?.name || fallbackName || pin;
+    const card = existing?.card || fallbackCard;
+    const cmdStr = buildPushUserCommand(pin, name, privilege, card);
+    const roleLabel = privilege === '14' ? 'Admin' : 'User';
+    const cmd = await queueZktecoCommand(sn, cmdStr, `Set Role ${pin} (${name}) → ${roleLabel}`);
+    publishRealtimeEvent('zkteco', sn, 'update');
+    return NextResponse.json({ success: true, command: cmd, privilege });
+  }
+
   if (action === 'delete-user') {
     const sn = String(body?.sn || '').trim();
     const pin = String(body?.pin || '').trim();
@@ -179,6 +202,31 @@ export async function POST(request: Request) {
     const cmd = await queueZktecoCommand(sn, buildCheckHeartbeatCommand(), `Manual Heartbeat Check (${sn})`);
     publishRealtimeEvent('zkteco', sn, 'update');
     return NextResponse.json({ success: true, command: cmd, requestedAt });
+  }
+
+  if (action === 'reboot') {
+    const sn = String(body?.sn || '').trim();
+    if (!sn) {
+      return NextResponse.json({ error: 'Device SN is required' }, { status: 400 });
+    }
+    const cmd = await queueZktecoCommand(sn, buildRebootCommand(), `Reboot Device (${sn})`);
+    publishRealtimeEvent('zkteco', sn, 'update');
+    return NextResponse.json({ success: true, command: cmd });
+  }
+
+  if (action === 'sync-time') {
+    const sn = String(body?.sn || '').trim();
+    if (!sn) {
+      return NextResponse.json({ error: 'Device SN is required' }, { status: 400 });
+    }
+    const tzOffset = await getDeviceTimezoneOffset(sn);
+    const cmd = await queueZktecoCommand(
+      sn,
+      buildSyncTimeCommand(tzOffset),
+      `Sync Clock (${tzOffset}) on ${sn}`
+    );
+    publishRealtimeEvent('zkteco', sn, 'update');
+    return NextResponse.json({ success: true, command: cmd, tzOffset });
   }
 
   const pin = String(body?.pin || '').trim();

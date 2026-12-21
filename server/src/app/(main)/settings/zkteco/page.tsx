@@ -19,6 +19,8 @@ import {
   Pencil,
   MapPin,
   Activity,
+  Clock,
+  Power,
 } from 'lucide-react';
 import {
   Dialog,
@@ -37,6 +39,38 @@ import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
+
+function getDeviceTimezoneMeta(dev: { branch?: string; location?: string; name?: string }): {
+  timeZone: string;
+  label: string;
+} {
+  const combined = `${dev.branch || ''} ${dev.location || ''} ${dev.name || ''}`.toLowerCase();
+  if (
+    /\b(india|mumbai|delhi|bangalore|bengaluru|chennai|hyderabad|kochi|kerala|keralam|ernakulam|erakulam|pune|kolkata|ahmedabad|surat|jaipur)\b/.test(
+      combined
+    )
+  ) {
+    return { timeZone: 'Asia/Kolkata', label: 'IST (+05:30)' };
+  }
+  return { timeZone: 'Asia/Dubai', label: 'GST (+04:00)' };
+}
+
+function formatDeviceNow(nowMs: number, timeZone: string): string {
+  try {
+    return new Intl.DateTimeFormat('en-GB', {
+      timeZone,
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    }).format(new Date(nowMs));
+  } catch {
+    return new Date(nowMs).toLocaleString();
+  }
+}
 
 interface ZktecoDeviceInfo {
   sn: string;
@@ -241,20 +275,24 @@ export default function ZktecoSettingsPage() {
       if (!res.ok) throw new Error(data.error || 'Failed to sync branch staff to machine');
       if (data.queuedCount === 0) {
         toast({
-          title: `No Staff Queued (${data.branch})`,
+          title: `No New Staff to Push (${data.branch})`,
           description:
             data.totalBranchStaff === 0
               ? `No active CREST staff are assigned to branch "${data.branch}".`
-              : `All ${data.totalBranchStaff} staff in "${data.branch}" are missing a Staff ID.`,
+              : data.alreadyOnDeviceCount > 0
+                ? `All ${data.alreadyOnDeviceCount} staff in "${data.branch}" are already on this machine.`
+                : `All ${data.totalBranchStaff} staff in "${data.branch}" are missing a Staff ID.`,
         });
       } else {
-        const skippedNote =
-          data.skippedNoStaffId > 0
-            ? ` (${data.skippedNoStaffId} skipped without Staff ID)`
-            : '';
+        const extraNotes = [
+          data.alreadyOnDeviceCount > 0 ? `${data.alreadyOnDeviceCount} already on machine` : '',
+          data.skippedNoStaffId > 0 ? `${data.skippedNoStaffId} skipped without Staff ID` : '',
+        ]
+          .filter(Boolean)
+          .join(', ');
         toast({
-          title: 'Update to Machine Queued',
-          description: `Queued ${data.queuedCount} staff from "${data.branch}" to ${targetSn}${skippedNote}. The machine will receive them on its next heartbeat.`,
+          title: `Pushed ${data.queuedCount} New User(s) to Machine`,
+          description: `Queued ${data.queuedCount} new user(s) from "${data.branch}" to ${targetSn}${extraNotes ? ` (${extraNotes})` : ''}. The machine will receive them on its next heartbeat.`,
         });
       }
       await loadStatus(true);
@@ -266,6 +304,59 @@ export default function ZktecoSettingsPage() {
       });
     } finally {
       setIsSyncingToMachine(false);
+    }
+  };
+
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    const timer = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const handleSyncDeviceTime = async (sn: string) => {
+    try {
+      const res = await fetch('/api/zkteco/status', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'sync-time', sn }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to queue time sync');
+      toast({
+        title: 'Time Sync Queued',
+        description: `Queued clock sync (${data.tzOffset || '+04:00'}) to ${sn}.`,
+      });
+      await loadStatus(true);
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Time Sync Failed',
+        description: err?.message || 'Could not queue time sync command.',
+      });
+    }
+  };
+
+  const handleRebootDevice = async (sn: string) => {
+    try {
+      const res = await fetch('/api/zkteco/status', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'reboot', sn }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to queue reboot');
+      toast({
+        title: 'Reboot Queued',
+        description: `${sn} will reboot on its next heartbeat and re-sync its timezone.`,
+      });
+      await loadStatus(true);
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Reboot Failed',
+        description: err?.message || 'Could not queue reboot command.',
+      });
     }
   };
 
@@ -350,6 +441,36 @@ export default function ZktecoSettingsPage() {
         title: 'Heartbeat Check Failed',
         description: err?.message || 'Could not queue heartbeat check.',
       });
+    }
+  };
+
+  const handleChangeDeviceUserRole = async (
+    sn: string,
+    u: { pin: string; name?: string; card?: string; privilege?: string },
+    newPrivilege: '0' | '14'
+  ) => {
+    try {
+      const res = await fetch('/api/zkteco/status', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'set-user-role',
+          sn,
+          pin: u.pin,
+          name: u.name || u.pin,
+          card: u.card || '',
+          privilege: newPrivilege,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json?.error || 'Failed to update role');
+      toast({
+        title: 'Role Updated',
+        description: `${u.name || u.pin} set to ${newPrivilege === '14' ? 'Admin' : 'User'} (queued to ${sn}).`,
+      });
+      await loadStatus();
+    } catch (e: any) {
+      toast({ variant: 'destructive', title: 'Error', description: e.message });
     }
   };
 
@@ -525,13 +646,13 @@ export default function ZktecoSettingsPage() {
             <Table>
               <TableHeader className="bg-[#edf6f0] dark:bg-emerald-950/40 border-b border-emerald-100/80">
                 <TableRow className="hover:bg-transparent border-none">
-                  <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 whitespace-nowrap">Branch</TableHead>
-                  <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 whitespace-nowrap">Device Name &amp; Location</TableHead>
-                  <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 whitespace-nowrap">IP Address</TableHead>
-                  <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 whitespace-nowrap">Last Event</TableHead>
-                  <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 whitespace-nowrap text-center">Punches</TableHead>
-                  <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 whitespace-nowrap">Last Seen</TableHead>
-                  <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 whitespace-nowrap text-right">Actions &amp; Status</TableHead>
+                  <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 px-3 whitespace-nowrap">Branch</TableHead>
+                  <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 px-3 whitespace-nowrap">Device &amp; Location</TableHead>
+                  <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 px-2.5 whitespace-nowrap">IP Address</TableHead>
+                  <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 px-2.5 whitespace-nowrap text-center">Punches</TableHead>
+                  <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 px-2.5 whitespace-nowrap">Device Time &amp; Date</TableHead>
+                  <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 px-2.5 whitespace-nowrap">Last Seen</TableHead>
+                  <TableHead className="text-[#2e5b3e] font-bold text-[11px] uppercase tracking-wider h-9 px-3 whitespace-nowrap text-right">Actions &amp; Status</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -548,7 +669,7 @@ export default function ZktecoSettingsPage() {
                     const isOnline = lastSeenMs > 0 && Date.now() - lastSeenMs < 5 * 60 * 1000;
                     return (
                       <TableRow key={dev.sn} className="text-xs">
-                        <TableCell className="font-bold text-gray-900 whitespace-nowrap">
+                        <TableCell className="px-3 font-bold text-gray-900 whitespace-nowrap">
                           {dev.branch ? (
                             dev.branch
                           ) : (
@@ -561,7 +682,7 @@ export default function ZktecoSettingsPage() {
                             </button>
                           )}
                         </TableCell>
-                        <TableCell>
+                        <TableCell className="px-3">
                           <div className="space-y-0.5">
                             <div className="font-semibold text-gray-900 flex items-center gap-1.5 flex-wrap">
                               <span>{dev.name || 'Unnamed Device'}</span>
@@ -577,14 +698,40 @@ export default function ZktecoSettingsPage() {
                             )}
                           </div>
                         </TableCell>
-                        <TableCell className="font-mono text-gray-600 whitespace-nowrap">{dev.ip || '—'}</TableCell>
-                        <TableCell className="text-gray-600 whitespace-nowrap">{dev.lastTable || 'Heartbeat'}</TableCell>
-                        <TableCell className="font-mono font-bold text-gray-800 text-center whitespace-nowrap">{dev.totalPunches ?? 0}</TableCell>
-                        <TableCell className="font-mono text-gray-600 whitespace-nowrap">
-                          {dev.lastSeenAt ? new Date(dev.lastSeenAt).toLocaleString() : '—'}
+                        <TableCell className="px-2.5 font-mono text-gray-600 whitespace-nowrap">{dev.ip || '—'}</TableCell>
+                        <TableCell className="px-2.5 font-mono font-bold text-gray-800 text-center whitespace-nowrap">{dev.totalPunches ?? 0}</TableCell>
+                        <TableCell className="px-2.5 whitespace-nowrap">
+                          {(() => {
+                            const tz = getDeviceTimezoneMeta(dev);
+                            return (
+                              <div className="space-y-0.5">
+                                <div className="font-mono font-semibold text-gray-900 flex items-center gap-1">
+                                  <Clock className="h-3 w-3 text-[#2e5b3e]" />
+                                  <span>{formatDeviceNow(nowMs, tz.timeZone)}</span>
+                                </div>
+                                <div className="text-[10px] font-semibold text-emerald-700">{tz.label}</div>
+                              </div>
+                            );
+                          })()}
                         </TableCell>
-                        <TableCell className="text-right">
-                          <div className="inline-flex items-center gap-1.5">
+                        <TableCell className="px-2.5 whitespace-nowrap">
+                          {(() => {
+                            const tz = getDeviceTimezoneMeta(dev);
+                            const lastSeenMs = dev.lastSeenAt ? new Date(dev.lastSeenAt).getTime() : 0;
+                            return (
+                              <div className="space-y-0.5">
+                                <div className="font-mono text-gray-700">
+                                  {lastSeenMs > 0 ? formatDeviceNow(lastSeenMs, tz.timeZone) : '—'}
+                                </div>
+                                <div className="text-[10px] font-medium uppercase tracking-wide text-gray-400">
+                                  {dev.lastTable || 'Heartbeat'}
+                                </div>
+                              </div>
+                            );
+                          })()}
+                        </TableCell>
+                        <TableCell className="px-3 text-right">
+                          <div className="inline-flex items-center gap-1">
                             <Button
                               type="button"
                               variant="outline"
@@ -592,10 +739,10 @@ export default function ZktecoSettingsPage() {
                               onClick={() => handleCheckHeartbeat(dev.sn)}
                               disabled={checkingHeartbeatSn !== null}
                               title={`Send a live heartbeat ping to ${dev.sn}`}
-                              className="h-7 px-2.5 text-[11px] font-semibold rounded-lg border-emerald-200 text-[#2e5b3e] hover:bg-emerald-50"
+                              className="h-7 px-2 text-[11px] font-semibold rounded-lg border-emerald-200 text-[#2e5b3e] hover:bg-emerald-50"
                             >
                               <Activity className={`h-3 w-3 mr-1 ${checkingHeartbeatSn === dev.sn ? 'animate-pulse' : ''}`} />
-                              {checkingHeartbeatSn === dev.sn ? 'Checking...' : 'Check Heartbeat'}
+                              {checkingHeartbeatSn === dev.sn ? 'Checking...' : 'Heartbeat'}
                             </Button>
                             <Button
                               type="button"
@@ -606,10 +753,31 @@ export default function ZktecoSettingsPage() {
                                 handleDownloadUsersFromDevice(dev.sn);
                               }}
                               disabled={isDownloadingUsers}
-                              className="h-7 px-2.5 text-[11px] font-semibold rounded-lg"
+                              title="Download users from device"
+                              className="h-7 px-2 text-[11px] font-semibold rounded-lg"
                             >
                               <Download className="h-3 w-3 mr-1" />
-                              Download Users
+                              Users
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleSyncDeviceTime(dev.sn)}
+                              title={`Sync clock to ${dev.sn}`}
+                              className="h-7 w-7 text-sky-600 hover:text-sky-700 hover:bg-sky-50"
+                            >
+                              <Clock className="h-3.5 w-3.5" />
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleRebootDevice(dev.sn)}
+                              title={`Reboot ${dev.sn}`}
+                              className="h-7 w-7 text-amber-600 hover:text-amber-700 hover:bg-amber-50"
+                            >
+                              <Power className="h-3.5 w-3.5" />
                             </Button>
                             <Button
                               type="button"
@@ -763,9 +931,24 @@ export default function ZktecoSettingsPage() {
                           <TableCell className="font-mono font-bold text-gray-900">{u.pin}</TableCell>
                           <TableCell className="font-medium text-gray-800">{u.name || '—'}</TableCell>
                           <TableCell>
-                            <Badge variant="secondary" className="text-[10px]">
-                              {u.privilege === '14' ? 'Admin' : 'User'}
-                            </Badge>
+                            <Select
+                              value={u.privilege === '14' ? '14' : '0'}
+                              onValueChange={(val) =>
+                                handleChangeDeviceUserRole(
+                                  selectedDeviceSn,
+                                  u,
+                                  val === '14' ? '14' : '0'
+                                )
+                              }
+                            >
+                              <SelectTrigger className="h-7 w-24 text-[11px] font-semibold rounded-lg bg-[#f8fbf9] border-emerald-200/80">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="0" className="text-xs">User</SelectItem>
+                                <SelectItem value="14" className="text-xs">Admin</SelectItem>
+                              </SelectContent>
+                            </Select>
                           </TableCell>
                           <TableCell className="text-gray-700">
                             {matched ? (

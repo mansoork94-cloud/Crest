@@ -1,5 +1,10 @@
 import { NextResponse } from 'next/server';
-import { processZktecoAttLog, processZktecoUserUpload, recordZktecoHeartbeat } from '@/lib/zkteco-adms';
+import {
+  getDeviceAdmsTimeZone,
+  processZktecoAttLog,
+  processZktecoUserUpload,
+  recordZktecoHeartbeat,
+} from '@/lib/zkteco-adms';
 
 function getClientIp(request: Request): string {
   const fwd = request.headers.get('x-forwarded-for');
@@ -13,6 +18,7 @@ export async function GET(request: Request) {
   const ip = getClientIp(request);
 
   await recordZktecoHeartbeat(sn, ip, 'HANDSHAKE').catch(() => {});
+  const tzValue = await getDeviceAdmsTimeZone(sn).catch(() => '4');
 
   const body = [
     `GET OPTION FROM: ${sn}`,
@@ -24,7 +30,7 @@ export async function GET(request: Request) {
     'TransTimes=00:00;14:05',
     'TransInterval=1',
     'TransFlag=TransData AttLog\tOpLog\tEnrollUser',
-    'TimeZone=4',
+    `TimeZone=${tzValue}`,
     'Realtime=1',
     'Encrypt=None',
   ].join('\n');

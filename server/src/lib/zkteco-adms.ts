@@ -249,13 +249,21 @@ function stripLeadingZeros(pin: string): string {
 function resolveDeviceTimezoneOffset(devMeta?: { branch?: string; location?: string; name?: string } | null): string {
   const combined = `${devMeta?.branch || ''} ${devMeta?.location || ''} ${devMeta?.name || ''}`.toLowerCase();
   if (
-    /\b(india|mumbai|delhi|bangalore|bengaluru|chennai|hyderabad|kochi|kerala|pune|kolkata|ahmedabad|surat|jaipur)\b/.test(
+    /\b(india|mumbai|delhi|bangalore|bengaluru|chennai|hyderabad|kochi|kerala|keralam|ernakulam|erakulam|athani|pune|kolkata|ahmedabad|surat|jaipur)\b/.test(
       combined
     )
   ) {
     return '+05:30';
   }
   return '+04:00';
+}
+
+export async function getDeviceAdmsTimeZone(sn: string): Promise<string> {
+  if (!sn) return '4';
+  const state = await getZktecoState();
+  const devMeta = state.devices[sn.trim()];
+  const offset = resolveDeviceTimezoneOffset(devMeta);
+  return offset === '+05:30' ? '330' : '4';
 }
 
 function parseZktecoTimestamp(raw: string, tzOffset = '+04:00'): { date: string; iso: string } | null {
@@ -501,6 +509,33 @@ export function buildCheckHeartbeatCommand(): string {
   return 'INFO';
 }
 
+export function buildRebootCommand(): string {
+  return 'REBOOT';
+}
+
+export function buildSyncTimeCommand(tzOffset = '+04:00'): string {
+  const offsetMinutes = tzOffset === '+05:30' ? 330 : 240;
+  const local = new Date(Date.now() + offsetMinutes * 60 * 1000);
+  const year = local.getUTCFullYear();
+  const month = local.getUTCMonth() + 1;
+  const day = local.getUTCDate();
+  const hour = local.getUTCHours();
+  const minute = local.getUTCMinutes();
+  const second = local.getUTCSeconds();
+  const encoded =
+    ((year - 2000) * 12 * 31 + (month - 1) * 31 + (day - 1)) * 86400 +
+    hour * 3600 +
+    minute * 60 +
+    second;
+  return `SET OPTION DateTime=${encoded}`;
+}
+
+export async function getDeviceTimezoneOffset(sn: string): Promise<string> {
+  if (!sn) return '+04:00';
+  const state = await getZktecoState();
+  return resolveDeviceTimezoneOffset(state.devices[sn.trim()]);
+}
+
 export async function queueZktecoCommand(sn: string, command: string, label: string): Promise<ZktecoCommand> {
   const key = sn.trim();
   const state = await getZktecoState();
@@ -592,6 +627,24 @@ export async function clearZktecoDeviceUsers(sn: string): Promise<void> {
   const state = await getZktecoState();
   state.deviceUsers[key] = [];
   await saveZktecoState(state);
+}
+
+export async function updateZktecoDeviceUserPrivilege(
+  sn: string,
+  pin: string,
+  privilege: string
+): Promise<{ name: string; card: string } | null> {
+  const key = sn.trim();
+  const safePin = pin.trim();
+  if (!key || !safePin) return null;
+  const state = await getZktecoState();
+  const list = state.deviceUsers[key] || [];
+  const idx = list.findIndex((u) => u.pin === safePin);
+  if (idx < 0) return null;
+  list[idx] = { ...list[idx], privilege };
+  state.deviceUsers[key] = list;
+  await saveZktecoState(state);
+  return { name: list[idx].name || safePin, card: list[idx].card || '' };
 }
 
 export async function processZktecoUserUpload(sn: string, rawBody: string, ip: string): Promise<number> {
@@ -741,6 +794,7 @@ export async function syncBranchUsersToDevice(sn: string): Promise<
       branch: string;
       totalBranchStaff: number;
       queuedCount: number;
+      alreadyOnDeviceCount: number;
       skippedNoStaffId: number;
     }
 > {
@@ -779,7 +833,14 @@ export async function syncBranchUsersToDevice(sn: string): Promise<
     (u) => String(u.branch || '').trim().toLowerCase() === normBranch
   );
 
+  const existingPins = new Set(
+    (state.deviceUsers[key] || [])
+      .map((du) => stripLeadingZeros(normalizePin(du.pin)))
+      .filter(Boolean)
+  );
+
   let queuedCount = 0;
+  let alreadyOnDeviceCount = 0;
   let skippedNoStaffId = 0;
   const nowIso = new Date().toISOString();
 
@@ -787,6 +848,11 @@ export async function syncBranchUsersToDevice(sn: string): Promise<
     const staffId = String(u.staffId || '').trim();
     if (!staffId) {
       skippedNoStaffId++;
+      continue;
+    }
+    const normStaffPin = stripLeadingZeros(normalizePin(staffId));
+    if (existingPins.has(normStaffPin)) {
+      alreadyOnDeviceCount++;
       continue;
     }
     const name =
@@ -800,7 +866,7 @@ export async function syncBranchUsersToDevice(sn: string): Promise<
       id: cmdId,
       sn: key,
       command: cmdStr,
-      label: `Sync Branch (${branch}): ${staffId} (${name})`,
+      label: `Push New User (${branch}): ${staffId} (${name})`,
       status: 'pending',
       createdAt: nowIso,
     });
@@ -818,6 +884,7 @@ export async function syncBranchUsersToDevice(sn: string): Promise<
     branch,
     totalBranchStaff: branchUsers.length,
     queuedCount,
+    alreadyOnDeviceCount,
     skippedNoStaffId,
   };
 }

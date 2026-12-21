@@ -738,6 +738,30 @@ class FieldViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun updateSiteVisit(visitId: String, status: String, notes: String, mapLocation: String) {
+        val currentUser = _uiState.value.user ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isActionBusy = true, errorMessage = null) }
+            api.updateSiteVisit(
+                visitId = visitId,
+                status = status,
+                notes = notes,
+                mapLocation = mapLocation
+            ).onSuccess {
+                val visits = api.getSiteVisits(currentUser.uid, currentUser.role).getOrElse { _uiState.value.siteVisits }
+                _uiState.update {
+                    it.copy(
+                        isActionBusy = false,
+                        siteVisits = visits,
+                        statusMessage = "Site visit updated"
+                    )
+                }
+            }.onFailure { err ->
+                _uiState.update { it.copy(isActionBusy = false, errorMessage = err.message) }
+            }
+        }
+    }
+
     fun updateInspection(inspectionId: String, updates: com.crestsolutions.field.data.InspectionUpdatePayload) {
         val currentUser = _uiState.value.user ?: return
         viewModelScope.launch {

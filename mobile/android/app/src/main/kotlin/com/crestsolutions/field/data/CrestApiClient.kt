@@ -689,6 +689,20 @@ class CrestApiClient(context: Context) {
         if (res.code !in 200..299) throw Exception("Failed to update site visit (${res.code})")
     }
 
+    suspend fun updateSiteVisit(
+        visitId: String,
+        status: String? = null,
+        notes: String? = null,
+        mapLocation: String? = null
+    ): Result<Unit> = ioResult {
+        val payload = JSONObject()
+        if (status != null) payload.put("status", status)
+        if (notes != null) payload.put("notes", notes)
+        if (mapLocation != null) payload.put("mapLocation", mapLocation)
+        val res = request("PATCH", "/api/db/siteVisits/$visitId", payload)
+        if (res.code !in 200..299) throw Exception("Failed to update site visit (${res.code})")
+    }
+
     suspend fun getInspections(userId: String, userRole: String = ""): Result<List<InspectionItemData>> = ioResult {
         val res = request("GET", "/api/db/inspections")
         if (res.code !in 200..299) throw Exception("Failed to load inspections (${res.code})")
