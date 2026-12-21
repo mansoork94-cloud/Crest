@@ -810,13 +810,6 @@ export default function TroubleshootingPage() {
                     {activeTroubleshootings.length}
                   </Badge>
                 </TabsTrigger>
-                <TabsTrigger value="pending" className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 gap-1.5 transition-all">
-                  <AlertCircle className="h-3.5 w-3.5" />
-                  Pending
-                  <Badge variant="secondary" className="h-4.5 px-1.5 text-[10px] font-extrabold rounded-full bg-rose-50 text-rose-700">
-                    {pendingTroubleshootings.length}
-                  </Badge>
-                </TabsTrigger>
                 <TabsTrigger value="inProgress" className="data-[state=active]:bg-white data-[state=active]:text-[#2e5b3e] data-[state=active]:shadow-2xs rounded-lg text-xs font-bold px-3.5 gap-1.5 transition-all">
                   <Clock className="h-3.5 w-3.5" />
                   In Progress
@@ -898,10 +891,6 @@ export default function TroubleshootingPage() {
           <CardContent className="p-0">
             <TabsContent value="active" className="m-0">
               {renderTroubleshootingTable(activeTroubleshootings)}
-            </TabsContent>
-
-            <TabsContent value="pending" className="m-0">
-              {renderTroubleshootingTable(pendingTroubleshootings)}
             </TabsContent>
 
             <TabsContent value="inProgress" className="m-0">

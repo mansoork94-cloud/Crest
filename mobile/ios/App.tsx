@@ -28,6 +28,7 @@ Notifications.setNotificationHandler({
   }),
 });
 import { Colors } from './src/theme';
+import { useResponsive } from './src/utils/responsive';
 import { CompanyLogo, CrestModalFooter, CrestModalShell, EmptyStateCard, LaunchSplashOverlay, UserAvatar } from './src/components/Common';
 import { LoginScreen } from './src/screens/LoginScreen';
 import { DashboardScreen } from './src/screens/DashboardScreen';
@@ -887,6 +888,8 @@ function CrestAppRoot() {
     }
   };
 
+  const { isTablet, hitSlop } = useResponsive();
+
   return (
     <SafeAreaView style={styles.safeRoot} edges={['top', 'bottom']}>
       <StatusBar barStyle={isDarkChrome ? 'light-content' : 'dark-content'} />
@@ -901,7 +904,7 @@ function CrestAppRoot() {
       >
         <View style={styles.brandRow}>
           <CompanyLogo logoUrl={companyProfile.logoUrl} serverBaseUrl={serverUrl} size={34} />
-          <View>
+          <View style={{ flex: 1, minWidth: 0 }}>
             <Text
               style={[styles.brandName, isDarkChrome && { color: '#FFFFFF' }]}
               numberOfLines={1}
@@ -928,6 +931,7 @@ function CrestAppRoot() {
           <TouchableOpacity
             onPress={() => setShowAccountSwitcher(true)}
             activeOpacity={0.75}
+            hitSlop={hitSlop}
             style={{ marginRight: 2 }}
           >
             <UserAvatar
@@ -987,6 +991,7 @@ function CrestAppRoot() {
 
       {/* Main Content Area */}
       <View style={styles.contentWrap}>
+        <View style={{ flex: 1, width: '100%', maxWidth: isTablet ? 880 : undefined, alignSelf: 'center' }}>
         {isAdminMode && adminTab === 'overview' && (
           <AdminOverviewScreen
             summary={adminSummary}
@@ -1620,6 +1625,7 @@ function CrestAppRoot() {
             }}
           />
         )}
+        </View>
       </View>
 
       {/* Bottom 5-Tab Navigation Bar */}
@@ -1630,6 +1636,7 @@ function CrestAppRoot() {
           isManagerMode && { backgroundColor: '#1E293B', borderTopColor: '#334155' },
         ]}
       >
+        <View style={{ flexDirection: 'row', width: '100%', maxWidth: isTablet ? 680 : undefined, alignSelf: 'center' }}>
         {(isAdminMode ? ADMIN_TABS : isManagerMode ? MANAGER_TABS : TABS).map((t) => {
           const active = isAdminMode ? adminTab === t.key : activeTab === t.key;
           return (
@@ -1683,6 +1690,7 @@ function CrestAppRoot() {
             </TouchableOpacity>
           );
         })}
+        </View>
       </View>
 
       {/* Accounts & Profile Switcher Modal */}
@@ -2084,6 +2092,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     flex: 1,
+    minWidth: 0,
   },
   brandName: {
     fontSize: 15,
@@ -2101,7 +2110,10 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   iconBtn: {
-    padding: 6,
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
     position: 'relative',
   },
   notifBadge: {
@@ -2149,7 +2161,9 @@ const styles = StyleSheet.create({
   },
   tabItem: {
     flex: 1,
+    minHeight: 44,
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 2,
   },
   tabPill: {

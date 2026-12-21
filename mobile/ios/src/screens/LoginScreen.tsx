@@ -14,6 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../theme';
 import { CompanyLogo } from '../components/Common';
 import { CompanyProfileInfo } from '../types';
+import { useResponsive } from '../utils/responsive';
 
 export function LoginScreen({
   initialServerUrl,
@@ -89,6 +90,7 @@ export function LoginScreen({
     }
   };
 
+  const { isTablet, horizontalPadding } = useResponsive();
   const shownError = localError || errorMessage;
 
   return (
@@ -97,10 +99,10 @@ export function LoginScreen({
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView
-        contentContainerStyle={styles.scroll}
+        contentContainerStyle={[styles.scroll, { paddingHorizontal: horizontalPadding }]}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={styles.brandWrap}>
+        <View style={[styles.brandWrap, isTablet && { maxWidth: 480, width: '100%', alignSelf: 'center' }]}>
           <CompanyLogo
             logoUrl={companyProfile.logoUrl}
             serverBaseUrl={serverUrl}
@@ -110,7 +112,7 @@ export function LoginScreen({
           <Text style={styles.brandSub}>Field Operations & Project Portal</Text>
         </View>
 
-        <View style={styles.card}>
+        <View style={[styles.card, isTablet && { maxWidth: 480, width: '100%', alignSelf: 'center' }]}>
           <Text style={styles.cardTitle}>
             {isSignUpMode ? 'Create Account' : 'Sign In'}
           </Text>

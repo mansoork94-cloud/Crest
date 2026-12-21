@@ -9,6 +9,8 @@ import { useProjects } from '@/context/projects-context';
 import { apiDeleteDoc, apiUpdateDoc } from '@/lib/api-mutations';
 import { isPrivilegedRole } from '@/lib/access-filter';
 import { MonthlyAssetVerificationPanel } from '@/components/tools/monthly-asset-verification-panel';
+import { ToolFormDialog } from '@/components/tools/tool-form-dialog';
+import { UserKitDialog, type KitStaffTarget } from '@/components/tools/user-kit-dialog';
 import { PageHeroBanner } from '@/components/layout/page-hero-banner';
 import type { GeneralTool, Project, ToolTransferLog, UserProfile } from '@/lib/types';
 import { Button } from '@/components/ui/button';
@@ -165,6 +167,11 @@ export default function ToolsAndAssetsPage() {
 
   // History Dialog state
   const [historyTool, setHistoryTool] = useState<GeneralTool | null>(null);
+
+  // Add/Edit Tool & Staff Kit Sub-Window state
+  const [toolDialogOpen, setToolDialogOpen] = useState(false);
+  const [editingTool, setEditingTool] = useState<GeneralTool | null>(null);
+  const [kitStaffTarget, setKitStaffTarget] = useState<KitStaffTarget | null>(null);
 
   const toolsCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -531,11 +538,17 @@ export default function ToolsAndAssetsPage() {
               </Button>
             )}
             {canManage && (
-              <Button asChild size="sm" className="h-9 rounded-xl bg-white text-[#1d442d] hover:bg-emerald-50 text-xs font-bold gap-1.5 shadow-xs">
-                <Link href="/tools-and-assets/new">
-                  <Plus className="h-4 w-4" />
-                  Add Tools / Assets
-                </Link>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  setEditingTool(null);
+                  setToolDialogOpen(true);
+                }}
+                className="h-9 rounded-xl bg-white text-[#1d442d] hover:bg-emerald-50 text-xs font-bold gap-1.5 shadow-xs"
+              >
+                <Plus className="h-4 w-4" />
+                Add Tools / Assets
               </Button>
             )}
           </>
@@ -641,22 +654,22 @@ export default function ToolsAndAssetsPage() {
               <Skeleton className="h-24 w-full rounded-lg" />
             </div>
           ) : (
-            <Tabs defaultValue="projects" className="w-full">
+            <Tabs defaultValue="staff" className="w-full">
               <div className="px-4 pt-3 border-b border-gray-100 bg-white">
                 <TabsList className="bg-emerald-50/70 p-1 rounded-xl h-auto flex flex-wrap gap-1 w-full sm:w-auto">
-                  <TabsTrigger
-                    value="projects"
-                    className="rounded-lg text-xs font-bold data-[state=active]:bg-[#2e5b3e] data-[state=active]:text-white gap-1.5 px-3.5 py-2"
-                  >
-                    <FolderKanban className="h-3.5 w-3.5" />
-                    By Project ({projectGroups.length})
-                  </TabsTrigger>
                   <TabsTrigger
                     value="staff"
                     className="rounded-lg text-xs font-bold data-[state=active]:bg-[#2e5b3e] data-[state=active]:text-white gap-1.5 px-3.5 py-2"
                   >
                     <Users className="h-3.5 w-3.5" />
                     By Project Staff ({staffGroups.length})
+                  </TabsTrigger>
+                  <TabsTrigger
+                    value="projects"
+                    className="rounded-lg text-xs font-bold data-[state=active]:bg-[#2e5b3e] data-[state=active]:text-white gap-1.5 px-3.5 py-2"
+                  >
+                    <FolderKanban className="h-3.5 w-3.5" />
+                    By Project ({projectGroups.length})
                   </TabsTrigger>
                   <TabsTrigger
                     value="inventory"
@@ -682,7 +695,7 @@ export default function ToolsAndAssetsPage() {
                   </div>
                 ) : (
                   projectGroups.map((group) => {
-                    const isExpanded = expandedProjects[group.projectId] !== false;
+                    const isExpanded = Boolean(expandedProjects[group.projectId]);
                     const totalQty = group.tools.reduce((s, t) => s + (Number(t.quantity) || 1), 0);
                     return (
                       <div
@@ -829,7 +842,7 @@ export default function ToolsAndAssetsPage() {
                   </div>
                 ) : (
                   staffGroups.map((staff) => {
-                    const isExpanded = expandedStaff[staff.uid] !== false;
+                    const isExpanded = Boolean(expandedStaff[staff.uid]);
                     const initial = staff.name.charAt(0).toUpperCase();
                     return (
                       <div key={staff.uid} className="rounded-xl border border-gray-200/80 overflow-hidden bg-white">
@@ -869,7 +882,13 @@ export default function ToolsAndAssetsPage() {
                                 size="sm"
                                 variant="outline"
                                 className="h-7 px-2.5 text-[11px] font-semibold"
-                                onClick={() => router.push(`/tools-and-assets/user/${staff.uid}`)}
+                                onClick={() =>
+                                  setKitStaffTarget({
+                                    uid: staff.uid,
+                                    name: staff.name,
+                                    role: staff.role,
+                                  })
+                                }
                               >
                                 Manage Kit
                               </Button>
@@ -1102,7 +1121,10 @@ export default function ToolsAndAssetsPage() {
                                       variant="ghost"
                                       className="h-7 w-7 text-gray-400 hover:text-[#52ab76]"
                                       title="Edit"
-                                      onClick={() => router.push(`/tools-and-assets/${tool.id}/edit`)}
+                                      onClick={() => {
+                                        setEditingTool(tool);
+                                        setToolDialogOpen(true);
+                                      }}
                                     >
                                       <Pencil className="h-3.5 w-3.5" />
                                     </Button>
@@ -1416,6 +1438,30 @@ export default function ToolsAndAssetsPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Add / Edit Tool Sub-Window */}
+      <ToolFormDialog
+        open={toolDialogOpen}
+        onOpenChange={(open) => {
+          setToolDialogOpen(open);
+          if (!open) setEditingTool(null);
+        }}
+        editingTool={editingTool}
+        allProjects={allProjects || []}
+        allUsers={allUsers || []}
+        currentUser={profile}
+      />
+
+      {/* Staff Kit Sub-Window */}
+      <UserKitDialog
+        open={Boolean(kitStaffTarget)}
+        onOpenChange={(open) => {
+          if (!open) setKitStaffTarget(null);
+        }}
+        staff={kitStaffTarget}
+        allTools={rawTools || []}
+        allProjects={allProjects || []}
+      />
 
       {/* Batch Delete Confirm */}
       <AlertDialog open={showBatchDeleteConfirm} onOpenChange={setShowBatchDeleteConfirm}>

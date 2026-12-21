@@ -11,9 +11,13 @@ import {
   Modal,
   TextInput,
   ScrollView,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../theme';
+import { useResponsive } from '../utils/responsive';
 import {
   AnnouncementItem,
   StaffUser,
@@ -2090,30 +2094,42 @@ export function CrestModalShell({
   footer?: React.ReactNode;
   children: React.ReactNode;
 }) {
+  const insets = useSafeAreaInsets();
+  const { modalMaxWidth, modalMaxHeight } = useResponsive();
+  const resolvedMaxHeight = maxHeight === '88%' ? modalMaxHeight : maxHeight;
+
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: 'rgba(0,0,0,0.52)',
-          justifyContent: 'center',
-          paddingHorizontal: 14,
-          paddingVertical: 20,
-        }}
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={{ flex: 1 }}
       >
         <View
           style={{
-            backgroundColor: '#FFFFFF',
-            borderRadius: 22,
-            overflow: 'hidden',
-            maxHeight,
-            shadowColor: '#000',
-            shadowOpacity: 0.22,
-            shadowRadius: 16,
-            shadowOffset: { width: 0, height: 8 },
-            elevation: 10,
+            flex: 1,
+            backgroundColor: 'rgba(0,0,0,0.52)',
+            justifyContent: 'center',
+            paddingHorizontal: 14,
+            paddingTop: Math.max(insets.top, 16),
+            paddingBottom: Math.max(insets.bottom, 16),
           }}
         >
+          <View
+            style={{
+              backgroundColor: '#FFFFFF',
+              borderRadius: 22,
+              overflow: 'hidden',
+              width: '100%',
+              maxWidth: modalMaxWidth,
+              alignSelf: 'center',
+              maxHeight: resolvedMaxHeight,
+              shadowColor: '#000',
+              shadowOpacity: 0.22,
+              shadowRadius: 16,
+              shadowOffset: { width: 0, height: 8 },
+              elevation: 10,
+            }}
+          >
           {/* CREST Forest Emerald Hero Header */}
           <View
             style={{
@@ -2154,10 +2170,11 @@ export function CrestModalShell({
             </View>
             <TouchableOpacity
               onPress={onClose}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               style={{
-                width: 32,
-                height: 32,
-                borderRadius: 16,
+                width: 36,
+                height: 36,
+                borderRadius: 18,
                 backgroundColor: 'rgba(255,255,255,0.14)',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -2193,6 +2210,7 @@ export function CrestModalShell({
           ) : null}
         </View>
       </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
