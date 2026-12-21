@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../theme';
+import { useResponsive } from '../utils/responsive';
 import { UserAvatar, SpecialDayBanner, AnnouncementsCard, AssetVerificationCard } from '../components/Common';
 import {
   AmcItem,
@@ -92,6 +93,8 @@ export function DashboardScreen({
   onOpenSiteVisits: () => void;
   onOpenInspection: (id: string) => void;
 }) {
+  const { isTablet, horizontalPadding, cardGap } = useResponsive();
+  const tileBasis = isTablet ? '31%' : '47%';
   const hour = new Date().getHours();
   const greeting =
     hour < 12 ? 'Good Morning' : hour < 17 ? 'Good Afternoon' : 'Good Evening';
@@ -232,7 +235,12 @@ export function DashboardScreen({
   return (
     <ScrollView
       style={styles.root}
-      contentContainerStyle={styles.content}
+      contentInsetAdjustmentBehavior="never"
+      showsVerticalScrollIndicator={false}
+      contentContainerStyle={[
+        styles.content,
+        { paddingHorizontal: horizontalPadding },
+      ]}
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.green} />
       }
@@ -550,11 +558,12 @@ export function DashboardScreen({
       {summaryTiles.length > 0 && (
         <View style={{ gap: 10 }}>
           <Text style={styles.sectionLabel}>UNCOMPLETED SUMMARY</Text>
-          <View style={styles.grid}>
+          <View style={[styles.grid, { gap: cardGap }]}>
             {summaryTiles.map((tile) => (
               <TouchableOpacity
                 key={tile.key}
-                style={styles.summaryTile}
+                style={[styles.summaryTile, { flexBasis: tileBasis }]}
+                activeOpacity={0.8}
                 onPress={tile.onPress}
               >
                 <View style={styles.summaryTileTop}>
@@ -563,8 +572,8 @@ export function DashboardScreen({
                   </View>
                   <Text style={styles.tileCount}>{tile.count}</Text>
                 </View>
-                <Text style={styles.tileLabel}>{tile.label}</Text>
-                <Text style={styles.tileSub}>{tile.sub}</Text>
+                <Text style={styles.tileLabel} numberOfLines={1}>{tile.label}</Text>
+                <Text style={styles.tileSub} numberOfLines={1}>{tile.sub}</Text>
               </TouchableOpacity>
             ))}
           </View>
@@ -705,13 +714,20 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   summaryTile: {
-    width: '48%',
+    flexGrow: 1,
+    flexBasis: '47%',
+    minWidth: 140,
     backgroundColor: Colors.card,
-    borderRadius: 14,
+    borderRadius: 15,
     padding: 14,
     borderWidth: 1,
     borderColor: Colors.mintBorder,
     gap: 6,
+    shadowColor: '#0F291E',
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 1,
   },
   summaryTileTop: {
     flexDirection: 'row',

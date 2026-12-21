@@ -8,6 +8,7 @@ import {
   RefreshControl,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useResponsive } from '../utils/responsive';
 import { SpecialDayBanner, AnnouncementsCard } from '../components/Common';
 import {
   AdminMobileSummary,
@@ -96,6 +97,7 @@ export function ManagerDashboardScreen({
   onJumpFieldSub: (sub: 'ppm' | 'siteVisits' | 'inspections' | 'tools') => void;
   onOpenNotification?: (notif: AppNotificationItem) => void;
 }) {
+  const { horizontalPadding, cardGap } = useResponsive();
   const todayStr = summary?.date || new Date().toISOString().slice(0, 10);
   const hour = new Date().getHours();
   const greeting =
@@ -140,7 +142,12 @@ export function ManagerDashboardScreen({
   return (
     <ScrollView
       style={styles.root}
-      contentContainerStyle={styles.content}
+      contentInsetAdjustmentBehavior="never"
+      showsVerticalScrollIndicator={false}
+      contentContainerStyle={[
+        styles.content,
+        { paddingHorizontal: horizontalPadding, gap: cardGap + 2 },
+      ]}
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={MANAGER_TEAL} />
       }
@@ -542,11 +549,16 @@ const styles = StyleSheet.create({
   statTile: {
     flex: 1,
     backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    padding: 12,
+    borderRadius: 15,
+    padding: 13,
     gap: 4,
     borderWidth: 1,
     borderColor: '#E2E8F0',
+    shadowColor: '#0F172A',
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 1,
   },
   statTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   statTitle: { fontSize: 11, fontWeight: '700', color: '#64748B' },
@@ -554,11 +566,16 @@ const styles = StyleSheet.create({
   statSub: { fontSize: 11, color: '#64748B' },
   card: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    padding: 12,
+    borderRadius: 16,
+    padding: 14,
     borderWidth: 1,
     borderColor: '#E2E8F0',
     gap: 6,
+    shadowColor: '#0F172A',
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 1,
   },
   reqTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   reqName: { fontSize: 13, fontWeight: '700', color: '#0F172A' },

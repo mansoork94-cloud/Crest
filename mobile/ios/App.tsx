@@ -4,15 +4,16 @@ import {
   Alert,
   AppState,
   Modal,
+  Platform,
   ScrollView,
-  StatusBar,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Notifications from 'expo-notifications';
 import { crestApi, DEFAULT_SERVER_URL } from './src/api/crestApi';
@@ -125,6 +126,8 @@ export default function App() {
 }
 
 function CrestAppRoot() {
+  const insets = useSafeAreaInsets();
+  const { isTablet, isSmallPhone, horizontalPadding, hitSlop } = useResponsive();
   const [booting, setBooting] = useState(true);
   const [splashMinElapsed, setSplashMinElapsed] = useState(false);
 
@@ -759,21 +762,39 @@ function CrestAppRoot() {
 
   if (booting || !splashMinElapsed) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: '#173824' }}>
-        <StatusBar barStyle="light-content" />
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: '#173824',
+          paddingTop: insets.top,
+          paddingBottom: insets.bottom,
+          paddingLeft: insets.left,
+          paddingRight: insets.right,
+        }}
+      >
+        <StatusBar style="light" animated />
         <LaunchSplashOverlay
           companyName={companyProfile.name}
           logoUrl={companyProfile.logoUrl}
           serverBaseUrl={serverUrl}
         />
-      </SafeAreaView>
+      </View>
     );
   }
 
   if (!user) {
     return (
-      <SafeAreaView style={styles.safeRoot}>
-        <StatusBar barStyle="dark-content" />
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: Colors.bg,
+          paddingTop: insets.top,
+          paddingBottom: insets.bottom,
+          paddingLeft: insets.left,
+          paddingRight: insets.right,
+        }}
+      >
+        <StatusBar style="dark" animated />
         <LoginScreen
           initialServerUrl={serverUrl}
           companyProfile={companyProfile}
@@ -789,7 +810,7 @@ function CrestAppRoot() {
             }
           }}
         />
-      </SafeAreaView>
+      </View>
     );
   }
 
@@ -888,109 +909,163 @@ function CrestAppRoot() {
     }
   };
 
-  const { isTablet, hitSlop } = useResponsive();
+  const chromeBg = isAdminMode ? '#0F291E' : isManagerMode ? '#1E293B' : Colors.card;
+  const chromeBorder = isAdminMode ? '#1E4D37' : isManagerMode ? '#334155' : Colors.mintBorder;
+  const activeNavList = isAdminMode ? ADMIN_TABS : isManagerMode ? MANAGER_TABS : TABS;
+  const activeTabLabel =
+    activeNavList.find((t) => t.key === (isAdminMode ? adminTab : activeTab))?.label || 'Home';
 
   return (
-    <SafeAreaView style={styles.safeRoot} edges={['top', 'bottom']}>
-      <StatusBar barStyle={isDarkChrome ? 'light-content' : 'dark-content'} />
+    <View style={[styles.safeRoot, { backgroundColor: chromeBg }]}>
+      <StatusBar style={isDarkChrome ? 'light' : 'dark'} animated />
 
-      {/* Top Header Bar */}
+      {/* Top Header Bar (flows seamlessly behind Dynamic Island & status bar) */}
       <View
         style={[
           styles.topBar,
-          isAdminMode && { backgroundColor: '#0F291E', borderBottomColor: '#1E4D37' },
-          isManagerMode && { backgroundColor: '#1E293B', borderBottomColor: '#334155' },
+          {
+            backgroundColor: chromeBg,
+            borderBottomColor: chromeBorder,
+            paddingTop: Math.max(insets.top, 12) + 4,
+            paddingLeft: Math.max(insets.left, horizontalPadding),
+            paddingRight: Math.max(insets.right, horizontalPadding),
+          },
         ]}
       >
-        <View style={styles.brandRow}>
-          <CompanyLogo logoUrl={companyProfile.logoUrl} serverBaseUrl={serverUrl} size={34} />
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text
-              style={[styles.brandName, isDarkChrome && { color: '#FFFFFF' }]}
-              numberOfLines={1}
-            >
-              {companyProfile.name}
-            </Text>
-            <Text
-              style={[
-                styles.brandSub,
-                isAdminMode && { color: '#FBBF24' },
-                isManagerMode && { color: '#5EEAD4' },
-              ]}
-            >
-              {isAdminMode
-                ? 'CREST ADMIN COMMAND • v4.7'
-                : isManagerMode
-                  ? 'CREST MANAGER HUB • v4.7'
-                  : 'CREST Field • v4.7'}
-            </Text>
-          </View>
-        </View>
-
-        <View style={styles.topActions}>
-          <TouchableOpacity
-            onPress={() => setShowAccountSwitcher(true)}
-            activeOpacity={0.75}
-            hitSlop={hitSlop}
-            style={{ marginRight: 2 }}
-          >
-            <UserAvatar
-              photoUrl={user.photoURL}
-              displayName={user.displayName}
+        <View
+          style={[
+            styles.topBarInner,
+            isTablet && { maxWidth: 880, alignSelf: 'center' },
+          ]}
+        >
+          <View style={styles.brandRow}>
+            <CompanyLogo
+              logoUrl={companyProfile.logoUrl}
               serverBaseUrl={serverUrl}
-              size={30}
+              size={isSmallPhone ? 32 : 34}
             />
-          </TouchableOpacity>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text
+                style={[
+                  styles.brandName,
+                  isSmallPhone && { fontSize: 13.5 },
+                  isDarkChrome && { color: '#FFFFFF' },
+                ]}
+                numberOfLines={1}
+                ellipsizeMode="tail"
+              >
+                {companyProfile.name || 'CREST'}
+              </Text>
+              <Text
+                style={[
+                  styles.brandSub,
+                  isAdminMode && { color: '#FBBF24' },
+                  isManagerMode && { color: '#5EEAD4' },
+                ]}
+                numberOfLines={1}
+                ellipsizeMode="tail"
+              >
+                {isAdminMode
+                  ? `ADMIN COMMAND • ${activeTabLabel}`
+                  : isManagerMode
+                    ? `MANAGER HUB • ${activeTabLabel}`
+                    : `CREST Field • ${activeTabLabel}`}
+              </Text>
+            </View>
+          </View>
 
-          <TouchableOpacity
-            style={styles.iconBtn}
-            onPress={() => setShowNotifModal(true)}
-          >
-            <Ionicons
-              name="notifications-outline"
-              size={21}
-              color={isAdminMode ? '#FBBF24' : isManagerMode ? '#5EEAD4' : Colors.forest}
-            />
-            {unreadCount > 0 && (
-              <View style={styles.notifBadge}>
-                <Text style={styles.notifBadgeText}>
-                  {unreadCount > 9 ? '9+' : unreadCount}
-                </Text>
-              </View>
-            )}
-          </TouchableOpacity>
+          <View style={styles.topActions}>
+            <TouchableOpacity
+              onPress={() => setShowAccountSwitcher(true)}
+              activeOpacity={0.75}
+              hitSlop={hitSlop}
+              style={styles.avatarBtn}
+            >
+              <UserAvatar
+                photoUrl={user.photoURL}
+                displayName={user.displayName}
+                serverBaseUrl={serverUrl}
+                size={31}
+              />
+            </TouchableOpacity>
 
-          <TouchableOpacity
-            style={styles.iconBtn}
-            onPress={() => loadAllData(user)}
-          >
-            <Ionicons
-              name="refresh-outline"
-              size={20}
-              color={isAdminMode ? '#A7F3D0' : isManagerMode ? '#5EEAD4' : Colors.forest}
-            />
-          </TouchableOpacity>
+            <TouchableOpacity
+              style={[
+                styles.iconBtn,
+                isDarkChrome ? styles.iconBtnDark : styles.iconBtnLight,
+              ]}
+              activeOpacity={0.75}
+              hitSlop={hitSlop}
+              onPress={() => setShowNotifModal(true)}
+            >
+              <Ionicons
+                name="notifications-outline"
+                size={19}
+                color={isAdminMode ? '#FBBF24' : isManagerMode ? '#5EEAD4' : Colors.forest}
+              />
+              {unreadCount > 0 && (
+                <View style={styles.notifBadge}>
+                  <Text style={styles.notifBadgeText}>
+                    {unreadCount > 9 ? '9+' : unreadCount}
+                  </Text>
+                </View>
+              )}
+            </TouchableOpacity>
 
-          <TouchableOpacity style={styles.iconBtn} onPress={handleLogout}>
-            <Ionicons
-              name="log-out-outline"
-              size={20}
-              color={isDarkChrome ? '#FCA5A5' : Colors.red}
-            />
-          </TouchableOpacity>
+            <TouchableOpacity
+              style={[
+                styles.iconBtn,
+                isDarkChrome ? styles.iconBtnDark : styles.iconBtnLight,
+              ]}
+              activeOpacity={0.75}
+              hitSlop={hitSlop}
+              onPress={() => loadAllData(user)}
+            >
+              <Ionicons
+                name="refresh-outline"
+                size={18}
+                color={isAdminMode ? '#A7F3D0' : isManagerMode ? '#5EEAD4' : Colors.forest}
+              />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.iconBtn,
+                isDarkChrome ? styles.iconBtnDark : styles.iconBtnLight,
+              ]}
+              activeOpacity={0.75}
+              hitSlop={hitSlop}
+              onPress={handleLogout}
+            >
+              <Ionicons
+                name="log-out-outline"
+                size={18}
+                color={isDarkChrome ? '#FCA5A5' : Colors.red}
+              />
+            </TouchableOpacity>
+          </View>
         </View>
       </View>
 
       {/* Transient Feedback Banner */}
       {bannerMsg && (
-        <View style={styles.toastBanner}>
-          <Ionicons name="checkmark-circle" size={16} color="#FFFFFF" />
-          <Text style={styles.toastText}>{bannerMsg}</Text>
+        <View style={styles.toastBannerWrap}>
+          <View style={styles.toastBanner}>
+            <Ionicons name="checkmark-circle" size={16} color="#FFFFFF" />
+            <Text style={styles.toastText} numberOfLines={2}>
+              {bannerMsg}
+            </Text>
+          </View>
         </View>
       )}
 
       {/* Main Content Area */}
-      <View style={styles.contentWrap}>
+      <View
+        style={[
+          styles.contentWrap,
+          { paddingLeft: insets.left, paddingRight: insets.right },
+        ]}
+      >
         <View style={{ flex: 1, width: '100%', maxWidth: isTablet ? 880 : undefined, alignSelf: 'center' }}>
         {isAdminMode && adminTab === 'overview' && (
           <AdminOverviewScreen
@@ -1628,16 +1703,21 @@ function CrestAppRoot() {
         </View>
       </View>
 
-      {/* Bottom 5-Tab Navigation Bar */}
+      {/* Bottom 5-Tab Navigation Bar (flows seamlessly behind Home Indicator) */}
       <View
         style={[
           styles.bottomBar,
-          isAdminMode && { backgroundColor: '#0F291E', borderTopColor: '#1E4D37' },
-          isManagerMode && { backgroundColor: '#1E293B', borderTopColor: '#334155' },
+          {
+            backgroundColor: chromeBg,
+            borderTopColor: chromeBorder,
+            paddingBottom: Math.max(insets.bottom, 8),
+            paddingLeft: Math.max(insets.left, 6),
+            paddingRight: Math.max(insets.right, 6),
+          },
         ]}
       >
         <View style={{ flexDirection: 'row', width: '100%', maxWidth: isTablet ? 680 : undefined, alignSelf: 'center' }}>
-        {(isAdminMode ? ADMIN_TABS : isManagerMode ? MANAGER_TABS : TABS).map((t) => {
+        {activeNavList.map((t) => {
           const active = isAdminMode ? adminTab === t.key : activeTab === t.key;
           return (
             <TouchableOpacity
@@ -1684,6 +1764,7 @@ function CrestAppRoot() {
                   isManagerMode && { color: active ? '#5EEAD4' : '#94A3B8' },
                   !isDarkChrome && active && styles.tabLabelActive,
                 ]}
+                numberOfLines={1}
               >
                 {t.label}
               </Text>
@@ -2056,7 +2137,7 @@ function CrestAppRoot() {
           setEditingAdminUser(null);
         }}
       />
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -2078,14 +2159,17 @@ const styles = StyleSheet.create({
     color: Colors.forest,
   },
   topBar: {
+    paddingBottom: 10,
+    backgroundColor: Colors.card,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: Colors.mintBorder,
+  },
+  topBarInner: {
+    width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    backgroundColor: Colors.card,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.mintBorder,
+    gap: 10,
   },
   brandRow: {
     flexDirection: 'row',
@@ -2098,28 +2182,46 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '800',
     color: Colors.forest,
+    letterSpacing: -0.2,
   },
   brandSub: {
     fontSize: 10,
-    fontWeight: '600',
+    fontWeight: '700',
     color: Colors.textMuted,
+    letterSpacing: 0.3,
+    marginTop: 1,
   },
   topActions: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    flexShrink: 0,
+  },
+  avatarBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   iconBtn: {
-    minWidth: 44,
-    minHeight: 44,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
   },
+  iconBtnDark: {
+    backgroundColor: 'rgba(255,255,255,0.09)',
+  },
+  iconBtnLight: {
+    backgroundColor: '#F3F7F4',
+  },
   notifBadge: {
     position: 'absolute',
-    top: 2,
-    right: 2,
+    top: -2,
+    right: -2,
     minWidth: 16,
     height: 16,
     borderRadius: 8,
@@ -2127,11 +2229,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 3,
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
   },
   notifBadgeText: {
     fontSize: 9,
     fontWeight: '800',
     color: '#FFFFFF',
+  },
+  toastBannerWrap: {
+    backgroundColor: Colors.bg,
+    paddingHorizontal: 14,
+    paddingTop: 8,
   },
   toastBanner: {
     flexDirection: 'row',
@@ -2139,13 +2248,24 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     backgroundColor: Colors.forest,
-    paddingVertical: 7,
+    paddingVertical: 8,
     paddingHorizontal: 14,
+    borderRadius: 12,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#0F291E',
+        shadowOpacity: 0.16,
+        shadowRadius: 8,
+        shadowOffset: { width: 0, height: 3 },
+      },
+      default: {},
+    }),
   },
   toastText: {
     fontSize: 12,
     fontWeight: '700',
     color: '#FFFFFF',
+    flexShrink: 1,
   },
   contentWrap: {
     flex: 1,
@@ -2154,28 +2274,27 @@ const styles = StyleSheet.create({
   bottomBar: {
     flexDirection: 'row',
     backgroundColor: Colors.card,
-    borderTopWidth: 1,
+    borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: Colors.mintBorder,
-    paddingTop: 6,
-    paddingBottom: 4,
+    paddingTop: 8,
   },
   tabItem: {
     flex: 1,
-    minHeight: 44,
+    minHeight: 46,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 2,
+    gap: 3,
   },
   tabPill: {
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     paddingVertical: 4,
-    borderRadius: 14,
+    borderRadius: 15,
   },
   tabPillActive: {
     backgroundColor: Colors.mintBg,
   },
   tabLabel: {
-    fontSize: 10,
+    fontSize: 10.5,
     fontWeight: '600',
     color: Colors.textMuted,
   },

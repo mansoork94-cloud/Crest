@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../theme';
+import { useResponsive } from '../utils/responsive';
 import { EmptyStateCard, SpecialDayBanner, AnnouncementsCard } from '../components/Common';
 import {
   AdminMobileSummary,
@@ -80,6 +81,8 @@ export function AdminOverviewScreen({
   onReviewRequest: (id: string, status: 'Approved' | 'Rejected') => void;
   onJumpTab: (tab: 'people' | 'ops' | 'field' | 'business') => void;
 }) {
+  const { isTablet, isSmallPhone, horizontalPadding, cardGap } = useResponsive();
+  const kpiBasis = isTablet ? '31%' : '47%';
   const onShiftCount = (summary?.liveAttendance || []).filter((a) => !a.checkOutTime).length;
   const notInCount = summary?.notCheckedIn?.length || 0;
   const totalTrackable = Math.max(1, onShiftCount + notInCount);
@@ -118,7 +121,15 @@ export function AdminOverviewScreen({
   const todayStr = summary?.date || new Date().toISOString().slice(0, 10);
 
   return (
-    <ScrollView style={styles.root} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={styles.root}
+      contentInsetAdjustmentBehavior="never"
+      showsVerticalScrollIndicator={false}
+      contentContainerStyle={[
+        styles.content,
+        { paddingHorizontal: horizontalPadding, gap: cardGap + 2 },
+      ]}
+    >
       {/* Special Day of the Year / Public Holiday Banner */}
       {specialDay && <SpecialDayBanner specialDay={specialDay} />}
 
@@ -198,30 +209,37 @@ export function AdminOverviewScreen({
                 styles.goldBtn,
                 { backgroundColor: '#10B981' },
               ]}
+              activeOpacity={0.85}
               disabled={isBusy}
               onPress={() => onCreateSchedule(todayStr)}
             >
               <Ionicons name="calendar-outline" size={15} color="#06291E" />
-              <Text style={[styles.goldBtnText, { color: '#06291E' }]}>New Schedule</Text>
+              <Text style={[styles.goldBtnText, { color: '#06291E' }]} numberOfLines={1}>
+                New Schedule
+              </Text>
             </TouchableOpacity>
           )}
           <TouchableOpacity
             style={styles.goldBtn}
+            activeOpacity={0.85}
             disabled={isBusy}
             onPress={() => onBroadcastSchedule(todayStr)}
           >
             <Ionicons name="notifications-outline" size={15} color="#0F172A" />
-            <Text style={styles.goldBtnText}>Push Schedule</Text>
+            <Text style={styles.goldBtnText} numberOfLines={1}>
+              Push Schedule
+            </Text>
           </TouchableOpacity>
         </View>
         {notInCount > 0 && (
           <TouchableOpacity
-            style={[styles.outlineHeroBtn, { marginTop: 8, justifyContent: 'center' }]}
+            style={[styles.outlineHeroBtn, { marginTop: 2, justifyContent: 'center' }]}
+            activeOpacity={0.85}
             disabled={isBusy}
             onPress={() => onRemindNotCheckedIn(summary!.notCheckedIn.map((u) => u.uid))}
           >
             <Ionicons name="alarm-outline" size={15} color="#FFF" />
-            <Text style={styles.outlineHeroBtnText}>
+            <Text style={styles.outlineHeroBtnText} numberOfLines={1}>
               Remind Not Checked In ({notInCount})
             </Text>
           </TouchableOpacity>
@@ -230,81 +248,87 @@ export function AdminOverviewScreen({
 
       {/* Operations Health Pulse */}
       <View style={styles.card}>
-        <Text style={{ fontSize: 10, fontWeight: '800', color: Colors.forest, marginBottom: 10 }}>
-          OPERATIONS HEALTH PULSE
-        </Text>
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          <TouchableOpacity style={{ flex: 1 }} onPress={() => onJumpTab('ops')}>
-            <Text style={{ fontSize: 10, fontWeight: '700', color: Colors.textMuted }}>Troubleshooting</Text>
-            <Text style={{ fontSize: 15, fontWeight: '900', color: Colors.text, marginTop: 2 }}>
+        <Text style={styles.pulseHeader}>OPERATIONS HEALTH PULSE</Text>
+        <View style={{ flexDirection: 'row', gap: isSmallPhone ? 8 : 12 }}>
+          <TouchableOpacity style={styles.pulseCol} activeOpacity={0.75} onPress={() => onJumpTab('ops')}>
+            <Text style={styles.pulseLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+              Troubleshooting
+            </Text>
+            <Text style={styles.pulseVal} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
               {resolvedTs}/{troubleshootingList.length}
             </Text>
-            <View style={{ height: 5, backgroundColor: '#E5E7EB', borderRadius: 4, marginVertical: 4, overflow: 'hidden' }}>
-              <View style={{ width: `${tsPct}%`, height: '100%', backgroundColor: openTs > 0 ? '#DC2626' : Colors.green }} />
+            <View style={styles.pulseTrack}>
+              <View style={{ width: `${tsPct}%`, height: '100%', backgroundColor: openTs > 0 ? '#DC2626' : Colors.green, borderRadius: 4 }} />
             </View>
-            <Text style={{ fontSize: 10, color: openTs > 0 ? '#DC2626' : Colors.textMuted }}>{openTs} open</Text>
+            <Text style={[styles.pulseSub, openTs > 0 && { color: '#DC2626', fontWeight: '700' }]} numberOfLines={1}>
+              {openTs} open
+            </Text>
           </TouchableOpacity>
 
-          <TouchableOpacity style={{ flex: 1 }} onPress={() => onJumpTab('ops')}>
-            <Text style={{ fontSize: 10, fontWeight: '700', color: Colors.textMuted }}>General Tasks</Text>
-            <Text style={{ fontSize: 15, fontWeight: '900', color: Colors.text, marginTop: 2 }}>
+          <TouchableOpacity style={styles.pulseCol} activeOpacity={0.75} onPress={() => onJumpTab('ops')}>
+            <Text style={styles.pulseLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+              General Tasks
+            </Text>
+            <Text style={styles.pulseVal} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
               {doneTasks}/{generalTasks.length}
             </Text>
-            <View style={{ height: 5, backgroundColor: '#E5E7EB', borderRadius: 4, marginVertical: 4, overflow: 'hidden' }}>
-              <View style={{ width: `${taskPct}%`, height: '100%', backgroundColor: '#0284C7' }} />
+            <View style={styles.pulseTrack}>
+              <View style={{ width: `${taskPct}%`, height: '100%', backgroundColor: '#0284C7', borderRadius: 4 }} />
             </View>
-            <Text style={{ fontSize: 10, color: Colors.textMuted }}>{openTasks} open</Text>
+            <Text style={styles.pulseSub} numberOfLines={1}>{openTasks} open</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity style={{ flex: 1 }} onPress={() => onJumpTab('field')}>
-            <Text style={{ fontSize: 10, fontWeight: '700', color: Colors.textMuted }}>Tools Deployed</Text>
-            <Text style={{ fontSize: 15, fontWeight: '900', color: Colors.text, marginTop: 2 }}>
+          <TouchableOpacity style={styles.pulseCol} activeOpacity={0.75} onPress={() => onJumpTab('field')}>
+            <Text style={styles.pulseLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+              Tools Deployed
+            </Text>
+            <Text style={styles.pulseVal} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
               {deployedTools}/{tools.length}
             </Text>
-            <View style={{ height: 5, backgroundColor: '#E5E7EB', borderRadius: 4, marginVertical: 4, overflow: 'hidden' }}>
-              <View style={{ width: `${toolPct}%`, height: '100%', backgroundColor: '#7C3AED' }} />
+            <View style={styles.pulseTrack}>
+              <View style={{ width: `${toolPct}%`, height: '100%', backgroundColor: '#7C3AED', borderRadius: 4 }} />
             </View>
-            <Text style={{ fontSize: 10, color: Colors.textMuted }}>{toolPct}% active</Text>
+            <Text style={styles.pulseSub} numberOfLines={1}>{toolPct}% active</Text>
           </TouchableOpacity>
         </View>
       </View>
 
       {/* 6-KPI Command Grid */}
-      <View style={styles.kpiGrid}>
-        <TouchableOpacity style={styles.kpiBox} onPress={() => onJumpTab('people')}>
-          <Text style={styles.kpiLabel}>On Shift Now</Text>
+      <View style={[styles.kpiGrid, { gap: cardGap }]}>
+        <TouchableOpacity style={[styles.kpiBox, { flexBasis: kpiBasis }]} activeOpacity={0.8} onPress={() => onJumpTab('people')}>
+          <Text style={styles.kpiLabel} numberOfLines={1}>On Shift Now</Text>
           <Text style={[styles.kpiValue, { color: Colors.green }]}>{onShiftCount}</Text>
-          <Text style={styles.kpiMeta}>{notInCount} not checked in</Text>
+          <Text style={styles.kpiMeta} numberOfLines={1}>{notInCount} not checked in</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={[styles.kpiBox, pendingReqs.length > 0 && styles.kpiAlert]} onPress={() => onJumpTab('people')}>
-          <Text style={styles.kpiLabel}>Pending Approvals</Text>
+        <TouchableOpacity style={[styles.kpiBox, { flexBasis: kpiBasis }, pendingReqs.length > 0 && styles.kpiAlert]} activeOpacity={0.8} onPress={() => onJumpTab('people')}>
+          <Text style={styles.kpiLabel} numberOfLines={1}>Pending Approvals</Text>
           <Text style={[styles.kpiValue, { color: '#B45309' }]}>{pendingReqs.length}</Text>
-          <Text style={styles.kpiMeta}>Leave / Punch / OT</Text>
+          <Text style={styles.kpiMeta} numberOfLines={1}>Leave / Punch / OT</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.kpiBox} onPress={() => onJumpTab('ops')}>
-          <Text style={styles.kpiLabel}>Active Projects</Text>
+        <TouchableOpacity style={[styles.kpiBox, { flexBasis: kpiBasis }]} activeOpacity={0.8} onPress={() => onJumpTab('ops')}>
+          <Text style={styles.kpiLabel} numberOfLines={1}>Active Projects</Text>
           <Text style={styles.kpiValue}>{projects.length}</Text>
-          <Text style={styles.kpiMeta}>{openTasks} open tasks</Text>
+          <Text style={styles.kpiMeta} numberOfLines={1}>{openTasks} open tasks</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.kpiBox} onPress={() => onJumpTab('ops')}>
-          <Text style={styles.kpiLabel}>Troubleshooting</Text>
+        <TouchableOpacity style={[styles.kpiBox, { flexBasis: kpiBasis }]} activeOpacity={0.8} onPress={() => onJumpTab('ops')}>
+          <Text style={styles.kpiLabel} numberOfLines={1}>Troubleshooting</Text>
           <Text style={[styles.kpiValue, { color: '#DC2626' }]}>{openTs}</Text>
-          <Text style={styles.kpiMeta}>{resolvedTs} resolved total</Text>
+          <Text style={styles.kpiMeta} numberOfLines={1}>{resolvedTs} resolved total</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.kpiBox} onPress={() => onJumpTab('field')}>
-          <Text style={styles.kpiLabel}>AMCs &amp; Field</Text>
+        <TouchableOpacity style={[styles.kpiBox, { flexBasis: kpiBasis }]} activeOpacity={0.8} onPress={() => onJumpTab('field')}>
+          <Text style={styles.kpiLabel} numberOfLines={1}>AMCs &amp; Field</Text>
           <Text style={styles.kpiValue}>{amcs.length}</Text>
-          <Text style={styles.kpiMeta}>{deployedTools}/{tools.length} tools in use</Text>
+          <Text style={styles.kpiMeta} numberOfLines={1}>{deployedTools}/{tools.length} tools in use</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.kpiBox} onPress={() => onJumpTab('business')}>
-          <Text style={styles.kpiLabel}>Clients &amp; CRM</Text>
+        <TouchableOpacity style={[styles.kpiBox, { flexBasis: kpiBasis }]} activeOpacity={0.8} onPress={() => onJumpTab('business')}>
+          <Text style={styles.kpiLabel} numberOfLines={1}>Clients &amp; CRM</Text>
           <Text style={styles.kpiValue}>{summary?.clients?.length || 0}</Text>
-          <Text style={styles.kpiMeta}>{summary?.enquiries?.length || 0} enq • {openTickets} tkt</Text>
+          <Text style={styles.kpiMeta} numberOfLines={1}>{summary?.enquiries?.length || 0} enq • {openTickets} tkt</Text>
         </TouchableOpacity>
       </View>
 
@@ -462,6 +486,7 @@ export function AdminPeopleScreen({
   onReviewRequest: (id: string, status: 'Approved' | 'Rejected') => void;
   onToggleUserStatus: (uid: string, nextStatus: 'active' | 'inactive') => void;
 }) {
+  const { horizontalPadding } = useResponsive();
   const [sub, setSub] = useState<'live' | 'approvals' | 'staff'>('live');
   const [search, setSearch] = useState('');
   const pendingCount = requests.filter((r) => r.status === 'Pending').length;
@@ -479,7 +504,7 @@ export function AdminPeopleScreen({
 
   return (
     <View style={styles.root}>
-      <View style={styles.subBar}>
+      <View style={[styles.subBar, { paddingHorizontal: horizontalPadding }]}>
         {[
           { key: 'live', label: `Live (${summary?.liveAttendance?.length || 0})` },
           { key: 'approvals', label: `Approvals (${pendingCount})` },
@@ -490,14 +515,23 @@ export function AdminPeopleScreen({
             style={[styles.subBtn, sub === t.key && styles.subBtnActive]}
             onPress={() => setSub(t.key as any)}
           >
-            <Text style={[styles.subBtnText, sub === t.key && styles.subBtnTextActive]}>
+            <Text
+              style={[styles.subBtnText, sub === t.key && styles.subBtnTextActive]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.85}
+            >
               {t.label}
             </Text>
           </TouchableOpacity>
         ))}
       </View>
 
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView
+        contentInsetAdjustmentBehavior="never"
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[styles.content, { paddingHorizontal: horizontalPadding }]}
+      >
         {sub === 'live' && (
           <>
             {(summary?.notCheckedIn?.length || 0) > 0 && (
@@ -769,6 +803,7 @@ export function AdminBusinessScreen({
   isBusy: boolean;
   onBroadcastSchedule: (date: string) => void;
 }) {
+  const { horizontalPadding } = useResponsive();
   const [sub, setSub] = useState<'clients' | 'crm' | 'schedules' | 'reports'>('clients');
   const [search, setSearch] = useState('');
 
@@ -790,7 +825,7 @@ export function AdminBusinessScreen({
 
   return (
     <View style={styles.root}>
-      <View style={styles.subBar}>
+      <View style={[styles.subBar, { paddingHorizontal: horizontalPadding }]}>
         {[
           { key: 'clients', label: 'Clients' },
           { key: 'crm', label: 'Sales CRM' },
@@ -802,14 +837,23 @@ export function AdminBusinessScreen({
             style={[styles.subBtn, sub === t.key && styles.subBtnActive]}
             onPress={() => setSub(t.key as any)}
           >
-            <Text style={[styles.subBtnText, sub === t.key && styles.subBtnTextActive]}>
+            <Text
+              style={[styles.subBtnText, sub === t.key && styles.subBtnTextActive]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.85}
+            >
               {t.label}
             </Text>
           </TouchableOpacity>
         ))}
       </View>
 
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView
+        contentInsetAdjustmentBehavior="never"
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[styles.content, { paddingHorizontal: horizontalPadding }]}
+      >
         {sub === 'clients' && (
           <>
             <TextInput
@@ -995,16 +1039,21 @@ export function AdminBusinessScreen({
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: Colors.bg },
-  content: { padding: 14, gap: 10, paddingBottom: 28 },
+  content: { padding: 14, gap: 12, paddingBottom: 28 },
   heroBanner: {
     backgroundColor: '#0F291E',
-    borderRadius: 16,
+    borderRadius: 18,
     padding: 16,
     gap: 12,
+    shadowColor: '#0F291E',
+    shadowOpacity: 0.16,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 4,
   },
-  heroTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  heroTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
   heroTag: { fontSize: 10, fontWeight: '800', color: '#FBBF24', letterSpacing: 1 },
-  heroTitle: { fontSize: 18, fontWeight: '900', color: '#FFF', marginTop: 2 },
+  heroTitle: { fontSize: 19, fontWeight: '900', color: '#FFF', marginTop: 2, letterSpacing: -0.3 },
   heroSub: { fontSize: 12, color: '#A7F3D0', marginTop: 2 },
   quickActionRow: { flexDirection: 'row', gap: 8 },
   goldBtn: {
@@ -1014,8 +1063,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     backgroundColor: '#FBBF24',
-    paddingVertical: 10,
-    borderRadius: 10,
+    paddingVertical: 11,
+    paddingHorizontal: 10,
+    borderRadius: 12,
   },
   goldBtnText: { fontSize: 12, fontWeight: '800', color: '#0F172A' },
   outlineHeroBtn: {
@@ -1027,22 +1077,47 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.35)',
     paddingHorizontal: 12,
     paddingVertical: 10,
-    borderRadius: 10,
+    borderRadius: 12,
   },
   outlineHeroBtnText: { fontSize: 12, fontWeight: '700', color: '#FFF' },
-  kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  pulseHeader: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    color: Colors.forest,
+    letterSpacing: 0.5,
+    marginBottom: 8,
+  },
+  pulseCol: { flex: 1, minWidth: 0 },
+  pulseLabel: { fontSize: 11, fontWeight: '700', color: Colors.textMuted },
+  pulseVal: { fontSize: 16, fontWeight: '900', color: Colors.text, marginTop: 3 },
+  pulseTrack: {
+    height: 6,
+    backgroundColor: '#E5E7EB',
+    borderRadius: 4,
+    marginVertical: 6,
+    overflow: 'hidden',
+  },
+  pulseSub: { fontSize: 10.5, color: Colors.textMuted },
+  kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   kpiBox: {
-    width: '48.5%',
+    flexGrow: 1,
+    flexBasis: '47%',
+    minWidth: 140,
     backgroundColor: '#FFF',
-    borderRadius: 12,
-    padding: 12,
+    borderRadius: 15,
+    padding: 13,
     borderWidth: 1,
     borderColor: Colors.mintBorder,
+    shadowColor: '#0F291E',
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 1,
   },
   kpiAlert: { borderColor: '#F59E0B', backgroundColor: '#FFFBEB' },
-  kpiLabel: { fontSize: 10, fontWeight: '800', color: Colors.textMuted, textTransform: 'uppercase' },
-  kpiValue: { fontSize: 22, fontWeight: '900', color: Colors.text, marginTop: 2 },
-  kpiMeta: { fontSize: 11, color: Colors.textSecondary, marginTop: 2 },
+  kpiLabel: { fontSize: 10, fontWeight: '800', color: Colors.textMuted, textTransform: 'uppercase', letterSpacing: 0.3 },
+  kpiValue: { fontSize: 23, fontWeight: '900', color: Colors.text, marginTop: 4 },
+  kpiMeta: { fontSize: 11, color: Colors.textSecondary, marginTop: 3 },
   sectionTitle: {
     fontSize: 11,
     fontWeight: '800',
@@ -1052,11 +1127,16 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: '#FFF',
-    borderRadius: 12,
-    padding: 12,
+    borderRadius: 16,
+    padding: 14,
     borderWidth: 1,
     borderColor: Colors.mintBorder,
     gap: 4,
+    shadowColor: '#0F291E',
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 1,
   },
   okCard: {
     flexDirection: 'row',

@@ -397,6 +397,11 @@ export function AnnouncementsCard({
         borderWidth: 1,
         borderColor: '#FDE68A',
         overflow: 'hidden',
+        shadowColor: '#92400E',
+        shadowOpacity: 0.06,
+        shadowRadius: 8,
+        shadowOffset: { width: 0, height: 2 },
+        elevation: 2,
       }}
     >
       <View
@@ -2095,8 +2100,14 @@ export function CrestModalShell({
   children: React.ReactNode;
 }) {
   const insets = useSafeAreaInsets();
-  const { modalMaxWidth, modalMaxHeight } = useResponsive();
-  const resolvedMaxHeight = maxHeight === '88%' ? modalMaxHeight : maxHeight;
+  const { height, modalMaxWidth, modalMaxHeight } = useResponsive();
+  const safeAvailableHeight = Math.max(320, height - insets.top - insets.bottom - 24);
+  const resolvedMaxHeight =
+    maxHeight === '88%'
+      ? Math.min(modalMaxHeight, safeAvailableHeight)
+      : typeof maxHeight === 'number'
+        ? Math.min(maxHeight, safeAvailableHeight)
+        : maxHeight;
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
@@ -2109,7 +2120,8 @@ export function CrestModalShell({
             flex: 1,
             backgroundColor: 'rgba(0,0,0,0.52)',
             justifyContent: 'center',
-            paddingHorizontal: 14,
+            paddingLeft: Math.max(insets.left, 14),
+            paddingRight: Math.max(insets.right, 14),
             paddingTop: Math.max(insets.top, 16),
             paddingBottom: Math.max(insets.bottom, 16),
           }}
