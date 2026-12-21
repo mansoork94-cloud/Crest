@@ -16,10 +16,18 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { useFirestore, useDoc, useMemoFirebase, useAuth } from '@/firebase';
 import { usePermissionMatrix } from '@/hooks/use-permission-matrix';
 import { doc } from 'firebase/firestore';
-import { useEffect, type ChangeEvent } from 'react';
+import { useEffect, useState, type ChangeEvent } from 'react';
+import { BranchFormDialog, type BranchFormData } from '@/components/settings/branch-form-dialog';
 import type { CompanyProfile } from '@/lib/types';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
@@ -28,6 +36,7 @@ import {
   ArrowLeft,
   Building2,
   FileImage,
+  Pencil,
   Globe,
   Landmark,
   Loader2,
@@ -85,6 +94,35 @@ const companyProfileSchema = z.object({
 
 type CompanyProfileFormValues = z.infer<typeof companyProfileSchema>;
 
+const COUNTRY_OPTIONS = ['UAE', 'India', 'Saudi Arabia', 'Oman', 'Qatar', 'Bahrain', 'Kuwait', 'Other'] as const;
+
+const STATES_BY_COUNTRY: Record<string, string[]> = {
+  UAE: ['Abu Dhabi', 'Dubai', 'Sharjah', 'Ajman', 'Umm Al Quwain', 'Ras Al Khaimah', 'Fujairah'],
+  India: [
+    'Kerala',
+    'Maharashtra',
+    'Karnataka',
+    'Tamil Nadu',
+    'Delhi',
+    'Telangana',
+    'Gujarat',
+    'Rajasthan',
+    'West Bengal',
+    'Uttar Pradesh',
+    'Andhra Pradesh',
+    'Goa',
+    'Punjab',
+    'Haryana',
+    'Madhya Pradesh',
+    'Other',
+  ],
+  'Saudi Arabia': ['Riyadh', 'Jeddah', 'Dammam', 'Mecca', 'Medina', 'Khobar', 'Other'],
+  Oman: ['Muscat', 'Salalah', 'Sohar', 'Nizwa', 'Other'],
+  Qatar: ['Doha', 'Al Wakrah', 'Al Khor', 'Other'],
+  Bahrain: ['Manama', 'Muharraq', 'Riffa', 'Other'],
+  Kuwait: ['Kuwait City', 'Hawalli', 'Salmiya', 'Other'],
+};
+
 export default function CompanyProfilePage() {
   const firestore = useFirestore();
   const router = useRouter();
@@ -133,7 +171,10 @@ export default function CompanyProfilePage() {
     },
   });
 
-  const { fields: branchFields, append: appendBranch, remove: removeBranch } = useFieldArray({
+  const [branchDialogOpen, setBranchDialogOpen] = useState(false);
+  const [editingBranchIndex, setEditingBranchIndex] = useState<number | null>(null);
+
+  const { fields: branchFields, append: appendBranch, update: updateBranch, remove: removeBranch } = useFieldArray({
     control: form.control,
     name: 'branches',
   });
@@ -882,22 +923,10 @@ export default function CompanyProfilePage() {
                     <Button
                       type="button"
                       size="sm"
-                      onClick={() =>
-                        appendBranch({
-                          id: `branch-${Date.now()}`,
-                          name: '',
-                          code: '',
-                          city: '',
-                          country: '',
-                          poBox: '',
-                          address: '',
-                          phone: '',
-                          email: '',
-                          manager: '',
-                          tradeLicenseNo: '',
-                          trnNumber: '',
-                        })
-                      }
+                      onClick={() => {
+                        setEditingBranchIndex(null);
+                        setBranchDialogOpen(true);
+                      }}
                       className="h-8 px-3 rounded-xl text-xs font-bold bg-[#1d442d] hover:bg-[#163623] text-white gap-1.5 shrink-0"
                     >
                       <Plus className="h-3.5 w-3.5" />
@@ -920,16 +949,31 @@ export default function CompanyProfilePage() {
                             <span className="text-xs font-bold text-[#1d442d]">
                               Branch #{index + 1}
                             </span>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => removeBranch(index)}
-                              className="h-6 px-2 text-[11px] text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-lg"
-                            >
-                              <Trash2 className="h-3 w-3 mr-1" />
-                              Remove
-                            </Button>
+                            <div className="flex items-center gap-1">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                  setEditingBranchIndex(index);
+                                  setBranchDialogOpen(true);
+                                }}
+                                className="h-6 px-2 text-[11px] text-[#1d442d] hover:bg-emerald-100/70 rounded-lg"
+                              >
+                                <Pencil className="h-3 w-3 mr-1" />
+                                Edit
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => removeBranch(index)}
+                                className="h-6 px-2 text-[11px] text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-lg"
+                              >
+                                <Trash2 className="h-3 w-3 mr-1" />
+                                Remove
+                              </Button>
+                            </div>
                           </div>
 
                           <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
@@ -960,27 +1004,76 @@ export default function CompanyProfilePage() {
                             />
                             <FormField
                               control={form.control}
-                              name={`branches.${index}.city`}
-                              render={({ field }) => (
-                                <FormItem className="sm:col-span-3 space-y-1">
-                                  <FormLabel className="text-[11px] font-bold uppercase tracking-wider text-gray-500">City / Emirate</FormLabel>
-                                  <FormControl>
-                                    <Input placeholder="Dubai" {...field} value={field.value ?? ''} className="h-9 text-xs bg-white border-emerald-200/80 rounded-xl" />
-                                  </FormControl>
-                                </FormItem>
-                              )}
+                              name={`branches.${index}.country`}
+                              render={({ field }) => {
+                                const currentCountry = String(field.value || '').trim();
+                                const countryChoices = currentCountry && !COUNTRY_OPTIONS.includes(currentCountry as any)
+                                  ? [currentCountry, ...COUNTRY_OPTIONS]
+                                  : [...COUNTRY_OPTIONS];
+                                return (
+                                  <FormItem className="sm:col-span-3 space-y-1">
+                                    <FormLabel className="text-[11px] font-bold uppercase tracking-wider text-gray-500">Country</FormLabel>
+                                    <Select
+                                      value={currentCountry || undefined}
+                                      onValueChange={(val) => {
+                                        field.onChange(val);
+                                        const validStates = STATES_BY_COUNTRY[val] || [];
+                                        const curCity = String(form.getValues(`branches.${index}.city`) || '').trim();
+                                        if (curCity && validStates.length > 0 && !validStates.includes(curCity)) {
+                                          form.setValue(`branches.${index}.city`, '');
+                                        }
+                                      }}
+                                    >
+                                      <FormControl>
+                                        <SelectTrigger className="h-9 text-xs bg-white border-emerald-200/80 rounded-xl">
+                                          <SelectValue placeholder="Select country..." />
+                                        </SelectTrigger>
+                                      </FormControl>
+                                      <SelectContent>
+                                        {countryChoices.map((c) => (
+                                          <SelectItem key={c} value={c} className="text-xs">
+                                            {c}
+                                          </SelectItem>
+                                        ))}
+                                      </SelectContent>
+                                    </Select>
+                                  </FormItem>
+                                );
+                              }}
                             />
                             <FormField
                               control={form.control}
-                              name={`branches.${index}.country`}
-                              render={({ field }) => (
-                                <FormItem className="sm:col-span-3 space-y-1">
-                                  <FormLabel className="text-[11px] font-bold uppercase tracking-wider text-gray-500">Country</FormLabel>
-                                  <FormControl>
-                                    <Input placeholder="UAE" {...field} value={field.value ?? ''} className="h-9 text-xs bg-white border-emerald-200/80 rounded-xl" />
-                                  </FormControl>
-                                </FormItem>
-                              )}
+                              name={`branches.${index}.city`}
+                              render={({ field }) => {
+                                const selectedCountry = String(form.watch(`branches.${index}.country`) || 'UAE').trim();
+                                const baseStates = STATES_BY_COUNTRY[selectedCountry] || ['Other'];
+                                const currentCity = String(field.value || '').trim();
+                                const stateChoices = currentCity && !baseStates.includes(currentCity)
+                                  ? [currentCity, ...baseStates]
+                                  : baseStates;
+                                return (
+                                  <FormItem className="sm:col-span-3 space-y-1">
+                                    <FormLabel className="text-[11px] font-bold uppercase tracking-wider text-gray-500">State / Emirate</FormLabel>
+                                    <Select
+                                      value={currentCity || undefined}
+                                      onValueChange={field.onChange}
+                                    >
+                                      <FormControl>
+                                        <SelectTrigger className="h-9 text-xs bg-white border-emerald-200/80 rounded-xl">
+                                          <SelectValue placeholder="Select state / emirate..." />
+                                        </SelectTrigger>
+                                      </FormControl>
+                                      <SelectContent>
+                                        {stateChoices.map((st) => (
+                                          <SelectItem key={st} value={st} className="text-xs">
+                                            {st}
+                                          </SelectItem>
+                                        ))}
+                                      </SelectContent>
+                                    </Select>
+                                  </FormItem>
+                                );
+                              }}
                             />
 
                             <FormField
@@ -1079,6 +1172,26 @@ export default function CompanyProfilePage() {
           </form>
         </Form>
       </Card>
+
+      <BranchFormDialog
+        open={branchDialogOpen}
+        onOpenChange={(open) => {
+          setBranchDialogOpen(open);
+          if (!open) setEditingBranchIndex(null);
+        }}
+        editingBranch={
+          editingBranchIndex !== null
+            ? (form.getValues(`branches.${editingBranchIndex}`) as BranchFormData)
+            : null
+        }
+        onSave={(data) => {
+          if (editingBranchIndex !== null) {
+            updateBranch(editingBranchIndex, data);
+          } else {
+            appendBranch(data);
+          }
+        }}
+      />
     </div>
   );
 }

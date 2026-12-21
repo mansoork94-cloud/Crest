@@ -246,14 +246,26 @@ function stripLeadingZeros(pin: string): string {
   return s || '0';
 }
 
-function parseZktecoTimestamp(raw: string): { date: string; iso: string } | null {
+function resolveDeviceTimezoneOffset(devMeta?: { branch?: string; location?: string; name?: string } | null): string {
+  const combined = `${devMeta?.branch || ''} ${devMeta?.location || ''} ${devMeta?.name || ''}`.toLowerCase();
+  if (
+    /\b(india|mumbai|delhi|bangalore|bengaluru|chennai|hyderabad|kochi|kerala|pune|kolkata|ahmedabad|surat|jaipur)\b/.test(
+      combined
+    )
+  ) {
+    return '+05:30';
+  }
+  return '+04:00';
+}
+
+function parseZktecoTimestamp(raw: string, tzOffset = '+04:00'): { date: string; iso: string } | null {
   const trimmed = raw.trim();
   const m = trimmed.match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})/);
   if (!m) return null;
   const date = m[1];
   const time = m[2];
-  // ZKTeco UAE devices report local time (+04:00)
-  const parsed = new Date(`${date}T${time}+04:00`);
+  // ZKTeco devices report local time; use branch/location timezone offset (+05:30 India, +04:00 UAE)
+  const parsed = new Date(`${date}T${time}${tzOffset}`);
   if (Number.isNaN(parsed.getTime())) return null;
   return { date, iso: parsed.toISOString() };
 }
@@ -295,6 +307,7 @@ export async function processZktecoAttLog(sn: string, rawBody: string, ip: strin
   });
 
   const devMeta = state.devices[sn || 'UNKNOWN'];
+  const tzOffset = resolveDeviceTimezoneOffset(devMeta);
   const deviceLabel = devMeta?.name || devMeta?.branch || (sn || 'Biometric Machine');
   const notificationsToSend: Array<{ userId: string; title: string; body: string; url: string }> = [];
 
@@ -320,7 +333,7 @@ export async function processZktecoAttLog(sn: string, rawBody: string, ip: strin
     const statusCode = (parts[2] || '0').trim();
     if (!pin || !rawTime) continue;
 
-    const parsedTime = parseZktecoTimestamp(rawTime);
+    const parsedTime = parseZktecoTimestamp(rawTime, tzOffset);
     if (!parsedTime) continue;
 
     const matchedUser = findUserByPin(pin);

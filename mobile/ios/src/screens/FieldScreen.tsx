@@ -11,6 +11,7 @@ import {
   Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import * as Location from 'expo-location';
 import { Colors } from '../theme';
 import { CrestModalFooter, CrestModalShell, DatePickerField, EmptyStateCard, KpiMiniCard, StatusPill } from '../components/Common';
 import {
@@ -1392,6 +1393,26 @@ function SiteVisitModal({
   const [status, setStatus] = useState(visit.status || 'planned');
   const [mapLocation, setMapLocation] = useState(visit.mapLocation || '');
   const [notes, setNotes] = useState(visit.notes || '');
+  const [isLocating, setIsLocating] = useState(false);
+
+  const handleUseCurrentGps = async () => {
+    setIsLocating(true);
+    try {
+      const { status: permStatus } = await Location.requestForegroundPermissionsAsync();
+      if (permStatus !== 'granted') {
+        Alert.alert('Permission Denied', 'Location permission is required to capture GPS coordinates.');
+        return;
+      }
+      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      const lat = pos.coords.latitude.toFixed(6);
+      const lng = pos.coords.longitude.toFixed(6);
+      setMapLocation(`https://www.google.com/maps/search/?api=1&query=${lat},${lng}`);
+    } catch (e: any) {
+      Alert.alert('GPS Error', e?.message || 'Could not fetch current GPS location.');
+    } finally {
+      setIsLocating(false);
+    }
+  };
 
   const handleSave = async () => {
     try {
@@ -1406,101 +1427,126 @@ function SiteVisitModal({
   };
 
   return (
-    <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <View style={styles.modalRoot}>
-        <View style={styles.modalHeader}>
-          <Text style={styles.modalTitle}>Site Visit Details</Text>
-          <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-            <Ionicons name="close" size={18} color="#FFFFFF" />
-          </TouchableOpacity>
-        </View>
+    <CrestModalShell
+      visible
+      onClose={onClose}
+      title="Site Visit Details"
+      subtitle={[visit.clientName, visit.projectName].filter(Boolean).join(' • ') || 'General Site Visit'}
+      icon="location-outline"
+      footer={
+        <CrestModalFooter
+          onCancel={onClose}
+          onConfirm={handleSave}
+          confirmLabel={isBusy ? 'Saving...' : 'Save Visit'}
+          confirmDisabled={isBusy}
+        />
+      }
+    >
+      <View style={styles.overviewCard}>
+        <Text style={styles.modalItemTitle}>{visit.title}</Text>
+        <Text style={styles.modalItemSub}>
+          {[visit.clientName, visit.projectName].filter(Boolean).join(' • ') || 'General Site Visit'}
+        </Text>
+        <Text style={styles.infoText}>
+          Date &amp; Time: {visit.date || '—'} {visit.time || ''}
+        </Text>
+      </View>
 
-        <ScrollView contentContainerStyle={styles.modalBody}>
-          <View style={styles.sectionHeader}>
-            <View style={styles.sectionNum}>
-              <Text style={styles.sectionNumText}>1</Text>
-            </View>
-            <Text style={styles.sectionTitle}>VISIT OVERVIEW</Text>
-          </View>
+      <Text style={styles.fieldLabel}>Status</Text>
+      <View style={styles.statusRow}>
+        {SV_STATUSES.map((st) => {
+          const active = status.toLowerCase() === st.toLowerCase();
+          const label = st.charAt(0).toUpperCase() + st.slice(1);
+          return (
+            <TouchableOpacity
+              key={st}
+              style={[styles.statusOption, active && styles.statusOptionActive]}
+              onPress={() => setStatus(st)}
+            >
+              <Text
+                style={[
+                  styles.statusOptionText,
+                  active && styles.statusOptionTextActive,
+                ]}
+              >
+                {label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
 
-          <View style={styles.overviewCard}>
-            <Text style={styles.modalItemTitle}>{visit.title}</Text>
-            <Text style={styles.modalItemSub}>
-              {[visit.clientName, visit.projectName].filter(Boolean).join(' • ') ||
-                'General Site Visit'}
-            </Text>
-            <Text style={styles.infoText}>
-              Date & Time: {visit.date || '—'} {visit.time || ''}
-            </Text>
-          </View>
-
-          <Text style={styles.fieldLabel}>Status</Text>
-          <View style={styles.statusRow}>
-            {SV_STATUSES.map((st) => {
-              const active = status.toLowerCase() === st.toLowerCase();
-              const label = st.charAt(0).toUpperCase() + st.slice(1);
-              return (
-                <TouchableOpacity
-                  key={st}
-                  style={[styles.statusOption, active && styles.statusOptionActive]}
-                  onPress={() => setStatus(st)}
-                >
-                  <Text
-                    style={[
-                      styles.statusOptionText,
-                      active && styles.statusOptionTextActive,
-                    ]}
-                  >
-                    {label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-
-          <Text style={styles.fieldLabel}>Map Location URL (Optional)</Text>
-          <TextInput
-            style={styles.input}
-            value={mapLocation}
-            onChangeText={setMapLocation}
-            placeholder="https://maps.google.com/..."
-            placeholderTextColor={Colors.textMuted}
-            autoCapitalize="none"
-          />
-
-          <View style={[styles.sectionHeader, { marginTop: 8 }]}>
-            <View style={styles.sectionNum}>
-              <Text style={styles.sectionNumText}>2</Text>
-            </View>
-            <Text style={styles.sectionTitle}>VISIT NOTES</Text>
-          </View>
-
-          <TextInput
-            style={[styles.input, styles.textArea]}
-            multiline
-            numberOfLines={5}
-            textAlignVertical="top"
-            value={notes}
-            onChangeText={setNotes}
-            placeholder="Enter site visit details, instructions, or findings..."
-            placeholderTextColor={Colors.textMuted}
-          />
-        </ScrollView>
-
-        <View style={styles.modalFooter}>
-          <TouchableOpacity style={styles.cancelBtn} onPress={onClose}>
-            <Text style={styles.cancelBtnText}>Cancel</Text>
-          </TouchableOpacity>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        <Text style={styles.fieldLabel}>Map Location URL (Optional)</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <TouchableOpacity
-            style={[styles.saveBtn, isBusy && { opacity: 0.6 }]}
-            disabled={isBusy}
-            onPress={handleSave}
+            onPress={handleUseCurrentGps}
+            disabled={isLocating}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 4,
+              paddingHorizontal: 10,
+              paddingVertical: 6,
+              borderRadius: 8,
+              backgroundColor: '#ECFDF5',
+              borderWidth: 1,
+              borderColor: '#A7F3D0',
+            }}
           >
-            <Text style={styles.saveBtnText}>{isBusy ? 'Saving...' : 'Save Visit'}</Text>
+            <Ionicons name="navigate-outline" size={13} color={Colors.forest} />
+            <Text style={{ fontSize: 11, fontWeight: '700', color: Colors.forest }}>
+              {isLocating ? 'Locating...' : 'Use Current GPS'}
+            </Text>
           </TouchableOpacity>
+          {mapLocation.trim() ? (
+            <TouchableOpacity
+              onPress={() => Linking.openURL(mapLocation.trim()).catch(() => {})}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 4,
+                paddingHorizontal: 10,
+                paddingVertical: 6,
+                borderRadius: 8,
+                backgroundColor: '#EFF6FF',
+                borderWidth: 1,
+                borderColor: '#BFDBFE',
+              }}
+            >
+              <Ionicons name="open-outline" size={13} color="#1D4ED8" />
+              <Text style={{ fontSize: 11, fontWeight: '700', color: '#1D4ED8' }}>Open</Text>
+            </TouchableOpacity>
+          ) : null}
         </View>
       </View>
-    </Modal>
+      <TextInput
+        style={styles.input}
+        value={mapLocation}
+        onChangeText={setMapLocation}
+        placeholder="https://maps.google.com/..."
+        placeholderTextColor={Colors.textMuted}
+        autoCapitalize="none"
+      />
+
+      <View style={[styles.sectionHeader, { marginTop: 8 }]}>
+        <View style={styles.sectionNum}>
+          <Text style={styles.sectionNumText}>2</Text>
+        </View>
+        <Text style={styles.sectionTitle}>VISIT NOTES</Text>
+      </View>
+
+      <TextInput
+        style={[styles.input, styles.textArea]}
+        multiline
+        numberOfLines={5}
+        textAlignVertical="top"
+        value={notes}
+        onChangeText={setNotes}
+        placeholder="Enter site visit details, instructions, or findings..."
+        placeholderTextColor={Colors.textMuted}
+      />
+    </CrestModalShell>
   );
 }
 
@@ -1953,7 +1999,7 @@ function SiteDetailModal({
           cancelLabel="Close"
           onCancel={onClose}
           confirmLabel={isBusy ? 'Saving...' : 'Save Status'}
-          confirmDisabled={isBusy}
+          isBusy={isBusy}
           onConfirm={() => onSave(verificationStatus, operationalStatus, notes.trim())}
         />
       }
