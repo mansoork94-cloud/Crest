@@ -13,6 +13,7 @@ import {
 import * as Location from 'expo-location';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../theme';
+import { useResponsive } from '../utils/responsive';
 import { DatePickerField, EmptyStateCard, KpiMiniCard, TimePickerField } from '../components/Common';
 import { AttendanceRecord, AttendanceRequestItem, UserSession } from '../types';
 import { crestApi } from '../api/crestApi';
@@ -56,6 +57,7 @@ export function AttendanceScreen({
   onCheckIn: (lat: number | null, lng: number | null) => void;
   onCheckOut: (recordId: string, lat: number | null, lng: number | null) => void;
 }) {
+  const { horizontalPadding, cardGap } = useResponsive();
   const [subTab, setSubTab] = useState<'checkin' | 'requests'>('checkin');
   const [locating, setLocating] = useState(false);
 
@@ -202,7 +204,7 @@ export function AttendanceScreen({
   return (
     <View style={styles.root}>
       {/* Sub-tab Switcher */}
-      <View style={styles.subTabBar}>
+      <View style={[styles.subTabBar, { paddingHorizontal: horizontalPadding }]}>
         <TouchableOpacity
           style={[styles.subTabBtn, subTab === 'checkin' && styles.subTabBtnActive]}
           onPress={() => setSubTab('checkin')}
@@ -235,7 +237,10 @@ export function AttendanceScreen({
       </View>
 
       {subTab === 'checkin' ? (
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView
+          contentInsetAdjustmentBehavior="never"
+          contentContainerStyle={[styles.content, { paddingHorizontal: horizontalPadding, gap: cardGap }]}
+        >
           <View style={styles.kpiRow}>
             <KpiMiniCard label="Total Logs" value={String(attendances.length)} style={{ flex: 1 }} />
             <KpiMiniCard

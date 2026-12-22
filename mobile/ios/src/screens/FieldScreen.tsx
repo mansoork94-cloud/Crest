@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../theme';
+import { useResponsive } from '../utils/responsive';
 import { CrestModalFooter, CrestModalShell, DatePickerField, EmptyStateCard, KpiMiniCard, StatusPill } from '../components/Common';
 import {
   AmcItem,
@@ -134,7 +135,9 @@ export function FieldScreen({
     successLabel: string
   ) => Promise<void>;
 }) {
+  const { isTablet, horizontalPadding, cardGap } = useResponsive();
   const [subTab, setSubTab] = useState<FieldSubTab>(initialSubTab);
+  const [visibleLimit, setVisibleLimit] = useState(24);
   const [editingPpm, setEditingPpm] = useState<AssignedPpmRow | null>(null);
   const [editingSv, setEditingSv] = useState<SiteVisitItem | null>(null);
   const [editingInsp, setEditingInsp] = useState<InspectionItemData | null>(null);
@@ -155,6 +158,10 @@ export function FieldScreen({
   useEffect(() => {
     setSubTab(initialSubTab);
   }, [initialSubTab]);
+
+  useEffect(() => {
+    setVisibleLimit(24);
+  }, [subTab, svFilter, svSearch, inspFilter, inspSearch, toolFilter, siteTypeFilter, siteSearch]);
 
   useEffect(() => {
     if (!focusedInspectionId) return;
@@ -195,70 +202,63 @@ export function FieldScreen({
     );
   };
 
+  const subTabItems: { key: FieldSubTab; label: string }[] = [
+    { key: 'ppm', label: `PPM (${assignedPpmRows.length})` },
+    { key: 'siteVisits', label: `Site Visits (${siteVisits.length})` },
+    { key: 'inspections', label: `Inspect (${inspections.length})` },
+    { key: 'tools', label: `Tools (${tools.length})` },
+    { key: 'siteDetails', label: `Site Details (${siteDetails.length})` },
+  ];
+  const gridCardStyle = isTablet ? styles.tabletCard : undefined;
+
   return (
     <View style={styles.root}>
-      {/* Sub-tabs */}
+      {/* Sub-tabs: evenly spread full-width bar on iPad, scrollable pills on iPhone */}
+      {isTablet ? (
+        <View style={[styles.subTabRow, { paddingHorizontal: horizontalPadding }]}>
+          {subTabItems.map((tab) => (
+            <TouchableOpacity
+              key={tab.key}
+              style={[styles.subTabBtn, { flex: 1 }, subTab === tab.key && styles.subTabBtnActive]}
+              onPress={() => setSubTab(tab.key)}
+            >
+              <Text
+                style={[styles.subTabText, subTab === tab.key && styles.subTabTextActive]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.85}
+              >
+                {tab.label}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      ) : (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={{ flexGrow: 0 }}
+          contentContainerStyle={[styles.subTabRow, { paddingHorizontal: horizontalPadding }]}
+        >
+          {subTabItems.map((tab) => (
+            <TouchableOpacity
+              key={tab.key}
+              style={[styles.subTabBtn, styles.subTabPillPhone, subTab === tab.key && styles.subTabBtnActive]}
+              onPress={() => setSubTab(tab.key)}
+            >
+              <Text style={[styles.subTabText, subTab === tab.key && styles.subTabTextActive]}>
+                {tab.label}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+      )}
+
       <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={{ flexGrow: 0 }}
-        contentContainerStyle={styles.subTabRow}
+        style={styles.scroll}
+        contentInsetAdjustmentBehavior="never"
+        contentContainerStyle={[styles.content, { paddingHorizontal: horizontalPadding, gap: cardGap }]}
       >
-        <TouchableOpacity
-          style={[styles.subTabBtn, subTab === 'ppm' && styles.subTabBtnActive]}
-          onPress={() => setSubTab('ppm')}
-        >
-          <Text style={[styles.subTabText, subTab === 'ppm' && styles.subTabTextActive]}>
-            PPM ({assignedPpmRows.length})
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.subTabBtn, subTab === 'siteVisits' && styles.subTabBtnActive]}
-          onPress={() => setSubTab('siteVisits')}
-        >
-          <Text
-            style={[styles.subTabText, subTab === 'siteVisits' && styles.subTabTextActive]}
-          >
-            Site Visits ({siteVisits.length})
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.subTabBtn, subTab === 'inspections' && styles.subTabBtnActive]}
-          onPress={() => setSubTab('inspections')}
-        >
-          <Text
-            style={[styles.subTabText, subTab === 'inspections' && styles.subTabTextActive]}
-          >
-            Inspect ({inspections.length})
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.subTabBtn, subTab === 'tools' && styles.subTabBtnActive]}
-          onPress={() => setSubTab('tools')}
-        >
-          <Text
-            style={[styles.subTabText, subTab === 'tools' && styles.subTabTextActive]}
-          >
-            Tools ({tools.length})
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.subTabBtn, subTab === 'siteDetails' && styles.subTabBtnActive]}
-          onPress={() => setSubTab('siteDetails')}
-        >
-          <Text
-            style={[styles.subTabText, subTab === 'siteDetails' && styles.subTabTextActive]}
-          >
-            Site Details ({siteDetails.length})
-          </Text>
-        </TouchableOpacity>
-      </ScrollView>
-
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
         {subTab === 'ppm' && (
           <>
             <View style={styles.kpiRow}>
@@ -293,13 +293,14 @@ export function FieldScreen({
                 subtitle="Preventive maintenance visits assigned to you will appear here."
               />
             ) : (
-              assignedPpmRows.map(({ amc, visit }) => (
-                <TouchableOpacity
-                  key={`${amc.id}-${visit.id}`}
-                  style={styles.card}
-                  activeOpacity={0.85}
-                  onPress={() => setEditingPpm({ amc, visit })}
-                >
+              <View style={isTablet ? styles.tabletGrid : styles.singleCol}>
+                {assignedPpmRows.slice(0, visibleLimit).map(({ amc, visit }) => (
+                  <TouchableOpacity
+                    key={`${amc.id}-${visit.id}`}
+                    style={[styles.card, gridCardStyle]}
+                    activeOpacity={0.85}
+                    onPress={() => setEditingPpm({ amc, visit })}
+                  >
                   <View style={styles.cardTop}>
                     <View style={{ flex: 1 }}>
                       <Text style={styles.cardTitle}>{amc.name}</Text>
@@ -331,12 +332,23 @@ export function FieldScreen({
                     </Text>
                   ) : null}
 
-                  <View style={styles.cardFooter}>
-                    <Text style={styles.tapHint}>Tap to update PPM status & notes</Text>
-                    <Ionicons name="chevron-forward" size={16} color={Colors.green} />
-                  </View>
-                </TouchableOpacity>
-              ))
+                    <View style={styles.cardFooter}>
+                      <Text style={styles.tapHint}>Tap to update PPM status & notes</Text>
+                      <Ionicons name="chevron-forward" size={16} color={Colors.green} />
+                    </View>
+                  </TouchableOpacity>
+                ))}
+                {assignedPpmRows.length > visibleLimit && (
+                  <TouchableOpacity
+                    style={styles.loadMoreBtn}
+                    onPress={() => setVisibleLimit((v) => v + 24)}
+                  >
+                    <Text style={styles.loadMoreText}>
+                      Load More ({assignedPpmRows.length - visibleLimit} remaining)
+                    </Text>
+                  </TouchableOpacity>
+                )}
+              </View>
             )}
           </>
         )}
@@ -438,13 +450,16 @@ export function FieldScreen({
                   />
                 );
               }
-              return filteredVisits.map((sv) => (
-                <TouchableOpacity
-                  key={sv.id}
-                  style={styles.card}
-                  activeOpacity={0.85}
-                  onPress={() => setEditingSv(sv)}
-                >
+              const visibleVisits = filteredVisits.slice(0, visibleLimit);
+              return (
+                <View style={isTablet ? styles.tabletGrid : styles.singleCol}>
+                  {visibleVisits.map((sv) => (
+                    <TouchableOpacity
+                      key={sv.id}
+                      style={[styles.card, gridCardStyle]}
+                      activeOpacity={0.85}
+                      onPress={() => setEditingSv(sv)}
+                    >
                   <View style={styles.cardTop}>
                     <Text style={styles.cardTitle} numberOfLines={2}>
                       {sv.title}
@@ -499,21 +514,33 @@ export function FieldScreen({
                     </Text>
                   ) : null}
 
-                  <View style={styles.cardFooter}>
-                    <TouchableOpacity
-                      style={styles.mapBtn}
-                      onPress={() => openMap(sv)}
-                    >
-                      <Ionicons name="navigate-outline" size={13} color={Colors.forest} />
-                      <Text style={styles.mapBtnText}>Open Map</Text>
-                    </TouchableOpacity>
-                    <View style={styles.editHintRow}>
-                      <Text style={styles.tapHint}>Update Visit</Text>
-                      <Ionicons name="chevron-forward" size={16} color={Colors.green} />
+                    <View style={styles.cardFooter}>
+                      <TouchableOpacity
+                        style={styles.mapBtn}
+                        onPress={() => openMap(sv)}
+                      >
+                        <Ionicons name="navigate-outline" size={13} color={Colors.forest} />
+                        <Text style={styles.mapBtnText}>Open Map</Text>
+                      </TouchableOpacity>
+                      <View style={styles.editHintRow}>
+                        <Text style={styles.tapHint}>Update Visit</Text>
+                        <Ionicons name="chevron-forward" size={16} color={Colors.green} />
+                      </View>
                     </View>
-                  </View>
-                </TouchableOpacity>
-              ));
+                  </TouchableOpacity>
+                  ))}
+                  {filteredVisits.length > visibleLimit && (
+                    <TouchableOpacity
+                      style={styles.loadMoreBtn}
+                      onPress={() => setVisibleLimit((v) => v + 24)}
+                    >
+                      <Text style={styles.loadMoreText}>
+                        Load More ({filteredVisits.length - visibleLimit} remaining)
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              );
             })()}
           </>
         )}
@@ -653,13 +680,16 @@ export function FieldScreen({
                   />
                 );
               }
-              return filteredInsp.map((insp) => (
-                <TouchableOpacity
-                  key={insp.id}
-                  style={styles.card}
-                  activeOpacity={0.85}
-                  onPress={() => setEditingInsp(insp)}
-                >
+              const visibleInsp = filteredInsp.slice(0, visibleLimit);
+              return (
+                <View style={isTablet ? styles.tabletGrid : styles.singleCol}>
+                  {visibleInsp.map((insp) => (
+                    <TouchableOpacity
+                      key={insp.id}
+                      style={[styles.card, gridCardStyle]}
+                      activeOpacity={0.85}
+                      onPress={() => setEditingInsp(insp)}
+                    >
                   <View style={styles.cardTop}>
                     <Text style={styles.cardTitle} numberOfLines={2}>
                       {insp.title}
@@ -735,16 +765,28 @@ export function FieldScreen({
                     </Text>
                   ) : null}
 
-                  <View style={styles.cardFooter}>
-                    <Text style={styles.tapHint}>
-                      {insp.itemsCount > 0
-                        ? `${insp.itemsCount} checklist items • Tap to update`
-                        : 'Tap to update inspection'}
-                    </Text>
-                    <Ionicons name="chevron-forward" size={16} color={Colors.green} />
-                  </View>
-                </TouchableOpacity>
-              ));
+                    <View style={styles.cardFooter}>
+                      <Text style={styles.tapHint}>
+                        {insp.itemsCount > 0
+                          ? `${insp.itemsCount} checklist items • Tap to update`
+                          : 'Tap to update inspection'}
+                      </Text>
+                      <Ionicons name="chevron-forward" size={16} color={Colors.green} />
+                    </View>
+                  </TouchableOpacity>
+                  ))}
+                  {filteredInsp.length > visibleLimit && (
+                    <TouchableOpacity
+                      style={styles.loadMoreBtn}
+                      onPress={() => setVisibleLimit((v) => v + 24)}
+                    >
+                      <Text style={styles.loadMoreText}>
+                        Load More ({filteredInsp.length - visibleLimit} remaining)
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              );
             })()}
           </>
         )}
@@ -803,13 +845,16 @@ export function FieldScreen({
                   />
                 );
               }
-              return filtered.map((tool) => (
-                <TouchableOpacity
-                  key={tool.id}
-                  style={styles.card}
-                  activeOpacity={0.85}
-                  onPress={() => setEditingTool(tool)}
-                >
+              const visibleTools = filtered.slice(0, visibleLimit);
+              return (
+                <View style={isTablet ? styles.tabletGrid : styles.singleCol}>
+                  {visibleTools.map((tool) => (
+                    <TouchableOpacity
+                      key={tool.id}
+                      style={[styles.card, gridCardStyle]}
+                      activeOpacity={0.85}
+                      onPress={() => setEditingTool(tool)}
+                    >
                   <View style={styles.cardTop}>
                     <View style={{ flex: 1 }}>
                       <Text style={styles.cardTitle}>{tool.assetType}</Text>
@@ -837,12 +882,24 @@ export function FieldScreen({
                     </Text>
                   </View>
 
-                  <View style={styles.cardFooter}>
-                    <Text style={styles.tapHint}>Tap to Transfer or Return to Store</Text>
-                    <Ionicons name="chevron-forward" size={16} color={Colors.green} />
-                  </View>
-                </TouchableOpacity>
-              ));
+                    <View style={styles.cardFooter}>
+                      <Text style={styles.tapHint}>Tap to Transfer or Return to Store</Text>
+                      <Ionicons name="chevron-forward" size={16} color={Colors.green} />
+                    </View>
+                  </TouchableOpacity>
+                  ))}
+                  {filtered.length > visibleLimit && (
+                    <TouchableOpacity
+                      style={styles.loadMoreBtn}
+                      onPress={() => setVisibleLimit((v) => v + 24)}
+                    >
+                      <Text style={styles.loadMoreText}>
+                        Load More ({filtered.length - visibleLimit} remaining)
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              );
             })()}
           </>
         )}
@@ -853,6 +910,7 @@ export function FieldScreen({
               <KpiMiniCard
                 label="Total Sites"
                 value={String(siteDetails.length)}
+                style={styles.kpiFlex}
               />
               <KpiMiniCard
                 label="Verified"
@@ -861,6 +919,7 @@ export function FieldScreen({
                     (s) => s.verificationStatus.toLowerCase() === 'verified'
                   ).length
                 )}
+                style={styles.kpiFlex}
               />
               <KpiMiniCard
                 label="Open"
@@ -869,6 +928,7 @@ export function FieldScreen({
                     (s) => s.operationalStatus.toLowerCase() === 'open'
                   ).length
                 )}
+                style={styles.kpiFlex}
               />
             </View>
 
@@ -935,12 +995,15 @@ export function FieldScreen({
                 );
               }
 
-              return filteredSites.map((site) => (
-                <TouchableOpacity
-                  key={site.id}
-                  style={styles.card}
-                  onPress={() => setEditingSiteId(site.id)}
-                >
+              const visibleSites = filteredSites.slice(0, visibleLimit);
+              return (
+                <View style={isTablet ? styles.tabletGrid : styles.singleCol}>
+                  {visibleSites.map((site) => (
+                    <TouchableOpacity
+                      key={site.id}
+                      style={[styles.card, gridCardStyle]}
+                      onPress={() => setEditingSiteId(site.id)}
+                    >
                   <View style={styles.cardHeaderRow}>
                     <View style={{ flex: 1 }}>
                       <Text style={styles.cardTitle}>{site.name}</Text>
@@ -975,12 +1038,24 @@ export function FieldScreen({
                     </View>
                   ) : null}
 
-                  <View style={styles.cardFooter}>
-                    <Text style={styles.tapHint}>Tap to view cameras, NVRs &amp; status</Text>
-                    <Ionicons name="chevron-forward" size={16} color={Colors.green} />
-                  </View>
-                </TouchableOpacity>
-              ));
+                    <View style={styles.cardFooter}>
+                      <Text style={styles.tapHint}>Tap to view cameras, NVRs &amp; status</Text>
+                      <Ionicons name="chevron-forward" size={16} color={Colors.green} />
+                    </View>
+                  </TouchableOpacity>
+                  ))}
+                  {filteredSites.length > visibleLimit && (
+                    <TouchableOpacity
+                      style={styles.loadMoreBtn}
+                      onPress={() => setVisibleLimit((v) => v + 24)}
+                    >
+                      <Text style={styles.loadMoreText}>
+                        Load More ({filteredSites.length - visibleLimit} remaining)
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              );
             })()}
           </>
         )}
@@ -3287,19 +3362,53 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingHorizontal: 14,
     paddingTop: 12,
+    paddingBottom: 4,
   },
   subTabBtn: {
-    flex: 1,
     paddingVertical: 10,
+    paddingHorizontal: 12,
     borderRadius: 12,
     backgroundColor: Colors.card,
     borderWidth: 1,
     borderColor: Colors.mintBorder,
     alignItems: 'center',
+    justifyContent: 'center',
+  },
+  subTabPillPhone: {
+    paddingHorizontal: 14,
   },
   subTabBtnActive: {
     backgroundColor: Colors.forest,
     borderColor: Colors.forest,
+  },
+  singleCol: {
+    gap: 10,
+  },
+  tabletGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+  },
+  tabletCard: {
+    width: '48.8%',
+    flexGrow: 1,
+    minWidth: 320,
+  },
+  loadMoreBtn: {
+    width: '100%',
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: Colors.mintBg,
+    borderWidth: 1,
+    borderColor: Colors.mintBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 4,
+  },
+  loadMoreText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: Colors.forest,
   },
   subTabText: {
     fontSize: 12,

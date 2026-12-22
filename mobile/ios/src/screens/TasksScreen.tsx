@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../theme';
+import { useResponsive } from '../utils/responsive';
 import {
   DateTimePickerField,
   EmptyStateCard,
@@ -74,7 +75,9 @@ export function TasksScreen({
     assistanceStaff: { uid: string; displayName: string }[]
   ) => Promise<void>;
 }) {
+  const { isTablet, horizontalPadding, cardGap } = useResponsive();
   const [subTab, setSubTab] = useState<TasksSubTab>(initialSubTab);
+  const [visibleLimit, setVisibleLimit] = useState(24);
   const [search, setSearch] = useState('');
   const [tsFilter, setTsFilter] = useState<string>('Pending');
   const [gtFilter, setGtFilter] = useState<string>('All');
@@ -85,6 +88,10 @@ export function TasksScreen({
   useEffect(() => {
     setSubTab(initialSubTab);
   }, [initialSubTab]);
+
+  useEffect(() => {
+    setVisibleLimit(24);
+  }, [subTab, tsFilter, gtFilter, search]);
 
   useEffect(() => {
     if (!focusedItemId) return;
@@ -151,7 +158,7 @@ export function TasksScreen({
   return (
     <View style={styles.root}>
       {/* Sub-tab switcher */}
-      <View style={styles.subTabRow}>
+      <View style={[styles.subTabRow, { paddingHorizontal: horizontalPadding }]}>
         <TouchableOpacity
           style={[styles.subTabBtn, subTab === 'troubleshooting' && styles.subTabBtnActive]}
           onPress={() => setSubTab('troubleshooting')}
@@ -222,7 +229,7 @@ export function TasksScreen({
       </View>
 
       {/* Search bar */}
-      <View style={styles.searchWrap}>
+      <View style={[styles.searchWrap, { marginHorizontal: horizontalPadding }]}>
         <Ionicons name="search-outline" size={16} color={Colors.textMuted} />
         <TextInput
           style={styles.searchInput}
@@ -247,7 +254,7 @@ export function TasksScreen({
         horizontal
         showsHorizontalScrollIndicator={false}
         style={styles.chipScroll}
-        contentContainerStyle={styles.chipRow}
+        contentContainerStyle={[styles.chipRow, { paddingHorizontal: horizontalPadding }]}
       >
         {(subTab === 'troubleshooting' ? TS_FILTERS : GT_FILTERS).map((chip) => {
           const active = (subTab === 'troubleshooting' ? tsFilter : gtFilter) === chip;
@@ -266,7 +273,11 @@ export function TasksScreen({
       </ScrollView>
 
       {/* List */}
-      <ScrollView style={styles.listScroll} contentContainerStyle={styles.listContent}>
+      <ScrollView
+        style={styles.listScroll}
+        contentInsetAdjustmentBehavior="never"
+        contentContainerStyle={[styles.listContent, { paddingHorizontal: horizontalPadding, gap: cardGap }]}
+      >
         {subTab === 'troubleshooting' ? (
           <>
             <View style={styles.kpiRow}>
@@ -349,13 +360,14 @@ export function TasksScreen({
                 subtitle="Assigned troubleshooting tickets matching this filter will appear here."
               />
             ) : (
-              filteredTs.map((item) => (
-                <TouchableOpacity
-                  key={item.id}
-                  style={styles.card}
-                  activeOpacity={0.85}
-                  onPress={() => setEditingTs(item)}
-                >
+              <View style={isTablet ? { flexDirection: 'row', flexWrap: 'wrap', gap: 12 } : { gap: 10 }}>
+                {filteredTs.slice(0, visibleLimit).map((item) => (
+                  <TouchableOpacity
+                    key={item.id}
+                    style={[styles.card, isTablet && { width: '48.8%', flexGrow: 1, minWidth: 320 }]}
+                    activeOpacity={0.85}
+                    onPress={() => setEditingTs(item)}
+                  >
                   <View style={styles.cardTop}>
                     <Text style={styles.cardTitle} numberOfLines={2}>
                       {item.title}
@@ -458,7 +470,26 @@ export function TasksScreen({
                     <Ionicons name="chevron-forward" size={16} color={Colors.green} />
                   </View>
                 </TouchableOpacity>
-              ))
+                ))}
+                {filteredTs.length > visibleLimit && (
+                  <TouchableOpacity
+                    style={{
+                      width: '100%',
+                      paddingVertical: 12,
+                      borderRadius: 12,
+                      backgroundColor: Colors.mintBg,
+                      borderWidth: 1,
+                      borderColor: Colors.mintBorder,
+                      alignItems: 'center',
+                    }}
+                    onPress={() => setVisibleLimit((v) => v + 24)}
+                  >
+                    <Text style={{ fontSize: 13, fontWeight: '800', color: Colors.forest }}>
+                      Load More ({filteredTs.length - visibleLimit} remaining)
+                    </Text>
+                  </TouchableOpacity>
+                )}
+              </View>
             )}
           </>
         ) : (
@@ -540,13 +571,14 @@ export function TasksScreen({
                 subtitle="Tasks assigned to you matching this filter will appear here."
               />
             ) : (
-              filteredGt.map((item) => (
-                <TouchableOpacity
-                  key={item.id}
-                  style={styles.card}
-                  activeOpacity={0.85}
-                  onPress={() => setEditingGt(item)}
-                >
+              <View style={isTablet ? { flexDirection: 'row', flexWrap: 'wrap', gap: 12 } : { gap: 10 }}>
+                {filteredGt.slice(0, visibleLimit).map((item) => (
+                  <TouchableOpacity
+                    key={item.id}
+                    style={[styles.card, isTablet && { width: '48.8%', flexGrow: 1, minWidth: 320 }]}
+                    activeOpacity={0.85}
+                    onPress={() => setEditingGt(item)}
+                  >
                   <View style={styles.cardTop}>
                     <Text style={styles.cardTitle} numberOfLines={2}>
                       {item.title}
@@ -626,7 +658,26 @@ export function TasksScreen({
                     <Ionicons name="chevron-forward" size={16} color={Colors.green} />
                   </View>
                 </TouchableOpacity>
-              ))
+                ))}
+                {filteredGt.length > visibleLimit && (
+                  <TouchableOpacity
+                    style={{
+                      width: '100%',
+                      paddingVertical: 12,
+                      borderRadius: 12,
+                      backgroundColor: Colors.mintBg,
+                      borderWidth: 1,
+                      borderColor: Colors.mintBorder,
+                      alignItems: 'center',
+                    }}
+                    onPress={() => setVisibleLimit((v) => v + 24)}
+                  >
+                    <Text style={{ fontSize: 13, fontWeight: '800', color: Colors.forest }}>
+                      Load More ({filteredGt.length - visibleLimit} remaining)
+                    </Text>
+                  </TouchableOpacity>
+                )}
+              </View>
             )}
           </>
         )}

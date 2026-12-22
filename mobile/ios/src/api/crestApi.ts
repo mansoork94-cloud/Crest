@@ -164,7 +164,7 @@ export class CrestApiClient {
     if (body !== undefined) {
       headers['Content-Type'] = 'application/json';
     }
-    const effectiveCookie = overrideCookie ?? this.sessionCookie;
+    const effectiveCookie = overrideCookie !== undefined ? overrideCookie : this.sessionCookie;
     if (effectiveCookie) {
       headers['Cookie'] = effectiveCookie;
     }
@@ -195,6 +195,14 @@ export class CrestApiClient {
 
       const json = await res.json().catch(() => null);
       return { ok: res.ok, status: res.status, json };
+    } catch (err: any) {
+      if (err?.name === 'AbortError') {
+        throw new Error('Request timed out. Please check your internet connection and try again.');
+      }
+      if (String(err?.message || '').toLowerCase().includes('network request failed')) {
+        throw new Error('Unable to reach the server. Check your internet connection or Server URL.');
+      }
+      throw err;
     } finally {
       clearTimeout(timer);
     }
@@ -202,16 +210,24 @@ export class CrestApiClient {
 
   async login(email: string, password: string): Promise<UserSession> {
     const isIos = Platform.OS === 'ios';
-    const res = await this.request('POST', '/api/auth/login', {
-      email: email.trim(),
-      password,
-      deviceInfo: {
-        platform: isIos ? 'iOS' : 'Android',
-        deviceModel: isIos ? 'iPhone / iPad' : 'Android Device',
-        osVersion: `${isIos ? 'iOS' : 'Android'} ${Platform.Version}`,
-        appVersion: '4.7',
+    const deviceModel = Platform.OS === 'ios' ? (Platform.isPad ? 'iPad' : 'iPhone') : 'Android Device';
+    const res = await this.request(
+      'POST',
+      '/api/auth/login',
+      {
+        email: email.trim().toLowerCase(),
+        password,
+        deviceInfo: {
+          platform: isIos ? 'iOS' : 'Android',
+          deviceModel,
+          osVersion: `${isIos ? 'iOS' : 'Android'} ${Platform.Version}`,
+          appVersion: '4.7',
+        },
       },
-    });
+      15000,
+      undefined,
+      ''
+    );
     if (!res.ok || !res.json?.user) {
       throw new Error(res.json?.error || `Login failed (${res.status})`);
     }
@@ -1396,46 +1412,57 @@ export class CrestApiClient {
     }
   }
 
+  async getAllToolsUnfiltered(): Promise<ToolItem[]> {
+    const res = await this.request('GET', '/api/db/generalTools');
+    if (!res.ok) return [];
+    const arr = safeArray(res.json?.data);
+    return arr.map((o: any): ToolItem => {
+      const projectId = cleanStr(o.projectId);
+      const assignedToUid = cleanStr(o.assignedToUid);
+      const rawStatus = cleanStr(o.status);
+      const status = rawStatus || (projectId || assignedToUid ? 'In Use' : 'Available');
+      return {
+        id: o.id,
+        assetType: o.assetType || 'Tool',
+        brand: cleanStr(o.brand),
+        modelNumber: cleanStr(o.modelNumber),
+        serialNumber: cleanStr(o.serialNumber),
+        quantity: Math.max(1, Number(o.quantity) || 1),
+        status,
+        condition: cleanStr(o.condition) || 'Good',
+        projectId,
+        projectName: cleanStr(o.projectName),
+        assignedToUid,
+        assignedToName: cleanStr(o.assignedToName),
+        assignedDate: cleanStr(o.assignedDate),
+        returnDate: cleanStr(o.returnDate),
+        description: cleanStr(o.description),
+        history: safeArray(o.history) as ToolTransferLog[],
+      };
+    });
+  }
+
+  filterToolsForUser(
+    allTools: ToolItem[],
+    userId: string,
+    role: string,
+    assignedProjectIds: string[]
+  ): ToolItem[] {
+    const isPrivileged = ['admin', 'administrator', 'manager', 'office-staff'].includes(role.toLowerCase());
+    if (isPrivileged) return allTools;
+    const projSet = new Set(assignedProjectIds);
+    return allTools.filter(
+      (t) => t.assignedToUid === userId || (t.projectId ? projSet.has(t.projectId) : false)
+    );
+  }
+
   async getTools(
     userId: string,
     role: string,
     assignedProjectIds: string[]
   ): Promise<ToolItem[]> {
-    const res = await this.request('GET', '/api/db/generalTools');
-    if (!res.ok) return [];
-    const arr = safeArray(res.json?.data);
-    const isPrivileged = ['admin', 'manager', 'office-staff'].includes(role.toLowerCase());
-    const projSet = new Set(assignedProjectIds);
-
-    return arr
-      .map((o: any): ToolItem => {
-        const projectId = cleanStr(o.projectId);
-        const assignedToUid = cleanStr(o.assignedToUid);
-        const rawStatus = cleanStr(o.status);
-        const status = rawStatus || (projectId || assignedToUid ? 'In Use' : 'Available');
-        return {
-          id: o.id,
-          assetType: o.assetType || 'Tool',
-          brand: cleanStr(o.brand),
-          modelNumber: cleanStr(o.modelNumber),
-          serialNumber: cleanStr(o.serialNumber),
-          quantity: Math.max(1, Number(o.quantity) || 1),
-          status,
-          condition: cleanStr(o.condition) || 'Good',
-          projectId,
-          projectName: cleanStr(o.projectName),
-          assignedToUid,
-          assignedToName: cleanStr(o.assignedToName),
-          assignedDate: cleanStr(o.assignedDate),
-          returnDate: cleanStr(o.returnDate),
-          description: cleanStr(o.description),
-          history: safeArray(o.history) as ToolTransferLog[],
-        };
-      })
-      .filter((t) => {
-        if (isPrivileged) return true;
-        return t.assignedToUid === userId || (t.projectId ? projSet.has(t.projectId) : false);
-      });
+    const allTools = await this.getAllToolsUnfiltered();
+    return this.filterToolsForUser(allTools, userId, role, assignedProjectIds);
   }
 
   async updateToolAllocation(

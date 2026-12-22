@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../theme';
+import { useResponsive } from '../utils/responsive';
 import {
   CrestModalFooter,
   CrestModalShell,
@@ -105,6 +106,7 @@ export function ProjectsScreen({
     loggedTasks: DailyTaskLogEntry[]
   ) => void;
 }) {
+  const { isTablet, horizontalPadding, cardGap } = useResponsive();
   const [search, setSearch] = useState('');
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [expandedScopes, setExpandedScopes] = useState<Record<string, boolean>>({});
@@ -164,7 +166,10 @@ export function ProjectsScreen({
   if (selectedProject) {
     return (
       <View style={styles.root}>
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView
+          contentInsetAdjustmentBehavior="never"
+          contentContainerStyle={[styles.content, { paddingHorizontal: horizontalPadding, gap: cardGap }]}
+        >
           {/* Top Bar */}
           <View style={styles.detailTopBar}>
             <TouchableOpacity
@@ -374,7 +379,10 @@ export function ProjectsScreen({
 
   return (
     <View style={styles.root}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView
+        contentInsetAdjustmentBehavior="never"
+        contentContainerStyle={[styles.content, { paddingHorizontal: horizontalPadding, gap: cardGap }]}
+      >
         <View style={styles.kpiRow}>
           <KpiMiniCard label="Total" value={String(projects.length)} style={{ flex: 1 }} />
           <KpiMiniCard label="Active" value={String(activeCount)} style={{ flex: 1 }} />
@@ -433,12 +441,13 @@ export function ProjectsScreen({
             subtitle="No assigned projects match your search."
           />
         ) : (
-          filtered.map((project) => {
+          <View style={isTablet ? { flexDirection: 'row', flexWrap: 'wrap', gap: 12 } : { gap: 10 }}>
+          {filtered.map((project) => {
             const totalTasks = project.workScopes.reduce((s, w) => s + w.tasks.length, 0);
             return (
               <TouchableOpacity
                 key={project.id}
-                style={styles.card}
+                style={[styles.card, isTablet && { width: '48.8%', flexGrow: 1, minWidth: 320 }]}
                 onPress={() => openProject(project)}
               >
                 <View style={styles.projHeaderRow}>
@@ -549,7 +558,8 @@ export function ProjectsScreen({
                 </View>
               </TouchableOpacity>
             );
-          })
+          })}
+          </View>
         )}
       </ScrollView>
 

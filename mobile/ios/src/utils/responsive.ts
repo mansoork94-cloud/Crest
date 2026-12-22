@@ -22,6 +22,7 @@ export function useResponsive() {
   const isSmallPhone = width < 375;
   const isLargePhone = width >= 414 && width < 768;
   const isTablet = width >= 768;
+  const isWideTablet = width >= 1000;
 
   // Cap effective scaling width at 520pt so elements never look oversized on iPad
   const effectiveWidth = Math.min(width, 520);
@@ -41,12 +42,13 @@ export function useResponsive() {
 
   // Adaptive grid columns for iPad / landscape
   const gridColumns = width >= 1024 ? 3 : width >= 768 ? 2 : 1;
+  const cardColumns = isTablet ? 2 : 1;
   const kpiColumns = width >= 900 ? 4 : width >= 600 ? 3 : 2;
   const horizontalPadding = isTablet ? 24 : isSmallPhone ? 12 : 16;
-  const cardGap = isSmallPhone ? 8 : 10;
+  const cardGap = isTablet ? 12 : isSmallPhone ? 8 : 10;
 
   // Centered max width for forms/feeds on iPad
-  const contentMaxWidth = isTablet ? 760 : undefined;
+  const contentMaxWidth = isTablet ? 1180 : undefined;
 
   return {
     width,
@@ -55,7 +57,9 @@ export function useResponsive() {
     isSmallPhone,
     isLargePhone,
     isTablet,
+    isWideTablet,
     gridColumns,
+    cardColumns,
     kpiColumns,
     cardGap,
     contentMaxWidth,
@@ -66,7 +70,7 @@ export function useResponsive() {
     minTapTarget: MIN_TAP_TARGET,
     hitSlop: DEFAULT_HIT_SLOP,
     horizontalPadding,
-    modalMaxWidth: isTablet ? 640 : undefined,
+    modalMaxWidth: isTablet ? 680 : undefined,
     modalMaxHeight: Math.round(height * 0.9),
   };
 }

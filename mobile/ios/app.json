@@ -13,6 +13,12 @@
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "UIBackgroundModes": ["remote-notification"],
+        "UISupportedInterfaceOrientations~ipad": [
+          "UIInterfaceOrientationPortrait",
+          "UIInterfaceOrientationPortraitUpsideDown",
+          "UIInterfaceOrientationLandscapeLeft",
+          "UIInterfaceOrientationLandscapeRight"
+        ],
         "NSLocationWhenInUseUsageDescription": "Infratech SM uses your location to record GPS coordinates during attendance check-in and check-out.",
         "NSCameraUsageDescription": "Infratech SM uses your camera to capture photos for site inspections, troubleshooting, and field reports.",
         "NSPhotoLibraryUsageDescription": "Infratech SM accesses your photo library so you can attach images to inspections, troubleshooting, and reports."

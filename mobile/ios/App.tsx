@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -130,9 +130,10 @@ function CrestAppRoot() {
   const { isTablet, isSmallPhone, horizontalPadding, hitSlop } = useResponsive();
   const [booting, setBooting] = useState(true);
   const [splashMinElapsed, setSplashMinElapsed] = useState(false);
+  const loadInFlightRef = useRef(false);
 
   useEffect(() => {
-    const t = setTimeout(() => setSplashMinElapsed(true), 1750);
+    const t = setTimeout(() => setSplashMinElapsed(true), 500);
     return () => clearTimeout(t);
   }, []);
   const [serverUrl, setServerUrl] = useState(DEFAULT_SERVER_URL);
@@ -203,9 +204,14 @@ function CrestAppRoot() {
   }, []);
 
   const loadAllData = useCallback(async (session: UserSession, silent = false) => {
+    if (silent && loadInFlightRef.current) return;
+    loadInFlightRef.current = true;
     if (!silent) setRefreshing(true);
     try {
       const savedList = await crestApi.getSavedAccounts();
+      const isAdminRole = ['admin', 'administrator', 'manager'].includes(
+        String(session.role || '').toLowerCase()
+      );
       const [
         profileRes,
         pointsRes,
@@ -223,8 +229,11 @@ function CrestAppRoot() {
         announcementsRes,
         assetVerifRes,
         siteDetailsRes,
+        allToolsRes,
+        adminSummaryRes,
+        adminReqsRes,
       ] = await Promise.all([
-        crestApi.getCompanyProfile(),
+        silent ? Promise.resolve(null) : crestApi.getCompanyProfile(),
         crestApi.getUserPoints(),
         crestApi.getMyDailySchedule(),
         crestApi.getAttendances(session.uid),
@@ -240,8 +249,11 @@ function CrestAppRoot() {
         crestApi.getAnnouncements(),
         crestApi.getMyAssetVerification(),
         crestApi.getSiteDetails(),
+        crestApi.getAllToolsUnfiltered(),
+        isAdminRole ? crestApi.getAdminMobileSummary() : Promise.resolve(null),
+        isAdminRole ? crestApi.getAttendanceRequests() : Promise.resolve(null),
       ]);
-      setCompanyProfile(profileRes);
+      if (profileRes) setCompanyProfile(profileRes);
       setPoints(pointsRes);
       setDailySchedule(scheduleRes);
       setLeaveBalance(leaveBalRes);
@@ -255,26 +267,24 @@ function CrestAppRoot() {
       setAmcs(amcRes);
       setSiteVisits(svRes);
       setInspections(inspRes);
-      const toolsRes = await crestApi.getTools(
-        session.uid,
-        session.role,
-        projRes.map((p) => p.id)
+      setTools(
+        crestApi.filterToolsForUser(
+          allToolsRes,
+          session.uid,
+          session.role,
+          projRes.map((p) => p.id)
+        )
       );
-      setTools(toolsRes);
       setNotifications(notifRes);
       setStaffUsers(staffRes);
-      const isAdminRole = ['admin', 'manager'].includes(String(session.role || '').toLowerCase());
       if (isAdminRole) {
-        const [summaryRes, reqsRes] = await Promise.all([
-          crestApi.getAdminMobileSummary(),
-          crestApi.getAttendanceRequests(),
-        ]);
-        setAdminSummary(summaryRes);
-        setAdminRequests(reqsRes.data);
+        if (adminSummaryRes) setAdminSummary(adminSummaryRes);
+        if (adminReqsRes) setAdminRequests(adminReqsRes.data);
       }
     } catch {
       // keep existing state on transient LAN error
     } finally {
+      loadInFlightRef.current = false;
       if (!silent) setRefreshing(false);
     }
   }, []);
@@ -336,7 +346,7 @@ function CrestAppRoot() {
     [showToast]
   );
 
-  // Boot & session restore (non-blocking so Login opens immediately)
+  // Boot & session restore (instant cached restore + non-blocking live verify)
   useEffect(() => {
     let mounted = true;
     (async () => {
@@ -353,25 +363,31 @@ function CrestAppRoot() {
           })
           .catch(() => { });
 
+        const accounts = await crestApi.getSavedAccounts();
+        if (!mounted) return;
+        setSavedAccounts(accounts);
+
         if (savedUser) {
-          // Restore cached session immediately so the app never logs out on slow network or restart
+          // Restore cached session immediately so the app opens instantly without waiting on network
           setUser(savedUser);
-          setSavedAccounts(await crestApi.getSavedAccounts());
-          const { user: liveUser, unauthorized } = await crestApi.checkSessionDetailed();
-          if (!mounted) return;
-          if (liveUser) {
-            setUser(liveUser);
-            setSavedAccounts(await crestApi.getSavedAccounts());
-            loadAllData(liveUser).catch(() => { });
-          } else if (unauthorized) {
-            setUser(null);
-            setSavedAccounts(await crestApi.getSavedAccounts());
-          } else {
-            // Network/timeout: keep savedUser logged in and try loading data
-            loadAllData(savedUser).catch(() => { });
-          }
-        } else {
-          setSavedAccounts(await crestApi.getSavedAccounts());
+          setBooting(false);
+          loadAllData(savedUser).catch(() => { });
+
+          // Verify/refresh session in background
+          crestApi
+            .checkSessionDetailed()
+            .then(async ({ user: liveUser, unauthorized }) => {
+              if (!mounted) return;
+              if (liveUser) {
+                setUser(liveUser);
+                setSavedAccounts(await crestApi.getSavedAccounts());
+              } else if (unauthorized) {
+                setUser(null);
+                setSavedAccounts(await crestApi.getSavedAccounts());
+              }
+            })
+            .catch(() => { });
+          return;
         }
       } catch {
         // Ignore boot network errors and show login screen
@@ -512,14 +528,14 @@ function CrestAppRoot() {
     [user?.role]
   );
 
-  // Fast 5s background sync + instant foreground resume sync
+  // Smooth 30s background sync + instant foreground resume sync (never overlaps)
   useEffect(() => {
     if (!user) return;
     const timer = setInterval(() => {
       if (AppState.currentState === 'active') {
         loadAllData(user, true).catch(() => { });
       }
-    }, 5000);
+    }, 30000);
     const sub = AppState.addEventListener('change', (nextState) => {
       if (nextState === 'active') {
         loadAllData(user, true).catch(() => { });
@@ -538,12 +554,14 @@ function CrestAppRoot() {
       await crestApi.setBaseUrl(url);
       setServerUrl(crestApi.baseUrl);
       const session = await crestApi.login(email, password);
+      setActiveTab('home');
+      setAdminTab('overview');
       setUser(session);
       setSavedAccounts(await crestApi.getSavedAccounts());
-      await loadAllData(session);
+      setIsBusy(false);
+      loadAllData(session).catch(() => { });
     } catch (e: any) {
       setLoginError(e?.message || 'Unable to connect to CREST server.');
-    } finally {
       setIsBusy(false);
     }
   };
@@ -935,14 +953,14 @@ function CrestAppRoot() {
         <View
           style={[
             styles.topBarInner,
-            isTablet && { maxWidth: 880, alignSelf: 'center' },
+            isTablet && { maxWidth: 1180, alignSelf: 'center' },
           ]}
         >
           <View style={styles.brandRow}>
             <CompanyLogo
               logoUrl={companyProfile.logoUrl}
               serverBaseUrl={serverUrl}
-              size={isSmallPhone ? 32 : 34}
+              size={isTablet ? 38 : isSmallPhone ? 32 : 34}
             />
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text
@@ -1066,7 +1084,7 @@ function CrestAppRoot() {
           { paddingLeft: insets.left, paddingRight: insets.right },
         ]}
       >
-        <View style={{ flex: 1, width: '100%', maxWidth: isTablet ? 880 : undefined, alignSelf: 'center' }}>
+        <View style={{ flex: 1, width: '100%', maxWidth: isTablet ? 1180 : undefined, alignSelf: 'center' }}>
         {isAdminMode && adminTab === 'overview' && (
           <AdminOverviewScreen
             summary={adminSummary}
@@ -1716,7 +1734,7 @@ function CrestAppRoot() {
           },
         ]}
       >
-        <View style={{ flexDirection: 'row', width: '100%', maxWidth: isTablet ? 680 : undefined, alignSelf: 'center' }}>
+        <View style={{ flexDirection: 'row', width: '100%', maxWidth: isTablet ? 780 : undefined, alignSelf: 'center' }}>
         {activeNavList.map((t) => {
           const active = isAdminMode ? adminTab === t.key : activeTab === t.key;
           return (

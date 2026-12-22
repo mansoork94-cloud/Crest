@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -49,19 +49,31 @@ export function LoginScreen({
   const [localError, setLocalError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
+  const passwordInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+
+  useEffect(() => {
+    if (initialServerUrl) {
+      setServerUrl(initialServerUrl);
+    }
+  }, [initialServerUrl]);
 
   const handlePrimaryAction = async () => {
     setLocalError(null);
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || !trimmedEmail.includes('@')) {
+      setLocalError('Please enter a valid email address.');
+      return;
+    }
+    if (!password) {
+      setLocalError('Please enter your password.');
+      return;
+    }
     if (!isSignUpMode) {
-      onLogin(email, password, serverUrl);
+      onLogin(trimmedEmail, password, serverUrl.trim() || initialServerUrl);
       return;
     }
     if (!firstName.trim()) {
       setLocalError('Please enter your first name.');
-      return;
-    }
-    if (!email.includes('@')) {
-      setLocalError('Please enter a valid email address.');
       return;
     }
     if (password.length < 6) {
@@ -77,7 +89,7 @@ export function LoginScreen({
       const msg = await onSignUp({
         firstName: firstName.trim(),
         lastName: lastName.trim(),
-        email: email.trim(),
+        email: trimmedEmail,
         phoneNumber: phoneNumber.trim(),
         password,
       });
@@ -163,22 +175,45 @@ export function LoginScreen({
           <TextInput
             style={styles.input}
             value={email}
-            onChangeText={setEmail}
+            onChangeText={(v) => {
+              setEmail(v);
+              if (localError) setLocalError(null);
+            }}
             placeholder="you@company.com"
+            placeholderTextColor={Colors.textMuted}
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="email-address"
+            textContentType="emailAddress"
+            autoComplete="email"
+            returnKeyType="next"
+            blurOnSubmit={false}
+            onSubmitEditing={() => passwordInputRef.current?.focus()}
           />
 
           <Text style={styles.label}>Password</Text>
           <View style={styles.pwWrap}>
             <TextInput
+              ref={passwordInputRef}
               style={styles.pwInput}
               value={password}
-              onChangeText={setPassword}
+              onChangeText={(v) => {
+                setPassword(v);
+                if (localError) setLocalError(null);
+              }}
               placeholder="Enter password"
+              placeholderTextColor={Colors.textMuted}
               secureTextEntry={!showPassword}
               autoCapitalize="none"
+              autoCorrect={false}
+              textContentType={isSignUpMode ? 'newPassword' : 'password'}
+              autoComplete={isSignUpMode ? 'password-new' : 'password'}
+              returnKeyType={isSignUpMode ? 'next' : 'go'}
+              onSubmitEditing={() => {
+                if (!isSignUpMode && !isLoading) {
+                  handlePrimaryAction();
+                }
+              }}
             />
             <TouchableOpacity
               onPress={() => setShowPassword((prev) => !prev)}
