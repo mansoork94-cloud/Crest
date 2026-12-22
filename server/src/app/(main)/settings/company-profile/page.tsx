@@ -16,10 +16,18 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { useFirestore, useDoc, useMemoFirebase, useAuth } from '@/firebase';
 import { usePermissionMatrix } from '@/hooks/use-permission-matrix';
 import { doc } from 'firebase/firestore';
-import { useEffect, type ChangeEvent } from 'react';
+import { useEffect, useState, type ChangeEvent } from 'react';
+import { BranchFormDialog, type BranchFormData } from '@/components/settings/branch-form-dialog';
 import type { CompanyProfile } from '@/lib/types';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
@@ -28,6 +36,7 @@ import {
   ArrowLeft,
   Building2,
   FileImage,
+  Pencil,
   Globe,
   Landmark,
   Loader2,
@@ -85,6 +94,35 @@ const companyProfileSchema = z.object({
 
 type CompanyProfileFormValues = z.infer<typeof companyProfileSchema>;
 
+const COUNTRY_OPTIONS = ['UAE', 'India', 'Saudi Arabia', 'Oman', 'Qatar', 'Bahrain', 'Kuwait', 'Other'] as const;
+
+const STATES_BY_COUNTRY: Record<string, string[]> = {
+  UAE: ['Abu Dhabi', 'Dubai', 'Sharjah', 'Ajman', 'Umm Al Quwain', 'Ras Al Khaimah', 'Fujairah'],
+  India: [
+    'Kerala',
+    'Maharashtra',
+    'Karnataka',
+    'Tamil Nadu',
+    'Delhi',
+    'Telangana',
+    'Gujarat',
+    'Rajasthan',
+    'West Bengal',
+    'Uttar Pradesh',
+    'Andhra Pradesh',
+    'Goa',
+    'Punjab',
+    'Haryana',
+    'Madhya Pradesh',
+    'Other',
+  ],
+  'Saudi Arabia': ['Riyadh', 'Jeddah', 'Dammam', 'Mecca', 'Medina', 'Khobar', 'Other'],
+  Oman: ['Muscat', 'Salalah', 'Sohar', 'Nizwa', 'Other'],
+  Qatar: ['Doha', 'Al Wakrah', 'Al Khor', 'Other'],
+  Bahrain: ['Manama', 'Muharraq', 'Riffa', 'Other'],
+  Kuwait: ['Kuwait City', 'Hawalli', 'Salmiya', 'Other'],
+};
+
 export default function CompanyProfilePage() {
   const firestore = useFirestore();
   const router = useRouter();
@@ -133,7 +171,10 @@ export default function CompanyProfilePage() {
     },
   });
 
-  const { fields: branchFields, append: appendBranch, remove: removeBranch } = useFieldArray({
+  const [branchDialogOpen, setBranchDialogOpen] = useState(false);
+  const [editingBranchIndex, setEditingBranchIndex] = useState<number | null>(null);
+
+  const { fields: branchFields, append: appendBranch, update: updateBranch, remove: removeBranch } = useFieldArray({
     control: form.control,
     name: 'branches',
   });
@@ -210,6 +251,38 @@ export default function CompanyProfilePage() {
         }
       };
       reader.readAsDataURL(file);
+    }
+  };
+
+  const persistBranches = async (nextBranches: BranchFormData[], actionLabel: string) => {
+    const nextValues = {
+      ...form.getValues(),
+      branches: nextBranches,
+    };
+    try {
+      const res = await fetch('/api/db/companyProfile/main', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(nextValues),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data?.error || `Failed to save branches (HTTP ${res.status})`);
+      }
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('db-mutated', { detail: { collection: 'companyProfile' } }));
+      }
+      form.reset(nextValues);
+      toast({
+        title: 'Branch Saved',
+        description: actionLabel,
+      });
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Save Failed',
+        description: error?.message || 'Could not save branch changes.',
+      });
     }
   };
 
@@ -374,7 +447,7 @@ export default function CompanyProfilePage() {
                             </Button>
                           )}
                         </div>
-                        <p className="text-[10px] text-gray-400 truncate">Max 500KB • Web &amp; PDF</p>
+                        <p className="text-[10px] text-gray-400 truncate">Max 500KB â€¢ Web &amp; PDF</p>
                       </div>
                       <input
                         id="logo-upload"
@@ -420,7 +493,7 @@ export default function CompanyProfilePage() {
                             </Button>
                           )}
                         </div>
-                        <p className="text-[10px] text-gray-400 truncate">Max 100KB • Browser tab</p>
+                        <p className="text-[10px] text-gray-400 truncate">Max 100KB â€¢ Browser tab</p>
                       </div>
                       <input
                         id="favicon-upload"
@@ -466,7 +539,7 @@ export default function CompanyProfilePage() {
                             </Button>
                           )}
                         </div>
-                        <p className="text-[10px] text-gray-400 truncate">Max 500KB • Official seal</p>
+                        <p className="text-[10px] text-gray-400 truncate">Max 500KB â€¢ Official seal</p>
                       </div>
                       <input
                         id="stamp-upload"
@@ -882,22 +955,10 @@ export default function CompanyProfilePage() {
                     <Button
                       type="button"
                       size="sm"
-                      onClick={() =>
-                        appendBranch({
-                          id: `branch-${Date.now()}`,
-                          name: '',
-                          code: '',
-                          city: '',
-                          country: '',
-                          poBox: '',
-                          address: '',
-                          phone: '',
-                          email: '',
-                          manager: '',
-                          tradeLicenseNo: '',
-                          trnNumber: '',
-                        })
-                      }
+                      onClick={() => {
+                        setEditingBranchIndex(null);
+                        setBranchDialogOpen(true);
+                      }}
                       className="h-8 px-3 rounded-xl text-xs font-bold bg-[#1d442d] hover:bg-[#163623] text-white gap-1.5 shrink-0"
                     >
                       <Plus className="h-3.5 w-3.5" />
@@ -920,155 +981,64 @@ export default function CompanyProfilePage() {
                             <span className="text-xs font-bold text-[#1d442d]">
                               Branch #{index + 1}
                             </span>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => removeBranch(index)}
-                              className="h-6 px-2 text-[11px] text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-lg"
-                            >
-                              <Trash2 className="h-3 w-3 mr-1" />
-                              Remove
-                            </Button>
+                            <div className="flex items-center gap-1">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                  setEditingBranchIndex(index);
+                                  setBranchDialogOpen(true);
+                                }}
+                                className="h-6 px-2 text-[11px] text-[#1d442d] hover:bg-emerald-100/70 rounded-lg"
+                              >
+                                <Pencil className="h-3 w-3 mr-1" />
+                                Edit
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                  const current = (form.getValues('branches') || []) as BranchFormData[];
+                                  const next = current.filter((_, i) => i !== index);
+                                  removeBranch(index);
+                                  void persistBranches(next, 'Branch removed from company profile.');
+                                }}
+                                className="h-6 px-2 text-[11px] text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-lg"
+                              >
+                                <Trash2 className="h-3 w-3 mr-1" />
+                                Remove
+                              </Button>
+                            </div>
                           </div>
 
-                          <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-                            <FormField
-                              control={form.control}
-                              name={`branches.${index}.name`}
-                              render={({ field }) => (
-                                <FormItem className="sm:col-span-4 space-y-1">
-                                  <FormLabel className="text-[11px] font-bold uppercase tracking-wider text-gray-500">Branch Name *</FormLabel>
-                                  <FormControl>
-                                    <Input placeholder="e.g. Dubai Branch" {...field} value={field.value ?? ''} className="h-9 text-xs bg-white border-emerald-200/80 rounded-xl" />
-                                  </FormControl>
-                                  <FormMessage className="text-[10px]" />
-                                </FormItem>
-                              )}
-                            />
-                            <FormField
-                              control={form.control}
-                              name={`branches.${index}.code`}
-                              render={({ field }) => (
-                                <FormItem className="sm:col-span-2 space-y-1">
-                                  <FormLabel className="text-[11px] font-bold uppercase tracking-wider text-gray-500">Code</FormLabel>
-                                  <FormControl>
-                                    <Input placeholder="DXB" {...field} value={field.value ?? ''} className="h-9 text-xs bg-white border-emerald-200/80 rounded-xl font-mono" />
-                                  </FormControl>
-                                </FormItem>
-                              )}
-                            />
-                            <FormField
-                              control={form.control}
-                              name={`branches.${index}.city`}
-                              render={({ field }) => (
-                                <FormItem className="sm:col-span-3 space-y-1">
-                                  <FormLabel className="text-[11px] font-bold uppercase tracking-wider text-gray-500">City / Emirate</FormLabel>
-                                  <FormControl>
-                                    <Input placeholder="Dubai" {...field} value={field.value ?? ''} className="h-9 text-xs bg-white border-emerald-200/80 rounded-xl" />
-                                  </FormControl>
-                                </FormItem>
-                              )}
-                            />
-                            <FormField
-                              control={form.control}
-                              name={`branches.${index}.country`}
-                              render={({ field }) => (
-                                <FormItem className="sm:col-span-3 space-y-1">
-                                  <FormLabel className="text-[11px] font-bold uppercase tracking-wider text-gray-500">Country</FormLabel>
-                                  <FormControl>
-                                    <Input placeholder="UAE" {...field} value={field.value ?? ''} className="h-9 text-xs bg-white border-emerald-200/80 rounded-xl" />
-                                  </FormControl>
-                                </FormItem>
-                              )}
-                            />
-
-                            <FormField
-                              control={form.control}
-                              name={`branches.${index}.manager`}
-                              render={({ field }) => (
-                                <FormItem className="sm:col-span-3 space-y-1">
-                                  <FormLabel className="text-[11px] font-bold uppercase tracking-wider text-gray-500">Manager</FormLabel>
-                                  <FormControl>
-                                    <Input placeholder="Contact person" {...field} value={field.value ?? ''} className="h-9 text-xs bg-white border-emerald-200/80 rounded-xl" />
-                                  </FormControl>
-                                </FormItem>
-                              )}
-                            />
-                            <FormField
-                              control={form.control}
-                              name={`branches.${index}.phone`}
-                              render={({ field }) => (
-                                <FormItem className="sm:col-span-3 space-y-1">
-                                  <FormLabel className="text-[11px] font-bold uppercase tracking-wider text-gray-500">Phone</FormLabel>
-                                  <FormControl>
-                                    <Input placeholder="+971 ..." {...field} value={field.value ?? ''} className="h-9 text-xs bg-white border-emerald-200/80 rounded-xl" />
-                                  </FormControl>
-                                </FormItem>
-                              )}
-                            />
-                            <FormField
-                              control={form.control}
-                              name={`branches.${index}.email`}
-                              render={({ field }) => (
-                                <FormItem className="sm:col-span-3 space-y-1">
-                                  <FormLabel className="text-[11px] font-bold uppercase tracking-wider text-gray-500">Email</FormLabel>
-                                  <FormControl>
-                                    <Input placeholder="branch@company.com" {...field} value={field.value ?? ''} className="h-9 text-xs bg-white border-emerald-200/80 rounded-xl" />
-                                  </FormControl>
-                                </FormItem>
-                              )}
-                            />
-                            <FormField
-                              control={form.control}
-                              name={`branches.${index}.poBox`}
-                              render={({ field }) => (
-                                <FormItem className="sm:col-span-3 space-y-1">
-                                  <FormLabel className="text-[11px] font-bold uppercase tracking-wider text-gray-500">P.O. Box</FormLabel>
-                                  <FormControl>
-                                    <Input placeholder="e.g. 144930" {...field} value={field.value ?? ''} className="h-9 text-xs bg-white border-emerald-200/80 rounded-xl" />
-                                  </FormControl>
-                                </FormItem>
-                              )}
-                            />
-
-                            <FormField
-                              control={form.control}
-                              name={`branches.${index}.address`}
-                              render={({ field }) => (
-                                <FormItem className="sm:col-span-6 space-y-1">
-                                  <FormLabel className="text-[11px] font-bold uppercase tracking-wider text-gray-500">Address</FormLabel>
-                                  <FormControl>
-                                    <Input placeholder="Building, Street, Area" {...field} value={field.value ?? ''} className="h-9 text-xs bg-white border-emerald-200/80 rounded-xl" />
-                                  </FormControl>
-                                </FormItem>
-                              )}
-                            />
-                            <FormField
-                              control={form.control}
-                              name={`branches.${index}.tradeLicenseNo`}
-                              render={({ field }) => (
-                                <FormItem className="sm:col-span-3 space-y-1">
-                                  <FormLabel className="text-[11px] font-bold uppercase tracking-wider text-gray-500">Trade License No.</FormLabel>
-                                  <FormControl>
-                                    <Input placeholder="License No." {...field} value={field.value ?? ''} className="h-9 text-xs bg-white border-emerald-200/80 rounded-xl font-mono" />
-                                  </FormControl>
-                                </FormItem>
-                              )}
-                            />
-                            <FormField
-                              control={form.control}
-                              name={`branches.${index}.trnNumber`}
-                              render={({ field }) => (
-                                <FormItem className="sm:col-span-3 space-y-1">
-                                  <FormLabel className="text-[11px] font-bold uppercase tracking-wider text-gray-500">TRN / Tax No.</FormLabel>
-                                  <FormControl>
-                                    <Input placeholder="TRN / GST" {...field} value={field.value ?? ''} className="h-9 text-xs bg-white border-emerald-200/80 rounded-xl font-mono" />
-                                  </FormControl>
-                                </FormItem>
-                              )}
-                            />
-                          </div>
+                          {(() => {
+                            const b = form.watch(`branches.${index}`);
+                            const loc = [b?.city, b?.country].filter(Boolean).join(', ');
+                            return (
+                              <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                                <div className="flex flex-wrap items-center gap-2 min-w-0">
+                                  <span className="text-sm font-bold text-gray-900">
+                                    {b?.name || 'Unnamed Branch'}
+                                  </span>
+                                  {b?.code ? (
+                                    <span className="px-2 py-0.5 rounded-md bg-emerald-100/80 text-[#1d442d] text-[10px] font-bold font-mono">
+                                      {b.code}
+                                    </span>
+                                  ) : null}
+                                  {loc ? (
+                                    <span className="text-xs text-gray-600 font-medium">• {loc}</span>
+                                  ) : null}
+                                </div>
+                                <div className="flex flex-wrap items-center gap-3 text-[11px] text-gray-500">
+                                  {b?.manager ? <span>Manager: <strong className="text-gray-700">{b.manager}</strong></span> : null}
+                                  {b?.phone ? <span>{b.phone}</span> : null}
+                                  {b?.email ? <span>{b.email}</span> : null}
+                                </div>
+                              </div>
+                            );
+                          })()}
                         </div>
                       ))}
                     </div>
@@ -1079,6 +1049,31 @@ export default function CompanyProfilePage() {
           </form>
         </Form>
       </Card>
+
+      <BranchFormDialog
+        open={branchDialogOpen}
+        onOpenChange={(open) => {
+          setBranchDialogOpen(open);
+          if (!open) setEditingBranchIndex(null);
+        }}
+        editingBranch={
+          editingBranchIndex !== null
+            ? (form.getValues(`branches.${editingBranchIndex}`) as BranchFormData)
+            : null
+        }
+        onSave={(data) => {
+          const current = ([...(form.getValues('branches') || [])] as BranchFormData[]);
+          if (editingBranchIndex !== null) {
+            updateBranch(editingBranchIndex, data);
+            current[editingBranchIndex] = data;
+            void persistBranches(current, `Updated branch "${data.name}".`);
+          } else {
+            appendBranch(data);
+            current.push(data);
+            void persistBranches(current, `Added branch "${data.name}".`);
+          }
+        }}
+      />
     </div>
   );
 }

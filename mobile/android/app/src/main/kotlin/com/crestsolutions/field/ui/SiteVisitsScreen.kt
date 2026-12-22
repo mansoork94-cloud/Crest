@@ -1,9 +1,17 @@
 package com.crestsolutions.field.ui
 
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.location.LocationManager
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,6 +62,9 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.MyLocation
+import androidx.core.content.ContextCompat
 import com.crestsolutions.field.ui.theme.CrestCardBorder
 import com.crestsolutions.field.ui.theme.CrestForest
 import com.crestsolutions.field.ui.theme.CrestGreen
@@ -69,11 +80,13 @@ fun SiteVisitsScreen(
     onRemind: (visitId: String?) -> Unit = {},
     canCreate: Boolean = false,
     onCreateNew: () -> Unit = {},
-    onUpdateStatus: (visitId: String, status: String) -> Unit
+    onUpdateStatus: (visitId: String, status: String) -> Unit,
+    onUpdateSiteVisit: (visitId: String, status: String, notes: String, mapLocation: String) -> Unit = { _, _, _, _ -> }
 ) {
     val context = LocalContext.current
     var search by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf("planned") }
+    var editingVisit by remember { mutableStateOf<SiteVisitItem?>(null) }
 
     LaunchedEffect(focusedVisitId, visits) {
         if (!focusedVisitId.isNullOrBlank()) {
@@ -206,7 +219,9 @@ fun SiteVisitsScreen(
                 val isCompleted = visit.status.equals("completed", ignoreCase = true)
                 val accentColor = if (isCompleted) CrestGreen else Color(0xFFD97706)
                 Card(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { editingVisit = visit },
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(containerColor = Color.White),
                     border = BorderStroke(1.dp, CrestCardBorder),
@@ -344,6 +359,22 @@ fun SiteVisitsScreen(
                             Button(
                                 enabled = !isBusy,
                                 onClick = {
+                                    editingVisit = visit
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = CrestForest
+                                ),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(15.dp))
+                                Spacer(modifier = Modifier.size(4.dp))
+                                Text("Notes & Map", fontSize = 12.sp)
+                            }
+
+                            Button(
+                                enabled = !isBusy,
+                                onClick = {
                                     onUpdateStatus(visit.id, if (isCompleted) "planned" else "completed")
                                 },
                                 shape = RoundedCornerShape(10.dp),
@@ -364,5 +395,190 @@ fun SiteVisitsScreen(
         }
 
         item { Spacer(modifier = Modifier.height(16.dp)) }
+    }
+
+    editingVisit?.let { visit ->
+        SiteVisitEditDialog(
+            visit = visit,
+            isBusy = isBusy,
+            onDismiss = { editingVisit = null },
+            onSave = { status, notes, mapLocation ->
+                onUpdateSiteVisit(visit.id, status, notes, mapLocation)
+                editingVisit = null
+            }
+        )
+    }
+}
+
+@SuppressLint("MissingPermission")
+private fun readLastKnownLocationUrl(context: Context): String? {
+    val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return null
+    val providers = lm.getProviders(true)
+    var bestLoc: android.location.Location? = null
+    for (p in providers) {
+        val loc = runCatching { lm.getLastKnownLocation(p) }.getOrNull() ?: continue
+        if (bestLoc == null || loc.accuracy < bestLoc.accuracy) {
+            bestLoc = loc
+        }
+    }
+    return bestLoc?.let {
+        "https://www.google.com/maps/search/?api=1&query=${"%.6f".format(it.latitude)},${"%.6f".format(it.longitude)}"
+    }
+}
+
+@Composable
+private fun SiteVisitEditDialog(
+    visit: SiteVisitItem,
+    isBusy: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (status: String, notes: String, mapLocation: String) -> Unit
+) {
+    val context = LocalContext.current
+    var status by remember(visit.id) { mutableStateOf(visit.status.ifBlank { "planned" }) }
+    var mapLocation by remember(visit.id) {
+        mutableStateOf(
+            visit.mapLocation?.takeIf { it.isNotBlank() }
+                ?: if (visit.latitude != null && visit.longitude != null) {
+                    "https://www.google.com/maps/search/?api=1&query=${visit.latitude},${visit.longitude}"
+                } else {
+                    ""
+                }
+        )
+    }
+    var notes by remember(visit.id) { mutableStateOf(visit.notes ?: "") }
+    var gpsError by remember { mutableStateOf<String?>(null) }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { perms ->
+        val granted = perms[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            perms[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        if (granted) {
+            val url = readLastKnownLocationUrl(context)
+            if (url != null) {
+                mapLocation = url
+                gpsError = null
+            } else {
+                gpsError = "GPS location unavailable on device. Please enter URL manually."
+            }
+        } else {
+            gpsError = "Location permission is required to capture GPS."
+        }
+    }
+
+    CrestModalDialog(
+        title = "Site Visit Details",
+        subtitle = listOfNotNull(visit.clientName, visit.projectName).joinToString(" • ").ifBlank { "General Site Visit" },
+        icon = Icons.Default.LocationOn,
+        onDismiss = onDismiss,
+        footer = {
+            CrestDialogFooter(
+                confirmText = if (isBusy) "Saving..." else "Save Visit",
+                onConfirm = { onSave(status, notes.trim(), mapLocation.trim()) },
+                onCancel = onDismiss,
+                confirmEnabled = !isBusy,
+                confirmIcon = Icons.Default.Check
+            )
+        }
+    ) {
+        Text(visit.title, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Color(0xFF111827))
+        Text(
+            text = "${formatYmdForDisplay(visit.date).ifBlank { visit.date }}  •  ${formatHmForDisplay(visit.time).ifBlank { visit.time }}",
+            fontSize = 12.sp,
+            color = Color(0xFF475569)
+        )
+
+        Spacer(modifier = Modifier.height(6.dp))
+        Text("Status", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = CrestForest)
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            listOf("planned", "completed", "cancelled").forEach { st ->
+                val selected = status.equals(st, ignoreCase = true)
+                FilterChip(
+                    selected = selected,
+                    onClick = { status = st },
+                    label = { Text(st.replaceFirstChar { it.uppercase() }, fontSize = 12.sp) }
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(4.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Map Location URL", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = CrestForest)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedButton(
+                    onClick = {
+                        val hasFine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                        val hasCoarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                        if (hasFine || hasCoarse) {
+                            val url = readLastKnownLocationUrl(context)
+                            if (url != null) {
+                                mapLocation = url
+                                gpsError = null
+                            } else {
+                                gpsError = "GPS location unavailable on device. Please enter URL manually."
+                            }
+                        } else {
+                            permissionLauncher.launch(
+                                arrayOf(
+                                    Manifest.permission.ACCESS_FINE_LOCATION,
+                                    Manifest.permission.ACCESS_COARSE_LOCATION
+                                )
+                            )
+                        }
+                    },
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.height(32.dp)
+                ) {
+                    Icon(Icons.Default.MyLocation, contentDescription = null, modifier = Modifier.size(13.dp))
+                    Spacer(modifier = Modifier.size(4.dp))
+                    Text("Use GPS", fontSize = 11.sp)
+                }
+                if (mapLocation.isNotBlank()) {
+                    OutlinedButton(
+                        onClick = {
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(mapLocation.trim())))
+                            }
+                        },
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.height(32.dp)
+                    ) {
+                        Icon(Icons.Default.LocationOn, contentDescription = null, modifier = Modifier.size(13.dp))
+                        Spacer(modifier = Modifier.size(4.dp))
+                        Text("Open", fontSize = 11.sp)
+                    }
+                }
+            }
+        }
+        OutlinedTextField(
+            value = mapLocation,
+            onValueChange = { mapLocation = it },
+            placeholder = { Text("https://maps.google.com/...", fontSize = 12.sp) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp)
+        )
+        if (!gpsError.isNullOrBlank()) {
+            Text(gpsError!!, fontSize = 11.sp, color = Color(0xFFB91C1C))
+        }
+
+        Spacer(modifier = Modifier.height(4.dp))
+        Text("Visit Notes", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = CrestForest)
+        OutlinedTextField(
+            value = notes,
+            onValueChange = { notes = it },
+            placeholder = { Text("Enter site visit details, observations, or findings...", fontSize = 12.sp) },
+            minLines = 4,
+            maxLines = 6,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp)
+        )
     }
 }

@@ -643,7 +643,8 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                                     onRemind = { id -> viewModel.remindModule("siteVisits", id) },
                                     canCreate = canCreateModules,
                                     onCreateNew = { creatingModuleType = "siteVisits" },
-                                    onUpdateStatus = { id, status -> viewModel.updateSiteVisitStatus(id, status) }
+                                    onUpdateStatus = { id, status -> viewModel.updateSiteVisitStatus(id, status) },
+                                    onUpdateSiteVisit = { id, status, notes, mapLocation -> viewModel.updateSiteVisit(id, status, notes, mapLocation) }
                                 )
                                 2 -> InspectionsScreen(
                                     inspections = state.inspections,
@@ -961,7 +962,8 @@ fun MainNavigation(viewModel: FieldViewModel = viewModel()) {
                                 onRemind = { id -> viewModel.remindModule("siteVisits", id) },
                                 canCreate = canCreateModules,
                                 onCreateNew = { creatingModuleType = "siteVisits" },
-                                onUpdateStatus = { id, status -> viewModel.updateSiteVisitStatus(id, status) }
+                                onUpdateStatus = { id, status -> viewModel.updateSiteVisitStatus(id, status) },
+                                onUpdateSiteVisit = { id, status, notes, mapLocation -> viewModel.updateSiteVisit(id, status, notes, mapLocation) }
                             )
                             2 -> InspectionsScreen(
                                 inspections = state.inspections,
